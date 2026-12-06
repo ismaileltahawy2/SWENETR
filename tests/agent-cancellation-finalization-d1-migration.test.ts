@@ -163,6 +163,32 @@ describe("D1-bounded mission cancellation finalization guards", () => {
     } finally { db.close(); }
   });
 
+  test("rolls back the complete finalization when an AFTER INSERT audit write fails", () => {
+    const db=createDatabase();
+    try {
+      db.query(`
+        INSERT INTO agent_task_events (
+          event_id,task_id,from_status,to_status,reason_code,actor_principal_type,
+          actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds
+        ) VALUES (
+          'cancel-finalize-task:final-1:task-1','task-1','dispatched','cancelled',
+          'existing-event','system','test',?,'{}','existing-idempotency',?
+        )
+      `).run(snapshotSha,now());
+      expect(() => insertFinalization(db)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_cancellation_finalizations").get())
+        .toEqual({count:0});
+      expect(db.query("SELECT status FROM agent_mission_cancellation_quiescence_cases WHERE case_id='case-1'").get())
+        .toEqual({status:"ready_for_finalization"});
+      expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task-1'").get())
+        .toEqual({status:"dispatched"});
+      expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission-1'").get())
+        .toEqual({status:"running"});
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_events").get())
+        .toEqual({count:0});
+    } finally { db.close(); }
+  });
+
   test("rejects missing tasks, cross-tenant tasks, and tasks outside quiescent/safely-cancellable states", () => {
     rejects(db=>db.query("DELETE FROM agent_tasks").run());
     rejects(db=>db.query("UPDATE agent_tasks SET tenant_id='other'").run());
