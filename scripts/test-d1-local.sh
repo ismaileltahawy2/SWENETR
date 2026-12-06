@@ -72,7 +72,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # both sides of that state predicate in the effective D1 trigger body.
 CLOSED_GATE_BASIS_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_closed_gate_basis_requires_activation';")"
 printf '%s\n' "$CLOSED_GATE_BASIS_GUARD_SQL"
-for REQUIRED_SQL in "OLD.commission_snapshot_required=0" "NEW.commission_snapshot_required=0" "NEW.commission_basis_minor IS NOT OLD.commission_basis_minor"; do
+for REQUIRED_SQL in "OLD.commission_snapshot_required=0" "NEW.commission_snapshot_required=0" "OLD.idempotency_key IS NOT NULL" "NEW.commission_basis_minor IS NOT OLD.commission_basis_minor"; do
   printf '%s' "$CLOSED_GATE_BASIS_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: closed-gate basis guard is missing $REQUIRED_SQL" >&2
     exit 1
