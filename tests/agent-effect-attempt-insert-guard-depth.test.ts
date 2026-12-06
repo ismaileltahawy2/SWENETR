@@ -108,4 +108,133 @@ describe("execution-attempt insert guard depth", () => {
     expect(sql).toContain("authorization.policy_decision_id=effect.policy_decision_id");
     expect(sql).toContain("authorization.lease_generation=NEW.lease_generation");
   });
+
+  const noApprovalAuthorizationTriggers = [
+    "trg_agent_no_approval_authorization_created_at_guard",
+    "trg_agent_no_approval_authorization_effect_guard",
+    "trg_agent_no_approval_authorization_task_guard",
+    "trg_agent_no_approval_authorization_dispatch_guard",
+    "trg_agent_no_approval_authorization_lease_guard",
+    "trg_agent_no_approval_authorization_workload_guard",
+    "trg_agent_no_approval_authorization_grant_guard",
+    "trg_agent_no_approval_authorization_policy_guard",
+    "trg_agent_no_approval_authorization_approval_exclusion_guard",
+  ] as const;
+
+  test("0245 retires the depth-sensitive authorization trigger before rebuilding notifications", () => {
+    const sql = migration("0245_general_notifications_with_scoped_stockout_audit.sql");
+    const retired = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard");
+    const firstRebuildDdl = sql.indexOf("CREATE TABLE user_notifications_rebuild_0245");
+    expect(retired).toBeGreaterThanOrEqual(0);
+    expect(firstRebuildDdl).toBeGreaterThan(retired);
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_effect_no_approval_authorization_insert_guard");
+    for (const trigger of noApprovalAuthorizationTriggers) {
+      const installed = sql.indexOf(`CREATE TRIGGER IF NOT EXISTS ${trigger}`);
+      expect(installed).toBeGreaterThan(retired);
+      expect(installed).toBeLessThan(firstRebuildDdl);
+    }
+  });
+
+  test("0245's bounded authorization guards collectively retain the exact live effect and authority predicates", () => {
+    const sql = migration("0245_general_notifications_with_scoped_stockout_audit.sql");
+    const guard = (name: string) => {
+      const start = sql.indexOf(`CREATE TRIGGER IF NOT EXISTS ${name}`);
+      const next = sql.indexOf("CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_", start + 1);
+      return sql.slice(start, next < 0 ? sql.length : next);
+    };
+
+    for (const predicate of [
+      "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
+    ]) expect(guard(noApprovalAuthorizationTriggers[0])).toContain(predicate);
+
+    for (const predicate of [
+      "e.effect_id=NEW.effect_id", "e.status='prepared'", "e.approval_class='none'",
+      "e.approval_id IS NULL", "e.workload_id=NEW.workload_id", "e.lease_id=NEW.lease_id",
+      "e.effect_sha256=NEW.effect_sha256", "e.payload_sha256=NEW.payload_sha256",
+      "e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
+      "e.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
+    ]) expect(guard(noApprovalAuthorizationTriggers[1])).toContain(predicate);
+
+    for (const predicate of [
+      "t.status='running'", "t.execution_started_at_epoch_seconds IS NOT NULL",
+      "t.current_lease_id=e.lease_id", "t.tenant_id=(SELECT tenant_id FROM agent_capability_grants",
+      "t.required_capability_id=(SELECT capability_id FROM agent_capability_grants",
+      "t.resource_type=e.resource_type", "t.resource_id=e.resource_id",
+      "t.operation=e.operation", "t.policy_version=e.policy_version",
+      "t.deadline_epoch_seconds>=e.expires_at_epoch_seconds",
+    ]) expect(guard(noApprovalAuthorizationTriggers[2])).toContain(predicate);
+
+    for (const predicate of [
+      "d.task_id=e.task_id", "d.status='claimed'", "d.workload_id=e.workload_id",
+      "d.grant_id=e.grant_id", "d.policy_decision_id=e.policy_decision_id",
+      "d.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
+      "d.expires_at_epoch_seconds>=e.expires_at_epoch_seconds",
+    ]) expect(guard(noApprovalAuthorizationTriggers[3])).toContain(predicate);
+
+    for (const predicate of [
+      "l.task_id=e.task_id", "l.dispatch_id=d.dispatch_id", "l.workload_id=e.workload_id",
+      "l.lease_generation=NEW.lease_generation", "l.released_at_epoch_seconds IS NULL",
+      "l.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
+      "l.expires_at_epoch_seconds>=e.expires_at_epoch_seconds",
+    ]) expect(guard(noApprovalAuthorizationTriggers[4])).toContain(predicate);
+
+    for (const predicate of [
+      "w.agent_id=NEW.agent_id", "t.assigned_agent_id=w.agent_id", "w.status='active'",
+      "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
+      "w.expires_at_epoch_seconds>=e.expires_at_epoch_seconds", "a.lifecycle_state='active'",
+    ]) expect(guard(noApprovalAuthorizationTriggers[5])).toContain(predicate);
+
+    for (const predicate of [
+      "g.workload_id=e.workload_id", "g.status='active'",
+      "g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
+      "g.expires_at_epoch_seconds>=e.expires_at_epoch_seconds",
+      "g.tenant_id=t.tenant_id", "g.capability_id=t.required_capability_id",
+      "g.resource_type=e.resource_type", "g.resource_id=e.resource_id",
+      "g.operation=e.operation", "g.policy_version=e.policy_version",
+      "c.status='active'", "c.approval_class='none'",
+    ]) expect(guard(noApprovalAuthorizationTriggers[6])).toContain(predicate);
+
+    for (const predicate of [
+      "p.decision='allow'", "p.workload_id=e.workload_id", "p.grant_id=e.grant_id",
+      "p.tenant_id=t.tenant_id", "p.capability_id=t.required_capability_id",
+      "p.resource_type=e.resource_type", "p.resource_id=e.resource_id",
+      "p.operation=e.operation", "p.policy_version=e.policy_version",
+      "p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds",
+      "p.expires_at_epoch_seconds>=e.expires_at_epoch_seconds",
+    ]) expect(guard(noApprovalAuthorizationTriggers[7])).toContain(predicate);
+
+    expect(guard(noApprovalAuthorizationTriggers[8])).toContain("approval.effect_sha256=e.effect_sha256");
+  });
+
+  test("0328 upgrades only the approval exclusion to exact effect identity without restoring the oversized guard", () => {
+    const sql = migration("0328_agent_approval_bound_to_exact_effect_id.sql");
+    const effectColumn = sql.indexOf("ADD COLUMN effect_id TEXT REFERENCES agent_effect_intents(effect_id)");
+    const retireLegacy = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard");
+    const installExclusion = sql.indexOf("CREATE TRIGGER trg_agent_no_approval_authorization_approval_exclusion_guard");
+    expect(effectColumn).toBeGreaterThanOrEqual(0);
+    expect(retireLegacy).toBeGreaterThan(effectColumn);
+    expect(installExclusion).toBeGreaterThan(retireLegacy);
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_effect_no_approval_authorization_insert_guard");
+    const exclusion = sql.slice(installExclusion, sql.indexOf("END;", installExclusion) + 4);
+    expect(exclusion).toContain("approval.effect_id=e.effect_id");
+    expect(exclusion).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
+  });
+
+  test("0334 forward-corrects already-applied databases before recreating all nine bounded guards", () => {
+    const sql = migration("0334_split_no_approval_authorization_insert_guards.sql");
+    const retiredLegacy = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard");
+    const firstCreate = sql.indexOf("CREATE TRIGGER ");
+    expect(retiredLegacy).toBeGreaterThanOrEqual(0);
+    expect(firstCreate).toBeGreaterThan(retiredLegacy);
+    for (const trigger of noApprovalAuthorizationTriggers) {
+      const drop = sql.indexOf(`DROP TRIGGER IF EXISTS ${trigger}`);
+      const create = sql.indexOf(`CREATE TRIGGER ${trigger}`);
+      expect(drop).toBeGreaterThan(retiredLegacy);
+      expect(create).toBeGreaterThan(drop);
+    }
+    expect(sql).not.toContain("CREATE TRIGGER trg_agent_effect_no_approval_authorization_insert_guard");
+    expect(sql).toContain("approval.effect_id=e.effect_id");
+    expect(sql).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
+  });
+
 });
