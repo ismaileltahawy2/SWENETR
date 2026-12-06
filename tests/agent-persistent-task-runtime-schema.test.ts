@@ -125,6 +125,12 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0327_agent_approval_single_correlated_owner_proof.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0328_agent_approval_bound_to_exact_effect_id.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0333_agent_cancellation_finalization_d1_safe_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0334_split_no_approval_authorization_insert_guards.sql"), "utf8"));
+
+  // 0334 forward-corrects the 0328 no-approval authorization proof with
+  // the complete bounded authority set, including exact grant scope.
+  expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_agent_no_approval_authorization_%_guard'").get())
+    .toEqual({count:9});
 
   // The old 0215 hold must be removed only after all D1-bounded replacement guards exist.
   expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_insert_guard'").get())

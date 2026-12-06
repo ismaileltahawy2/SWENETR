@@ -228,7 +228,7 @@ describe("execution-attempt insert guard depth", () => {
     expect(firstCreate).toBeGreaterThan(retiredLegacy);
     for (const trigger of noApprovalAuthorizationTriggers) {
       const drop = sql.indexOf(`DROP TRIGGER IF EXISTS ${trigger}`);
-      const create = sql.indexOf(`CREATE TRIGGER ${trigger}`);
+      const create = sql.indexOf(`CREATE TRIGGER IF NOT EXISTS ${trigger}`);
       expect(drop).toBeGreaterThan(retiredLegacy);
       expect(create).toBeGreaterThan(drop);
     }
