@@ -21,16 +21,19 @@ describe("execution-attempt insert guard depth", () => {
     expect(firstTrigger).toBeGreaterThan(retire);
   });
 
-  test("0331 removes the legacy combined guard before installing bounded guards", () => {
+  test("0331 installs a fail-closed bridge instead of compiling the oversized context proof", () => {
     const sql = migration("0331_split_agent_effect_attempt_insert_guards.sql");
     const retire = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard");
     const context = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
     const noApproval = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_no_approval_guard");
     const approval = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_approval_guard");
-    
+    const bridge = sql.slice(context, noApproval);
+
     expect(retire).toBeGreaterThanOrEqual(0);
     expect(retire).toBeLessThan(context);
     expect(context).toBeGreaterThanOrEqual(0);
+    expect(bridge).toContain("RAISE(ABORT,'execution attempt context guards are being upgraded");
+    expect(bridge).not.toContain("NOT EXISTS");
     expect(noApproval).toBeGreaterThan(context);
     expect(approval).toBeGreaterThan(noApproval);
   });
@@ -43,30 +46,42 @@ describe("execution-attempt insert guard depth", () => {
     expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_approval_guard");
   });
 
-  test("the context guard retains the exact live execution and policy checks", () => {
-    const sql = migration("0331_split_agent_effect_attempt_insert_guards.sql");
-    const start = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
-    const end = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_no_approval_guard", start);
-    const guard = sql.slice(start, end);
+  test("0335 retains the exact live execution and policy proof across bounded guards", () => {
+    const sql = migration("0335_split_agent_effect_attempt_context_guards.sql");
 
     for (const predicate of [
       "e.effect_id=NEW.effect_id",
       "e.status='executing'",
+      "e.workload_id=NEW.workload_id",
+      "e.lease_id=NEW.lease_id",
       "e.effect_sha256=NEW.effect_sha256",
       "e.payload_sha256=NEW.payload_sha256",
+      "e.expires_at_epoch_seconds>NEW.started_at_epoch_seconds",
+      "t.status='running'",
+      "t.current_lease_id=e.lease_id",
+      "t.execution_started_at_epoch_seconds IS NOT NULL",
+      "t.assigned_agent_id=w.agent_id",
+      "t.tenant_id=g.tenant_id",
+      "t.required_capability_id=g.capability_id",
       "l.lease_generation=NEW.lease_generation",
       "l.released_at_epoch_seconds IS NULL",
       "d.status='claimed'",
       "w.status='active'",
+      "w.not_before_epoch_seconds<=NEW.started_at_epoch_seconds",
       "a.lifecycle_state='active'",
       "g.status='active'",
+      "g.resource_type=e.resource_type",
       "c.status='active'",
       "e.approval_class IN ('none','human','owner')",
       "p.decision='allow'",
       "p.created_at_epoch_seconds<=NEW.started_at_epoch_seconds",
     ]) {
-      expect(guard).toContain(predicate);
+      expect(sql).toContain(predicate);
     }
+
+    const bridgeDrop = sql.lastIndexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard");
+    expect(bridgeDrop).toBeGreaterThan(sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_policy_context_guard"));
+    expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_status_time_guard");
   });
 
   test("approval classes remain fail-closed with exact approval, revocation and reviewer checks", () => {
