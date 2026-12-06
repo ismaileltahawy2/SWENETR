@@ -240,6 +240,40 @@ for TRIGGER in \
   }
 done
 
+# 0334 replaces the D1-depth-sensitive no-approval authorization proof only
+# after every independently bounded authority guard has been installed.
+for TRIGGER in \
+  trg_agent_no_approval_authorization_created_at_guard \
+  trg_agent_no_approval_authorization_effect_guard \
+  trg_agent_no_approval_authorization_task_guard \
+  trg_agent_no_approval_authorization_dispatch_guard \
+  trg_agent_no_approval_authorization_lease_guard \
+  trg_agent_no_approval_authorization_workload_guard \
+  trg_agent_no_approval_authorization_grant_guard \
+  trg_agent_no_approval_authorization_policy_guard \
+  trg_agent_no_approval_authorization_approval_exclusion_guard; do
+  NO_APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$NO_APPROVAL_GUARD_CHECK"
+  printf '%s' "$NO_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split no-approval authorization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+NO_APPROVAL_LEGACY_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_insert_guard';")"
+if printf '%s' "$NO_APPROVAL_LEGACY_GUARD_CHECK" | grep -Fq 'trg_agent_effect_no_approval_authorization_insert_guard'; then
+  echo "D1 smoke check failed: D1-depth-sensitive no-approval authorization trigger remains installed" >&2
+  exit 1
+fi
+
+NO_APPROVAL_EXCLUSION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_no_approval_authorization_approval_exclusion_guard';")"
+for REQUIRED_SQL in "approval.effect_id=e.effect_id" "approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256"; do
+  printf '%s' "$NO_APPROVAL_EXCLUSION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: no-approval exact-effect exclusion is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
