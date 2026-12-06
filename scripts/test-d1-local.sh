@@ -253,7 +253,7 @@ for TRIGGER in \
   trg_agent_no_approval_authorization_policy_guard \
   trg_agent_no_approval_authorization_approval_exclusion_guard; do
   NO_APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$NO_APPROVAL_GUARD_CHECK"
+  printf '%s\n' "$NO_APPROVAL_GUARD_CHECK"
   printf '%s' "$NO_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split no-approval authorization guard $TRIGGER is missing" >&2
     exit 1
