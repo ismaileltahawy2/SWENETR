@@ -110,7 +110,7 @@ function createDatabase(applySafeGuards = true) {
   db.query("INSERT INTO agent_mission_cancellation_decisions VALUES ('decision-1','request-1','approved',?)").run(requestSha);
   db.query("INSERT INTO agent_mission_cancellation_requests VALUES ('request-1','tenant-1',?)").run(planSha);
   db.query("INSERT INTO agent_mission_cancellation_source_revisions VALUES ('mission-1','tenant-1',9)").run();
-  db.query("INSERT INTO agent_mission_cancellation_quiescence_cases VALUES ('case-1','fence-1','decision-1','request-1','mission-1','tenant-1','ready_for_finalization',2,?,9)").run(snapshotSha);
+  db.query("INSERT INTO agent_mission_cancellation_quiescence_cases (case_id,fence_id,decision_id,request_id,mission_id,tenant_id,status,current_evidence_version,current_evidence_sha256,current_source_revision) VALUES ('case-1','fence-1','decision-1','request-1','mission-1','tenant-1','ready_for_finalization',2,?,9)").run(snapshotSha);
   db.query("INSERT INTO agent_mission_cancellation_quiescence_snapshots VALUES ('snapshot-1','case-1','fence-1','decision-1','mission-1','tenant-1',2,9,'quiescent',?,?)").run(snapshotSha,json);
   db.query("INSERT INTO agent_tasks (task_id,mission_id,tenant_id,status) VALUES ('task-1','mission-1','tenant-1','dispatched')").run();
   return db;
