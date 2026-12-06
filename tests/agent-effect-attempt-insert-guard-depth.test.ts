@@ -21,6 +21,19 @@ describe("execution-attempt insert guard depth", () => {
     expect(firstTrigger).toBeGreaterThan(retire);
   });
 
+  test("0218_z retires the oversized context proof immediately and leaves only a minimal bridge", () => {
+    const sql = migration("0218_z_retire_oversized_agent_effect_attempt_context_guard.sql");
+    const retire = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard");
+    const context = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
+    const bridge = sql.slice(context);
+
+    expect(retire).toBeGreaterThanOrEqual(0);
+    expect(context).toBeGreaterThan(retire);
+    expect(bridge).toContain("RAISE(ABORT,'execution attempt context guards are being upgraded");
+    expect(bridge).not.toContain("NOT EXISTS");
+    expect(bridge).not.toContain("JOIN ");
+  });
+
   test("0331 installs a fail-closed bridge instead of compiling the oversized context proof", () => {
     const sql = migration("0331_split_agent_effect_attempt_insert_guards.sql");
     const retire = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_insert_guard");
