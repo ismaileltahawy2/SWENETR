@@ -137,3 +137,11 @@ Migration 0215 now installs a fail-closed temporary hold instead of compiling th
 
 The source regression test exercises an admissible quiescent finalization and rejects missing tasks, stale snapshots/revisions, invalid authority, tenant mismatch, non-quiescent task states, active leases, uncertain effects, missing committed verification and mismatched evidence. The local D1 smoke script checks that all bounded guards exist and the temporary trigger is absent. Exact-head full-suite and D1 replay remain required; no live cancellation, production migration or external side effect is performed by this correction.
 
+
+## No-approval authorization D1-depth correction — 2026-12-06
+
+Migration `0245_general_notifications_with_scoped_stockout_audit.sql` now installs a bounded no-approval authorization guard set before rebuilding `user_notifications`. This removes the older compound trigger before SQLite reparses the schema and preserves the original exact effect, task/workload, dispatch, lease, grant, capability and policy bindings.
+
+Migration `0328_agent_approval_bound_to_exact_effect_id.sql` introduces the immutable approval `effect_id` and restores its exact-effect/legacy compatibility exclusion. Forward-only migration `0334_split_no_approval_authorization_insert_guards.sql` replaces both the pre-rebuild `0245` guard generation and the later monolithic `0328` trigger with one canonical set of individually bounded guards. It retains `task.assigned_agent_id = workload.agent_id`; approval exclusion blocks the exact effect and legacy NULL-effect approvals with the same digest, but does not block an independent effect merely because its digest matches.
+
+The regression fixture applies the `0245` split guards first, models the later digest-wide `0328` behavior, then applies `0334` and verifies the exact-effect upgrade and negative authority cases. Source and authored tests are not runtime acceptance; exact-head full suite, local D1 migration replay, rollback and backup/restore remain separate gates.

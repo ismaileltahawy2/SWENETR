@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 const migration = readFileSync(
-  join(import.meta.dir, "../migrations/0334_split_no_approval_authorization_d1_guards.sql"),
+  join(import.meta.dir, "../migrations/0334_split_no_approval_authorization_insert_guards.sql"),
+  "utf8",
+);
+const preRebuildMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0245_general_notifications_with_scoped_stockout_audit.sql"),
   "utf8",
 );
 const guardNames = [
@@ -23,7 +27,27 @@ const now = () => Math.floor(Date.now() / 1000);
 const effectSha = "a".repeat(64);
 const payloadSha = "b".repeat(64);
 
-function createDatabase() {
+function installLegacyPreRebuildGuards(db: Database) {
+  const start = preRebuildMigration.indexOf(`CREATE TRIGGER IF NOT EXISTS ${guardNames[0]}`);
+  const end = preRebuildMigration.indexOf("-- Detach the route-state guard", start);
+  if (start < 0 || end <= start) throw new Error("Could not isolate 0245 pre-rebuild guards");
+  db.exec(preRebuildMigration.slice(start, end));
+  // 0328 restores the monolithic authorization proof after effect_id is added.
+  // Model it with an equivalent digest-wide exclusion without reproducing its
+  // D1-depth-sensitive predicate in this fixture.
+  db.exec(`
+    CREATE TRIGGER trg_agent_effect_no_approval_authorization_insert_guard
+    BEFORE INSERT ON agent_effect_no_approval_authorizations
+    WHEN EXISTS (
+      SELECT 1 FROM agent_effect_intents e
+      JOIN agent_approval_records approval ON approval.effect_sha256=e.effect_sha256
+      WHERE e.effect_id=NEW.effect_id
+    )
+    BEGIN SELECT RAISE(ABORT,'legacy digest-wide no-approval authorization guard'); END;
+  `);
+}
+
+function createDatabase(applyForwardCorrection = true) {
   const db = new Database(":memory:");
   db.exec(`
     CREATE TABLE agent_effect_no_approval_authorizations (
@@ -75,7 +99,8 @@ function createDatabase() {
       approval_id TEXT PRIMARY KEY, effect_id TEXT, effect_sha256 TEXT
     );
   `);
-  db.exec(migration);
+  installLegacyPreRebuildGuards(db);
+  if (applyForwardCorrection) db.exec(migration);
   const timestamp = now();
   db.query(`
     INSERT INTO agent_effect_intents VALUES (
@@ -143,15 +168,19 @@ function rejects(change: (db: Database) => void) {
 }
 
 describe("D1-bounded no-approval authorization insert guards", () => {
-  test("installs each bounded guard before dropping the 0218/0328 monolithic guard", () => {
-    const created = [...migration.matchAll(/CREATE TRIGGER IF NOT EXISTS ([A-Za-z0-9_]+)/g)].map(match => match[1]);
-    const release = migration.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard");
+  test("0334 replaces the pre-rebuild 0245 split guards and 0328 monolithic guard as one bounded set", () => {
+    const dropped = [...migration.matchAll(/DROP TRIGGER IF EXISTS ([A-Za-z0-9_]+)/g)].map(match => match[1]);
+    const created = [...migration.matchAll(/CREATE TRIGGER(?: IF NOT EXISTS)? ([A-Za-z0-9_]+)/g)].map(match => match[1]);
+    expect(dropped).toEqual(["trg_agent_effect_no_approval_authorization_insert_guard", ...guardNames]);
     expect(created).toEqual(guardNames);
-    expect(release).toBeGreaterThan(0);
     for (const name of guardNames) {
-      expect(migration.indexOf(`CREATE TRIGGER IF NOT EXISTS ${name}`)).toBeLessThan(release);
+      expect(migration.indexOf(`DROP TRIGGER IF EXISTS ${name}`)).toBeLessThan(
+        migration.indexOf(`CREATE TRIGGER IF NOT EXISTS ${name}`),
+      );
     }
-    expect(migration).not.toContain("CREATE TRIGGER trg_agent_effect_no_approval_authorization_insert_guard");
+    expect(migration).toContain("t.assigned_agent_id=w.agent_id");
+    expect(migration).toContain("approval.effect_id=e.effect_id");
+    expect(migration).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
   });
 
   test("admits an exact prepared no-approval effect with live task, dispatch, lease, workload, grant and policy", () => {
@@ -181,17 +210,26 @@ describe("D1-bounded no-approval authorization insert guards", () => {
     rejects(db => db.query("UPDATE agent_policy_decisions SET decision='deny' WHERE decision_id='policy-1'").run());
   });
 
-  test("allows an approval for another exact effect with the same digest", () => {
-    const db = createDatabase();
+  test("0334 upgrades 0245 digest-wide exclusion to exact-effect exclusion after 0328", () => {
+    const db = createDatabase(false);
     try {
       db.query("INSERT INTO agent_approval_records VALUES ('approval-other','effect-other',?)").run(effectSha);
+      // Before 0334, the 0245 compatibility guard conservatively blocks by digest.
+      expect(() => insertAuthorization(db)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations").get())
+        .toEqual({count:0});
+      // The forward correction removes both the 0245 split generation and the
+      // 0328 monolithic proof, then installs exact-effect + legacy-null guards.
+      db.exec(migration);
       expect(() => insertAuthorization(db)).not.toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations").get())
+        .toEqual({count:1});
     } finally {
       db.close();
     }
   });
 
-  test("blocks an approval for this exact effect and an ambiguous legacy NULL-effect approval", () => {
+  test("blocks an approval for this exact effect and an ambiguous legacy NULL-effect approval after correction", () => {
     rejects(db => db.query("INSERT INTO agent_approval_records VALUES ('approval-exact','effect-1',?)").run(effectSha));
     rejects(db => db.query("INSERT INTO agent_approval_records VALUES ('approval-legacy',NULL,?)").run(effectSha));
   });

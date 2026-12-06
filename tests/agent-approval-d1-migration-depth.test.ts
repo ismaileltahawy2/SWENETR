@@ -62,8 +62,8 @@ describe("D1-safe exact-effect approval migration bridge", () => {
     expect(releaseBridge).toBeGreaterThan(humanTransition);
     expect(sql).toContain("WHERE effect_id=NEW.effect_id");
   });
-  test("0334 replaces the oversized no-approval authorization proof with bounded guards", () => {
-    const sql = migration("0334_split_no_approval_authorization_d1_guards.sql");
+  test("0334 replaces the pre-rebuild split and 0328 monolithic no-approval guards", () => {
+    const sql = migration("0334_split_no_approval_authorization_insert_guards.sql");
     const expected = [
       "trg_agent_no_approval_authorization_created_at_guard",
       "trg_agent_no_approval_authorization_effect_guard",
@@ -75,14 +75,15 @@ describe("D1-safe exact-effect approval migration bridge", () => {
       "trg_agent_no_approval_authorization_policy_guard",
       "trg_agent_no_approval_authorization_approval_exclusion_guard",
     ];
-    const created = [...sql.matchAll(/CREATE TRIGGER IF NOT EXISTS ([A-Za-z0-9_]+)/g)].map(match => match[1]);
-    const release = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard");
+    const dropped = [...sql.matchAll(/DROP TRIGGER IF EXISTS ([A-Za-z0-9_]+)/g)].map(match => match[1]);
+    const created = [...sql.matchAll(/CREATE TRIGGER(?: IF NOT EXISTS)? ([A-Za-z0-9_]+)/g)].map(match => match[1]);
+    expect(dropped).toEqual(["trg_agent_effect_no_approval_authorization_insert_guard", ...expected]);
     expect(created).toEqual(expected);
-    expect(release).toBeGreaterThan(0);
     for (const name of expected) {
-      expect(sql.indexOf(`CREATE TRIGGER IF NOT EXISTS ${name}`)).toBeLessThan(release);
+      expect(sql.indexOf(`DROP TRIGGER IF EXISTS ${name}`))
+        .toBeLessThan(sql.indexOf(`CREATE TRIGGER IF NOT EXISTS ${name}`));
     }
-    expect(sql).not.toContain("CREATE TRIGGER trg_agent_effect_no_approval_authorization_insert_guard");
+    expect(sql).toContain("t.assigned_agent_id=w.agent_id");
     expect(sql).toContain("approval.effect_id=e.effect_id");
     expect(sql).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
   });
