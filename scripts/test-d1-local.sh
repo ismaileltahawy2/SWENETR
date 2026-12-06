@@ -1458,7 +1458,7 @@ done
 
 # 0269: canonical positive TAHAWY Association amounts remain text-backed and exact.
 ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_amount_canonical';")"
-printf '%s\\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
+printf '%s\n' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL"
 for REQUIRED_SQL in \
   "typeof(NEW.amount_tahawy) <> 'text'" \
   "NEW.amount_tahawy GLOB '*[^0-9]*'" \
@@ -1686,7 +1686,7 @@ for TRIGGER in \
   trg_agent_effect_attempt_no_approval_guard \
   trg_agent_effect_attempt_approval_guard; do
   ATTEMPT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ATTEMPT_GUARD_CHECK"
+  printf '%s\n' "$ATTEMPT_GUARD_CHECK"
   printf '%s' "$ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: execution-attempt guard $TRIGGER is missing" >&2
     exit 1
