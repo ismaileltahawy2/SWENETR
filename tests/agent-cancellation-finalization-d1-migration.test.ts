@@ -27,7 +27,7 @@ const snapshotSha = "a".repeat(64), finalizationSha = "b".repeat(64);
 const requestSha = "c".repeat(64), planSha = "d".repeat(64);
 const effectSha = "e".repeat(64), payloadSha = "f".repeat(64), outcomeSha = "1".repeat(64);
 
-function createDatabase() {
+function createDatabase(applySafeGuards = true) {
   const db = new Database(":memory:");
   db.exec(`
     CREATE TABLE agent_mission_cancellation_finalizations (
@@ -40,7 +40,8 @@ function createDatabase() {
     CREATE TABLE agent_mission_cancellation_quiescence_cases (
       case_id TEXT PRIMARY KEY, fence_id TEXT, decision_id TEXT, request_id TEXT,
       mission_id TEXT, tenant_id TEXT, status TEXT, current_evidence_version INTEGER,
-      current_evidence_sha256 TEXT, current_source_revision INTEGER
+      current_evidence_sha256 TEXT, current_source_revision INTEGER,
+      updated_at_epoch_seconds INTEGER
     );
     CREATE TABLE agent_mission_cancellation_quiescence_snapshots (
       snapshot_id TEXT PRIMARY KEY, case_id TEXT, fence_id TEXT, decision_id TEXT,
@@ -54,8 +55,26 @@ function createDatabase() {
     );
     CREATE TABLE agent_mission_cancellation_decisions (decision_id TEXT PRIMARY KEY, request_id TEXT, decision TEXT, request_sha256 TEXT);
     CREATE TABLE agent_mission_cancellation_requests (request_id TEXT PRIMARY KEY, tenant_id TEXT, plan_sha256 TEXT);
-    CREATE TABLE agent_missions (mission_id TEXT PRIMARY KEY, tenant_id TEXT, plan_sha256 TEXT, status TEXT);
-    CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, mission_id TEXT, tenant_id TEXT, status TEXT);
+    CREATE TABLE agent_missions (
+      mission_id TEXT PRIMARY KEY, tenant_id TEXT, plan_sha256 TEXT, status TEXT,
+      updated_at_epoch_seconds INTEGER
+    );
+    CREATE TABLE agent_tasks (
+      task_id TEXT PRIMARY KEY, mission_id TEXT, tenant_id TEXT, status TEXT,
+      updated_at_epoch_seconds INTEGER
+    );
+    CREATE TABLE agent_task_events (
+      event_id TEXT PRIMARY KEY, task_id TEXT, from_status TEXT, to_status TEXT,
+      reason_code TEXT, actor_principal_type TEXT, actor_principal_id TEXT,
+      evidence_sha256 TEXT, details_json TEXT, idempotency_key TEXT,
+      created_at_epoch_seconds INTEGER
+    );
+    CREATE TABLE agent_mission_events (
+      event_id TEXT PRIMARY KEY, mission_id TEXT, from_status TEXT, to_status TEXT,
+      reason_code TEXT, actor_principal_type TEXT, actor_principal_id TEXT,
+      task_snapshot_sha256 TEXT, details_json TEXT, idempotency_key TEXT,
+      created_at_epoch_seconds INTEGER
+    );
     CREATE TABLE agent_task_leases (lease_id TEXT PRIMARY KEY, task_id TEXT, released_at_epoch_seconds INTEGER);
     CREATE TABLE agent_effect_intents (
       effect_id TEXT PRIMARY KEY, task_id TEXT, status TEXT, effect_sha256 TEXT,
@@ -70,20 +89,30 @@ function createDatabase() {
       effect_sha256 TEXT, payload_sha256 TEXT, external_reference TEXT
     );
   `);
-  db.exec(migration);
+  const caseFinalizedStart = bridge.indexOf("CREATE TRIGGER trg_agent_cancellation_case_finalized_guard");
+  const holdStart = bridge.indexOf("CREATE TRIGGER trg_agent_cancellation_finalization_insert_guard", caseFinalizedStart);
+  const applyStart = bridge.indexOf("CREATE TRIGGER trg_agent_cancellation_finalization_apply", holdStart);
+  const immutableStart = bridge.indexOf("CREATE TRIGGER trg_agent_cancellation_finalizations_no_update", applyStart);
+  if ([caseFinalizedStart, holdStart, applyStart, immutableStart].some(index => index < 0)) {
+    throw new Error("Could not isolate the production 0215 cancellation trigger definitions");
+  }
+  db.exec(bridge.slice(caseFinalizedStart, holdStart));
+  db.exec(bridge.slice(holdStart, applyStart));
+  db.exec(bridge.slice(applyStart));
+  if (applySafeGuards) db.exec(migration);
   const json = JSON.stringify({
     schemaVersion: "mission-cancellation-quiescence.v1", sourceRevision: 9,
     mission: { mission_id: "mission-1" }, decision: { decision_id: "decision-1" },
     fence: { fence_id: "fence-1" },
   });
-  db.query("INSERT INTO agent_missions VALUES ('mission-1','tenant-1',?,'running')").run(planSha);
+  db.query("INSERT INTO agent_missions (mission_id,tenant_id,plan_sha256,status) VALUES ('mission-1','tenant-1',?,'running')").run(planSha);
   db.query("INSERT INTO agent_mission_cancellation_execution_fences VALUES ('fence-1','decision-1','request-1','mission-1','tenant-1',?,?)").run(requestSha,planSha);
   db.query("INSERT INTO agent_mission_cancellation_decisions VALUES ('decision-1','request-1','approved',?)").run(requestSha);
   db.query("INSERT INTO agent_mission_cancellation_requests VALUES ('request-1','tenant-1',?)").run(planSha);
   db.query("INSERT INTO agent_mission_cancellation_source_revisions VALUES ('mission-1','tenant-1',9)").run();
   db.query("INSERT INTO agent_mission_cancellation_quiescence_cases VALUES ('case-1','fence-1','decision-1','request-1','mission-1','tenant-1','ready_for_finalization',2,?,9)").run(snapshotSha);
   db.query("INSERT INTO agent_mission_cancellation_quiescence_snapshots VALUES ('snapshot-1','case-1','fence-1','decision-1','mission-1','tenant-1',2,9,'quiescent',?,?)").run(snapshotSha,json);
-  db.query("INSERT INTO agent_tasks VALUES ('task-1','mission-1','tenant-1','succeeded')").run();
+  db.query("INSERT INTO agent_tasks (task_id,mission_id,tenant_id,status) VALUES ('task-1','mission-1','tenant-1','dispatched')").run();
   return db;
 }
 
@@ -120,10 +149,17 @@ describe("D1-bounded mission cancellation finalization guards", () => {
     expect(created).toEqual(boundedTriggers);
     const release = migration.indexOf("DROP TRIGGER IF EXISTS trg_agent_cancellation_finalization_insert_guard");
     for (const trigger of boundedTriggers) expect(migration.indexOf(`CREATE TRIGGER IF NOT EXISTS ${trigger}`)).toBeLessThan(release);
-    const db=createDatabase();
+    const db=createDatabase(false);
     try {
+      expect(() => insertFinalization(db)).toThrow(/mission cancellation finalization is held until D1-bounded quiescence and authority proofs are installed/);
+      db.exec(migration);
       expect(() => insertFinalization(db)).not.toThrow();
       expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_cancellation_finalizations").get()).toEqual({count:1});
+      expect(db.query("SELECT status FROM agent_mission_cancellation_quiescence_cases WHERE case_id='case-1'").get()).toEqual({status:"finalized"});
+      expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task-1'").get()).toEqual({status:"cancelled"});
+      expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission-1'").get()).toEqual({status:"cancelled"});
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events").get()).toEqual({count:1});
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_events").get()).toEqual({count:1});
     } finally { db.close(); }
   });
 
