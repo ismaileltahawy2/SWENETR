@@ -2704,15 +2704,29 @@ describe("agent task reconciliation evidence migration 0208", () => {
     const priorEventCount=(db.query(
       "SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:test'",
     ).get() as {count:number}).count;
-    // A legacy writer that predates the one-shot execution guard may append an attempt
-    // after the case was marked ready. The invalidation trigger must fail closed.
-    // The legacy combined trigger was retired by 0218 and replaced by three
-    // bounded INSERT guards. Remove the current guards to model a pre-guard writer.
-    db.query("DROP TRIGGER trg_agent_effect_attempt_context_guard").run();
-    db.query("DROP TRIGGER trg_agent_effect_attempt_no_approval_guard").run();
-    db.query("DROP TRIGGER trg_agent_effect_attempt_approval_guard").run();
-    // 0221 added a separate no-approval grant/policy binding guard; remove it only in this legacy-writer fixture.
-    db.query("DROP TRIGGER trg_agent_effect_no_approval_attempt_authority_binding").run();
+    // A legacy writer that predates execution-attempt INSERT guards may append an
+    // attempt after the case was marked ready. The reconciliation invalidation
+    // trigger must still fail closed when that historical write is replayed.
+    // Discover every BEFORE INSERT guard on this table instead of maintaining a
+    // brittle list of trigger names across forward-correction migrations. Keep
+    // AFTER INSERT invalidation triggers intact; this override exists only in
+    // this in-memory legacy-writer fixture and never changes production schema.
+    const attemptInsertGuards = db.query(
+      `SELECT name FROM sqlite_master
+       WHERE type='trigger'
+         AND tbl_name='agent_effect_execution_attempts'
+         AND upper(sql) LIKE '%BEFORE INSERT%'`,
+    ).all() as Array<{ name: string }>;
+    for (const { name } of attemptInsertGuards) {
+      const quotedName = name.replaceAll('"', '""');
+      db.query(`DROP TRIGGER "${quotedName}"`).run();
+    }
+    expect(db.query(
+      `SELECT count(*) AS count FROM sqlite_master
+       WHERE type='trigger'
+         AND tbl_name='agent_effect_execution_attempts'
+         AND upper(sql) LIKE '%BEFORE INSERT%'`,
+    ).get()).toEqual({ count: 0 });
     db.query(`INSERT INTO agent_effect_execution_attempts
       (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
        payload_sha256,idempotency_key,status,started_at_epoch_seconds)
