@@ -137,7 +137,7 @@ beforeEach(() => {
   // 0335 replaces the fail-closed attempt-context bridge with eight bounded
   // guards; every authority boundary remains enforced by SQLite.
   expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_agent_effect_attempt_%_guard'").get())
-    .toEqual({count:10});
+    .toEqual({count:11});
   expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_context_guard'").get())
     .toEqual({count:0});
 
