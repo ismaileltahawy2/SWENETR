@@ -2711,6 +2711,8 @@ describe("agent task reconciliation evidence migration 0208", () => {
     db.query("DROP TRIGGER trg_agent_effect_attempt_context_guard").run();
     db.query("DROP TRIGGER trg_agent_effect_attempt_no_approval_guard").run();
     db.query("DROP TRIGGER trg_agent_effect_attempt_approval_guard").run();
+    // 0221 added a separate no-approval grant/policy binding guard; remove it only in this legacy-writer fixture.
+    db.query("DROP TRIGGER trg_agent_effect_no_approval_attempt_authority_binding").run();
     db.query(`INSERT INTO agent_effect_execution_attempts
       (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
        payload_sha256,idempotency_key,status,started_at_epoch_seconds)
