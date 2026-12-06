@@ -79,8 +79,9 @@ describe("customer FX display / financial subsystem isolation", () => {
 
   test("keeps checkout preview and order payload bound to the original merchant price and product ID", () => {
     const home = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
-    expect(home.includes("calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity)"))
+    expect(home.includes("BigInt(selectedProduct.price_minor) * BigInt(orderQuantity)"))
       .toBe(true);
+    expect(home.includes("splitCommissionPayersTahawy(grossMinor)")).toBe(true);
     const orderStart = home.indexOf("const result = await placeOrder({");
     const orderEnd = home.indexOf("if (result.ok)", orderStart);
     expect(orderStart).toBeGreaterThanOrEqual(0);

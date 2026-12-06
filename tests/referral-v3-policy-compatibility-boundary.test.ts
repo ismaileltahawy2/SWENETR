@@ -31,20 +31,23 @@ test("V3 enrollment cannot be replayed under a non-dual-vertical order policy", 
   expect(v3EnrollmentRead).toBeGreaterThan(compatibilityGuard);
 });
 
-test("V3 enrollment is not created for legacy single-tree distribution policy orders", () => {
-  const gate = source.indexOf("const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled");
-  expect(gate).toBeGreaterThanOrEqual(0);
-  const line = source.slice(gate, source.indexOf(";", gate) + 1);
-  expect(line).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2");
+test("new orders snapshot the dual-vertical policy without creating V3 replay enrollment", async () => {
+  const orderSource = await Bun.file(
+    new URL("../src/lib/api/order.functions.ts", import.meta.url),
+  ).text();
+  expect(orderSource).toContain("REFERRAL_DISTRIBUTION_POLICY_V2");
+  expect(orderSource).toContain("REGISTRATION_TREE_RULE_V1");
+  expect(orderSource).toContain("commission_payer_tahawy_rule_version");
+  expect(orderSource).not.toContain("INSERT INTO commission_referral_v3_enrollments");
 });
 
 test("V2 dual-vertical orders retain the V2 evidence path when V3 is not enabled", () => {
   const replay = fulfilledReplayBranch();
   const v2Read = replay.indexOf("loadReferralV2VerticalEvidenceSnapshot");
-  const v2Guard = replay.indexOf("&& !replayVerticalSnapshot", v2Read);
+  const noEnrollmentGate = replay.lastIndexOf("replayV3Enrollment.results.length === 0", v2Read);
+  const v2Guard = replay.indexOf("&& replayV3Enrollment.results.length === 0 && !replayVerticalSnapshot", v2Read);
   expect(v2Read).toBeGreaterThanOrEqual(0);
+  expect(noEnrollmentGate).toBeGreaterThanOrEqual(0);
+  expect(noEnrollmentGate).toBeLessThan(v2Read);
   expect(v2Guard).toBeGreaterThan(v2Read);
-  expect(replay.slice(v2Read, v2Guard)).toContain(
-    "replayV3Enrollment.results.length === 0",
-  );
 });

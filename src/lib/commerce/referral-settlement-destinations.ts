@@ -121,12 +121,17 @@ export function buildReferralSettlementDestinations(
   const merchantRootToLeaf = merchantAncestry?.ok ? merchantAncestry.rootToLeafUserIds : [];
   const merchantEdgeIds = merchantAncestry?.ok ? merchantAncestry.edgeIdsRootToLeaf : [];
   const merchantRuleVersions = merchantAncestry?.ok ? merchantAncestry.ruleVersions : [];
+  const transactionPrincipals = new Set(
+    [input.customerUserId, input.executingMerchantId]
+      .filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+  );
   const validatePath = (root: readonly string[], edges: readonly string[], versions: readonly string[], principal: string | null, label: string) => {
     if (root.length !== edges.length
       || (root.length > 0 && !principal)
       || (root.length > 0 && versions.length === 0)
-      || new Set(root).size !== root.length) {
-      throw new TypeError(`${label} ancestry snapshot is incomplete or duplicated`);
+      || new Set(root).size !== root.length
+      || root.some((id) => typeof id !== "string" || !id.trim() || transactionPrincipals.has(id))) {
+      throw new TypeError(`${label} ancestry snapshot is incomplete, duplicated, or contains a transaction principal`);
     }
   };
   validatePath(customerRootToLeaf, customerEdgeIds, customerRuleVersions, input.customerUserId, "customer");
@@ -146,6 +151,7 @@ export function buildReferralSettlementDestinations(
       || share.amountMinor <= 0
       || !Number.isSafeInteger(share.depthFromRoot)
       || share.depthFromRoot < 0
+      || transactionPrincipals.has(share.userId)
       || rootToLeaf[share.depthFromRoot] !== share.userId
       || typeof childUserId !== "string"
       || !childUserId.trim()
@@ -216,7 +222,8 @@ export function buildReferralSettlementDestinations(
   }
   const transactionRewards = input.plan.transactionRewards.map((share) => {
     const hop = hopByOriginMerchant.get(share.merchantId);
-    if (!hop || share.amountMinor <= 0 || !Number.isSafeInteger(share.amountMinor)) {
+    if (!hop || transactionPrincipals.has(share.merchantId)
+      || share.amountMinor <= 0 || !Number.isSafeInteger(share.amountMinor)) {
       throw new TypeError("transaction referral beneficiary is not a prior merchant in the fulfilled journey");
     }
     return {

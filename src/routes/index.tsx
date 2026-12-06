@@ -5,7 +5,8 @@ import { listPublicStockoutRouteOptions, startStockoutRouteJourney } from "@/lib
 import { placeOrder } from "@/lib/api/order.functions";
 import { getPublicStats } from "@/lib/api/public-stats.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
-import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
+import { splitCommissionPayersTahawy } from "@/lib/commerce/commission-payer-tahawy";
+import { formatTahawyAmount } from "@/lib/commerce/format-tahawy-amount";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { formatCbeIndicativeDisplayPrice } from "@/lib/commerce/format-cbe-indicative-display-price";
 import languageCatalog from "@/data/languages.json";
@@ -298,9 +299,20 @@ function HomePage() {
   const copy = COPY[language] || COPY.en;
   const t = (arabic: string, english: string) => (language === "ar" ? arabic : english);
   const buyerFeePreview = useMemo(() => {
-    if (!commissionPreviewEnabled || !selectedProduct || !Number.isInteger(selectedProduct.currency_minor_unit_precision)) return null;
+    if (!commissionPreviewEnabled || !selectedProduct || !Number.isInteger(selectedProduct.currency_minor_unit_precision)
+      || !Number.isSafeInteger(selectedProduct.price_minor) || selectedProduct.price_minor < 1
+      || !Number.isSafeInteger(orderQuantity) || orderQuantity < 1) return null;
     try {
-      return calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity);
+      const grossMinor = BigInt(selectedProduct.price_minor) * BigInt(orderQuantity);
+      if (grossMinor > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+      const payerSplit = splitCommissionPayersTahawy(grossMinor);
+      const grossTahawy = grossMinor * 100_000_000n;
+      return {
+        grossSaleMinor: Number(grossMinor),
+        buyerCommissionTahawy: payerSplit.buyerCommissionTahawy.toString(),
+        sellerCommissionTahawy: payerSplit.sellerCommissionTahawy.toString(),
+        buyerPayableTotalTahawy: (grossTahawy + payerSplit.buyerCommissionTahawy).toString(),
+      };
     } catch {
       return null;
     }
@@ -499,10 +511,13 @@ function HomePage() {
         },
       });
       if (result.ok) {
-        const buyerFeeSummary = result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
-          && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
-          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)}`
-          : "";
+        const buyerFeeSummary = result.buyerCommissionTahawy !== null && result.buyerCommissionTahawy !== undefined
+          && result.buyerPayableTotalTahawy !== null && result.buyerPayableTotalTahawy !== undefined
+          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${formatTahawyAmount(result.buyerCommissionTahawy, result.currency, result.currencyMinorUnitPrecision ?? selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")} · ${t("الإجمالي:", "Total:")} ${formatTahawyAmount(result.buyerPayableTotalTahawy, result.currency, result.currencyMinorUnitPrecision ?? selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}`
+          : result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
+            && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
+            ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)}`
+            : "";
         setMessage(`${result.message}${buyerFeeSummary} رقم الطلب: ${result.orderId}`);
         orderIdempotencyKey.current = null;
         pendingOrderProductId.current = null;
@@ -1109,7 +1124,8 @@ function HomePage() {
                   <input name="referralCode" maxLength={80} placeholder="SW-REF..." />
                 </label>
               </div>
-              {buyerFeePreview ? (
+              {commissionPreviewEnabled && buyerFeePreview ? (
+                <>
                 <div className="sw-commission-breakdown" aria-live="polite">
                   <div>
                     <span>{t("إجمالي سعر التاجر", "Merchant subtotal")}</span>
@@ -1117,19 +1133,22 @@ function HomePage() {
                   </div>
                   <div>
                     <span>{t("عمولة المشتري 1.25%", "Buyer commission 1.25%")}</span>
-                    <strong>{money(buyerFeePreview.buyerCommissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
+                    <strong>{formatTahawyAmount(buyerFeePreview.buyerCommissionTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                  </div>
+                  <div>
+                    <span>{t("حصة التاجر 1.25%", "Merchant commission share 1.25%")}</span>
+                    <strong>{formatTahawyAmount(buyerFeePreview.sellerCommissionTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
                   <div className="sw-commission-total">
                     <span>{t("إجمالي ما سيدفعه المشتري", "Buyer payable total")}</span>
-                    <strong>{money(buyerFeePreview.buyerPayableTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
+                    <strong>{formatTahawyAmount(buyerFeePreview.buyerPayableTotalTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
                 </div>
+                </>
               ) : (
                 <p className="sw-form-foot">{!commissionPreviewEnabled
-                  ? t("بوابة العمولة مغلقة حاليًا؛ لن يتم تحصيل العمولة أو ترحيلها لدفاتر التوزيع الآن، لكن سيتم حفظ لقطتي المشتري والبائع مع الطلب دون إيقاف تسجيله.", "The commission gate is currently closed; no commission is collected or posted to distribution ledgers now, but the buyer/seller snapshots are preserved with the order and order placement continues.")
-                  : selectedProduct.currency !== "EGP"
-                    ? t("عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقتها.", "Order commission is not enabled for this currency until its precision is approved.")
-                    : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
+                  ? t("العمولة غير مفعّلة قبل الإطلاق؛ لن تظهر معاينة أو لقطة عمولة الآن. سيظل الطلب الأصلي محفوظًا، وبعد فتح البوابة يُعاد تنشيطه دون إنشاء طلب جديد.", "Commission is disabled before launch; no preview or commission snapshot is created now. The original order remains saved and will be activated in place after the gate opens, without creating a replacement order.")
+                  : t("تعذر حساب توزيع العمولة الدقيق؛ لن يتم تقريب حصة أي طرف أو إنشاء لقطة غير مكتملة.", "The exact commission split could not be calculated; no payer share will be rounded or an incomplete snapshot created.")}</p>
               )}
               <button className="sw-button sw-button-gold sw-submit" disabled={busy || (commissionPreviewEnabled && !buyerFeePreview)}>
                 {busy

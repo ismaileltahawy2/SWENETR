@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
 const stockoutMigration = readFileSync(
@@ -10,7 +10,17 @@ const stockoutMigration = readFileSync(
   "utf8",
 );
 
+const databaseSnapshots = new Map<string, Uint8Array>();
+
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
+  const snapshotKey = Number.isFinite(maxMigration) ? String(maxMigration) : "all";
+  const cachedSnapshot = databaseSnapshots.get(snapshotKey);
+  if (cachedSnapshot) {
+    const restored = Database.deserialize(cachedSnapshot);
+    restored.exec("PRAGMA foreign_keys = ON");
+    return restored;
+  }
+
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of readdirSync(migrationDirectory)
@@ -19,12 +29,18 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     const sql = readFileSync(join(migrationDirectory, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
       try {
-        applyTestMigration(db, file, sql, { seedApprovedEgpCurrency: true });
+        applyTestMigration(db, file, sql);
       } catch (error) {
         throw new Error(`migration ${file} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
     }
   }
+  const productColumns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{name:string}>).map(row => row.name));
+  if (productColumns.has("currency_minor_unit_precision") && productColumns.has("currency_definition_version_id")) {
+    seedApprovedEgpCurrencyFixture(db);
+  }
+  // Reuse an immutable, fully migrated schema snapshot for each isolated test.
+  databaseSnapshots.set(snapshotKey, db.serialize());
   return db;
 }
 
@@ -40,6 +56,22 @@ function insertMerchantAndIdentity(db: Database) {
 }
 
 function insertProduct(db: Database, id: string, stock: number, merchantId = "merchant-a") {
+  const columns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{name:string}>).map(row => row.name));
+  if (columns.has("currency_minor_unit_precision") && columns.has("currency_definition_version_id")) {
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as {id:string;minor_unit_precision:number}|null;
+    if (!currency) throw new Error("Stockout migration fixture requires the current approved EGP definition");
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES (?,?,'Product',100,?,'active','canonical-a','EGP',?,?)
+    `).run(id, merchantId, stock, currency.minor_unit_precision, currency.id);
+    return;
+  }
   db.query(
     `INSERT INTO products
       (id,owner_id,title,price_minor,stock,status,canonical_product_id)
@@ -53,6 +85,12 @@ function openEpisode(db: Database, productId = "product-a") {
   return db.query(
     "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
   ).get() as { id: string; episode_number: number; status: string } | null;
+}
+
+// Prime both migration cutoffs before per-test deadlines start.
+for (const maxMigration of [Number.POSITIVE_INFINITY, 161]) {
+  const baseline = createDatabase(maxMigration);
+  baseline.close();
 }
 
 test("stock depletion opens one merchant/canonical-product episode only when aggregate inventory reaches zero", () => {
@@ -200,10 +238,17 @@ test("migration backfills a current verified stockout without fabricating histor
         `INSERT INTO orders
           (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
            quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
-           canonical_product_id,idempotency_key,status)
+           canonical_product_id,status,commission_snapshot_required,
+           commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+           commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+           commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+           seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
          VALUES (?, 'product-a','merchant-a','Customer','01000000000','Address',
-           1,100,100,100,'EGP','canonical-a',?,'accepted')`,
-      ).run(orderId, `order-key-${index}`);
+           1,100,100,100,'EGP','canonical-a','accepted',1,
+           'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+           'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+           'commission-split-v2-50-20-20-10',3,3,0,103,100)`,
+      ).run(orderId);
       db.query(
         `INSERT INTO commission_allocations
           (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -269,11 +314,48 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
     expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot");
     expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot_sha256");
 
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-horizontal-snapshot", 1);
+    const currency = db.query(`
+      SELECT d.id,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code='EGP' AND c.registry_status='active' AND d.approval_status='approved'
+    `).get() as {id:string;minor_unit_precision:number};
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+        currency_minor_unit_precision,currency_definition_version_id,status,
+        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+        commission_payer,commission_split_rule_version,commission_total_minor,
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
+      ) VALUES ('order-horizontal-snapshot','product-horizontal-snapshot','merchant-a','Customer',
+        '0000000000','Address',1,10000,10000,10000,'EGP',?,?,'accepted',1,
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
+        'commission-split-v2-50-20-20-10',250,125,125,10125,9875,
+        'registration-tree-v1-child-double-parent',
+        'referral-distribution-v2-dual-vertical-independent-channels',
+        'commission-destination-v2-project50-association10-horizontal20-vertical20')
+    `).run(currency.minor_unit_precision,currency.id);
+
     expect(() => db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,horizontal_referral_rule_version)
-       VALUES ('missing-snapshot','missing-order','missing-snapshot-key','EGP',100,10,5,4,1,
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+         rule_version,referral_channel_rule_version,referral_tree_rule_version,
+         referral_distribution_policy_version,commission_destination_policy_version,
+         horizontal_referral_rule_version)
+       VALUES ('missing-snapshot','order-horizontal-snapshot','missing-snapshot-key','EGP',
+         10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
+         'commission-split-v2-50-20-20-10','referral-channel-v2-full-share-to-sole-verified-path',
+         'registration-tree-v1-child-double-parent',
+         'referral-distribution-v2-dual-vertical-independent-channels',
+         'commission-destination-v2-project50-association10-horizontal20-vertical20',
          'horizontal-referral-eligibility-v1')`,
     ).run()).toThrow(/new commission allocation requires a versioned horizontal eligibility snapshot/);
 

@@ -30,6 +30,14 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
+  // This suite's historical schema stops before 0133, but direct Association
+  // writes must still exercise the latest stock/timestamped-identity guards.
+  for (const file of [
+    "0266_association_reward_positive_stock_guard.sql",
+    "0267_association_reward_verified_timestamp_guard.sql",
+  ]) {
+    applyTestMigration(db, file, readFileSync(join(migrationDir, file), "utf8"));
+  }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("merchant-1", "Test Merchant", "merchant@example.invalid", "test-hash", "test-salt", "merchant");
@@ -793,7 +801,7 @@ test("Association reward write guard rejects inactive listings and identities pl
       // fulfillment query and attempts a direct ledger insert.
       expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
         .run("reward-direct-bypass-" + scenario, "allocation-" + scenario, "order-1", "merchant-" + scenario, "matched-" + scenario, 1, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" })))
-        .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
+        .toThrow(/Association reward requires complete timestamped canonical eligibility/);
       expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id=?").get("allocation-" + scenario))
         .toEqual({ count: 0 });
     } finally {
@@ -814,10 +822,10 @@ test("Association rewards must match their allocation order and currency", () =>
 
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-wrong-order", "allocation-reward-consistency", "order-reward-mismatch", "merchant-1", "product-1", 1, "EGP", "held", "{}"))
-      .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
+      .toThrow(/Association reward requires complete timestamped canonical eligibility/);
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-wrong-currency", "allocation-reward-consistency", "order-1", "merchant-1", "product-1", 1, "USD", "held", "{}"))
-      .toThrow(/Association reward requires a fulfilled order and matching allocation, currency, and eligibility/);
+      .toThrow(/Association reward requires complete timestamped canonical eligibility/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='allocation-reward-consistency'").get())
       .toEqual({ count: 0 });
@@ -1518,10 +1526,11 @@ test("Association reward insertion requires a fulfilled order", () => {
       .run("product-fulfillment-gate", "merchant-fulfillment-gate", "Gate Product", 1000, 1, "canonical-fulfillment-gate");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-fulfillment-gate", "order-1", "commission:fulfillment-gate", "EGP", 1000, 10, 5, 4, 1);
+    seedThreeFulfilledAssociationSales(db, "merchant-fulfillment-gate", "product-fulfillment-gate", "canonical-fulfillment-gate", "fulfillment-gate");
 
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-before-fulfillment", "allocation-fulfillment-gate", "order-1", "merchant-fulfillment-gate", "product-fulfillment-gate", 1, "EGP", "held", "{}"))
-      .toThrow(/Association reward requires a fulfilled order/);
+      .toThrow(/Association reward requires complete timestamped canonical eligibility/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='allocation-fulfillment-gate'").get())
       .toEqual({ count: 0 });
 
@@ -1545,6 +1554,7 @@ test("commission reserves and ledger payout states remain blocked without review
       .run("product-release-gate", "merchant-release-gate", "Release Gate Product", 1000, 1, "canonical-release-gate");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-release-gate", "order-1", "commission:release-gate", "EGP", 1000, 10, 5, 4, 1);
+    seedThreeFulfilledAssociationSales(db, "merchant-release-gate", "product-release-gate", "canonical-release-gate", "release-gate");
 
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-release-gate", "allocation-release-gate", "referral", 4, "no_verified_referral");
@@ -1877,7 +1887,7 @@ test("v2 referral settlement rolls back every destination when a later destinati
     expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='reward-rollback-transaction'").get())
       .toEqual({ count: 0 });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-rollback-atomic'").get())
-      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
 
     // A fresh, valid retry can reuse the rolled-back destination identifiers and consume the reserve once.
     // The ledger must reject mismatched component/destination pairs and currency drift.

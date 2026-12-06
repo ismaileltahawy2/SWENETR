@@ -440,9 +440,9 @@ const effectApprovalDecisionInput = z.object({
 });
 
 /**
- * Owner-only decision endpoint. Human-class approvals deliberately remain
- * unavailable until a separate tenant-scoped reviewer authority exists.
- * Identity and owner authority come only from the authenticated server session.
+ * Owner-only decision endpoint. Tenant-scoped human decisions use the
+ * separate reviewer endpoint and its exact active grant. Owner identity and
+ * authority come only from the authenticated configured-owner server session.
  */
 export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalDecisionInput)
@@ -485,13 +485,14 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       return { status: "rejected" as const };
     }
     const prior = await db.prepare(
-      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
+      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
     }>();
     if (prior) {
-      if (prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
-          prior.decision !== data.decision || prior.approver_user_id !== actorId) {
+      if (prior.effect_id !== effect.effect_id || prior.effect_sha256 !== effect.effect_sha256 ||
+          prior.policy_version !== effect.policy_version || prior.decision !== data.decision ||
+          prior.approver_user_id !== actorId) {
         return { status: "conflict" as const };
       }
       return { status: "already_decided" as const, approvalId: prior.approval_id, decision: prior.decision };
@@ -526,12 +527,12 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       const results = await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_records
-           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+           (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
             authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
             created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-           VALUES (?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
-        ).bind(approvalId,effect.workload_id,actorId,authorityEvidenceSha256,effect.effect_sha256,
-          effect.policy_version,data.decision,now,expiresAt,data.idempotencyKey),
+           VALUES (?,?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.effect_id,effect.workload_id,actorId,authorityEvidenceSha256,
+          effect.effect_sha256,effect.policy_version,data.decision,now,expiresAt,data.idempotencyKey),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
@@ -829,37 +830,39 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
     if(!effect || effect.approval_class!=="human" || effect.capability_approval_class!=="human")
       return {status:"rejected" as const};
     const prior=await db.prepare(
-      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
+      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
       approver_user_id:string;reviewer_grant_id:string|null;
     }>();
     if(prior){
-      if(prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
-        prior.decision!==data.decision || prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
+      if(prior.effect_id!==effect.effect_id || prior.effect_sha256!==effect.effect_sha256 ||
+        prior.policy_version!==effect.policy_version || prior.decision!==data.decision ||
+        prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
         return {status:"conflict" as const};
       return {status:"already_decided" as const,approvalId:prior.approval_id,decision:prior.decision};
     }
     // Recover a committed decision even if the client lost its response and
     // retries with a fresh idempotency key. Never create a second decision.
     const existingDecision=await db.prepare(
-      `SELECT approval.approval_id,approval.decision,approval.approver_user_id,
+      `SELECT approval.approval_id,approval.effect_id,approval.decision,approval.approver_user_id,
         approval.reviewer_grant_id,e.status AS effect_status,
         reviewer.status AS reviewer_status,reviewer.expires_at_epoch_seconds AS reviewer_expires,
         EXISTS(SELECT 1 FROM agent_approval_events revoked
           WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked
        FROM agent_approval_records approval
-       JOIN agent_effect_intents e ON e.effect_sha256=approval.effect_sha256
+       JOIN agent_effect_intents e ON approval.effect_id=e.effect_id
+         AND e.effect_sha256=approval.effect_sha256
          AND e.policy_version=approval.policy_version
        LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
-       WHERE approval.effect_sha256=? LIMIT 1`,
-    ).bind(effect.effect_sha256).first<{
-      approval_id:string;decision:"approved"|"rejected";approver_user_id:string;
+       WHERE approval.effect_id=? LIMIT 1`,
+    ).bind(effect.effect_id).first<{
+      approval_id:string;effect_id:string;decision:"approved"|"rejected";approver_user_id:string;
       reviewer_grant_id:string|null;effect_status:string;reviewer_status:string|null;
       reviewer_expires:number|null;approval_revoked:number;
     }>();
     if(existingDecision){
-      if(existingDecision.approver_user_id!==actorId ||
+      if(existingDecision.effect_id!==effect.effect_id || existingDecision.approver_user_id!==actorId ||
         existingDecision.decision!==data.decision || !existingDecision.reviewer_grant_id)
         return {status:"conflict" as const};
       if(existingDecision.decision==="rejected" && existingDecision.effect_status==="rejected")
@@ -904,11 +907,11 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
       const results=await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_records
-           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+           (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
             authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
             created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-           VALUES (?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
-        ).bind(approvalId,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
+           VALUES (?,?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.effect_id,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
           data.decision,now,effect.expires_at_epoch_seconds,data.idempotencyKey,reviewerGrant.grant_id),
         db.prepare(
           `INSERT INTO agent_audit_events

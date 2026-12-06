@@ -1,0 +1,220 @@
+import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
+const exactStateMigration = readFileSync(new URL("../migrations/0329_exact_snapshotless_partial_cancellation_state.sql", import.meta.url), "utf8");
+
+function database() {
+  const db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY, product_id TEXT NOT NULL, merchant_id TEXT NOT NULL,
+      customer_user_id TEXT, status TEXT NOT NULL, quantity INTEGER NOT NULL,
+      unit_price_minor INTEGER NOT NULL, total_minor INTEGER NOT NULL,
+      commission_snapshot_required INTEGER NOT NULL, commission_basis_minor INTEGER,
+      currency TEXT NOT NULL, currency_minor_unit_precision INTEGER NOT NULL,
+      currency_definition_version_id TEXT NOT NULL,
+      referral_tree_rule_version TEXT, referral_distribution_policy_version TEXT,
+      commission_destination_policy_version TEXT, commission_policy_version TEXT,
+      commission_transaction_kind TEXT, commission_rate_rule_version TEXT,
+      commission_rate_basis_points INTEGER, commission_payer_rule_version TEXT,
+      commission_payer TEXT, commission_split_rule_version TEXT, commission_total_minor INTEGER,
+      buyer_commission_minor INTEGER, seller_commission_minor INTEGER, buyer_payable_total_minor INTEGER,
+      seller_net_minor INTEGER, commission_payer_tahawy_rule_version TEXT,
+      commission_total_tahawy TEXT, buyer_commission_tahawy TEXT, seller_commission_tahawy TEXT,
+      budget_surplus_remainder_tahawy TEXT, commission_payer_tahawy_snapshot_json TEXT,
+      commission_payer_tahawy_snapshot_sha256 TEXT
+    );
+    CREATE TABLE products (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL);
+    CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
+    CREATE TABLE stockout_route_order_intents (order_id TEXT, journey_id TEXT);
+    CREATE TABLE stockout_route_chain_sessions (id TEXT, order_id TEXT, status TEXT);
+    CREATE TABLE commission_pending_vault (order_id TEXT);
+    CREATE TABLE commission_allocations (order_id TEXT);
+    CREATE TABLE order_quantity_adjustments (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, product_id TEXT NOT NULL,
+      merchant_id TEXT NOT NULL, customer_user_id TEXT, sequence_number INTEGER NOT NULL,
+      original_quantity INTEGER NOT NULL, original_gross_minor INTEGER NOT NULL,
+      original_commission_minor INTEGER NOT NULL, original_buyer_commission_minor INTEGER NOT NULL,
+      original_seller_commission_minor INTEGER NOT NULL, currency TEXT NOT NULL,
+      currency_minor_unit_precision INTEGER NOT NULL, currency_definition_version_id TEXT NOT NULL,
+      requested_quantity INTEGER NOT NULL, accepted_quantity INTEGER NOT NULL,
+      remaining_quantity INTEGER NOT NULL, remaining_gross_minor INTEGER NOT NULL,
+      adjustment_cancelled_gross_minor INTEGER NOT NULL, cancelled_gross_minor INTEGER NOT NULL,
+      adjustment_cancelled_commission_minor INTEGER NOT NULL,
+      adjustment_cancelled_buyer_commission_minor INTEGER NOT NULL,
+      adjustment_cancelled_seller_commission_minor INTEGER NOT NULL,
+      remaining_commission_minor INTEGER NOT NULL, remaining_buyer_commission_minor INTEGER NOT NULL,
+      remaining_seller_commission_minor INTEGER NOT NULL, cancelled_commission_minor INTEGER NOT NULL,
+      cancelled_buyer_commission_minor INTEGER NOT NULL, cancelled_seller_commission_minor INTEGER NOT NULL,
+      actor_role TEXT NOT NULL, actor_user_id TEXT NOT NULL,
+      payer_rule_version TEXT,original_payer_commission_total_tahawy TEXT,
+      original_payer_buyer_commission_tahawy TEXT,original_payer_seller_commission_tahawy TEXT,
+      previous_remaining_payer_commission_total_tahawy TEXT,previous_remaining_payer_buyer_commission_tahawy TEXT,
+      previous_remaining_payer_seller_commission_tahawy TEXT,remaining_payer_commission_total_tahawy TEXT,
+      remaining_payer_buyer_commission_tahawy TEXT,remaining_payer_seller_commission_tahawy TEXT,
+      adjustment_cancelled_payer_commission_total_tahawy TEXT,adjustment_cancelled_payer_buyer_commission_tahawy TEXT,
+      adjustment_cancelled_payer_seller_commission_tahawy TEXT,cancelled_payer_commission_total_tahawy TEXT,
+      cancelled_payer_buyer_commission_tahawy TEXT,cancelled_payer_seller_commission_tahawy TEXT
+    );
+  `);
+  db.exec(migration);
+  db.exec(exactStateMigration);
+  db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
+  db.exec("INSERT INTO users(id,role) VALUES ('c1','customer')");
+  return db;
+}
+
+function insertAdjustment(db: Database, values: {
+  id: string; orderId: string; sequence: number; remaining: number; originalCommission: number;
+  originalBuyer: number; originalSeller: number; remainingCommission: number;
+  remainingBuyer: number; remainingSeller: number; adjustmentCommission: number;
+  adjustmentBuyer: number; adjustmentSeller: number; cancelledCommission: number;
+  cancelledBuyer: number; cancelledSeller: number; payerRuleVersion?: string | null;
+}) {
+  db.query(`
+    INSERT INTO order_quantity_adjustments (
+      id,order_id,product_id,merchant_id,customer_user_id,sequence_number,original_quantity,
+      original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,
+      currency,currency_minor_unit_precision,currency_definition_version_id,requested_quantity,accepted_quantity,
+      remaining_quantity,remaining_gross_minor,adjustment_cancelled_gross_minor,cancelled_gross_minor,
+      adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,
+      adjustment_cancelled_seller_commission_minor,remaining_commission_minor,remaining_buyer_commission_minor,
+      remaining_seller_commission_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,
+      cancelled_seller_commission_minor,actor_role,actor_user_id,payer_rule_version
+    ) VALUES (?,?, 'p1','m1','c1',?,3,300,?,?,?,'EGP',2,'egp-v1',1,1,?, ?,100,?, ?,?,?, ?,?,?, ?,?,?, 'customer','c1',?)
+  `).run(
+    values.id,values.orderId,values.sequence,values.originalCommission,values.originalBuyer,values.originalSeller,
+    values.remaining,values.remaining*100,values.sequence*100,values.adjustmentCommission,values.adjustmentBuyer,
+    values.adjustmentSeller,values.remainingCommission,values.remainingBuyer,values.remainingSeller,
+    values.cancelledCommission,values.cancelledBuyer,values.cancelledSeller,values.payerRuleVersion ?? null,
+  );
+}
+
+test("snapshotless gate-closed orders accept append-only partial cancellations with zero commission deltas", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('off-order','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+    `).run();
+    insertAdjustment(db,{id:"off-adjustment-1",orderId:"off-order",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
+    insertAdjustment(db,{id:"off-adjustment-2",orderId:"off-order",sequence:2,remaining:1,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments WHERE order_id='off-order'").get())
+      .toEqual({count:2});
+  } finally {
+    db.close();
+  }
+});
+
+test("0329 accepts only the exact current zero sentinel and rejects malformed snapshotless states", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,referral_distribution_policy_version,
+        currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('current-zero','p1','m1','c1','accepted',3,100,300,0,0,
+        'registration-tree-v1-child-double-parent','referral-distribution-v1-customer-tree-channel-fallback',
+        'EGP',2,'egp-v1')
+    `).run();
+    insertAdjustment(db,{id:"current-zero-adjustment",orderId:"current-zero",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
+
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,referral_distribution_policy_version,
+        currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('unknown-state','p1','m1','c1','accepted',3,100,300,0,77,
+        'unrecognized-tree','unrecognized-distribution','EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"unknown-state-adjustment",orderId:"unknown-state",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,referral_distribution_policy_version,
+        currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('mixed-state','p1','m1','c1','accepted',3,100,300,0,0,
+        'registration-tree-v1-child-double-parent',NULL,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"mixed-state-adjustment",orderId:"mixed-state",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("snapshotless partial cancellation rejects partial commission state and nonzero commission deltas", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('partial-snapshot','p1','m1','c1','accepted',3,100,300,0,300,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"bad-partial",orderId:"partial-snapshot",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+    db.query("DELETE FROM orders WHERE id='partial-snapshot'").run();
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('nonzero-off','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"bad-delta",orderId:"nonzero-off",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:1,remainingBuyer:1,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('bad-gross','p1','m1','c1','accepted',3,100,301,0,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"bad-gross-adjustment",orderId:"bad-gross",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('off-with-tahawy','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"off-tahawy-adjustment",orderId:"off-with-tahawy",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy"})).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("commission-enabled orders retain the exact v5 partial-cancellation arithmetic", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,
+        commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+        commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
+      VALUES('on-order','p1','m1','c1','accepted',3,100,300,1,300,'EGP',2,'egp-v1',
+        'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,
+        'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',8,4,4,304,298)
+    `).run();
+    insertAdjustment(db,{id:"on-adjustment",orderId:"on-order",sequence:1,remaining:2,
+      originalCommission:8,originalBuyer:4,originalSeller:4,remainingCommission:5,remainingBuyer:3,remainingSeller:2,
+      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:2,cancelledCommission:3,cancelledBuyer:1,cancelledSeller:2});
+    expect(db.query("SELECT remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor FROM order_quantity_adjustments WHERE id='on-adjustment'").get())
+      .toEqual({remaining_commission_minor:5,remaining_buyer_commission_minor:3,remaining_seller_commission_minor:2});
+  } finally {
+    db.close();
+  }
+});

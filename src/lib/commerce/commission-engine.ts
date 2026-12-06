@@ -4,6 +4,11 @@ import {
   type SharedCommissionOrderPrice,
 } from "./buyer-paid-commission-pricing";
 import {
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
+} from "./commission-payer-tahawy";
+import {
   buildCommissionDestinationPlanV2,
   COMMISSION_DESTINATION_POLICY_V2,
   type CommissionBeneficiaryPath,
@@ -22,12 +27,26 @@ import {
 } from "./commission-pending-destination-ledger-writer";
 import {
   buildPendingReferralV4CurrencyPersistencePlan,
+  buildPendingReferralV4TahawyPersistencePlan,
   type PendingReferralV4WriterDb,
   type PendingReferralV4CurrencyPersistenceInput,
   type PendingReferralV4CurrencyPersistencePlan,
+  type PendingReferralV4TahawyPersistenceInput,
+  type PendingReferralV4TahawyPersistencePlan,
 } from "./commission-pending-referral-v4-writer";
 
-export { COMMISSION_DESTINATION_POLICY_V2 };
+export {
+  COMMISSION_DESTINATION_POLICY_V2,
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
+};
+export {
+  hasValidBuyerPaidCommissionOrderSnapshot,
+  reviseBuyerPaidCommissionOrderSnapshot,
+  SHARED_COMMISSION_POLICY_VERSION,
+  type RevisedBuyerPaidCommissionOrderSnapshot,
+} from "./buyer-paid-commission-pricing";
 
 export const UNIFIED_COMMISSION_ENGINE_VERSION =
   "swenetr-commission-engine-v1-2026-11-26" as const;
@@ -107,6 +126,42 @@ export function snapshotCommissionOrderLine(input: {
     destinationPolicyVersion: COMMISSION_DESTINATION_POLICY_V2,
   };
   return Object.freeze(snapshot);
+}
+
+/**
+ * Canonical order-line entry point for both payer representations. The minor-unit
+ * snapshot and exact TAHAWY split are derived from the same merchant-approved gross,
+ * and are rejected unless their gross and 1.25% + 1.25% conservation agree.
+ */
+export function snapshotCommissionOrderPayers(
+  input: Parameters<typeof snapshotCommissionOrderLine>[0],
+): {
+  orderLine: CommissionOrderLineSnapshot;
+  tahawyPayer: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
+} {
+  const orderLine = snapshotCommissionOrderLine(input);
+  const tahawyPayer = snapshotCommissionPayerTahawyOrderLine({
+    lineId: orderLine.lineId,
+    merchantId: orderLine.merchantId,
+    unitPriceMinor: orderLine.merchantApprovedUnitMinor,
+    quantity: orderLine.quantity,
+    currency: orderLine.currency.currency,
+    currencyMinorUnitPrecision: orderLine.currency.minorUnitPrecision,
+    currencyDefinitionVersionId: orderLine.currency.definitionVersionId,
+  });
+  const grossTahawy = BigInt(orderLine.grossSaleMinor) * 100_000_000n;
+  const commissionTahawy = BigInt(tahawyPayer.commissionTahawy);
+  const buyerTahawy = BigInt(tahawyPayer.buyerCommissionTahawy);
+  const sellerTahawy = BigInt(tahawyPayer.sellerCommissionTahawy);
+  if (tahawyPayer.grossMinor !== orderLine.grossSaleMinor
+    || commissionTahawy !== BigInt(orderLine.grossSaleMinor) * 2_500_000n
+    || buyerTahawy !== sellerTahawy
+    || buyerTahawy + sellerTahawy !== commissionTahawy
+    || BigInt(tahawyPayer.budgetSurplusRemainderTahawy) !== 0n
+    || buyerTahawy + sellerTahawy > grossTahawy) {
+    throw new Error("unified commission order-payer snapshot failed gross or payer conservation");
+  }
+  return Object.freeze({ orderLine, tahawyPayer });
 }
 
 export type CommissionLineQuantityRevision = {
@@ -364,6 +419,8 @@ export function buildCommissionPendingTahawyStatements(input: {
   db: PendingTahawyLedgerDb;
   vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db">;
   plan: TahawyCommissionPlan;
+  sellerMerchantId: string;
+  customerId: string;
   planSha256: string;
   evidenceSha256: string;
 }): unknown[] {
@@ -384,6 +441,8 @@ export function buildCommissionPendingTahawyStatements(input: {
     db: input.db,
     vaultId: vault.id,
     orderId: vault.orderId,
+    sellerMerchantId: input.sellerMerchantId,
+    customerId: input.customerId,
     plan,
     planSha256: input.planSha256,
     evidenceSha256: input.evidenceSha256,
@@ -463,6 +522,29 @@ export async function buildCommissionReferralV4PendingPlan(
   if (!persistedPlan.lines
     || JSON.stringify(canonicalize(persistedPlan.lines)) !== JSON.stringify(canonicalize(expectedReferralLines))) {
     throw new Error("V4 referral evidence rows diverge from the canonical V2 destination entitlements");
+  }
+  return persistence;
+}
+
+/** V4 TAHAWY projection bound to the exact immutable vault source pools. */
+export async function buildCommissionReferralV4PendingTahawyPlan(
+  db: PendingReferralV4WriterDb,
+  input: PendingReferralV4TahawyPersistenceInput,
+  vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db"> & { destinationEvidenceSha256: string },
+): Promise<PendingReferralV4TahawyPersistencePlan> {
+  if (input.vaultId !== vault.id || input.orderId !== vault.orderId
+    || input.sourceCurrency !== vault.currency
+    || input.sourceCurrencyMinorUnitPrecision !== vault.currencyMinorUnitPrecision
+    || input.sourceCurrencyDefinitionVersionId !== vault.currencyDefinitionVersionId
+    || input.verticalPoolTahawy.toString() !== vault.referralTreeShareTahawy
+    || input.horizontalPoolTahawy.toString() !== vault.transactionReferralShareTahawy
+    || input.treeWeightingRuleVersion !== vault.tahawyTreeWeightingRuleVersion
+    || vault.commissionDestinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2) {
+    throw new TypeError("V4 TAHAWY referral pools do not match the immutable pending-vault source snapshot");
+  }
+  const persistence = await buildPendingReferralV4TahawyPersistencePlan(db,input);
+  if (input.sourceFulfillmentEvidenceSha256 !== vault.destinationEvidenceSha256) {
+    throw new TypeError("V4 TAHAWY source fulfillment digest does not match the immutable pending-vault destination evidence");
   }
   return persistence;
 }

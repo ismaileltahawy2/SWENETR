@@ -16,13 +16,18 @@ test("V4 evidence is included in the immutable vault payload before its digest i
 test("V4 plan statements share the order fulfillment D1 batch after route evidence and before the terminal guard", () => {
   const routeEvent = fulfillment.indexOf("buildRouteChainVaultFulfilledEvent");
   const v4Writer = fulfillment.indexOf("buildCommissionReferralV4PendingPlan(db as never");
+  const v4TahawyWriter = fulfillment.indexOf("buildCommissionReferralV4PendingTahawyPlan(db as never");
   const terminalGuard = fulfillment.indexOf("buildVaultFulfillmentGuard({db,eventId:guardEventId");
   const batch = fulfillment.indexOf("results=await db.batch(statements as never)");
   expect(routeEvent).toBeGreaterThanOrEqual(0);
   expect(v4Writer).toBeGreaterThan(routeEvent);
-  expect(terminalGuard).toBeGreaterThan(v4Writer);
+  expect(v4TahawyWriter).toBeGreaterThan(v4Writer);
+  expect(terminalGuard).toBeGreaterThan(v4TahawyWriter);
   expect(batch).toBeGreaterThan(terminalGuard);
   expect(fulfillment).toContain("(v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)");
+  expect(fulfillment).toContain("(v4TahawyCommitIndex>=0 && !results[v4TahawyCommitIndex]?.meta?.changes)");
+  expect(fulfillment).toContain("verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy)");
+  expect(fulfillment).toContain("horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy)");
 });
 
 test("fulfilled route evidence INSERT is bound to the exact preflight intent and path snapshot", () => {
@@ -70,7 +75,7 @@ test("fulfilled-order replay recomputes V4 evidence and plan digests and reconci
   expect(fulfillment).toContain("row.vertical_pool_minor===sourceVertical && row.horizontal_pool_minor===sourceHorizontal");
   expect(fulfillment).toContain("exactEvidence?.count===1 && exactIntent?.count===1");
   expect(fulfillment).toContain("JSON.stringify(expectedHopMaterial)===JSON.stringify(persistedHopMaterial)");
-  expect(fulfillment).toContain("const recomputedPathSha=await digestHex(pathJson)");
+  expect(fulfillment).toContain("const recomputedPathSha=await digestHex(pathJson as string);");
   expect(fulfillment).toContain("recomputedPathSha===pathSha");
 });
 
@@ -84,7 +89,7 @@ test("verified absence of a horizontal route retains its accepted-order prefligh
 
 test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
   expect(writer).toContain("plan.lines.forEach((line,index)");
-  expect(planner).toContain("shares.filter((share) => share.amount > 0n)");
+  expect(planner).toContain("shares.flatMap((share, index) => share.amount > 0n ? [{");
   expect(planner).toContain("const rewards: ReferralV4SettlementLine[] = each > 0n ?");
 });
 
@@ -93,4 +98,22 @@ test("vertical minor-unit reward mapping carries the recipient index with each w
   expect(planner).toContain("shares.flatMap((share, index) => share.amount > 0n ? [{");
   expect(planner).toContain("recipientId: recipients[index].id");
   expect(planner).toContain("depthFromRoot: recipients[index].depthFromRoot!");
+});
+
+
+test("V4 currency and TAHAWY persistence require one identical canonical referral evidence snapshot", () => {
+  expect(fulfillment).toContain("v4Persistence.evidenceJson !== v4TahawyPersistence.evidenceJson");
+  expect(fulfillment).toContain("v4Persistence.evidenceSha256 !== v4TahawyPersistence.evidenceSha256");
+});
+
+test("fulfilled-order replay requires V4 TAHAWY plan, commit, canonical lines and exact BigInt conservation", () => {
+  expect(fulfillment).toContain("commission_pending_referral_v4_tahawy_plans");
+  expect(fulfillment).toContain("commission_pending_referral_v4_tahawy_plan_commits");
+  expect(fulfillment).toContain("commission_pending_referral_v4_tahawy_lines");
+  expect(fulfillment).toContain("v4TahawyCommitValid");
+  expect(fulfillment).toContain("BigInt(line.amountTahawy)");
+  expect(fulfillment).toContain("Array.isArray(plan.lines)");
+  expect(fulfillment).toContain("row.vertical_pool_tahawy===heldVault.referral_tree_share_tahawy");
+  expect(fulfillment).toContain("row.horizontal_pool_tahawy===heldVault.transaction_referral_share_tahawy");
+  expect(fulfillment).toContain("line_id:heldVault.id+\":referral-v4:tahawy_units:line:\"+index");
 });

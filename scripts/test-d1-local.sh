@@ -67,6 +67,65 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   exit 1
 }
 
+# The closed-gate basis sentinel may only be replaced by the validated same-order
+# commission activation (0 -> 1). Verify the forward guard exists and carries
+# both sides of that state predicate in the effective D1 trigger body.
+CLOSED_GATE_BASIS_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_closed_gate_basis_requires_activation';")"
+printf '%s\n' "$CLOSED_GATE_BASIS_GUARD_SQL"
+for REQUIRED_SQL in "OLD.commission_snapshot_required=0" "NEW.commission_snapshot_required=0" "OLD.idempotency_key IS NOT NULL" "NEW.commission_basis_minor IS NOT OLD.commission_basis_minor"; do
+  printf '%s' "$CLOSED_GATE_BASIS_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: closed-gate basis guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
+# The old monolithic insert guard must be absent only after all replacements exist.
+for TRIGGER in \
+  trg_agent_cancellation_finalization_created_at_guard \
+  trg_agent_cancellation_finalization_case_guard \
+  trg_agent_cancellation_finalization_snapshot_guard \
+  trg_agent_cancellation_finalization_source_revision_guard \
+  trg_agent_cancellation_finalization_authority_guard \
+  trg_agent_cancellation_finalization_task_presence_guard \
+  trg_agent_cancellation_finalization_task_tenant_guard \
+  trg_agent_cancellation_finalization_task_status_guard \
+  trg_agent_cancellation_finalization_active_lease_guard \
+  trg_agent_cancellation_finalization_uncertain_attempt_guard \
+  trg_agent_cancellation_finalization_uncertain_effect_guard \
+  trg_agent_cancellation_finalization_committed_effect_evidence_guard \
+  trg_agent_cancellation_finalization_attempt_state_guard \
+  trg_agent_cancellation_finalization_verification_integrity_guard; do
+  FINALIZATION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$FINALIZATION_GUARD_CHECK"
+  printf '%s' "$FINALIZATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: bounded mission-finalization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+FINALIZATION_HOLD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_insert_guard';")"
+if printf '%s' "$FINALIZATION_HOLD_CHECK" | grep -Fq 'trg_agent_cancellation_finalization_insert_guard'; then
+  echo "D1 smoke check failed: temporary mission-finalization hold/monolithic guard is still installed" >&2
+  exit 1
+fi
+
+FINALIZATION_AUTHORITY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_authority_guard';")"
+for REQUIRED_SQL in "d.decision='approved'" "d.request_sha256=f.request_sha256" "r.plan_sha256=f.plan_sha256" "m.plan_sha256=f.plan_sha256" "m.status=NEW.mission_from_status"; do
+  printf '%s' "$FINALIZATION_AUTHORITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: bounded finalization authority proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+FINALIZATION_SNAPSHOT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_snapshot_guard';")"
+for REQUIRED_SQL in "s.snapshot_sha256=NEW.snapshot_sha256" "s.classification='quiescent'" "mission-cancellation-quiescence.v1" "$.mission.mission_id" "$.decision.decision_id" "$.fence.fence_id"; do
+  printf '%s' "$FINALIZATION_SNAPSHOT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: exact quiescence snapshot proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
 ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
@@ -94,6 +153,123 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
   printf '%s\n' "$SNAPSHOT_TRIGGER_CHECK"
   printf '%s' "$SNAPSHOT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: buyer-paid order snapshot guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+
+# Migration 0325 replaces the D1-depth-sensitive monolithic effect-intent
+# insert guard with equivalent bounded task/dispatch/lease/workload/grant/policy
+# guards. Assert every independent validation trigger survives local D1 apply.
+for TRIGGER in \
+  trg_agent_effect_intent_insert_guard \
+  trg_agent_effect_intent_insert_dispatch_guard \
+  trg_agent_effect_intent_insert_lease_guard \
+  trg_agent_effect_intent_insert_workload_guard \
+  trg_agent_effect_intent_insert_grant_guard \
+  trg_agent_effect_intent_insert_policy_guard; do
+  EFFECT_INTENT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EFFECT_INTENT_GUARD_CHECK"
+  printf '%s' "$EFFECT_INTENT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split agent effect-intent guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# 0328 must retire the digest-wide 0195 transition. Only the exact effect_id
+# owner/human transitions may remain after approval binding is installed.
+LEGACY_APPROVAL_TRANSITION_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect') THEN 'LEGACY_DIGEST_TRANSITION_PRESENT' ELSE 'EXACT_EFFECT_TRANSITIONS_ONLY' END;")"
+printf '%s\n' "$LEGACY_APPROVAL_TRANSITION_CHECK"
+printf '%s' "$LEGACY_APPROVAL_TRANSITION_CHECK" | grep -Fq 'LEGACY_DIGEST_TRANSITION_PRESENT' && {
+  echo "D1 smoke check failed: legacy digest-wide approval transition remains installed" >&2
+  exit 1
+}
+for SPEC in \
+  'trg_agent_approval_owner_decision_transitions_effect|owner' \
+  'trg_agent_approval_human_decision_transitions_effect|human'; do
+  TRIGGER="${SPEC%%|*}"
+  AUTHORITY="${SPEC#*|}"
+  APPROVAL_TRANSITION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  for REQUIRED_SQL in "NEW.authority_class='$AUTHORITY'" 'WHERE effect_id=NEW.effect_id' "AND status='approval_pending'"; do
+    printf '%s' "$APPROVAL_TRANSITION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: exact-effect approval transition $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
+# The approval bridge must be fully released only after exact-effect authority
+# guards exist. No digest-wide owner guard or temporary hold may survive 0328.
+APPROVAL_BRIDGE_REMAINDERS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_agent_approval_requires_live_owner_authority','trg_agent_approval_migration_0326_hold','trg_agent_approval_migration_0327_hold') ORDER BY name;")"
+printf '%s\n' "$APPROVAL_BRIDGE_REMAINDERS"
+for REMAINDER in trg_agent_approval_requires_live_owner_authority trg_agent_approval_migration_0326_hold trg_agent_approval_migration_0327_hold; do
+  printf '%s' "$APPROVAL_BRIDGE_REMAINDERS" | grep -Fq "$REMAINDER" && {
+    echo "D1 smoke check failed: temporary or digest-wide approval guard $REMAINDER remains installed" >&2
+    exit 1
+  }
+done
+
+# Verify every bounded owner/human proof fragment survived actual D1 migration
+# replay; transition-only checks cannot detect a missing insert authority guard.
+for TRIGGER in \
+  trg_agent_approval_owner_shape_identity_guard \
+  trg_agent_approval_owner_created_at_guard \
+  trg_agent_approval_owner_expiry_guard \
+  trg_agent_approval_owner_effect_identity_guard \
+  trg_agent_approval_owner_effect_window_guard \
+  trg_agent_approval_owner_task_mission_guard \
+  trg_agent_approval_owner_lease_dispatch_guard \
+  trg_agent_approval_owner_workload_guard \
+  trg_agent_approval_owner_grant_guard \
+  trg_agent_approval_owner_policy_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_reviewer_grant_guard \
+  trg_agent_approval_human_task_mission_guard \
+  trg_agent_approval_human_lease_dispatch_guard \
+  trg_agent_approval_human_workload_guard \
+  trg_agent_approval_human_grant_guard \
+  trg_agent_approval_human_policy_guard \
+  trg_agent_effect_intent_exact_approval_binding \
+  trg_agent_effect_intent_exact_approval_commit_binding \
+  trg_agent_human_effect_requires_live_reviewer_grant; do
+  APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$APPROVAL_GUARD_CHECK"
+  printf '%s' "$APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: exact-effect approval authority guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# 0334 replaces the D1-depth-sensitive no-approval authorization proof only
+# after every independently bounded authority guard has been installed.
+for TRIGGER in \
+  trg_agent_no_approval_authorization_created_at_guard \
+  trg_agent_no_approval_authorization_effect_guard \
+  trg_agent_no_approval_authorization_task_guard \
+  trg_agent_no_approval_authorization_dispatch_guard \
+  trg_agent_no_approval_authorization_lease_guard \
+  trg_agent_no_approval_authorization_workload_guard \
+  trg_agent_no_approval_authorization_grant_guard \
+  trg_agent_no_approval_authorization_policy_guard \
+  trg_agent_no_approval_authorization_approval_exclusion_guard; do
+  NO_APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$NO_APPROVAL_GUARD_CHECK"
+  printf '%s' "$NO_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split no-approval authorization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+NO_APPROVAL_LEGACY_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_insert_guard';")"
+if printf '%s' "$NO_APPROVAL_LEGACY_GUARD_CHECK" | grep -Fq 'trg_agent_effect_no_approval_authorization_insert_guard'; then
+  echo "D1 smoke check failed: D1-depth-sensitive no-approval authorization trigger remains installed" >&2
+  exit 1
+fi
+
+NO_APPROVAL_EXCLUSION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_no_approval_authorization_approval_exclusion_guard';")"
+for REQUIRED_SQL in "approval.effect_id=e.effect_id" "approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256"; do
+  printf '%s' "$NO_APPROVAL_EXCLUSION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: no-approval exact-effect exclusion is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
@@ -1426,6 +1602,31 @@ done
 echo "PASS: D1 effective schema includes exact TAHAWY payer snapshots, arithmetic, cancellation conservation, and canonical journal guards."
 
 
+# 0133/0323 must preserve every order guard that reads commission_allocations.
+for TRIGGER in \
+  trg_allocated_order_cannot_be_cancelled \
+  trg_allocated_order_financial_basis_immutable \
+  trg_allocated_order_attribution_immutable \
+  trg_order_commercial_snapshot_immutable \
+  trg_orders_merchant_gross_snapshot_immutable \
+  trg_association_reward_allocation_consistency_insert \
+  trg_association_reward_allocation_consistency_update \
+  trg_referral_tree_reward_allocation_consistency \
+  trg_transaction_referral_reward_allocation_consistency \
+  trg_stockout_route_fulfilled_evidence_valid_insert \
+  trg_budget_surplus_currency_matches_allocation \
+  trg_commission_referral_settlement_source_guard \
+  trg_commission_reserve_reclassification_valid_insert \
+  trg_referral_tree_reward_requires_reclassification \
+  trg_association_reward_tahawy_pool_context; do
+  ORDER_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$ORDER_GUARD_CHECK"
+  printf '%s' "$ORDER_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: allocation-dependent order guard $TRIGGER is missing after migrations" >&2
+    exit 1
+  }
+done
+
 # 0277 merchant-gross snapshot immutability, including the one-time safe
 # initialization window for legacy orders that have no commission allocation.
 MERCHANT_GROSS_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_merchant_gross_snapshot_immutable';")"
@@ -1437,6 +1638,35 @@ for REQUIRED_SQL in \
   'FROM commission_allocations allocation'; do
   printf '%s' "$MERCHANT_GROSS_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: legacy-safe merchant gross immutability exception is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# Assert the forward-only partial-cancellation correction is present in the actual
+# migrated D1 schema, not merely represented by a checked-in SQLite source test.
+PARTIAL_CANCELLATION_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
+for REQUIRED_GUARD_FRAGMENT in \
+  "o.commission_basis_minor IS NULL" \
+  "o.commission_basis_minor IS 0" \
+  "o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'" \
+  "o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'"; do
+  printf '%s' "$PARTIAL_CANCELLATION_GUARD_SQL" | grep -Fq "$REQUIRED_GUARD_FRAGMENT" || {
+    echo "D1 smoke check failed: exact snapshotless partial-cancellation state is missing $REQUIRED_GUARD_FRAGMENT" >&2
+    exit 1
+  }
+done
+
+# Issue #209 excludes both order transaction principals from Association rewards.
+# Verify all four database-boundary guards survive the real D1 migration replay.
+for TRIGGER in \
+  trg_association_pool_rewards_exclude_transaction_principals_insert \
+  trg_association_pool_rewards_exclude_transaction_principals_update \
+  trg_association_reward_tahawy_exclude_transaction_principals_insert \
+  trg_association_reward_tahawy_exclude_transaction_principals_update; do
+  ASSOCIATION_PRINCIPAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK"
+  printf '%s' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: Association transaction-principal guard $TRIGGER is missing" >&2
     exit 1
   }
 done

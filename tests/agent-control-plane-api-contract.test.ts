@@ -9,6 +9,7 @@ const api = readFileSync(
 const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
 const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
+const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
@@ -130,6 +131,40 @@ describe("agent control-plane API boundary", () => {
     expect(api).toContain("INSERT INTO agent_audit_events");
   });
 
+
+  test("binds owner and tenant-human approval decisions and recovery to the exact effect ID", () => {
+    const ownerStart = api.indexOf("export const decideOwnerAgentEffectApproval");
+    const humanStart = api.indexOf("export const decideHumanAgentEffectApproval");
+    const humanQueueStart = api.indexOf("export const listHumanAgentApprovalQueue");
+    const owner = api.slice(ownerStart, api.indexOf("const effectApprovalRevocationInput", ownerStart));
+    const human = api.slice(humanStart, humanQueueStart);
+
+    expect(ownerStart).toBeGreaterThanOrEqual(0);
+    expect(humanStart).toBeGreaterThan(ownerStart);
+    expect(humanQueueStart).toBeGreaterThan(humanStart);
+    expect(owner).toContain("(approval_id,effect_id,requester_principal_type");
+    expect(owner).toContain(".bind(approvalId,effect.effect_id,effect.workload_id");
+    expect(owner).toContain("prior.effect_id !== effect.effect_id");
+    expect(human).toContain("(approval_id,effect_id,requester_principal_type");
+    expect(human).toContain(".bind(approvalId,effect.effect_id,effect.workload_id");
+    expect(human).toContain("prior.effect_id!==effect.effect_id");
+    expect(human).toContain("approval.effect_id=e.effect_id");
+    expect(human).toContain("WHERE approval.effect_id=?");
+    expect(human).toContain(").bind(effect.effect_id).first<{");
+    expect(human).toContain("existingDecision.effect_id!==effect.effect_id");
+    expect(human).not.toContain("WHERE approval.effect_sha256=?");
+  });
+
+  test("no-approval authorization excludes exact-effect approvals and ambiguous legacy digest approvals only", () => {
+    const start = noApprovalAuthorization.indexOf("(SELECT COUNT(*) FROM agent_approval_records approval");
+    const end = noApprovalAuthorization.indexOf("AS approval_count", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const approvalCount = noApprovalAuthorization.slice(start, end);
+    expect(approvalCount).toContain("approval.effect_id=e.effect_id");
+    expect(approvalCount).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
+    expect(approvalCount).not.toContain("WHERE approval.effect_sha256=e.effect_sha256)");
+  });
 
   test("routes lifecycle changes through database guards and append-only audit evidence", () => {
     expect(api).toContain("export const changeAgentLifecycle");

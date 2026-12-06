@@ -122,14 +122,14 @@ test("TAHAWY-only aggregation choice excludes allocations with a referral cash r
 });
 
 
-test("Association TAHAWY aggregation accepts a valid source with no minor-unit reward row", () => {
-  const start = aggregationChoiceSource.indexOf('data.sourceEntitlementType === "association_reward_tahawy"');
-  const end = aggregationChoiceSource.indexOf('data.sourceEntitlementType === "referral_v3_settlement_line"', start);
+test("Association rewards remain excluded from the TAHAWY aggregation API", () => {
+  const start = aggregationChoiceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = aggregationChoiceSource.indexOf("type TahawyV3CompensationSource", start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  const sourceLoader = aggregationChoiceSource.slice(start, end);
-  expect(sourceLoader).toContain("LEFT JOIN association_pool_rewards");
-  expect(sourceLoader).toContain("COALESCE(CAST(p.amount_minor AS TEXT),'0')");
-  expect(sourceLoader).toContain("mismatch.currency<>r.currency");
-  expect(sourceLoader).toContain("mismatch.matched_product_id<>r.matched_product_id");
+  const handler = aggregationChoiceSource.slice(start, end);
+  expect(handler).toContain('sourceEntitlementType: z.enum(["referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"])');
+  expect(handler).not.toContain("association_reward_tahawy");
+  expect(handler).not.toContain("LEFT JOIN association_pool_rewards");
+  expect(handler).toContain("Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation");
 });
