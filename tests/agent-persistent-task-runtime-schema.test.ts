@@ -2706,8 +2706,11 @@ describe("agent task reconciliation evidence migration 0208", () => {
     ).get() as {count:number}).count;
     // A legacy writer that predates the one-shot execution guard may append an attempt
     // after the case was marked ready. The invalidation trigger must fail closed.
-    db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
-    db.query("DROP TRIGGER trg_agent_effect_no_approval_attempt_authority_binding").run();
+    // The legacy combined trigger was retired by 0218 and replaced by three
+    // bounded INSERT guards. Remove the current guards to model a pre-guard writer.
+    db.query("DROP TRIGGER trg_agent_effect_attempt_context_guard").run();
+    db.query("DROP TRIGGER trg_agent_effect_attempt_no_approval_guard").run();
+    db.query("DROP TRIGGER trg_agent_effect_attempt_approval_guard").run();
     db.query(`INSERT INTO agent_effect_execution_attempts
       (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
        payload_sha256,idempotency_key,status,started_at_epoch_seconds)
