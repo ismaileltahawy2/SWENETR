@@ -79,6 +79,53 @@ for REQUIRED_SQL in "OLD.commission_snapshot_required=0" "NEW.commission_snapsho
   }
 done
 
+# Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
+# The old monolithic insert guard must be absent only after all replacements exist.
+for TRIGGER in \
+  trg_agent_cancellation_finalization_created_at_guard \
+  trg_agent_cancellation_finalization_case_guard \
+  trg_agent_cancellation_finalization_snapshot_guard \
+  trg_agent_cancellation_finalization_source_revision_guard \
+  trg_agent_cancellation_finalization_authority_guard \
+  trg_agent_cancellation_finalization_task_presence_guard \
+  trg_agent_cancellation_finalization_task_tenant_guard \
+  trg_agent_cancellation_finalization_task_status_guard \
+  trg_agent_cancellation_finalization_active_lease_guard \
+  trg_agent_cancellation_finalization_uncertain_attempt_guard \
+  trg_agent_cancellation_finalization_uncertain_effect_guard \
+  trg_agent_cancellation_finalization_committed_effect_evidence_guard \
+  trg_agent_cancellation_finalization_attempt_state_guard \
+  trg_agent_cancellation_finalization_verification_integrity_guard; do
+  FINALIZATION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$FINALIZATION_GUARD_CHECK"
+  printf '%s' "$FINALIZATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: bounded mission-finalization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+FINALIZATION_HOLD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_insert_guard';")"
+if printf '%s' "$FINALIZATION_HOLD_CHECK" | grep -Fq 'trg_agent_cancellation_finalization_insert_guard'; then
+  echo "D1 smoke check failed: temporary mission-finalization hold/monolithic guard is still installed" >&2
+  exit 1
+fi
+
+FINALIZATION_AUTHORITY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_authority_guard';")"
+for REQUIRED_SQL in "d.decision='approved'" "d.request_sha256=f.request_sha256" "r.plan_sha256=f.plan_sha256" "m.plan_sha256=f.plan_sha256" "m.status=NEW.mission_from_status"; do
+  printf '%s' "$FINALIZATION_AUTHORITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: bounded finalization authority proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+FINALIZATION_SNAPSHOT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_snapshot_guard';")"
+for REQUIRED_SQL in "s.snapshot_sha256=NEW.snapshot_sha256" "s.classification='quiescent'" "mission-cancellation-quiescence.v1" "$.mission.mission_id" "$.decision.decision_id" "$.fence.fence_id"; do
+  printf '%s' "$FINALIZATION_SNAPSHOT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: exact quiescence snapshot proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
 ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
