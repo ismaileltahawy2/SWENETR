@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
+const exactStateMigration = readFileSync(new URL("../migrations/0329_exact_snapshotless_partial_cancellation_state.sql", import.meta.url), "utf8");
 
 function database() {
   const db = new Database(":memory:");
@@ -59,6 +60,7 @@ function database() {
     );
   `);
   db.exec(migration);
+  db.exec(exactStateMigration);
   db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
   db.exec("INSERT INTO users(id,role) VALUES ('c1','customer')");
   return db;
@@ -106,6 +108,47 @@ test("snapshotless gate-closed orders accept append-only partial cancellations w
       adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
     expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments WHERE order_id='off-order'").get())
       .toEqual({count:2});
+  } finally {
+    db.close();
+  }
+});
+
+test("0329 accepts only the exact current zero sentinel and rejects malformed snapshotless states", () => {
+  const db = database();
+  try {
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,referral_distribution_policy_version,
+        currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('current-zero','p1','m1','c1','accepted',3,100,300,0,0,
+        'registration-tree-v1-child-double-parent','referral-distribution-v1-customer-tree-channel-fallback',
+        'EGP',2,'egp-v1')
+    `).run();
+    insertAdjustment(db,{id:"current-zero-adjustment",orderId:"current-zero",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
+
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,referral_distribution_policy_version,
+        currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('unknown-state','p1','m1','c1','accepted',3,100,300,0,77,
+        'unrecognized-tree','unrecognized-distribution','EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"unknown-state-adjustment",orderId:"unknown-state",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
+
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,referral_tree_rule_version,referral_distribution_policy_version,
+        currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('mixed-state','p1','m1','c1','accepted',3,100,300,0,0,
+        'registration-tree-v1-child-double-parent',NULL,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => insertAdjustment(db,{id:"mixed-state-adjustment",orderId:"mixed-state",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0})).toThrow();
   } finally {
     db.close();
   }
