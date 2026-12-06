@@ -7,6 +7,7 @@ const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snap
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
 const activationGuardsMigration = readFileSync(new URL("../migrations/0310_existing_order_commission_snapshot_activation_guards.sql", import.meta.url), "utf8");
+const closedGateBasisGuardMigration = readFileSync(new URL("../migrations/0332_closed_gate_basis_requires_activation.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
 
@@ -96,6 +97,7 @@ function database() {
   `);
   db.exec(activationMigration);
   db.exec(activationGuardsMigration);
+  db.exec(closedGateBasisGuardMigration);
   return db;
 }
 
@@ -147,7 +149,35 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor,currency,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id='off-1'").get())
       .toEqual({commission_snapshot_required:0,commission_basis_minor:null,total_minor:100,currency:"EGP",referral_tree_rule_version:"registration-tree-v1-child-double-parent",referral_distribution_policy_version:"referral-distribution-v1-customer-tree-channel-fallback"});
     expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_basis_minor=100 WHERE id='off-1'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='off-1'")).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("zero-sentinel basis cannot be materialized while the commission gate remains OFF", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,
+        commission_snapshot_required INTEGER NOT NULL CHECK(commission_snapshot_required IN (0,1)),
+        commission_basis_minor INTEGER NOT NULL,
+        total_minor INTEGER NOT NULL
+      );
+    `);
+    db.exec(closedGateBasisGuardMigration);
+    db.query("INSERT INTO orders (id,commission_snapshot_required,commission_basis_minor,total_minor) VALUES ('off-zero',0,0,100)").run();
+
+    expect(() => db.exec("UPDATE orders SET commission_basis_minor=100 WHERE id='off-zero'")).toThrow();
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-zero'").get())
+      .toEqual({commission_snapshot_required:0,commission_basis_minor:0,total_minor:100});
+
+    // The new guard does not interfere with the separate validated 0 -> 1 activation boundary.
+    db.exec("UPDATE orders SET commission_snapshot_required=1,commission_basis_minor=100 WHERE id='off-zero'");
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-zero'").get())
+      .toEqual({commission_snapshot_required:1,commission_basis_minor:100,total_minor:100});
   } finally {
     db.close();
   }
