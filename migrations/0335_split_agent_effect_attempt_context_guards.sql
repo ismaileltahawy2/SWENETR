@@ -3,8 +3,6 @@
 -- trigger expression. Wrangler's SQLite build rejects that expression at
 -- depth 100. Keep the proof fail-closed while evaluating each authority
 -- boundary independently; every guard must pass before an attempt can insert.
-DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard;
-
 CREATE TRIGGER trg_agent_effect_attempt_status_time_guard
 BEFORE INSERT ON agent_effect_execution_attempts
 WHEN NEW.status<>'started'
@@ -154,3 +152,6 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'execution attempt requires the exact current allow policy decision');
 END;
+
+-- Remove the fail-closed bridge only after all seven bounded context guards exist.
+DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard;
