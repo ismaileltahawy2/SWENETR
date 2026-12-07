@@ -20,17 +20,20 @@ The branch now contains the following currency migrations after the pending-dest
 - `0281_pending_destination_and_budget_surplus_ledgers.sql`: normalized pending destination lines, separate unfunded pending Budget Surplus entitlement rows, completeness commit, and `commission_vault_held` event guard. Depends on 0279 pending vault and 0280 destination snapshot. No funded cash posting, reserve release or payout.
 - Runtime replay, populated upgrade, concurrency and authenticated Worker/D1 acceptance remain pending despite source-level fixtures.
 
-# Current migration inventory refresh — 2026-11-24 (reconciled)
+# Current migration inventory refresh — 2026-12-07 (reconciled)
 
-Audited ref: fix/shared-commission-payer-split-20261124 @ f993f16507478333d78963319dcf3424426492e5 (V4 pure planner/tests; docs and branch head may advance). The 2026-11-17 ownership map below remains a dated classification baseline; its 234-file count and 0137–0152-only gap description are not current totals.
+Audited source/test ref: `integration/issue-202-218-architecture-20261203` @ `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. This is a Git-tree inventory and source-lineage review, not evidence of an applied hosted D1 schema.
 
-- Current tree: 269 SQL migration files and 261 unique numeric prefixes.
-- Repeated numeric prefixes: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2, 0268×2.
-- Missing prefixes in the observed 0001–0280 range: 0054, 0137–0152, 0169, 0174. These are historical gaps, not proof of lost migrations.
-- Latest migration filename: 0280_commission_destination_policy_snapshot.sql. Migration 0278 adds the v5 shared-payer snapshot contract; 0279 adds the pending commission vault and gate-closed fulfillment evidence path; 0280 snapshots the approved destination-policy version on new orders and stores a conserved, evidence-bound destination plan/hash in new vault rows. It does not implement V4 settlement enrollment/ledger persistence, Budget Surplus posting, or promotion.
-- Migration identity is the complete filename, not the numeric prefix. Preserve duplicate-prefix files and lexical application order; inspect effective trigger definitions where same-name IF NOT EXISTS or drop/recreate sequences are involved.
-- The primary Trade checkout has a separate five-file lineage; never transfer/replay migrations by numeric prefix.
-- This is a source-tree inventory, not evidence that any migration has been applied to hosted D1. Clean local replay, second-apply no-op, populated-upgrade preservation, foreign-key checks, and production D1 state remain distinct evidence levels. No production migration was run.
+- **321 active numbered `.sql` migration files**, highest active prefix `0336`; migration directory contains 322 entries including one archived non-SQL artifact. There are **312 distinct numeric prefixes** because some full filename prefixes repeat.
+- Repeated numeric prefixes: `0116×2`, `0117×2`, `0118×3`, `0119×2`, `0122×2`, `0123×2`, `0218×2`, `0268×2`. Repeated prefixes are not permission to rename or reorder. Identity is the complete filename and actual lexical application order.
+- Missing numeric prefixes observed through `0336`: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306`, `0319`. These are observed gaps, not proof of lost or incomplete migrations. The historical `0300` artifact is archived; `0252` remains the active origin for the held-component table.
+- `0218_agent_effect_no_approval_authorization.sql` and `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` deliberately share the 0218 prefix; retain the `_z_` filename's lexical position and inspect its transition effect before any future change.
+- `0214_agent_mission_cancellation_quiescence_evidence.sql` creates `agent_mission_cancellation_source_revisions`, the monotonic post-fence counter included in the quiescence snapshot. `0216_agent_mission_cancellation_request_source_revision.sql` creates `agent_mission_cancellation_request_source_revisions`, a separate counter protecting request creation against a read/write race. These counters are not interchangeable: the finalization guard binds `NEW.source_revision` to the 0214 quiescence counter. The short-lived incorrect 0337 migration that changed this binding has been removed from the active tree; its regression now proves independent values in both tables and the correct 0214 binding.
+- Current higher-risk agent/D1 sequence includes: 0214–0217 quiescence/finalization/request revision/reparenting; 0218 onward effect authorization; 0325–0328 split approval/effect authorization guards; 0331 execution-attempt guard work; 0333 fourteen D1-bounded mission-cancellation guards; 0334 split no-approval authorization guards; 0335 split effect-attempt context guards; 0336 reassertion after a late legacy bridge. Exact filenames and trigger bodies must be reviewed together; prefix alone does not define dependency.
+- The source map below was authored before migrations 0282–0336 and is retained as a historical ownership baseline. Reconcile all newer migrations into the current owner/dependency/trigger graph before declaring lineage complete.
+- Do not create missing-prefix files, renumber, squash, rewrite applied history, copy migrations between Trade and GitHub, or infer D1 application from file presence.
+- **Acceptance still pending:** clean local Wrangler D1 replay, populated legacy upgrade, repeat-apply no-op, exact `d1_migrations` ledger equality, foreign-key check, effective trigger/index/view inspection, interrupted rollback, backup/restore and exact-head Worker/D1 runtime evidence. No production D1 migration is authorized.
+
 
 ---
 ---
