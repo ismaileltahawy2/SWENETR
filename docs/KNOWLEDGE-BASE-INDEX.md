@@ -1,23 +1,21 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
-## Current #202 / #218 reconciliation checkpoint — 2026-12-04
+## Current full-repository audit checkpoint — 2026-12-07
 
-- **Active architecture review branch:** `integration/issue-202-218-architecture-20261203`. It descends from both source heads; no additional branch was created.
-- **PR #202:** `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** `8a411356eb71a219decc8503e07ea137c6462369`. Both remain Draft/open/unmerged. Preserve both source histories. **PR #238** is the Draft integration review.
-- **Current execution order:** use [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the active dependency-ordered review queue and [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](./SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) as the current policy authority.
-- **Association eligibility:** Issue #209 excludes both buyer and seller transaction principals from Association and referral rewards for the same transaction. Candidate discovery, write-time SQL, TAHAWY/minor statement plans, immutable snapshots and replay validation enforce the rule; migration 0330 adds direct database-boundary guards to both Association reward ledgers.
-- **Forward-only database corrections:** migrations `0329_exact_snapshotless_partial_cancellation_state.sql` and `0330_association_rewards_exclude_transaction_principals.sql` are present on the integration branch. Migration 0329 repairs the shared 0316 malformed snapshotless-state predicate without rewriting historical migrations.
-- **Last exact source/test SHA with completed CircleCI verification:** `36f596165ea9e9eea36580da4bf344bf377ad251`; CircleCI `ci/circleci: verify` is SUCCESS on this exact SHA. The configured job includes the full Bun suite, FNF/FNF React/Quanta package suites, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Worker build, transport, currency-precision runtime, HTTP/RPC security and production build. Subsequent branch commits in this checkpoint are documentation-only; the source/test tree is unchanged.
-- **GitHub Actions:** run #5430 (`47386575311`) on `36f596165ea9e9eea36580da4bf344bf377ad251` was cancelled by a subsequent documentation-only push before the full suite; push run #5429 (`47386563661`) is pending on the same SHA. Earlier run #5407 failed on old SHA `121a645778a6e84431e63f79597af8f5696336f4` with 2,107/2,109 tests; both fixture defects are corrected. No cancelled run is counted as a pass.
-- **Android:** DroidRunner run #505 (`47386563659`) is pending on exact source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`; old run #498 on `78ad8bead6a72e0754af3edbf2c28060dfa001f3` is not current acceptance.
-- **Remaining acceptance:** D1 migration replay/rollback/backup-restore, hosted D1 semantics, isolated D1 races, Worker, transport, currency, security, production build and Android ARM64 DroidRunner/Termux remain separate gates unless independently verified on the exact current head.
-- **Safety:** no merge, deployment, production D1 mutation, commission activation/collection, entitlement funding/promotion, reserve release, settlement, payout, wallet transfer, FX or publication is authorized.
+- **Active review branch:** `integration/issue-202-218-architecture-20261203`. The 2026-12-07 audit was completed on source/test SHA `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; subsequent documentation-only inventory update is recorded in commit `3b36917250bea8cadb6d109d6dca70ee84f005f9`. No branch was created.
+- **PR #202:** Draft/open/unmerged, head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** Draft/open/unmerged and non-mergeable, head `8a411356eb71a219decc8503e07ea137c6462369`. **PR #238:** existing Draft integration review, head `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd` before the documentation-only inventory refresh; keep all three open and unmerged.
+- **Inventory authority:** use [REPOSITORY-INVENTORY-AND-RECONCILIATION.md](./REPOSITORY-INVENTORY-AND-RECONCILIATION.md) for exact counts/branch graph, this index for source authority, and [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the only active dependency-ordered work queue.
+- **Current tree:** 1,725 paths / 1,588 files / 137 directories; 321 numbered SQL migrations (highest active prefix 0336), 246 `.test.ts` files, 146 docs Markdown files, 817 files across `src/` and `packages/`, 18 scripts, 3 GitHub workflows, 125 branches and 62 open PRs (61 Draft).
+- **Default branch warning:** `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 4 migrations and 10 tests. It is not the active integration baseline. Do not use it to overwrite or reset the existing integration line.
+- **Exact verification:** CircleCI reports SUCCESS on `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; no GitHub Actions run was returned for that exact SHA at audit time, and no DroidRunner exit-code-0 result is recorded. The preceding exact SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47` failed 4 mission-cancellation tests (2,145 pass / 4 fail / 2,149 total); dependent workflow stages were skipped.
+- **Revision-domain correction:** migration 0214's post-fence quiescence counter is `agent_mission_cancellation_source_revisions`; migration 0216's request-race counter is `agent_mission_cancellation_request_source_revisions`. They are distinct by design. The incorrect in-branch 0337 correction that conflated them has been removed; tests now assert the two counters remain separate. Full-suite re-verification on the corrected exact head is still required.
+- **Release boundary:** no production migration, deployment, commission activation/collection, funding, promotion, reserve release, settlement, payout, wallet transfer, FX write or publication is authorized.
 
 ---
 
-**Current index date:** 2026-12-04  
+**Current index date:** 2026-12-07  
 **Audited branch:** `integration/issue-202-218-architecture-20261203`  
-**Latest completed source/test verification SHA:** `36f596165ea9e9eea36580da4bf344bf377ad251`; CircleCI is SUCCESS on this exact SHA. Subsequent integration-branch commits in this checkpoint are documentation-only; the source/test tree has not changed since that verified SHA. GitHub Actions #5429 is pending, #5430 was cancelled before the full suite, and DroidRunner #505 is pending on the same source/test SHA. Older PR #169 / PR #97 status details below are historical and do not describe the current integration branch. No rebase/retarget/merge or production D1 acceptance is claimed.  
+**Last audited source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; the following repository-inventory update is documentation-only.  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
