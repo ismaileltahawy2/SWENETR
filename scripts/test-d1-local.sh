@@ -3,8 +3,9 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"
-CONFIG="$PROJECT_ROOT/wrangler.d1-test.jsonc"
+CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
+cd "$PROJECT_ROOT"
 
 # Wrangler must execute under Node.js; Bun launching Wrangler can crash its
 # native SQLite/SQLite-vec memory allocator before D1 migrations even start.
