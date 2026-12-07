@@ -155,7 +155,7 @@ describe("D1-bounded mission cancellation finalization guards", () => {
       expect(() => insertFinalization(db)).toThrow(/mission cancellation finalization is held until D1-bounded quiescence and authority proofs are installed/);
       db.exec(migration);
       // 0333's source-revision trigger used a table name that 0216 never created.
-      expect(() => insertFinalization(db)).toThrow(/no such table: main.agent_mission_cancellation_request_source_revisions/);
+      expect(() => insertFinalization(db)).toThrow(/no such table: main.agent_mission_cancellation_source_revisions/);
       db.exec(sourceRevisionCorrection);
       expect(() => insertFinalization(db)).not.toThrow();
       expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_cancellation_finalizations").get()).toEqual({count:1});
