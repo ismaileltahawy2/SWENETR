@@ -2,8 +2,8 @@
 
 ## Current full-repository audit checkpoint — 2026-12-07
 
-- **Active review branch:** `integration/issue-202-218-architecture-20261203`. The 2026-12-07 audit was completed on source/test SHA `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; subsequent documentation-only inventory update is recorded in commit `3b36917250bea8cadb6d109d6dca70ee84f005f9`. No branch was created.
-- **PR #202:** Draft/open/unmerged, head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** Draft/open/unmerged and non-mergeable, head `8a411356eb71a219decc8503e07ea137c6462369`. **PR #238:** existing Draft integration review, head `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd` before the documentation-only inventory refresh; keep all three open and unmerged.
+- **Active review branch:** `integration/issue-202-218-architecture-20261203`. The 2026-12-07 audit source/test baseline is `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; later commits on the same branch refresh existing audit documents only. No branch was created.
+- **PR #202:** Draft/open/unmerged, head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** Draft/open/unmerged and non-mergeable, head `8a411356eb71a219decc8503e07ea137c6462369`. **PR #238:** the existing Draft integration review follows the current documentation-only audit commits; keep all three open and unmerged.
 - **Inventory authority:** use [REPOSITORY-INVENTORY-AND-RECONCILIATION.md](./REPOSITORY-INVENTORY-AND-RECONCILIATION.md) for exact counts/branch graph, this index for source authority, and [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the only active dependency-ordered work queue.
 - **Current tree:** 1,725 paths / 1,588 files / 137 directories; 321 numbered SQL migrations (highest active prefix 0336), 246 `.test.ts` files, 146 docs Markdown files, 817 files across `src/` and `packages/`, 18 scripts, 3 GitHub workflows, 125 branches and 62 open PRs (61 Draft).
 - **Default branch warning:** `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 4 migrations and 10 tests. It is not the active integration baseline. Do not use it to overwrite or reset the existing integration line.
@@ -15,7 +15,7 @@
 
 **Current index date:** 2026-12-07  
 **Audited branch:** `integration/issue-202-218-architecture-20261203`  
-**Last audited source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; the following repository-inventory update is documentation-only.  
+**Last audited source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; subsequent integration-branch commits update existing audit documents only.
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
