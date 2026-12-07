@@ -1,60 +1,75 @@
-# Current repository and integration snapshot — 2026-12-04
+# Current repository and integration snapshot — 2026-12-07
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Current integration branch:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/test head:** `36f596165ea9e9eea36580da4bf344bf377ad251`  
-**Last exact integration head with completed CircleCI verification:** `61df70f315699b4f7978ad8f458b293b06588ede`  
-**PR #238:** Draft/open/unmerged; head follows the existing integration branch; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.  
-**PR #202:** Draft/open/unmerged; head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`.  
-**PR #218:** Draft/open/unmerged; head `8a411356eb71a219decc8503e07ea137c6462369`.
+**Exact audited HEAD:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`  
+**Default branch:** `main` at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` — not the accepted integration baseline.  
+**Active integration review:** PR #238, Draft/open/unmerged, head `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`, base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.
 
-> This checkpoint is the active repository inventory. All dated snapshots and counts below it are retained as historical evidence; do not use their older branch counts, PR statuses, migration ranges or CI states as current.
-
-## Exact integration graph
-
-- The existing integration branch descends from both PR #202 and PR #218 source heads. At graph audit SHA `61df70f315699b4f7978ad8f458b293b06588ede`: **752 commits ahead / 0 behind** PR #202 and **226 ahead / 0 behind** PR #218. Neither source PR was merged, rebased, retargeted or closed.
-- Tree reconciliation against both source heads found **zero missing source paths** under `src/`, `migrations/`, `tests/`, `scripts/` and `.github/`. The previously missing policy/architecture documents were restored or moved to `docs/archive/` with explicit historical banners.
-- No additional branch was created. No branch deletion, bulk merge or mass rebase was performed.
+> This dated checkpoint supersedes the 2026-12-04 active inventory values below. Older snapshots remain historical evidence. Counts describe the Git tree, not runtime coverage or completion.
 
 ## Exact repository inventory
 
-| Measure | Current observed value |
+| Measure | 2026-12-07 observed value |
 |---|---:|
-| Recursive tree paths | 1,714 |
-| SQL migration files | 314 |
-| Test files (`.test.ts/.tsx/.js/.mjs`) | 242 |
-| Markdown documentation files under `docs/` | 146 |
+| Recursive tree paths | 1,725 |
+| Files | 1,588 |
+| Directories | 137 |
+| Numbered SQL migrations | 321 |
+| Migration directory entries | 322 (includes one archived non-SQL artifact) |
+| Highest active migration prefix | 0336 |
+| Test files under `tests/` matching `.test.ts` | 246 |
+| Entries under `tests/` | 248 |
+| Markdown files under `docs/` | 146 |
+| Markdown files repository-wide | 163 |
+| Files under `src/` and `packages/` | 817 |
+| Script files under `scripts/` | 18 |
+| GitHub Actions workflows | 3 |
 | Branches | 125 |
 | Open pull requests | 62 |
 | Open pull requests marked Draft | 61 |
 
-## Current verification
+### Code and package layout
 
-- CircleCI `ci/circleci: verify` is **SUCCESS** on exact integration head `61df70f315699b4f7978ad8f458b293b06588ede`; the source/test tree at `36f596165ea9e9eea36580da4bf344bf377ad251` is unchanged by subsequent documentation-only commits. This inventory update itself is documentation-only. The configured job includes the full Bun test suite, FNF/FNF React/Quanta package tests, local D1 migration smoke, interrupted-migration rollback, D1 backup/restore, Cloudflare Worker build, server transport, currency-precision runtime, HTTP/RPC security and production build.
-- GitHub Actions push verification #5429 (`47386563661`) is in progress on source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. The duplicate pull-request run #5430 (`47386575311`) was cancelled by a later documentation-only push before the full suite and is not a pass.
-- DroidRunner #505 (`47386563659`) is pending on source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. Older run #498 (`47381749077`) remains in progress on SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3` and does not include the corrected test fixtures.
-- Hosted/production D1 semantics and Android ARM64 completion remain separate acceptance gates. Local D1 migration/rollback/backup-restore checks passing in CircleCI do not authorize production D1 application.
+- `src/`: 390 files. Largest domain groups observed: `src/lib/commerce` (136), `src/lib/agents` (61), `src/lib/api` (24), and `src/components/ui` (62). The route/UI surface includes storefront, account, dashboard, merchant/developer and agent-review areas.
+- `packages/`: 427 files across `quanta`, `fnf`, `fnf-react`, and `app-landing`. Source counts: Quanta 238, FNF 121, FNF React 37, app landing 3; remaining entries are package configuration, docs and scripts.
+- `tests/`: 246 TypeScript test files span agent control plane, approvals, leases and secret quarantine; commerce/order/inventory; commission and canonical ledgers; referral V2/V3/V4; Association and Budget Surplus; TAHAWY; currency/FX display; stockout routes; UI and security contracts.
+- `scripts/`: UI/adaptation checks, currency source/precision tools, D1 local/rollback/backup-restore harnesses, HTTP/RPC security and server-transport verification, Worker probes and install/local verification.
+- `.github/workflows/`: `verify.yml`, `droidrunner-branch-verification.yml`, and `commission-payer-tahawy-focused.yml`; CircleCI configuration is separately present under `.circleci/`.
 
-## Current architecture and policy records
+### Migration-lineage flags
 
-- Current policy authority: `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`.
-- Current policy-to-architecture map: `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`.
-- Current dependency-ordered architecture queue: `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`.
-- Current knowledge index: `docs/KNOWLEDGE-BASE-INDEX.md`.
-- Historical PR #202 policy baseline and traceability snapshots, plus the Termux Issue #200 acceptance report, are archived and indexed. `docs/archive/POLICY-ARCHIVE-REGISTER-20261127.md` classifies them as evidence only.
-- Forward-only migrations 0329 and 0330 correct the snapshotless cancellation state and enforce buyer/seller exclusion in both Association reward ledgers. Historical migrations and immutable financial rows were not rewritten.
+The 321 active numbered SQL files have these repeated numeric-prefix groups:
 
-## Current source corrections
+- `0116` ×2, `0117` ×2, `0118` ×3, `0119` ×2
+- `0122` ×2, `0123` ×2, `0218` ×2, `0268` ×2
 
-- Agent lease reconciliation test now derives the release/quarantine/evidence timestamp from the persisted lease acquisition timestamp.
-- Association database-boundary test now uses an authenticated customer identity distinct from the merchant role, while planner tests separately include the buyer among otherwise eligible merchant candidates and verify buyer exclusion.
-- Referral diagnostic errors and their tests now name the complete approved root-to-leaf `1:2:4:8...` geometric weighting, matching `registration-referral-weighting.ts`.
+A repeated prefix is an audit flag, not automatic permission to rename, renumber or delete. The full filename and lexical order determine replay order. In particular, retain the deliberate `0218_z_...` ordering and inspect every same-name trigger replacement and foreign-key dependency before changing migration order. Historical holes such as `0054`, `0137–0152`, `0169`, `0174`, and later absent prefixes are not instructions to invent migrations. The historical `0300` migration artifact is archived; `0252` remains the active origin for its held-component table.
 
-## Safety and acceptance boundary
+## Branch and pull-request position
 
-- Commission gate remains OFF. No production D1 mutation, collection, funded posting, reserve release, settlement, payout, deployment or public launch is authorized or claimed.
-- PR #202/#218 remain Draft/open/unmerged; PR #238 remains Draft. The integration branch is a review path, not production acceptance.
+- PR #202 remains Draft/open/unmerged: head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`, 172 commits, 159 changed files; it targets `fix/shared-commission-payer-split-20261124`.
+- PR #218 remains Draft/open/unmerged and currently non-mergeable: head `8a411356eb71a219decc8503e07ea137c6462369`, 655 commits, 139 changed files; it targets the #202 branch snapshot. Its recorded branch comparison with #202 is diverged (655 ahead / 129 behind; 74 paths changed on both sides).
+- PR #238 is the existing integration review, not authorization to merge. It carries the combined review history and remains Draft/open/unmerged. No new branch was created for this audit.
+- Preserve all three PR histories. Do not mass-merge, mass-rebase, mass-close or delete the other open PRs/branches by age or Draft state. Classify each remaining PR/branch against exact base/head SHAs and file-level deltas before any disposition.
 
+## Default branch and primary-source boundary
+
+- `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 791 tree paths, 656 files, four SQL migrations (0001–0004) and 10 test files. It is materially behind the integration tree and is not a valid substitute for the active integration baseline.
+- The README states that the full application-source migration from the owner-designated primary source is incomplete and the GitHub repository is not ready for deployment.
+- The source authority remains SWENETR Trade primary / SWENETR Network backup. The 2026-11-17 parity audit established material divergence and explicitly prohibited copying GitHub migrations into Trade or treating Network as co-primary. That audit is itself dated; a fresh Trade-to-GitHub file-level parity pass remains a release prerequisite.
+
+## Exact-head verification — do not conflate evidence
+
+- CircleCI `ci/circleci: verify` reports SUCCESS on exact integration HEAD `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. The connected status observation does not, by itself, provide independently inspected step logs for this audit.
+- GitHub Actions returned no run associated with this exact SHA at the time of this snapshot. The immediately preceding SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47` ran 2,149 tests: 2,145 passed and 4 failed. UI/adaptation checks, lint and typecheck passed; the full test step failed, so FNF/FNF React/Quanta, local D1, rollback, backup/restore, Worker, transport, currency, security and production-build steps were skipped.
+- The four failures were mission-cancellation finalization tests. Diagnosis: migration 0214 owns the post-fence quiescence revision table `agent_mission_cancellation_source_revisions`; migration 0216 separately owns the request-creation race table `agent_mission_cancellation_request_source_revisions`. The short-lived 0337 correction incorrectly crossed these two domains. The 0337 file and its test application were removed from the active tree; the regression fixture now carries distinct values for both revision domains and asserts finalization binds to the 0214 quiescence counter. This correction is committed on the existing integration branch; exact-head full-suite re-verification is still required.
+- Android/DroidRunner acceptance is not established on `d9f36bd...`. Issue #215 remains open; no exit-code-0 device result is claimed.
+- CircleCI success is retained as one observed status, not a substitute for the GitHub full-suite result, D1 acceptance, Android verification or release approval.
+
+## Controlling work boundary
+
+The immediate work is closure of the already-existing source, migration, test, integration and acceptance backlog. Do not add product features, new workstreams, new branches or new migration paths while this closure is incomplete. No production D1 mutation, commission activation, collection, funded posting, reserve release, settlement, payout, deployment or public launch is authorized.
 
 ---
 
