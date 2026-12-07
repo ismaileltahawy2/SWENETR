@@ -274,6 +274,31 @@ for REQUIRED_SQL in "approval.effect_id=e.effect_id" "approval.effect_id IS NULL
   }
 done
 
+# 0335/0336 must leave every independently bounded execution-attempt
+# context guard installed after retiring the temporary fail-closed bridge.
+for TRIGGER in \
+  trg_agent_effect_attempt_status_time_guard \
+  trg_agent_effect_attempt_effect_identity_guard \
+  trg_agent_effect_attempt_task_context_guard \
+  trg_agent_effect_attempt_lease_context_guard \
+  trg_agent_effect_attempt_dispatch_context_guard \
+  trg_agent_effect_attempt_workload_context_guard \
+  trg_agent_effect_attempt_capability_context_guard \
+  trg_agent_effect_attempt_policy_context_guard; do
+  ATTEMPT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$ATTEMPT_GUARD_CHECK"
+  printf '%s' "$ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: bounded execution-attempt guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+ATTEMPT_BRIDGE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_context_guard';")"
+if printf '%s' "$ATTEMPT_BRIDGE_CHECK" | grep -Fq 'trg_agent_effect_attempt_context_guard'; then
+  echo "D1 smoke check failed: temporary execution-attempt fail-closed bridge remains installed" >&2
+  exit 1
+fi
+
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
