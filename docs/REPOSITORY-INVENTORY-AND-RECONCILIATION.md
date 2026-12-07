@@ -2,9 +2,9 @@
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Current integration branch:** `integration/issue-202-218-architecture-20261203`  
-**Exact audited HEAD:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`  
+**Last source/test HEAD:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd` (later commits on this same branch update audit documentation only).  
 **Default branch:** `main` at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` — not the accepted integration baseline.  
-**Active integration review:** PR #238, Draft/open/unmerged, head `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`, base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.
+**Active integration review:** PR #238, Draft/open/unmerged, head follows this existing integration branch's documentation-only audit commits, base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.
 
 > This dated checkpoint supersedes the 2026-12-04 active inventory values below. Older snapshots remain historical evidence. Counts describe the Git tree, not runtime coverage or completion.
 
@@ -28,6 +28,8 @@
 | Branches | 125 |
 | Open pull requests | 62 |
 | Open pull requests marked Draft | 61 |
+| Closed pull requests | 40 |
+| Open issues | 25 |
 
 ### Code and package layout
 
@@ -56,6 +58,10 @@ A repeated prefix is an audit flag, not automatic permission to rename, renumber
 ## Default branch and primary-source boundary
 
 - `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 791 tree paths, 656 files, four SQL migrations (0001–0004) and 10 test files. It is materially behind the integration tree and is not a valid substitute for the active integration baseline.
+- Open PR update-age distribution: 14 were updated in December, 15 in November and 33 in October; only 1 of 62 is not Draft. This is a reason to classify the graph by ancestry and diff, not to mass-close by age.
+- The 25 open issues include the current Termux runner item #215, V4 canonical journal / TAHAWY / commission-gate items #217/#209/#207, older referral/stockout/D1 work and two test-title placeholders (#221/#222). Review each issue's dependency and disposition; do not infer that an open issue is active implementation or close it solely by age.
+- Root `AGENTS.md` includes a top-level non-authoritative-scope warning but still retains inherited scroll-scrub/Higgsfield template instructions. Treat the body as legacy scaffold text until it is reconciled; it must not override the SWENETR architecture and policy sources.
+- Reproducibility flag: CircleCI and the main GitHub verify workflow pin Bun 1.4.4, while the Android DroidRunner workflow and the observed Termux environment use Bun 1.4.5. Align or explicitly certify this difference before cross-platform failure comparisons.
 - The README states that the full application-source migration from the owner-designated primary source is incomplete and the GitHub repository is not ready for deployment.
 - The source authority remains SWENETR Trade primary / SWENETR Network backup. The 2026-11-17 parity audit established material divergence and explicitly prohibited copying GitHub migrations into Trade or treating Network as co-primary. That audit is itself dated; a fresh Trade-to-GitHub file-level parity pass remains a release prerequisite.
 
