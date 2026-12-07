@@ -4245,9 +4245,15 @@ describe("read-only task reconciliation evidence aggregation", () => {
     if(result.status==="conflict") {
       const diagnostic={
         runError:finalizerDb.lastPrepareError(),
-        finalization:db.query("SELECT finalization_id,case_id,mission_id,source_revision FROM agent_mission_cancellation_finalizations WHERE case_id=?").get(persisted.caseId),
-        caseState:db.query("SELECT status,current_evidence_version,current_source_revision FROM agent_mission_cancellation_quiescence_cases WHERE case_id=?").get(persisted.caseId),
-        missionState:db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get(),
+        batchError:finalizerDb.lastBatchError(),
+        failedBatchSql:finalizerDb.lastBatchSql(),
+        finalization:db.query("SELECT finalization_id,case_id,mission_id,tenant_id,mission_from_status,evidence_version,source_revision,snapshot_sha256 FROM agent_mission_cancellation_finalizations WHERE case_id=?").get(persisted.caseId),
+        caseState:db.query("SELECT status,current_evidence_version,current_evidence_sha256,current_source_revision,mission_id,tenant_id,fence_id,decision_id,request_id FROM agent_mission_cancellation_quiescence_cases WHERE case_id=?").get(persisted.caseId),
+        snapshot:db.query("SELECT snapshot_id,source_revision,classification,snapshot_sha256,snapshot_json FROM agent_mission_cancellation_quiescence_snapshots WHERE case_id=? ORDER BY evidence_version DESC LIMIT 1").get(persisted.caseId),
+        sourceRevision:db.query("SELECT mission_id,tenant_id,source_revision FROM agent_mission_cancellation_source_revisions WHERE mission_id='mission:test'").get(),
+        missionState:db.query("SELECT mission_id,tenant_id,plan_sha256,status FROM agent_missions WHERE mission_id='mission:test'").get(),
+        taskState:db.query("SELECT task_id,mission_id,tenant_id,status FROM agent_tasks WHERE task_id='task:test'").get(),
+        triggerInventory:db.query("SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_agent_cancellation_finalization_%_guard' ORDER BY name").all(),
         taskEvents:db.query("SELECT event_id,from_status,to_status,reason_code FROM agent_task_events WHERE task_id='task:test'").all(),
         missionEvents:db.query("SELECT event_id,from_status,to_status,reason_code FROM agent_mission_events WHERE mission_id='mission:test'").all(),
       };
