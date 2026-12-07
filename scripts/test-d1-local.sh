@@ -277,17 +277,17 @@ done
 # 0335 replaces the temporary fail-closed execution-attempt context bridge
 # with independently bounded exact-identity guards. Verify the effective local
 # D1 schema contains every guard and no bridge remains after migration replay.
-for TRIGGER in \\
-  trg_agent_effect_attempt_status_time_guard \\
-  trg_agent_effect_attempt_effect_identity_guard \\
-  trg_agent_effect_attempt_task_context_guard \\
-  trg_agent_effect_attempt_lease_context_guard \\
-  trg_agent_effect_attempt_dispatch_context_guard \\
-  trg_agent_effect_attempt_workload_context_guard \\
-  trg_agent_effect_attempt_capability_context_guard \\
+for TRIGGER in \
+  trg_agent_effect_attempt_status_time_guard \
+  trg_agent_effect_attempt_effect_identity_guard \
+  trg_agent_effect_attempt_task_context_guard \
+  trg_agent_effect_attempt_lease_context_guard \
+  trg_agent_effect_attempt_dispatch_context_guard \
+  trg_agent_effect_attempt_workload_context_guard \
+  trg_agent_effect_attempt_capability_context_guard \
   trg_agent_effect_attempt_policy_context_guard; do
   ATTEMPT_CONTEXT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ATTEMPT_CONTEXT_GUARD_CHECK"
+  printf '%s\n' "$ATTEMPT_CONTEXT_GUARD_CHECK"
   printf '%s' "$ATTEMPT_CONTEXT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: bounded execution-attempt context guard $TRIGGER is missing" >&2
     exit 1
@@ -307,7 +307,6 @@ for REQUIRED_SQL in "p.decision='allow'" 'p.workload_id=e.workload_id' 'p.grant_
     exit 1
   }
 done
-
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
