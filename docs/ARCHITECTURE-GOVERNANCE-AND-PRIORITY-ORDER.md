@@ -6,12 +6,20 @@ This checkpoint supersedes all earlier priority queues and branch-status stateme
 
 - Active integration branch: `integration/issue-202-218-architecture-20261203`.
 - Source/test baseline after the December 7 cancellation-counter correction: `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. All later commits on this branch through the audit refresh are documentation-only; no source/test file changed after that baseline.
-- Tree inventory: 1,725 paths / 1,588 files; 321 numbered SQL migrations; 246 `.test.ts` files; 146 docs Markdown files; 817 files under `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches; 62 open PRs, 61 Draft.
+- Tree inventory after cleanup: 1,757 paths / 1,619 files; 321 numbered SQL migrations; 246 `.test.ts` files; 177 docs Markdown files (30 full historical copies); 817 files under `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches; 62 open PRs, 61 Draft. Twenty-nine superseded documents and the prior cumulative daily log are archived; no source, test or migration files were deleted.
 - `main` remains a historical/incomplete branch at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` (4 migrations, 10 tests). Do not use it as the active development baseline.
 - PR #202, #218 and #238 remain Draft/open/unmerged. PR #218 is still non-mergeable against its recorded base; PR #238 is an integration review, not acceptance or merge approval.
 - Exact source/test verification is not yet complete: CircleCI reports SUCCESS on `d9f36bd...`; GitHub Actions returned no run associated with that exact SHA at the audit snapshot, and no Android/DroidRunner exit-code-0 result is established. The immediately preceding SHA `65dad20...` failed 4 mission-cancellation tests (2,145 passed / 4 failed / 2,149 total); the remaining pipeline stages were skipped.
 
 ## Strict execution order — close existing work before any expansion
+
+### Repository hygiene checkpoint — 2026-12-07
+
+- Replaced the inherited template instructions in root `AGENTS.md` with SWENETR-specific source authority, financial invariants, migration safety, testing and release rules.
+- Reorganized 29 superseded policy, planning, audit and historical report documents under `docs/archive/historical/`. Their former paths are small compatibility pointers; the original contents remain preserved. The cumulative daily log is preserved separately and its active path is now a concise status dashboard.
+- Added archive navigation and updated the Knowledge Base Index, archive register, README and this work queue to distinguish current authority from history.
+- Closed only empty test-placeholder issues #221 and #222 as `not_planned`. All substantive PRs/issues remain open pending exact branch ancestry, file-diff and dependency review; no bulk closure was performed.
+- No code, test, SQL migration, production data, financial ledger, source branch or product route was deleted or altered by this cleanup.
 
 ### P0 — restore one exact, trustworthy integration baseline
 
