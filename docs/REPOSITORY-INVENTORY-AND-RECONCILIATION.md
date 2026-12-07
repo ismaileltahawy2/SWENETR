@@ -10,18 +10,20 @@
 
 ## Exact repository inventory
 
+> **Documentation cleanup — 2026-12-07:** 29 superseded policy/report/audit documents and the cumulative daily log were moved into `docs/archive/historical/`; former paths remain as short compatibility pointers. The full archive is indexed by `docs/archive/README.md`. No source, test, migration, ledger or branch history was deleted.
+
 | Measure | 2026-12-07 observed value |
 |---|---:|
-| Recursive tree paths | 1,725 |
-| Files | 1,588 |
-| Directories | 137 |
+| Recursive tree paths | 1,757 |
+| Files | 1,619 |
+| Directories | 138 |
 | Numbered SQL migrations | 321 |
 | Migration directory entries | 322 (includes one archived non-SQL artifact) |
 | Highest active migration prefix | 0336 |
 | Test files under `tests/` matching `.test.ts` | 246 |
 | Entries under `tests/` | 248 |
-| Markdown files under `docs/` | 146 |
-| Markdown files repository-wide | 163 |
+| Markdown files under `docs/` | 177 (includes 30 full historical archive copies and compatibility pointers) |
+| Markdown files repository-wide | 190 |
 | Files under `src/` and `packages/` | 817 |
 | Script files under `scripts/` | 18 |
 | GitHub Actions workflows | 3 |
@@ -29,7 +31,7 @@
 | Open pull requests | 62 |
 | Open pull requests marked Draft | 61 |
 | Closed pull requests | 40 |
-| Open issues | 25 |
+| Open issues | 23 |
 
 ### Code and package layout
 
@@ -59,8 +61,8 @@ A repeated prefix is an audit flag, not automatic permission to rename, renumber
 
 - `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 791 tree paths, 656 files, four SQL migrations (0001–0004) and 10 test files. It is materially behind the integration tree and is not a valid substitute for the active integration baseline.
 - Open PR update-age distribution: 14 were updated in December, 15 in November and 33 in October; only 1 of 62 is not Draft. This is a reason to classify the graph by ancestry and diff, not to mass-close by age.
-- The 25 open issues include the current Termux runner item #215, V4 canonical journal / TAHAWY / commission-gate items #217/#209/#207, older referral/stockout/D1 work and two test-title placeholders (#221/#222). Review each issue's dependency and disposition; do not infer that an open issue is active implementation or close it solely by age.
-- Root `AGENTS.md` includes a top-level non-authoritative-scope warning but still retains inherited scroll-scrub/Higgsfield template instructions. Treat the body as legacy scaffold text until it is reconciled; it must not override the SWENETR architecture and policy sources.
+- The 23 open issues include current Termux runner item #215, V4 canonical journal / TAHAWY / commission-gate items #217/#209/#207, and older referral/stockout/D1 work. Empty test placeholders #221/#222 were closed as not planned during cleanup; substantive engineering issues remain open pending dependency review.
+- Root `AGENTS.md` was rewritten on 2026-12-07 as SWENETR-specific engineering instructions; inherited scroll-scrub/Higgsfield template instructions were removed.
 - Reproducibility flag: CircleCI and the main GitHub verify workflow pin Bun 1.4.4, while the Android DroidRunner workflow and the observed Termux environment use Bun 1.4.5. Align or explicitly certify this difference before cross-platform failure comparisons.
 - The README states that the full application-source migration from the owner-designated primary source is incomplete and the GitHub repository is not ready for deployment.
 - The source authority remains SWENETR Trade primary / SWENETR Network backup. The 2026-11-17 parity audit established material divergence and explicitly prohibited copying GitHub migrations into Trade or treating Network as co-primary. That audit is itself dated; a fresh Trade-to-GitHub file-level parity pass remains a release prerequisite.
