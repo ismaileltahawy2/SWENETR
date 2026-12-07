@@ -57,3 +57,30 @@ The current policy authority is [SWENETR-CANONICAL-POLICY-BASELINE-20261127.md](
 ## Non-goals
 
 This archive register does not rewrite historical orders, change database migration behavior, delete compatibility code, activate pending entitlements, release reserves, collect fees, issue payouts or authorize deployment.
+
+## Physical archive organization — 2026-12-07
+
+The following documents have been moved out of the active `docs/` namespace. Their full text is preserved under `docs/archive/historical/`; former paths remain as short compatibility pointers.
+
+| Historical source | Current classification |
+|---|---|
+| `SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` | Superseded policy drafts; canonical baseline only |
+| `COMMISSION-ENTITLEMENT-CORE.md` | Legacy cumulative commission policy record |
+| `REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md` | Historical weighting rule; no new 4:2:1 allocations |
+| `P1-REFERRAL-SETTLEMENT-DESIGN.md` | V2/V3 settlement history; V4 controls new behavior |
+| `SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md` | Dated V2/V3 financial architecture snapshot |
+| `BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` | Historical payer snapshot only |
+| `COMMISSION-PAYER-SPLIT-CORRECTION-20261126.md` | Superseded payer implementation checkpoint |
+| `ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md`, `ARCHITECTURE-EXECUTION-ORDER.md` | Superseded planning queues |
+| `COMPREHENSIVE-AUDIT-2026-10-18.md`, `MARKET-RADAR-2026-11-09.md` | Dated research/readiness snapshots |
+| `BRANCH-CI-INTEGRATION-SAFETY-CHECKPOINT-20261121.md`, `CLOUDFLARE-STAGING-BRANCH-STATUS.md` | Historical branch and staging state |
+| `PR-83-INTEGRATION-READINESS-AUDIT-20261122.md`, `P0-A-STALE-DRAFT-PR-MIGRATION-INVENTORY-20261122.md` | Historical PR/migration graph snapshots |
+| `SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md` | Historical partial parity sample |
+| `REFERRAL-END-TO-END-AUDIT-2026-10-27.md`, `REFERRAL-SETTLEMENT-EVIDENCE-INTEGRITY-GAP-20261118.md` | Dated referral audits |
+| `BUDGET-SURPLUS-VERIFICATION-REPORT-20261120.md` | Historical verification snapshot |
+| `P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`, `P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md` | V3 compatibility/migration provenance |
+| `COMMERCE-SECURITY-TEST-COVERAGE-AUDIT-20261123.md`, `P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md` | Historical coverage/CI evidence, not current acceptance |
+| `P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`, `P0-A-CLDR-49-PRESENTATION-METADATA-AUDIT.md` | Dated access/metadata audit evidence |
+| `DAILY-PROGRESS-REPORT.md` | Cumulative log preserved through 2026-12-06; active path is now a concise status dashboard |
+
+The archive navigation contract is `docs/archive/README.md`. The full archived files are preserved under `docs/archive/historical/`. No migration, test, ledger, immutable financial record, product code or source branch was removed by this document cleanup.
