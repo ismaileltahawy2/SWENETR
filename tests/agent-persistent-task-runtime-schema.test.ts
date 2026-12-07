@@ -3078,7 +3078,7 @@ describe("HR4 read-only reconciliation review detail", () => {
     seedReviewTask(now,"human",false);
     const reviewExecution=await startTaskForTest("task:review-detail","review-detail",true);
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now);
-    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=MAX(?,acquired_at_epoch_seconds),terminal_reason='operator_fenced' WHERE lease_id=?")
       .run(now,reviewExecution.claimed.leaseId);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
