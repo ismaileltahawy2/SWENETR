@@ -111,6 +111,7 @@ done
 # Pending commission-vault snapshot proofs are split into D1-depth-bounded guards.
 for TRIGGER in \
   trg_commission_pending_vault_insert_guard \
+  trg_commission_pending_vault_payload_identity_guard \
   trg_commission_pending_vault_payload_pricing_guard \
   trg_commission_pending_vault_payload_payer_guard \
   trg_commission_pending_vault_payload_amounts_guard \
