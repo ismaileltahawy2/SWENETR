@@ -1,3 +1,32 @@
+## Current controlling triage checkpoint — 2026-12-07
+
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Last source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`  
+**Source/test status:** CircleCI SUCCESS; GitHub Actions exact-SHA full-suite and Android/DroidRunner acceptance are not established.
+
+### P0 — exact blockers
+
+| ID | Defect / work item | Current evidence | Required closure |
+|---|---|---|---|
+| TRIAGE-2026-01 | Mission-cancellation finalization revision binding | SHA `65dad20...` failed four finalization tests. The source distinguishes the 0214 quiescence counter from the 0216 request-race counter. The incorrect 0337 change that conflated them was removed; tests now exercise different values in both domains. | Run focused finalization tests and complete Bun suite on exact SHA `d9f36bd...`; require zero failures and inspect the trigger/evidence rows. |
+| TRIAGE-2026-02 | Full migration lineage and populated-upgrade acceptance | 321 numbered SQL files, eight repeated-prefix groups, one archived migration artifact. Source-level inventories exist; this audit did not execute the local D1 harness on the corrected SHA. | Prove clean replay, populated upgrade, second-apply no-op, exact migration ledger, FK checks, effective schema/triggers, rollback and backup/restore. |
+| TRIAGE-2026-03 | Android/Termux full-suite acceptance | Issue #215 remains open; no exact-head device exit code 0 was found. | Full test and local D1 workflow on exact source SHA; keep all tests enabled and preserve the raw report. |
+| TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open/unmerged; #218 is non-mergeable against its recorded base; #238 is the existing Draft integration review. | File-level reconciliation and exact-head verification; no bulk merge/rebase/retarget or branch deletion. |
+| TRIAGE-2026-05 | Worker/D1/security/build acceptance | The preceding GitHub Actions run skipped FNF/FNF React/Quanta, D1 migration, rollback, backup/restore, Worker, transport, currency, HTTP/RPC security and production build after the Bun suite failed. | Run every gate on the exact corrected SHA; distinguish local D1 from production D1 and SQLite from Worker behavior. |
+
+### P1 — already-built domain closure
+
+1. Commerce order/stock/fulfillment/cancellation atomicity and replay.
+2. Shared commission payer snapshots, default-closed launch gate, complete pending-vault evidence and canonical ledger replay.
+3. Independent V4 horizontal/vertical referral persistence, TAHAWY exact-unit conservation, Association exclusions and Budget Surplus handling.
+4. Stockout route eligibility, exact canonical matching, real fulfilled-sales evidence, route participant attribution, notification/episode lifecycle and journey completion.
+5. Agent control-plane approvals, task/lease/effect lifecycle, independent verification, secret quarantine and cancellation finalization.
+6. Currency registry precision and display-only FX boundaries.
+
+No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
+
+---
+
 # SWENETR — Error Triage and Cleanup Register
 
 **Updated:** 2026-11-25  
