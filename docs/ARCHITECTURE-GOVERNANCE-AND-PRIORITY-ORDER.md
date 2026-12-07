@@ -1,3 +1,61 @@
+# Current controlling work order — full-backlog closure reset, 2026-12-07
+
+This checkpoint supersedes all earlier priority queues and branch-status statements in this document wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. The sole active queue is this document; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
+
+## Audited baseline
+
+- Active integration branch: `integration/issue-202-218-architecture-20261203`.
+- Source/test baseline after the December 7 cancellation-counter correction: `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. Following commits `3b36917250bea8cadb6d109d6dca70ee84f005f9` and `62cedad72a8b61bde7f7c3a86f3e28bf2d487cb6` update the repository inventory and knowledge index only.
+- Tree inventory: 1,725 paths / 1,588 files; 321 numbered SQL migrations; 246 `.test.ts` files; 146 docs Markdown files; 817 files under `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches; 62 open PRs, 61 Draft.
+- `main` remains a historical/incomplete branch at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` (4 migrations, 10 tests). Do not use it as the active development baseline.
+- PR #202, #218 and #238 remain Draft/open/unmerged. PR #218 is still non-mergeable against its recorded base; PR #238 is an integration review, not acceptance or merge approval.
+- Exact source/test verification is not yet complete: CircleCI reports SUCCESS on `d9f36bd...`; GitHub Actions returned no run associated with that exact SHA at the audit snapshot, and no Android/DroidRunner exit-code-0 result is established. The immediately preceding SHA `65dad20...` failed 4 mission-cancellation tests (2,145 passed / 4 failed / 2,149 total); the remaining pipeline stages were skipped.
+
+## Strict execution order — close existing work before any expansion
+
+### P0 — restore one exact, trustworthy integration baseline
+
+1. Keep the existing integration branch as the sole active reconciliation line. Preserve #202 and #218 source history and #238 integration history. Do not branch, merge, rebase, retarget, cherry-pick or bulk-close PRs as a substitute for file-level review.
+2. Finish the mission-cancellation revision-domain repair. Migration 0214's post-fence quiescence counter is `agent_mission_cancellation_source_revisions`; migration 0216's request-creation race counter is `agent_mission_cancellation_request_source_revisions`. They are intentionally separate. The short-lived 0337 change that crossed those domains has been removed. Keep the regression tests that exercise different values in both counters and prove the finalization guard binds only to the quiescence counter.
+3. Run the focused mission-cancellation tests first, then the complete `bun test tests/*.test.ts` suite on the exact source/test SHA. Acceptance requires **zero failures**, not a raised timeout, skipped file, test deletion, relaxed trigger or altered expected value. Then run FNF, FNF React and Quanta package tests.
+4. Run UI contract, adaptation contract, lint and TypeScript checks on the same SHA. Record step-by-step logs and exact commit identity.
+
+### P0 — complete migration and database acceptance
+
+5. Audit all 321 numbered migrations by full filename and lexical order. Resolve duplicate-prefix and trigger-lineage ownership, especially the eight repeated-prefix groups (0116, 0117, 0118, 0119, 0122, 0123, 0218, 0268). Do not rename/backfill historical migrations or infer that a missing prefix means an omitted migration. Preserve the archived 0300 artifact and active 0252 held-component origin.
+6. Prove clean D1 replay, populated legacy upgrade, second-apply idempotency, exact `d1_migrations` ledger equality, `PRAGMA foreign_key_check`, effective indexes/tables/triggers/views, append-only guards and rollback behavior. Run interrupted-migration recovery and backup/restore rehearsals. The Bun SQLite compatibility helper is not D1 evidence.
+7. Keep the D1 harness local-only. Confirm the exact Wrangler config and prove there are no remote/preview writes. No production D1 migration is part of this queue.
+
+### P0 — Android and hosted runtime acceptance
+
+8. Complete the full DroidRunner/Termux verification on the same exact SHA: install locked dependencies using the Android-supported flags, UI/adaptation checks, lint, typecheck, every test, and the local D1 harness. Require exit code 0 and preserve the raw report. Do not treat the open Issue #215, pending runner, CircleCI alone, or prior SHA results as device acceptance.
+9. Complete Worker build, server-function transport, currency-precision runtime, HTTP/RPC security, and production build. Where actual D1/Worker behavior or concurrency is not exercised by the existing pipeline, run isolated disposable D1/Worker integration and browser E2E; source and SQLite-only tests cannot substitute.
+
+### P1 — complete already-built commerce and financial domains
+
+10. Commerce lifecycle: verify authenticated role boundaries, seller-approved price snapshots, order idempotency, stock reservation/concurrency, fulfillment atomicity, partial cancellation and stock restoration, durable order history, and compensation/reversal invariants.
+11. Commission lifecycle: preserve the owner-approved 2.50% total payer split (1.25% buyer + 1.25% seller) independently from the 50/10/20/20 destination split. Gate OFF must not create commission previews/snapshots or allow fulfillment to bypass the pending-vault boundary; gate opening must act on the same existing order. Verify canonical ledger source digests and complete pending destination evidence.
+12. Referral/Association/TAHAWY: preserve independent vertical 20% and horizontal 20% pools; missing verified recipients and indivisible remainders go to their own Budget Surplus component, never across channels; unverified evidence remains held. Exclude both transaction principals from referral/Association awards. Keep Association distinct from TAHAWY. Finish V4 pending persistence/replay/audit and exact unit conservation before any promotion or posting.
+13. Stockout and route journeys: close the existing exact-canonical-identity, three-real-fulfilled-sales eligibility, ownership, out-of-stock episode, notification, reroute-cap, journey/terminal-hop, attribution and fulfillment-evidence contracts. Do not create new active routes or route features while existing route gates are incomplete.
+14. Agent control plane: close persistent-task state transitions, exact-scope approvals, leases/fencing, effect-attempt authorization, independent verification, secret quarantine/rotation, cancellation evidence and finalization. All execution paths must remain fail-closed and tenant-bound.
+15. Currency/FX: verify ISO 4217 registry precision and immutable currency snapshots; keep FX display-only and direction-sensitive, with no trade/round-trip posting. Preserve TAHAWY's separate exact unit domain and its non-currency status.
+
+### P2 — finish the existing product surface and source parity
+
+16. Reconcile all existing routes/screens against their server APIs, authorization, data contracts, loading/error states, Arabic/English translations, RTL/LTR layout, accessibility and responsive behavior. A screen/test/source file is not an accepted user journey.
+17. Refresh the Trade-primary ↔ GitHub-target source parity register against exact current revisions. The 2026-11-17 parity audit is historical evidence and proves material divergence; it does not prove current parity. Do not copy GitHub migrations or the advanced agent runtime into Trade/Network as an assumed mirror.
+18. Complete operational documentation, security/privacy/legal/accounting review, cost review, staging bindings and user acceptance for the existing implementation. Do not create another tracker; update the canonical records already identified above.
+
+### P3 — release only after full closure
+
+19. Public launch, production migrations, commission activation/collection, entitlement funding/promotion, reserve release, settlement, payout, wallet/FX writes and publication remain blocked until all applicable P0–P2 gates pass on the exact selected source and the owner explicitly authorizes release.
+
+## Completion rule
+
+No percentage or “done” label is assigned by the count of branches, files, tests or migrations. Each item is marked complete only with: (a) a reconciled source/policy contract, (b) exact implementation and migration identity, (c) relevant tests passing, (d) required D1/Worker/device evidence, and (e) no skipped or bypassed acceptance gate. New product work resumes only after this closure queue is discharged.
+
+---
+
 ## Exact integration verification — 2026-12-04
 
 - Last exact source/test head with completed CircleCI verification: `36f596165ea9e9eea36580da4bf344bf377ad251`. CircleCI `ci/circleci: verify` reports SUCCESS on that exact SHA. Subsequent commits in this checkpoint are documentation-only; the source/test tree is unchanged.
