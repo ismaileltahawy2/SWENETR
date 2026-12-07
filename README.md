@@ -1,30 +1,36 @@
 # SWENETR — Smart Trade Network
 
-**Arabic identity:** شبكة تجارة ذكية تربط التجار والموردين والعملاء وتجد مسارات بديلة لإتمام البيع.
+**Arabic identity:** شبكة تجارة ذكية تربط التجار والموردين والعملاء وتجد مسارات بديلة لإتمام البيع.  
+**Historical first milestone:** 1 October 2026 — birth of the idea and selection of the SWENETR name.
 
-**Historical first milestone:** ولادة الفكرة واختيار الاسم — 1 October 2026.
+## Project status
 
-## Source migration status
+This repository is an advanced development line, not a production-ready deployment and not a byte-identical mirror of the owner-designated primary source. Full application-source migration, platform bindings, hosted D1/Worker verification, authenticated end-to-end journeys and release gates remain incomplete.
 
-The GitHub repository has been initialized and access verified. The full application source migration from the current Higgsfield project is not yet complete. Do not treat this repository as deployable until the source, configuration, and required platform bindings have been migrated and tested.
+- **Primary product source:** SWENETR Trade (`swenetr-trade`).
+- **Backup source:** SWENETR Network (`swenetr-network`).
+- **GitHub repository:** implementation/reconciliation target; do not assume its routes, APIs, tests or migration lineage match Trade.
+- **Release state:** blocked until the exact source, integration, runtime, security, legal/accounting and owner-acceptance gates pass.
 
-## Safety
+## Start here
 
-Do not commit production database exports, customer data, environment secrets, access tokens, or private keys.
+1. [Knowledge Base and Source-of-Truth Index](./docs/KNOWLEDGE-BASE-INDEX.md) — source precedence and canonical project records.
+2. [Architecture Governance and Priority Order](./docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) — the single active work queue. Finish existing scope before creating new scope.
+3. [Repository Inventory and Reconciliation](./docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md) — exact branch, PR, file and source-parity inventory.
+4. [Canonical Policy Baseline](./docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) — owner-approved current policy for new behavior.
+5. [Policy-to-Architecture Traceability](./docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md) — maps approved decisions to implementation and evidence.
+6. [Execution Register](./docs/EXECUTION-REGISTER.md) and [Error Triage](./docs/ERROR-TRIAGE.md) — cumulative evidence and active defects.
+7. [Archive index](./docs/archive/README.md) — superseded decisions, dated audits and historical reports.
 
+## Engineering safety
 
-## Architecture and project knowledge
+- Do not create new product routes, feature paths, migrations, branches or parallel trackers while existing approved scope remains incomplete.
+- Never rewrite applied migration history, immutable financial snapshots, append-only evidence or ledger records to simplify the repository.
+- Keep source-authored, test-passed, locally integrated, hosted-verified and production-verified states distinct.
+- Never delete tests, weaken assertions, bypass required gates or treat skipped stages as success.
+- Do not commit production database exports, customer data, environment secrets, access tokens or private keys.
+- No production D1 write, deployment, commission activation/collection, entitlement funding/promotion, reserve release, settlement, payout, wallet/FX write or public launch without all applicable gates and explicit owner authorization.
 
-Use the [Knowledge Base and Source-of-Truth Index](./docs/KNOWLEDGE-BASE-INDEX.md) as the entry point for current product decisions, architecture baseline, dependency-ordered roadmap, business/financial model, role journeys, AI control plane, integration boundaries, release gates, tested-vs-untested evidence, brand timeline and IP register.
+## Development
 
-Current architecture snapshot: [SWENETR Architecture Baseline — 2026-11-17](./docs/SWENETR-ARCHITECTURE-BASELINE-20261117.md).
-
-The source-migration and production-readiness warning above remains in force until external source parity, platform bindings, hosted D1, end-to-end journeys and release gates are evidenced. Documentation of a subsystem does not establish deployment or production readiness.
-
-## Authoritative source hierarchy
-
-The primary Trade capability snapshot is [SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./docs/SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md); it distinguishes the currently inspected storefront from the larger GitHub development target.
-
-
-
-The owner-designated primary Higgsfield source is **SWENETR Trade** (`swenetr-trade`); **SWENETR Network** (`swenetr-network`) is backup only. The two unpublished prototypes are outside the active scope. This GitHub repository is an advanced development line, **not a byte-identical mirror** of Trade. The current source comparison found material code, route, test and migration differences; in particular the migration histories are not interchangeable. See [the authoritative source and parity register](./docs/SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md). No source sync, migration replay or Trade deployment is authorized by this repository documentation.
+Read the root [AGENTS.md](./AGENTS.md), the root `package.json` scripts and the active verification workflow before making changes. Record the exact commit SHA, runtime, command, exit code and skipped gates for every verification claim.
