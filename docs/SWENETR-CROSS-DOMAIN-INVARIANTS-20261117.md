@@ -1,3 +1,7 @@
+> **CURRENT POLICY AUTHORITY — 2026-12-07:** Dated technical invariant inventory. Any payer, referral, Association or TAHAWY policy wording is subordinate to the current canonical policy baseline. The current new-write policy is `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`; implementation traceability is `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. This document remains a technical/historical reference and must not override those sources.
+
+---
+
 # SWENETR — Cross-Domain Invariants and State-Machine Catalogue
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
