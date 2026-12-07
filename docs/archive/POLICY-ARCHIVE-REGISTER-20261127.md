@@ -84,3 +84,7 @@ The following documents have been moved out of the active `docs/` namespace. The
 | `DAILY-PROGRESS-REPORT.md` | Cumulative log preserved through 2026-12-06; active path is now a concise status dashboard |
 
 The archive navigation contract is `docs/archive/README.md`. The full archived files are preserved under `docs/archive/historical/`. No migration, test, ledger, immutable financial record, product code or source branch was removed by this document cleanup.
+
+
+| `REPOSITORY-STATUS.md`, `SAFE-HOSTING-NEXT-STEP.md`, `CLOUDFLARE-ADAPTER-STATUS.md` | Dated repository/hosting/adapter evidence; exact current runtime and binding checks required |
+| `COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md` | Explicitly withdrawn contingency; no historical sales/restatement is due or authorized |
