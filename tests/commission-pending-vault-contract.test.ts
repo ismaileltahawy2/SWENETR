@@ -85,6 +85,7 @@ test("database requires a matching immutable snapshot or pending vault as fulfil
 test("pending-vault snapshot validation is split into bounded exact-order D1 guards", () => {
   const names = [
     "trg_commission_pending_vault_insert_guard",
+    "trg_commission_pending_vault_payload_identity_guard",
     "trg_commission_pending_vault_payload_pricing_guard",
     "trg_commission_pending_vault_payload_payer_guard",
     "trg_commission_pending_vault_payload_amounts_guard",
