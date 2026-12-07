@@ -5,12 +5,12 @@
 - **Delivery tier:** cinema, adapted for a zero-cash MVP with CSS-led motion and scroll-led narrative rather than paid generated video. This preserves the selected cinematic interaction without consuming paid generation credits.
 - **Animation mode:** animated-website — user selected cinematic motion with scroll interaction; implementation uses native scroll navigation, reveal-ready story sections and reduced-motion-safe CSS because the available account cannot submit image/video generation on its current plan.
 - **Journey shape:** single-shot narrative expressed as a sequence of scroll chapters, not a generated film.
-- **Journey:** (1) the connected trade globe; (2) merchants, suppliers and customers; (3) the product catalog; (4) order creation and status; (5) merchant workspace and the next phase of SWENETR.
+- **Journey:** (1) the connected trade globe; (2) merchants, suppliers and customers; (3) the merchant store; (4) order creation and status; (5) merchant workspace and the next phase of SWENETR.
 - **World grammar:** dark obsidian surfaces, thin gold route lines, restrained Islamic geometric references, orbital rings, fine grid structures, tactile borders and generous negative space.
 - **Mobile framing:** the globe becomes a low-opacity background below the hero copy; navigation collapses to the brand and one CTA; all commerce cards and forms become a single-column flow.
 - **Locked palette:** #080807 obsidian, #11110F graphite, #D7B56D muted gold, #F4D99C highlight gold, #F7F0DF warm ivory. Gold is reserved for route, action and emphasis; no neon gradients.
 - **Locked type:** system Arabic fallback stack with a clear sans-serif hierarchy; later, licensed or freely hosted Arabic display fonts can be added after verifying redistribution rights.
-- **Section plan:** cinematic hero; editorial network introduction; product catalog; process timeline; merchant workspace; closing brand statement.
+- **Section plan:** cinematic hero; editorial network introduction; merchant store; process timeline; merchant workspace; closing brand statement.
 - **Asset plan:** custom authored SVG brand mark and geometric commerce illustration, CSS orbital geometry, icon family and Open Graph metadata. Paid image/video generation is not available under the current account state; no stock imagery or fabricated generated assets are claimed.
 - **CTA inventory:** hero catalog CTA; hero network CTA; nav start CTA; per-product order CTA; merchant account submit; login/register tabs; product create CTA; order state controls; footer CTA.
 - **Motion contract:** no passive video loop; CSS motion is subtle and user-scroll-led. All motion is disabled/reduced under `prefers-reduced-motion`.
