@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 
 const bridge = readFileSync(join(import.meta.dir, "../migrations/0215_agent_mission_cancellation_finalization.sql"), "utf8");
 const migration = readFileSync(join(import.meta.dir, "../migrations/0333_agent_cancellation_finalization_d1_safe_guards.sql"), "utf8");
+const sourceRevisionCorrection = readFileSync(join(import.meta.dir, "../migrations/0336_fix_cancellation_finalization_source_revision_table.sql"), "utf8");
 const boundedTriggers = [
   "trg_agent_cancellation_finalization_created_at_guard",
   "trg_agent_cancellation_finalization_case_guard",
@@ -48,7 +49,7 @@ function createDatabase(applySafeGuards = true) {
       mission_id TEXT, tenant_id TEXT, evidence_version INTEGER, source_revision INTEGER,
       classification TEXT, snapshot_sha256 TEXT, snapshot_json TEXT
     );
-    CREATE TABLE agent_mission_cancellation_source_revisions (mission_id TEXT PRIMARY KEY, tenant_id TEXT, source_revision INTEGER);
+    CREATE TABLE agent_mission_cancellation_request_source_revisions (mission_id TEXT PRIMARY KEY, tenant_id TEXT, source_revision INTEGER);
     CREATE TABLE agent_mission_cancellation_execution_fences (
       fence_id TEXT PRIMARY KEY, decision_id TEXT, request_id TEXT, mission_id TEXT,
       tenant_id TEXT, request_sha256 TEXT, plan_sha256 TEXT
@@ -109,7 +110,7 @@ function createDatabase(applySafeGuards = true) {
   db.query("INSERT INTO agent_mission_cancellation_execution_fences VALUES ('fence-1','decision-1','request-1','mission-1','tenant-1',?,?)").run(requestSha,planSha);
   db.query("INSERT INTO agent_mission_cancellation_decisions VALUES ('decision-1','request-1','approved',?)").run(requestSha);
   db.query("INSERT INTO agent_mission_cancellation_requests VALUES ('request-1','tenant-1',?)").run(planSha);
-  db.query("INSERT INTO agent_mission_cancellation_source_revisions VALUES ('mission-1','tenant-1',9)").run();
+  db.query("INSERT INTO agent_mission_cancellation_request_source_revisions VALUES ('mission-1','tenant-1',9)").run();
   db.query("INSERT INTO agent_mission_cancellation_quiescence_cases (case_id,fence_id,decision_id,request_id,mission_id,tenant_id,status,current_evidence_version,current_evidence_sha256,current_source_revision) VALUES ('case-1','fence-1','decision-1','request-1','mission-1','tenant-1','ready_for_finalization',2,?,9)").run(snapshotSha);
   db.query("INSERT INTO agent_mission_cancellation_quiescence_snapshots VALUES ('snapshot-1','case-1','fence-1','decision-1','mission-1','tenant-1',2,9,'quiescent',?,?)").run(snapshotSha,json);
   db.query("INSERT INTO agent_tasks (task_id,mission_id,tenant_id,status) VALUES ('task-1','mission-1','tenant-1','dispatched')").run();
@@ -153,6 +154,9 @@ describe("D1-bounded mission cancellation finalization guards", () => {
     try {
       expect(() => insertFinalization(db)).toThrow(/mission cancellation finalization is held until D1-bounded quiescence and authority proofs are installed/);
       db.exec(migration);
+      // 0333's source-revision trigger used a table name that 0216 never created.
+      expect(() => insertFinalization(db)).toThrow(/no such table: main.agent_mission_cancellation_request_source_revisions/);
+      db.exec(sourceRevisionCorrection);
       expect(() => insertFinalization(db)).not.toThrow();
       expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_cancellation_finalizations").get()).toEqual({count:1});
       expect(db.query("SELECT status FROM agent_mission_cancellation_quiescence_cases WHERE case_id='case-1'").get()).toEqual({status:"finalized"});
@@ -222,7 +226,7 @@ describe("D1-bounded mission cancellation finalization guards", () => {
     rejects(db=>db.query("UPDATE agent_mission_cancellation_quiescence_cases SET current_source_revision=8").run());
     rejects(db=>db.query("UPDATE agent_mission_cancellation_quiescence_snapshots SET snapshot_json=?").run(JSON.stringify({schemaVersion:"wrong"})));
     rejects(db=>db.query("UPDATE agent_mission_cancellation_decisions SET decision='rejected'").run());
-    rejects(db=>db.query("UPDATE agent_mission_cancellation_source_revisions SET source_revision=10").run());
+    rejects(db=>db.query("UPDATE agent_mission_cancellation_request_source_revisions SET source_revision=10").run());
     const db=createDatabase();
     try { expect(()=>insertFinalization(db,now()+3600)).toThrow(); } finally { db.close(); }
   });
