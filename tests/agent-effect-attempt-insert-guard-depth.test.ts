@@ -99,7 +99,12 @@ describe("execution-attempt insert guard depth", () => {
 
   test("0336 restores bounded context guards if the legacy 0218_z bridge is replayed after 0335", () => {
     const bridge = migration("0218_z_retire_oversized_agent_effect_attempt_context_guard.sql");
+    const original = migration("0335_split_agent_effect_attempt_context_guards.sql");
     const repair = migration("0336_reassert_agent_effect_attempt_context_guards_after_legacy_bridge.sql");
+    const normalize = (sql: string) => sql
+      .replace(/^--.*$/gm, "")
+      .replaceAll("CREATE TRIGGER IF NOT EXISTS ", "CREATE TRIGGER ")
+      .trim();
     const guards = [
       "trg_agent_effect_attempt_status_time_guard",
       "trg_agent_effect_attempt_effect_identity_guard",
@@ -112,6 +117,7 @@ describe("execution-attempt insert guard depth", () => {
     ];
 
     expect(bridge).toContain("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
+    expect(normalize(repair)).toBe(normalize(original));
     for (const name of guards) {
       expect(repair).toContain(`CREATE TRIGGER IF NOT EXISTS ${name}`);
     }
