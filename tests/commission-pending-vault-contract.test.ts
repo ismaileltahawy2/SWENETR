@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
+const pendingVaultGuardMigration = readFileSync(new URL("../migrations/0337_bound_pending_commission_vault_insert_guards.sql", import.meta.url), "utf8");
 const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
 const pendingDestinationMigration = readFileSync(new URL("../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql", import.meta.url), "utf8");
 const currencyPrecisionMigration = readFileSync(new URL("../migrations/0282_currency_definition_precision_snapshots.sql", import.meta.url), "utf8");
@@ -79,6 +80,25 @@ test("database requires a matching immutable snapshot or pending vault as fulfil
   expect(migration).toContain("OR EXISTS(SELECT 1 FROM commission_pending_vault v");
   expect(migration).toContain("DROP TRIGGER trg_stockout_route_chain_session_update_guard");
   expect(migration).toContain("stockout_route_vault_fulfilled_evidence");
+});
+
+test("pending-vault snapshot validation is split into bounded exact-order D1 guards", () => {
+  const names = [
+    "trg_commission_pending_vault_insert_guard",
+    "trg_commission_pending_vault_payload_pricing_guard",
+    "trg_commission_pending_vault_payload_payer_guard",
+    "trg_commission_pending_vault_payload_amounts_guard",
+    "trg_commission_pending_vault_no_posted_allocation_guard",
+  ];
+  for (const name of names) {
+    expect(migration).toContain(`CREATE TRIGGER ${name} BEFORE INSERT ON commission_pending_vault`);
+    expect(pendingVaultGuardMigration).toContain(`CREATE TRIGGER IF NOT EXISTS ${name} BEFORE INSERT ON commission_pending_vault`);
+  }
+  expect(pendingVaultGuardMigration).toContain("DROP TRIGGER IF EXISTS trg_commission_pending_vault_insert_guard");
+  expect(pendingVaultGuardMigration).toContain("orders.id is a primary key");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
+  expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
+  expect(migration).toContain("pending vault must not coexist with posted allocation");
 });
 
 test("new orders and pending-vault rows bind an immutable conserved destination policy snapshot", () => {
