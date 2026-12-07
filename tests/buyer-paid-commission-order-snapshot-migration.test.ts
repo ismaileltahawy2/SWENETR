@@ -863,8 +863,11 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     };
     const destinationPlan = planCommissionEntitlements({commissionMinor:200,evidence:referralPaths});
+    const tahawyPlan = planCommissionTahawyEntitlements({grossMinor:8_000,evidence:referralPaths});
     const destinationPlanSha256 = createHash("sha256").update(JSON.stringify(destinationPlan)).digest("hex");
     const destinationEvidenceSha256 = createHash("sha256").update("pending-vault-destination-evidence").digest("hex");
+    const tahawyPlanSha256 = createHash("sha256").update(JSON.stringify(tahawyPlan)).digest("hex");
+    const tahawyEvidenceSha256 = destinationEvidenceSha256;
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot: {
@@ -881,10 +884,25 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
         commissionTotalMinor: 200,buyerCommissionMinor: 100,sellerCommissionMinor: 100,
         buyerPayableTotalMinor: 8_100,sellerNetMinor: 7_900,
         ...payerTahawy.payloadSnapshot,
+        commissionTahawy: tahawyPlan.commissionTahawy,
+        tahawyRateRuleVersion: tahawyPlan.rateRuleVersion,
+        tahawySplitRuleVersion: tahawyPlan.splitRuleVersion,
+        tahawyTreeWeightingRuleVersion: tahawyPlan.treeWeightingRuleVersion,
+        tahawyComponents: {
+          project: tahawyPlan.projectTahawy,referralTree: tahawyPlan.referralTreeTahawy,
+          transactionReferral: tahawyPlan.transactionReferralTahawy,association: tahawyPlan.associationTahawy,
+        },
+      },
+      tahawyPolicy: {
+        plan: tahawyPlan,planSha256: tahawyPlanSha256,evidenceSha256: tahawyEvidenceSha256,
       },
       fulfillmentEvidence: {
+        referralTreeRuleVersion: "registration-tree-v1",
+        referralDistributionPolicyVersion: "referral-distribution-v2",
         verticalAncestryEvidence: null,
         channelAvailability: {},
+        routeIntent: null,
+        associationIdentity: null,
         associationCandidates: [],
       },
       destinationPolicy: {
@@ -895,24 +913,31 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
         plan: destinationPlan,
       },
     });
+    const payloadSha256 = createHash("sha256").update(payloadJson).digest("hex");
+    const snapshotSha256 = createHash("sha256").update(JSON.stringify(JSON.parse(payloadJson).snapshot)).digest("hex");
     expect(() => db.query(`INSERT INTO commission_pending_vault (
       id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,currency_minor_unit_precision,currency_definition_version_id,
-      commission_tahawy,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
+      commission_payer,commission_split_rule_version,commission_tahawy,project_share_tahawy,
+      referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
+      tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,
+      currency_minor_unit_precision,currency_definition_version_id,
+      payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
       payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
       effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,
       effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,
       effective_payer_snapshot_json,effective_payer_snapshot_sha256,
       snapshot_sha256,payload_schema_version,payload_json,payload_sha256,
       destination_policy_version,destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       "buyer-fee-vault-invalid",orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      tahawyPlan.commissionTahawy,tahawyPlan.projectTahawy,tahawyPlan.referralTreeTahawy,
+      tahawyPlan.transactionReferralTahawy,tahawyPlan.associationTahawy,tahawyPlan.rateRuleVersion,
+      tahawyPlan.splitRuleVersion,tahawyPlan.treeWeightingRuleVersion,
       currencySnapshot.currency_minor_unit_precision,currencySnapshot.currency_definition_version_id,
-      payerTahawy.row.commission_total_tahawy,
       payerTahawy.row.commission_payer_tahawy_rule_version,payerTahawy.row.commission_total_tahawy,
       payerTahawy.row.buyer_commission_tahawy,payerTahawy.row.seller_commission_tahawy,
       payerTahawy.row.budget_surplus_remainder_tahawy,payerTahawy.row.commission_payer_tahawy_snapshot_json,
@@ -920,7 +945,7 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       payerTahawy.row.commission_total_tahawy,payerTahawy.row.buyer_commission_tahawy,
       payerTahawy.row.seller_commission_tahawy,payerTahawy.row.budget_surplus_remainder_tahawy,
       payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
-      "0".repeat(64),payloadJson,"0".repeat(64),destinationPolicyVersion,destinationPlanSha256,
+      snapshotSha256,1,payloadJson,payloadSha256,destinationPolicyVersion,destinationPlanSha256,
       "snapshot_approved_pending","buyer-fee-vault-invalid-guard",
     )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation|pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation/);
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
