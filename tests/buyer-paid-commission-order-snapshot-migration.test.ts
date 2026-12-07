@@ -873,17 +873,18 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       id,order_id,merchant_id,currency,gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,commission_tahawy,
-      payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
+      commission_payer,commission_split_rule_version,currency_minor_unit_precision,currency_definition_version_id,
+      commission_tahawy,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
       payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,
       effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,
       effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,
       effective_payer_snapshot_json,effective_payer_snapshot_sha256,
       snapshot_sha256,payload_schema_version,payload_json,payload_sha256,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).run(
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).run(
       "buyer-fee-vault-invalid",orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      currencySnapshot.currency_minor_unit_precision,currencySnapshot.currency_definition_version_id,
       payerTahawy.row.commission_total_tahawy,
       payerTahawy.row.commission_payer_tahawy_rule_version,payerTahawy.row.commission_total_tahawy,
       payerTahawy.row.buyer_commission_tahawy,payerTahawy.row.seller_commission_tahawy,
