@@ -699,7 +699,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       gross_minor,commission_total_minor,buyer_commission_minor,
       seller_commission_minor,buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,commission_tahawy,
+      commission_payer,commission_split_rule_version,currency_minor_unit_precision,currency_definition_version_id,commission_tahawy,
       project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
       tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,
       payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,
@@ -714,6 +714,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       payerTahawy.row.currency_definition_version_id,8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+      currencySnapshot.currency_minor_unit_precision,currencySnapshot.currency_definition_version_id,
       payerTahawy.row.commission_total_tahawy,
       "10000000000","4000000000","4000000000","2000000000",
       "commission-tahawy-v2-250bp","commission-tahawy-v1-50-20-20-10",
@@ -848,11 +849,17 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
     insertOrder(db, orderId);
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
     const payerTahawy = pendingVaultTahawyFixture(db, orderId);
+    const currencySnapshot = db.query(
+      "SELECT currency_minor_unit_precision,currency_definition_version_id FROM orders WHERE id=?",
+    ).get(orderId) as { currency_minor_unit_precision: number; currency_definition_version_id: string };
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot: {
         schemaVersion: 1,orderId,merchantId: "buyer-fee-merchant",productId: "buyer-fee-product",
-        canonicalProductId: null,customerUserId: null,currency: "EGP",unitPriceMinor: 4_000,
+        canonicalProductId: null,customerUserId: null,currency: "EGP",
+        currencyMinorUnitPrecision: currencySnapshot.currency_minor_unit_precision,
+        currencyDefinitionVersionId: currencySnapshot.currency_definition_version_id,
+        unitPriceMinor: 4_000,
         quantity: 2,grossMinor: 8_001,commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
         commissionTransactionKind: "ordinary_sale",commissionRateRuleVersion: "commission-rate-v2-250bp",
         commissionRateBasisPoints: 250,commissionPayerRuleVersion: "commission-payer-v2-shared-125bp",
