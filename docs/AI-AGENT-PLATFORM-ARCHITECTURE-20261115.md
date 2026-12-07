@@ -1,3 +1,7 @@
+> **CURRENT POLICY AUTHORITY — 2026-12-07:** Agent architecture reference only. Its embedded commerce/commission/referral summaries are historical; current owner policy and security gates control. The current new-write policy is `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`; implementation traceability is `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. This document remains a technical/historical reference and must not override those sources.
+
+---
+
 # SWENETR AI Agent Platform Architecture
 **Date:** 2026-11-15  
 **Status:** Additive architecture specification. Implementation status is separated from target design.
