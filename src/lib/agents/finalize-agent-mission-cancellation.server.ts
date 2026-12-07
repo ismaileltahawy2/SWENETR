@@ -130,7 +130,11 @@ export async function finalizeAgentMissionCancellation(
         finalizationSha256,input.idempotencyKey,now,input.caseId,finalizer.tenantId,
         input.evidenceVersion,input.snapshotSha256,caseRow.snapshot_id).run();
     if((result.meta?.changes??0)!==1) return {status:"stale_evidence"};
-  }catch{
+  }catch(error){
+    // Keep the public result fail-closed while retaining the database's static
+    // constraint/trigger reason in CI logs for exact migration diagnosis.
+    console.error("mission cancellation finalization insert rejected",
+      error instanceof Error ? error.message : "unknown database error");
     return {status:"conflict"};
   }
 
