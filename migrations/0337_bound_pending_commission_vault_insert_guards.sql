@@ -10,15 +10,7 @@ DROP TRIGGER IF EXISTS trg_commission_pending_vault_insert_guard;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_insert_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
- AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency
- AND o.commission_basis_minor=NEW.gross_minor AND o.commission_total_minor=NEW.commission_total_minor
- AND o.buyer_commission_minor=NEW.buyer_commission_minor AND o.seller_commission_minor=NEW.seller_commission_minor
- AND o.buyer_payable_total_minor=NEW.buyer_payable_total_minor AND o.seller_net_minor=NEW.seller_net_minor
- AND o.commission_policy_version=NEW.commission_policy_version
- AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
- AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
- AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version)
+ AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency)
 BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_payload_identity_guard BEFORE INSERT ON commission_pending_vault
