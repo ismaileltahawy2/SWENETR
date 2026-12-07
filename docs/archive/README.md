@@ -26,5 +26,6 @@ The current archive operation moved full content out of active `docs/` paths for
 - Superseded planning: architecture inventory reset and architecture execution order.
 - Dated snapshots: October readiness audit, November market radar, branch/CI and staging status, PR #83 and stale draft-PR/migration inventory, 15-file semantic parity review, referral end-to-end audit, Budget Surplus verification, V3 referral migration/fulfillment audit, referral evidence gap, commerce security coverage, target-branch CI/migration coverage, CBE access audit and CLDR metadata audit.
 - Cumulative daily progress log, replaced at its former path by a compact current-state dashboard.
+- Historical repository status, hosting assessment, Cloudflare adapter branch report and superseded retroactive commission-restatement contingency; none authorizes current deployment or financial writes.
 
 All moves preserve the original contents and dates in `historical/`; former active paths now point to the archived originals. See the archive register for policy-specific precedence.
