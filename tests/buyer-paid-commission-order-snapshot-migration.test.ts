@@ -851,6 +851,20 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
     const currencySnapshot = db.query(
       "SELECT currency_minor_unit_precision,currency_definition_version_id FROM orders WHERE id=?",
     ).get(orderId) as { currency_minor_unit_precision: number; currency_definition_version_id: string };
+    const destinationPolicyVersion = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+    const referralPaths = {
+      sellerMerchantId: "buyer-fee-merchant",
+      customerId: "guest-order:" + orderId,
+      associationMerchantIds: [] as string[],
+      associationState: "verified_absent" as const,
+      verticalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
+      verticalCustomer: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
+      horizontalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string}[] },
+      treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    };
+    const destinationPlan = planCommissionEntitlements({commissionMinor:200,evidence:referralPaths});
+    const destinationPlanSha256 = createHash("sha256").update(JSON.stringify(destinationPlan)).digest("hex");
+    const destinationEvidenceSha256 = createHash("sha256").update("pending-vault-destination-evidence").digest("hex");
     const payloadJson = JSON.stringify({
       schemaVersion: 1,
       snapshot: {
@@ -858,6 +872,7 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
         canonicalProductId: null,customerUserId: null,currency: "EGP",
         currencyMinorUnitPrecision: currencySnapshot.currency_minor_unit_precision,
         currencyDefinitionVersionId: currencySnapshot.currency_definition_version_id,
+        commissionDestinationPolicyVersion: destinationPolicyVersion,
         unitPriceMinor: 4_000,
         quantity: 2,grossMinor: 8_001,commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
         commissionTransactionKind: "ordinary_sale",commissionRateRuleVersion: "commission-rate-v2-250bp",
@@ -866,6 +881,18 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
         commissionTotalMinor: 200,buyerCommissionMinor: 100,sellerCommissionMinor: 100,
         buyerPayableTotalMinor: 8_100,sellerNetMinor: 7_900,
         ...payerTahawy.payloadSnapshot,
+      },
+      fulfillmentEvidence: {
+        verticalAncestryEvidence: null,
+        channelAvailability: {},
+        associationCandidates: [],
+      },
+      destinationPolicy: {
+        status: "snapshot_approved_pending",
+        policyVersion: destinationPolicyVersion,
+        planSha256: destinationPlanSha256,
+        evidenceSha256: destinationEvidenceSha256,
+        plan: destinationPlan,
       },
     });
     expect(() => db.query(`INSERT INTO commission_pending_vault (
@@ -878,8 +905,9 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,
       effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,
       effective_payer_snapshot_json,effective_payer_snapshot_sha256,
-      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,fulfillment_guard_event_id
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)`).run(
+      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,
+      destination_policy_version,destination_plan_sha256,destination_plan_status,fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)`).run(
       "buyer-fee-vault-invalid",orderId,"buyer-fee-merchant","EGP",8_000,200,100,100,8_100,7_900,
       "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
@@ -892,7 +920,8 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       payerTahawy.row.commission_total_tahawy,payerTahawy.row.buyer_commission_tahawy,
       payerTahawy.row.seller_commission_tahawy,payerTahawy.row.budget_surplus_remainder_tahawy,
       payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
-      "0".repeat(64),payloadJson,"0".repeat(64),"buyer-fee-vault-invalid-guard",
+      "0".repeat(64),payloadJson,"0".repeat(64),destinationPolicyVersion,destinationPlanSha256,
+      "snapshot_approved_pending","buyer-fee-vault-invalid-guard",
     )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation|pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation/);
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE order_id=?").get(orderId))
