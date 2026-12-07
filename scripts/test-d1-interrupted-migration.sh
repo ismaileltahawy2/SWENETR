@@ -8,6 +8,11 @@ CONFIG="$TMP_ROOT/wrangler.jsonc"
 MIGRATIONS="$TMP_ROOT/migrations"
 PERSIST="$TMP_ROOT/state"
 DATABASE="swenetr-d1-interruption-test"
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"
+
+command -v node >/dev/null 2>&1 || { echo "Node.js is required to run Wrangler D1 checks" >&2; exit 1; }
+[[ -x "$WRANGLER" ]] || { echo "Pinned project Wrangler executable is missing: $WRANGLER" >&2; exit 1; }
 
 cleanup() {
   rm -rf "$TMP_ROOT"
@@ -64,7 +69,7 @@ run_local_d1() {
         ;;
     esac
   done
-  bun run wrangler d1 "$@" --local --config "$CONFIG" --persist-to "$PERSIST"
+  "$WRANGLER" d1 "$@" --local --config "$CONFIG" --persist-to "$PERSIST"
 }
 
 echo "Applying the valid legacy fixture migration to disposable local D1..."
