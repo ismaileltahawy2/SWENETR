@@ -54,7 +54,7 @@ function createDatabase(applySafeGuards = true) {
       fence_id TEXT PRIMARY KEY, decision_id TEXT, request_id TEXT, mission_id TEXT,
       tenant_id TEXT, request_sha256 TEXT, plan_sha256 TEXT
     );
-    CREATE TABLE agent_mission_cancellation_decisions (decision_id TEXT PRIMARY KEY, request_id TEXT, decision TEXT, request_sha256 TEXT);
+    CREATE TABLE agent_mission_cancellation_decisions (decision_id TEXT PRIMARY KEY, request_id TEXT, decision TEXT, request_sha256 TEXT, plan_sha256 TEXT);
     CREATE TABLE agent_mission_cancellation_requests (request_id TEXT PRIMARY KEY, tenant_id TEXT, plan_sha256 TEXT);
     CREATE TABLE agent_missions (
       mission_id TEXT PRIMARY KEY, tenant_id TEXT, plan_sha256 TEXT, status TEXT,
@@ -108,7 +108,7 @@ function createDatabase(applySafeGuards = true) {
   });
   db.query("INSERT INTO agent_missions (mission_id,tenant_id,plan_sha256,status) VALUES ('mission-1','tenant-1',?,'running')").run(planSha);
   db.query("INSERT INTO agent_mission_cancellation_execution_fences VALUES ('fence-1','decision-1','request-1','mission-1','tenant-1',?,?)").run(requestSha,planSha);
-  db.query("INSERT INTO agent_mission_cancellation_decisions VALUES ('decision-1','request-1','approved',?)").run(requestSha);
+  db.query("INSERT INTO agent_mission_cancellation_decisions VALUES ('decision-1','request-1','approved',?,?)").run(requestSha,planSha);
   db.query("INSERT INTO agent_mission_cancellation_requests VALUES ('request-1','tenant-1',?)").run(planSha);
   db.query("INSERT INTO agent_mission_cancellation_source_revisions VALUES ('mission-1','tenant-1',9)").run();
   // Request creation and post-fence quiescence intentionally use separate counters.
