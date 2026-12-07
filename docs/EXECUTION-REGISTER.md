@@ -1,3 +1,38 @@
+## Current controlling execution checkpoint — 2026-12-07
+
+**Active review line**
+- Repository: `ismaileltahawy2/SWENETR`.
+- Existing integration branch: `integration/issue-202-218-architecture-20261203`.
+- Last source/test HEAD: `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. The subsequent audit commits update existing documentation only.
+- PR #202 and #218 remain Draft/open/unmerged. PR #238 remains the existing Draft integration review. No branch, feature path or product workstream was created by the audit.
+
+**Repository inventory**
+- 1,725 tree paths / 1,588 files / 137 directories.
+- 321 numbered SQL migrations (highest active prefix 0336), 246 test files, 146 `docs/` Markdown files, 817 source/package files, 18 scripts and 3 GitHub Actions workflows.
+- 125 branches; 62 open PRs, 61 Draft. `main` remains incomplete and is not the integration baseline.
+
+**Mission-cancellation revision-domain correction**
+- Migration 0214 owns the post-fence quiescence counter `agent_mission_cancellation_source_revisions`; this counter is snapshotted and must be compared during finalization.
+- Migration 0216 independently owns the request-creation race counter `agent_mission_cancellation_request_source_revisions`. It is not interchangeable with the quiescence counter.
+- The brief migration 0337 attempt incorrectly changed the finalization guard to the request-creation counter, causing four mission-finalization tests to fail with `mission cancellation finalization source revision is stale`. That file and its test application have been removed from the active tree.
+- Regression coverage now creates distinct values in both revision domains and proves the finalization guard uses the 0214 quiescence counter. The persistent-runtime fixture no longer applies the incorrect 0337 change.
+
+**Exact verification evidence**
+- CircleCI `ci/circleci: verify`: SUCCESS on exact source/test SHA `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`.
+- GitHub Actions returned no run associated with that exact SHA at audit time. No GitHub Actions full-suite pass is claimed.
+- Immediately preceding SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47`: 2,145 passed / 4 failed / 2,149 total. Failed tests were the atomic mission cancellation finalizer, competing finalizers, preservation of already-terminal tasks, and preservation of an independently verified committed effect. The remaining package/D1/rollback/backup/Worker/transport/currency/security/build steps were skipped after the full-suite failure.
+- Android/DroidRunner/Termux exit code 0 is not established. Issue #215 remains open without a result recorded in this audit.
+- The current exact source/test SHA still requires focused cancellation tests, the complete Bun suite, all package suites, local D1 migration/recovery/backup gates, Worker/RPC/security/build gates and Android verification.
+
+**Financial and release boundary**
+- Preserve the owner-approved 2.50% payer split (buyer 1.25% / seller 1.25%) separately from destination allocation (project 50% / Association 10% / horizontal 20% / vertical 20%).
+- Horizontal and vertical pools are independent. Missing verified recipients/remainders resolve only to their own Budget Surplus component; unverified evidence remains held. Association remains distinct from TAHAWY; both transaction principals are excluded from same-order rewards.
+- Commission gate stays OFF. No production D1 mutation, collection, funding, promotion, reserve release, settlement, payout, wallet transfer, FX write, deployment or public publication is authorized.
+
+**Next sequence:** close the four mission-finalization regressions on one exact SHA; complete full Bun/package verification; complete clean and populated D1 replay/rollback/backup-restore; complete DroidRunner; then close existing commerce, financial, stockout and agent-domain acceptance gaps. No new product scope until this queue is complete.
+
+---
+
 ## Current controlling execution checkpoint — 2026-12-04
 
 **Commission and payer policy**
