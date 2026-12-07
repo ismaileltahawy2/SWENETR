@@ -173,11 +173,12 @@ beforeEach(() => {
 });
 
 
-type TestD1Database = D1Database & { lastBatchError(): string | null; lastBatchSql(): string | null };
+type TestD1Database = D1Database & { lastBatchError(): string | null; lastBatchSql(): string | null; lastPrepareError(): string | null };
 
 function makeD1Adapter(database: Database): TestD1Database {
   let lastBatchError: string | null = null;
   let lastBatchSql: string | null = null;
+  let lastPrepareError: string | null = null;
   function statement(sql: string, values: unknown[] = []) {
     return {
       sql,
@@ -189,8 +190,13 @@ function makeD1Adapter(database: Database): TestD1Database {
         return { success: true, results: database.query(sql).all(...(values as never[])) as T[] };
       },
       run() {
-        const result = database.query(sql).run(...(values as never[]));
-        return { success: true, meta: { changes: result.changes } };
+        try {
+          const result = database.query(sql).run(...(values as never[]));
+          return { success: true, meta: { changes: result.changes } };
+        } catch (error) {
+          lastPrepareError = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+          throw error;
+        }
       },
     };
   }
@@ -220,6 +226,7 @@ function makeD1Adapter(database: Database): TestD1Database {
     },
     lastBatchError() { return lastBatchError; },
     lastBatchSql() { return lastBatchSql; },
+    lastPrepareError() { return lastPrepareError; },
   } as unknown as TestD1Database;
 }
 
@@ -4233,7 +4240,9 @@ describe("read-only task reconciliation evidence aggregation", () => {
     const finalizer={authenticated:true as const,tenantId:"tenant:test",canFinalizeMissionCancellation:true as const};
     const input={caseId:persisted.caseId,evidenceVersion:persisted.evidenceVersion,
       snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-finalization:finalize"};
-    const result=await finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,input);
+    const finalizerDb=makeD1Adapter(db);
+    const result=await finalizeAgentMissionCancellation(finalizerDb,finalizer,input);
+    if(result.status==="conflict") console.error("FINALIZATION INSERT DIAGNOSTIC",finalizerDb.lastPrepareError());
     expect(result.status).toBe("finalized");
     if(result.status!=="finalized") return;
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
