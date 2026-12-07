@@ -133,6 +133,7 @@ beforeEach(() => {
     .toEqual({count:9});
 
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0335_split_agent_effect_attempt_context_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0336_fix_cancellation_finalization_source_revision_table.sql"), "utf8"));
 
   // 0335 replaces the fail-closed attempt-context bridge with eight bounded
   // guards; every authority boundary remains enforced by SQLite.
