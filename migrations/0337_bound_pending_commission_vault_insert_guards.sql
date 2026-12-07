@@ -26,7 +26,7 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND json_extract(NEW.payload_json,'$.snapshot.canonicalProductId') IS o.canonical_product_id
  AND json_extract(NEW.payload_json,'$.snapshot.customerUserId') IS o.customer_user_id
  AND json_extract(NEW.payload_json,'$.snapshot.currency') IS o.currency)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot'); END;
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_payload_pricing_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
@@ -46,7 +46,7 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND json_extract(NEW.payload_json,'$.snapshot.commissionTransactionKind') IS o.commission_transaction_kind
  AND json_extract(NEW.payload_json,'$.snapshot.commissionRateRuleVersion') IS o.commission_rate_rule_version
  AND json_extract(NEW.payload_json,'$.snapshot.commissionRateBasisPoints') IS o.commission_rate_basis_points)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot'); END;
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_payload_payer_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
@@ -62,7 +62,7 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND json_extract(NEW.payload_json,'$.snapshot.commissionPayerRuleVersion') IS o.commission_payer_rule_version
  AND json_extract(NEW.payload_json,'$.snapshot.commissionPayer') IS o.commission_payer
  AND json_extract(NEW.payload_json,'$.snapshot.commissionSplitRuleVersion') IS o.commission_split_rule_version)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot'); END;
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_payload_amounts_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
@@ -80,7 +80,7 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND json_extract(NEW.payload_json,'$.snapshot.sellerCommissionMinor') IS o.seller_commission_minor
  AND json_extract(NEW.payload_json,'$.snapshot.buyerPayableTotalMinor') IS o.buyer_payable_total_minor
  AND json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot'); END;
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_no_posted_allocation_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
@@ -94,7 +94,7 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
  AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
  AND NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id))
-BEGIN SELECT RAISE(ABORT,'pending vault must not coexist with posted allocation'); END;
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
 -- Keep the historical public trigger name as the payload-identity proof.
 -- Ensure all other bounded proofs are installed before migration completion.
