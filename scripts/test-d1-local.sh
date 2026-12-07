@@ -7,6 +7,26 @@ CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
 cd "$PROJECT_ROOT"
 
+# Keep Wrangler's verbose migration ledger and schema-query output out of the
+# Actions job log. On failure, emit only the diagnostic tail so the first real
+# SQLite/Wrangler error remains visible and retrievable.
+DIAGNOSTIC_LOG="$(mktemp "${TMPDIR:-/tmp}/swenetr-d1-smoke.XXXXXX.log")"
+exec 3>&1
+exec >"$DIAGNOSTIC_LOG" 2>&1
+finish_d1_diagnostics() {
+  local status=$?
+  trap - EXIT
+  if [[ "$status" -eq 0 ]]; then
+    printf 'PASS: local D1 migration smoke checks completed.\\n' >&3
+  else
+    printf 'FAIL: local D1 migration smoke checks (exit %s); diagnostic tail follows.\\n' "$status" >&3
+    tail -n 200 "$DIAGNOSTIC_LOG" >&3 || true
+  fi
+  rm -f "$DIAGNOSTIC_LOG"
+  exit "$status"
+}
+trap finish_d1_diagnostics EXIT
+
 # Wrangler must execute under Node.js; Bun launching Wrangler can crash its
 # native SQLite/SQLite-vec memory allocator before D1 migrations even start.
 command -v node >/dev/null 2>&1 || { echo "Node.js is required to run Wrangler D1 checks" >&2; exit 1; }
