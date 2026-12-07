@@ -825,8 +825,8 @@ if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes("database_id") ||
     !localD1Harness.includes("00000000-0000-0000-0000-000000000000") ||
     !localD1Harness.includes('WRANGLER_COMMAND=\'"$WRANGLER" d1 \'') ||
-    !localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -Ev -- \'--local\'') ||
-    !localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -Eq -- \'--remote|--preview\'') ||
+    !localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Eq -- \'--remote|--preview\'') ||
     localD1Harness.includes("bun run wrangler") ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') ||
     localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
