@@ -1,8 +1,7 @@
 -- Reassert the D1-depth-bounded execution-attempt context guards after the
 -- legacy 0218_z bridge is applied on databases that had already passed 0335.
--- IF NOT EXISTS preserves the seven surviving guards and restores the context
--- guard that 0218_z temporarily replaces; remove the bridge only after all
--- eight bounded guards are present.
+-- IF NOT EXISTS preserves the eight bounded guards (and creates any missing
+-- guard); remove the temporary bridge only after all eight are declared.
 CREATE TRIGGER IF NOT EXISTS trg_agent_effect_attempt_status_time_guard
 BEFORE INSERT ON agent_effect_execution_attempts
 WHEN NEW.status<>'started'
