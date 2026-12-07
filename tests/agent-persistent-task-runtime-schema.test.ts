@@ -4242,14 +4242,17 @@ describe("read-only task reconciliation evidence aggregation", () => {
       snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-finalization:finalize"};
     const finalizerDb=makeD1Adapter(db);
     const result=await finalizeAgentMissionCancellation(finalizerDb,finalizer,input);
-    if(result.status==="conflict") console.error("FINALIZATION DIAGNOSTIC",{
-      runError:finalizerDb.lastPrepareError(),
-      finalization:db.query("SELECT finalization_id,case_id,mission_id,source_revision FROM agent_mission_cancellation_finalizations WHERE case_id=?").get(persisted.caseId),
-      caseState:db.query("SELECT status,current_evidence_version,current_source_revision FROM agent_mission_cancellation_quiescence_cases WHERE case_id=?").get(persisted.caseId),
-      missionState:db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get(),
-      taskEvents:db.query("SELECT event_id,from_status,to_status,reason_code FROM agent_task_events WHERE task_id='task:test'").all(),
-      missionEvents:db.query("SELECT event_id,from_status,to_status,reason_code FROM agent_mission_events WHERE mission_id='mission:test'").all(),
-    });
+    if(result.status==="conflict") {
+      const diagnostic={
+        runError:finalizerDb.lastPrepareError(),
+        finalization:db.query("SELECT finalization_id,case_id,mission_id,source_revision FROM agent_mission_cancellation_finalizations WHERE case_id=?").get(persisted.caseId),
+        caseState:db.query("SELECT status,current_evidence_version,current_source_revision FROM agent_mission_cancellation_quiescence_cases WHERE case_id=?").get(persisted.caseId),
+        missionState:db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get(),
+        taskEvents:db.query("SELECT event_id,from_status,to_status,reason_code FROM agent_task_events WHERE task_id='task:test'").all(),
+        missionEvents:db.query("SELECT event_id,from_status,to_status,reason_code FROM agent_mission_events WHERE mission_id='mission:test'").all(),
+      };
+      throw new Error("FINALIZATION DIAGNOSTIC "+JSON.stringify(diagnostic));
+    }
     expect(result.status).toBe("finalized");
     if(result.status!=="finalized") return;
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
