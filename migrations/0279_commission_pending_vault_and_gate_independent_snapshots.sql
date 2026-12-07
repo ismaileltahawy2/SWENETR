@@ -33,7 +33,11 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
  AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
  AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
+ AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version)
+BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_identity_guard BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
  AND json_extract(NEW.payload_json,'$.schemaVersion') IS 1
  AND json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id
  AND json_extract(NEW.payload_json,'$.snapshot.merchantId') IS o.merchant_id
