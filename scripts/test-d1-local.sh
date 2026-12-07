@@ -17,9 +17,9 @@ finish_d1_diagnostics() {
   local status=$?
   trap - EXIT
   if [[ "$status" -eq 0 ]]; then
-    printf 'PASS: local D1 migration smoke checks completed.\\n' >&3
+    printf 'PASS: local D1 migration smoke checks completed.\n' >&3
   else
-    printf 'FAIL: local D1 migration smoke checks (exit %s); diagnostic tail follows.\\n' "$status" >&3
+    printf 'FAIL: local D1 migration smoke checks (exit %s); diagnostic tail follows.\n' "$status" >&3
     tail -n 200 "$DIAGNOSTIC_LOG" >&3 || true
   fi
   rm -f "$DIAGNOSTIC_LOG"
