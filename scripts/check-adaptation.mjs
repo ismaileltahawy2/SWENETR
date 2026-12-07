@@ -820,16 +820,21 @@ const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
 if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
+    !localD1Harness.includes('WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"') ||
+    !localD1Harness.includes("command -v node") ||
     !localD1Harness.includes("database_id") ||
     !localD1Harness.includes("00000000-0000-0000-0000-000000000000") ||
-    !localD1Harness.includes('grep -E \'^[[:space:]]*bun run wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('WRANGLER_COMMAND=\'"$WRANGLER" d1 \'') ||
+    !localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -Eq -- \'--remote|--preview\'') ||
+    localD1Harness.includes("bun run wrangler") ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') ||
     localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"')) {
-  failures.push("Local D1 test harness must fail closed on unexpected test config and keep every Wrangler D1 command local-only");
+  failures.push("Local D1 test harness must run pinned Wrangler under Node.js and fail closed on every local-only test database command");
 }
 
 if (failures.length > 0) {
