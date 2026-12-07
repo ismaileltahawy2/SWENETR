@@ -5,7 +5,7 @@ This checkpoint supersedes all earlier priority queues and branch-status stateme
 ## Audited baseline
 
 - Active integration branch: `integration/issue-202-218-architecture-20261203`.
-- Source/test baseline after the December 7 cancellation-counter correction: `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. Following commits `3b36917250bea8cadb6d109d6dca70ee84f005f9` and `62cedad72a8b61bde7f7c3a86f3e28bf2d487cb6` update the repository inventory and knowledge index only.
+- Source/test baseline after the December 7 cancellation-counter correction: `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. All later commits on this branch through the audit refresh are documentation-only; no source/test file changed after that baseline.
 - Tree inventory: 1,725 paths / 1,588 files; 321 numbered SQL migrations; 246 `.test.ts` files; 146 docs Markdown files; 817 files under `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches; 62 open PRs, 61 Draft.
 - `main` remains a historical/incomplete branch at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` (4 migrations, 10 tests). Do not use it as the active development baseline.
 - PR #202, #218 and #238 remain Draft/open/unmerged. PR #218 is still non-mergeable against its recorded base; PR #238 is an integration review, not acceptance or merge approval.
