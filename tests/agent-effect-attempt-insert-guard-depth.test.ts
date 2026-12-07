@@ -97,6 +97,30 @@ describe("execution-attempt insert guard depth", () => {
     expect(sql).toContain("CREATE TRIGGER trg_agent_effect_attempt_status_time_guard");
   });
 
+  test("0336 restores bounded context guards if the legacy 0218_z bridge is replayed after 0335", () => {
+    const bridge = migration("0218_z_retire_oversized_agent_effect_attempt_context_guard.sql");
+    const repair = migration("0336_reassert_agent_effect_attempt_context_guards_after_legacy_bridge.sql");
+    const guards = [
+      "trg_agent_effect_attempt_status_time_guard",
+      "trg_agent_effect_attempt_effect_identity_guard",
+      "trg_agent_effect_attempt_task_context_guard",
+      "trg_agent_effect_attempt_lease_context_guard",
+      "trg_agent_effect_attempt_dispatch_context_guard",
+      "trg_agent_effect_attempt_workload_context_guard",
+      "trg_agent_effect_attempt_capability_context_guard",
+      "trg_agent_effect_attempt_policy_context_guard",
+    ];
+
+    expect(bridge).toContain("CREATE TRIGGER trg_agent_effect_attempt_context_guard");
+    for (const name of guards) {
+      expect(repair).toContain(`CREATE TRIGGER IF NOT EXISTS ${name}`);
+    }
+    expect(repair).not.toMatch(/CREATE TRIGGER (?!IF NOT EXISTS)/);
+    const lastGuard = repair.lastIndexOf("CREATE TRIGGER IF NOT EXISTS trg_agent_effect_attempt_policy_context_guard");
+    const bridgeDrop = repair.lastIndexOf("DROP TRIGGER IF EXISTS trg_agent_effect_attempt_context_guard");
+    expect(bridgeDrop).toBeGreaterThan(lastGuard);
+  });
+
   test("approval classes remain fail-closed with exact approval, revocation and reviewer checks", () => {
     const sql = migration("0331_split_agent_effect_attempt_insert_guards.sql");
     const noApprovalStart = sql.indexOf("CREATE TRIGGER trg_agent_effect_attempt_no_approval_guard");
