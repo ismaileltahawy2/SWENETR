@@ -1,3 +1,29 @@
+# Exact test and acceptance inventory refresh — 2026-12-07
+
+**Audited source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd` on `integration/issue-202-218-architecture-20261203`.
+
+- The current integration tree contains **246** `tests/*.test.ts` files (the `tests/` subtree has 248 entries including helper/fixture paths). The full source/package test inventory is larger than the historical 2026-11-17 classification below.
+- Major test families present: agent control plane / mission and effect lifecycle; commission engine / payer snapshots / pending vault / canonical journal; referral V2/V3/V4; Association and Budget Surplus; TAHAWY and compensation; currency registry / precision / FX display; commerce order / fulfillment / cancellation / stock concurrency; canonical product identity / stockout routes; UI, authorization and HTTP/RPC security.
+- Exact full-suite evidence on the preceding SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47`: **2,145 passed / 4 failed / 2,149 total** across 246 files. The four failures were in mission-cancellation finalization. The same run's UI contract, adaptation contract, lint and typecheck steps passed; downstream FNF, FNF React, Quanta, D1, rollback, backup/restore, Worker, transport, currency, security and production-build steps were skipped.
+- Root cause: the quiescence snapshot uses migration 0214's `agent_mission_cancellation_source_revisions`; request-creation race checks use migration 0216's separate `agent_mission_cancellation_request_source_revisions`. An intermediate migration 0337 incorrectly crossed the two revision domains and has been removed from the active tree. Tests now assign distinct values to both domains and verify that finalization uses the 0214 quiescence counter.
+- CircleCI `ci/circleci: verify` reports SUCCESS on the corrected source/test SHA `d9f36bd...`. At audit time no GitHub Actions run was returned for this exact SHA; the Android/DroidRunner exit-code-0 result is also not established. Therefore the test suite and acceptance ladder remain **NOT ACCEPTED** until exact-head re-execution.
+- The active DroidRunner workflow is configured to run the complete suite on Android ARM64 with a 15-second per-test deadline; the deadline is platform configuration, not permission to skip slow tests.
+- The dedicated local D1 harness remains a separate gate. SQLite tests and source-contract tests do not establish Wrangler/D1 trigger compilation, populated upgrade, rollback, backup/restore, Worker transport or real concurrency.
+- No test bypass, test deletion, relaxed expected result, production D1 write, deployment or financial activation is authorized as a way to close these defects.
+
+## Required acceptance order
+
+1. Focused migration-0214/0216 revision-domain tests and all four mission-finalization regressions.
+2. Complete Bun suite: all 246 test files, zero failures.
+3. FNF, FNF React and Quanta package suites.
+4. UI/adaptation contracts, lint and typecheck on the same SHA.
+5. Clean and populated D1 replay, repeat-apply idempotency, foreign-key integrity, effective trigger/schema assertions, interrupted rollback and backup/restore.
+6. Worker build/runtime, server transport, currency precision runtime, HTTP/RPC security and production build.
+7. Android ARM64 DroidRunner/Termux complete run with exit code 0.
+8. Separate browser role journeys and hosted/production acceptance only after prior gates and explicit owner release approval.
+
+---
+
 # Current test inventory refresh — 2026-11-24 (reconciled)
 
 Audited ref: fix/shared-commission-payer-split-20261124 @ bb58c5d1c0da1632fd250c22a4705b021b0e937b.
