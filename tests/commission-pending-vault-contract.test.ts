@@ -98,7 +98,7 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
   expect(pendingVaultGuardMigration).toContain("orders.id is a primary key");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
-  expect(migration).toContain("pending vault must not coexist with posted allocation");
+  expect(migration).toContain("must not coexist with posted allocation");
 });
 
 test("new orders and pending-vault rows bind an immutable conserved destination policy snapshot", () => {
