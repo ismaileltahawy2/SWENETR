@@ -1,8 +1,8 @@
--- Forward-only D1 depth repair for the execution-attempt live-context proof.
--- The original combined execution-attempt context proof placed all related joins in one
--- trigger expression. Wrangler's SQLite build rejects that expression at
--- depth 100. Keep the proof fail-closed while evaluating each authority
--- boundary independently; every guard must pass before an attempt can insert.
+-- Reassert the D1-depth-bounded execution-attempt context guards after the
+-- legacy 0218_z bridge is applied on databases that had already passed 0335.
+-- IF NOT EXISTS preserves the seven surviving guards and restores the context
+-- guard that 0218_z temporarily replaces; remove the bridge only after all
+-- eight bounded guards are present.
 CREATE TRIGGER IF NOT EXISTS trg_agent_effect_attempt_status_time_guard
 BEFORE INSERT ON agent_effect_execution_attempts
 WHEN NEW.status<>'started'
