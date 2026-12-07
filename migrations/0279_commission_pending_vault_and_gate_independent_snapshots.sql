@@ -110,6 +110,8 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
  AND NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id))
 BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
+
+
 CREATE TRIGGER trg_commission_pending_vault_no_replace BEFORE INSERT ON commission_pending_vault
 WHEN EXISTS(SELECT 1 FROM commission_pending_vault WHERE id=NEW.id OR order_id=NEW.order_id)
 BEGIN SELECT RAISE(ABORT,'pending vault identity cannot be replaced'); END;
