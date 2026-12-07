@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 
 const bridge = readFileSync(join(import.meta.dir, "../migrations/0215_agent_mission_cancellation_finalization.sql"), "utf8");
 const migration = readFileSync(join(import.meta.dir, "../migrations/0333_agent_cancellation_finalization_d1_safe_guards.sql"), "utf8");
-const sourceRevisionCorrection = readFileSync(join(import.meta.dir, "../migrations/0336_fix_cancellation_finalization_source_revision_table.sql"), "utf8");
+const sourceRevisionCorrection = readFileSync(join(import.meta.dir, "../migrations/0337_fix_cancellation_finalization_source_revision_table.sql"), "utf8");
 const boundedTriggers = [
   "trg_agent_cancellation_finalization_created_at_guard",
   "trg_agent_cancellation_finalization_case_guard",
