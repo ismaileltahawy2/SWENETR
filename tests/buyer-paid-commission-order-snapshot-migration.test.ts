@@ -87,6 +87,13 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
 }
 
 
+// Warm every migration prefix used by this suite during module setup, outside
+// individual test deadlines. The returned fixture copies are disposable.
+for (const maxMigration of [136, 277, Number.POSITIVE_INFINITY]) {
+  const warmup = createDatabase(maxMigration);
+  warmup.close();
+}
+
 afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
 
 function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
