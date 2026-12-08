@@ -64,6 +64,18 @@ function makeDbBeforeIncludedPriceMigration() {
   return db;
 }
 
+// Prebuild both migration prefixes during module setup, outside individual
+// test deadlines. Tests still receive isolated database copies.
+{
+  const fullBaseline = databaseFromMigrationPrefix("full", () => true);
+  fullBaseline.close();
+  const historicalBaseline = databaseFromMigrationPrefix(
+    "before-included-price",
+    (name) => name.localeCompare("0028_included_price_commission_basis.sql") < 0,
+  );
+  historicalBaseline.close();
+}
+
 afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
 
 function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, quantity = 1) {
