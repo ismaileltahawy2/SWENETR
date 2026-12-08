@@ -152,7 +152,38 @@ for TRIGGER in \
 done
 
 
-# Migration 0326 splits review-resolution authorization into bounded D1 guards.
+# Migration 0326 splits owner approval authority into independent bounded proofs.
+for TRIGGER in \\
+  trg_agent_approval_requires_live_owner_authority \\
+  trg_agent_approval_owner_workload_guard \\
+  trg_agent_approval_owner_grant_guard \\
+  trg_agent_approval_owner_policy_guard; do
+  OWNER_APPROVAL_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$OWNER_APPROVAL_GUARD_CHECK"
+  printf '%s' "$OWNER_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split owner-approval guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# Migration 0327 installs separately bounded tenant-human reviewer proofs.
+for TRIGGER in \\
+  trg_agent_approval_owner_authority_shape_guard \\
+  trg_agent_approval_human_effect_guard \\
+  trg_agent_approval_human_lease_dispatch_guard \\
+  trg_agent_approval_human_workload_guard \\
+  trg_agent_approval_human_grant_guard \\
+  trg_agent_approval_human_policy_guard \\
+  trg_agent_approval_human_reviewer_grant_guard; do
+  HUMAN_APPROVAL_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$HUMAN_APPROVAL_GUARD_CHECK"
+  printf '%s' "$HUMAN_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split human-approval guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# Migration 0328 splits review-resolution authorization into bounded D1 guards.
 # Assert all independent invariants are installed and the depth-sensitive
 # monolithic trigger has been removed from the effective schema.
 for TRIGGER in \
