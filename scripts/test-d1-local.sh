@@ -33,16 +33,40 @@ d1_execute() {
       break
     fi
   done
-  local name_query_re="^SELECT name FROM sqlite_master WHERE type='([^']+)' AND name='([^']+)';$"
-  if [[ "$sql" =~ $name_query_re ]]; then
-    local object_type="${BASH_REMATCH[1]}"
-    local object_name="${BASH_REMATCH[2]}"
-    if printf '%s' "$SCHEMA_OBJECT_NAMES" | grep -Fq "$object_type|$object_name|"; then
-      printf '%s\n' "$object_name"
-      return 0
+  local schema_query_re="^SELECT (name|sql) FROM sqlite_master WHERE type='([^']+)' AND name='([^']+)';$"
+  if [[ "$sql" =~ $schema_query_re ]]; then
+    local selected_field="${BASH_REMATCH[1]}"
+    local object_type="${BASH_REMATCH[2]}"
+    local object_name="${BASH_REMATCH[3]}"
+    local cached_value=""
+    if cached_value="$(printf '%s' "$SCHEMA_OBJECTS_JSON" | node -e '
+      let input = "";
+      process.stdin.setEncoding("utf8");
+      process.stdin.on("data", chunk => input += chunk);
+      process.stdin.on("end", () => {
+        try {
+          const objects = JSON.parse(input);
+          const [field, type, name] = process.argv.slice(1);
+          const object = objects.find(item => item.type === type && item.name === name);
+          if (!object) process.exitCode = 3;
+          else if (object[field] != null) process.stdout.write(String(object[field]));
+        } catch (error) {
+          process.stderr.write("Invalid D1 schema snapshot JSON: " + error.message + "\\n");
+          process.exitCode = 2;
+        }
+      });
+    ' "$selected_field" "$object_type" "$object_name"); then
+      if [[ -n "$cached_value" ]]; then
+        printf '%s\\n' "$cached_value"
+        return 0
+      fi
+    else
+      local cache_status=$?
+      if [[ "$cache_status" -ne 3 ]]; then
+        echo "D1 schema snapshot could not be decoded (node exit $cache_status)" >&2
+        return "$cache_status"
+      fi
     fi
-    # A snapshot miss is not proof that the object is absent: confirm directly
-    # against sqlite_master so output-size limits can never create false failures.
     echo "D1 schema snapshot miss for $object_type $object_name; confirming directly" >&2
     "$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
     return $?
@@ -167,14 +191,33 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   exit 1
 }
 
-# Snapshot all object identities once as a single aggregate row. Returning
-# hundreds of sqlite_master rows individually can truncate Wrangler's result;
-# d1_execute uses this complete snapshot and falls back to an exact lookup on miss.
-refresh_schema_object_names() {
-  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT group_concat(object_name,char(10)) AS object_names FROM (SELECT type || '|' || name || '|' AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name);")"
+# Snapshot the effective schema definitions once. The JSON aggregate keeps
+# Wrangler's result to one row while caching exact names and SQL bodies for the
+# many assertions below; an unexpected cache miss is confirmed with one live lookup.
+refresh_schema_objects() {
+  local raw_snapshot
+  raw_snapshot="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT json_group_array(json_object('type',type,'name',name,'sql',sql)) AS schema_objects_json FROM sqlite_master WHERE name IS NOT NULL AND type IN ('table','view','trigger','index');")"
+  SCHEMA_OBJECTS_JSON="$(printf '%s' "$raw_snapshot" | node -e '
+    let input = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", chunk => input += chunk);
+    process.stdin.on("end", () => {
+      try {
+        const outer = JSON.parse(input);
+        const nested = outer?.[0]?.results?.[0]?.schema_objects_json;
+        if (typeof nested !== "string") throw new Error("Wrangler did not return schema_objects_json");
+        const objects = JSON.parse(nested);
+        if (!Array.isArray(objects)) throw new Error("schema_objects_json is not an array");
+        process.stdout.write(JSON.stringify(objects));
+      } catch (error) {
+        process.stderr.write("Unable to decode D1 schema snapshot: " + error.message + "\\n");
+        process.exitCode = 1;
+      }
+    });
+  ')"
 }
-refresh_schema_object_names
-if [[ -z "$SCHEMA_OBJECT_NAMES" ]]; then
+refresh_schema_objects
+if [[ -z "$SCHEMA_OBJECTS_JSON" || "$SCHEMA_OBJECTS_JSON" == "[]" ]]; then
   echo "D1 smoke check failed: schema object snapshot is empty" >&2
   exit 1
 fi
