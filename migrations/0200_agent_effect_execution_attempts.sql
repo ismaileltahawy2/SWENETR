@@ -210,7 +210,11 @@ END;
 
 CREATE TRIGGER trg_agent_effect_attempt_insert_human_reviewer_guard
 BEFORE INSERT ON agent_effect_execution_attempts
-WHEN NOT EXISTS (
+WHEN EXISTS (
+  SELECT 1 FROM agent_effect_intents e
+  WHERE e.effect_id=NEW.effect_id AND e.approval_class='human'
+)
+AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
