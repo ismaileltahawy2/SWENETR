@@ -19,7 +19,7 @@ let responseDropProxy;
 function addApprovedCurrencySnapshotToProductInserts(sql) {
   const source = String(sql);
   const edits = [];
-  const pattern = /INSERT\\s+INTO\\s+products\\s*\\(/ig;
+  const pattern = /INSERT\s+INTO\s+products\s*\\(/ig;
   let match;
   while ((match = pattern.exec(source))) {
     const open = source.indexOf("(", match.index);
@@ -38,12 +38,12 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
     if (close < 0) continue;
     const columns = source.slice(open + 1, close);
     if (/currency_minor_unit_precision/i.test(columns) || /currency_definition_version_id/i.test(columns)) continue;
-    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(close + 1));
+    const valuesMatch = /^\s*VALUES\\b/i.exec(source.slice(close + 1));
     if (!valuesMatch) continue;
     const valuesStart = close + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
     while (cursor < source.length) {
-      while (/\\s|,/.test(source[cursor] ?? "") && cursor < source.length) cursor++;
+      while (/\s|,/.test(source[cursor] ?? "") && cursor < source.length) cursor++;
       if (source[cursor] !== "(") break;
       let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
       for (let i = cursor; i < source.length; i++) {
@@ -58,12 +58,11 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
         else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
       }
       if (tupleEnd < 0) break;
-      edits.push({ at: tupleEnd, value: ",'EGP'='EGP'" });
       // The product fixture currency column is EGP throughout this local security suite.
-      edits[edits.length - 1].value = ",2,'rpc-test-egp-818-v1'";
+      edits.push({ at: tupleEnd, value: ",2,'rpc-test-egp-818-v1'" });
       cursor = tupleEnd + 1;
       let next = cursor;
-      while (/\\s/.test(source[next] ?? "")) next++;
+      while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
@@ -2832,7 +2831,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 
   const intermediateStockBeforeJourney = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT stock FROM products WHERE id='rpc-product-stockout-receiver';"]);
-  const intermediateStockValue = Number(intermediateStockBeforeJourney.match(/(?:^|\\n)\\s*(\\d+)\\s*(?:\\n|$)/)?.[1] ?? intermediateStockBeforeJourney.match(/\\b(\\d+)\\b/)?.[1]);
+  const intermediateStockValue = Number(intermediateStockBeforeJourney.match(/(?:^|\\n)\s*(\\d+)\s*(?:\\n|$)/)?.[1] ?? intermediateStockBeforeJourney.match(/\\b(\\d+)\\b/)?.[1]);
   if (!Number.isSafeInteger(intermediateStockValue) || intermediateStockValue < 0) {
     throw new Error("Could not capture the intermediate listing stock before the multi-hop settlement fixture: " + intermediateStockBeforeJourney);
   }
