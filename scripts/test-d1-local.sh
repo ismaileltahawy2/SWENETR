@@ -256,7 +256,7 @@ done
 
 # 0328 must retire the digest-wide 0195 transition. Only the exact effect_id
 # owner/human transitions may remain after approval binding is installed.
-LEGACY_APPROVAL_TRANSITION_CHECK="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect') THEN 'LEGACY_DIGEST_TRANSITION_PRESENT' ELSE 'EXACT_EFFECT_TRANSITIONS_ONLY' END;")"
+LEGACY_APPROVAL_TRANSITION_CHECK="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_decision_transitions_effect') THEN 'LEGACY_DIGEST_TRANSITION_PRESENT' ELSE 'EXACT_EFFECT_TRANSITIONS_ONLY' END AS result;")"
 printf '%s\n' "$LEGACY_APPROVAL_TRANSITION_CHECK"
 printf '%s' "$LEGACY_APPROVAL_TRANSITION_CHECK" | grep -Fq 'LEGACY_DIGEST_TRANSITION_PRESENT' && {
   echo "D1 smoke check failed: legacy digest-wide approval transition remains installed" >&2
