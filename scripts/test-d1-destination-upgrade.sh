@@ -36,7 +36,9 @@ CREATE TABLE orders (
   id TEXT PRIMARY KEY,
   merchant_id TEXT,
   customer_user_id TEXT,
-  commission_destination_policy_version TEXT
+  commission_destination_policy_version TEXT,
+  idempotency_key TEXT,
+  commission_snapshot_required INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE commission_pending_vault (
   order_id TEXT NOT NULL,
@@ -46,6 +48,15 @@ CREATE TABLE commission_pending_vault (
   payload_json TEXT NOT NULL,
   commission_total_minor INTEGER NOT NULL
 );
+CREATE TRIGGER trg_orders_new_shared_snapshot_requires_destination_v2
+BEFORE INSERT ON orders
+WHEN NEW.idempotency_key IS NOT NULL
+ AND NEW.commission_snapshot_required=1
+ AND NEW.commission_destination_policy_version IS NOT 'commission-destination-v2-project50-association10-horizontal20-vertical20'
+BEGIN
+ SELECT RAISE(ABORT,'new idempotent commission orders require the approved destination policy version');
+END;
+
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_guard
 BEFORE INSERT ON commission_pending_vault
 WHEN NEW.destination_plan_status IS NOT 'snapshot_approved_pending'
@@ -100,6 +111,10 @@ BEGIN
  SELECT RAISE(ABORT,'pending vault requires a complete conserved V2 destination plan bound to order and evidence');
 END;
 
+CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
+BEFORE UPDATE OF destination_policy_version,destination_plan_sha256,destination_plan_status ON commission_pending_vault
+BEGIN SELECT RAISE(ABORT,'pending vault destination snapshot is immutable'); END;
+
 SQL
 
 cp "$PROJECT_ROOT/migrations/0337_bound_pending_commission_vault_insert_guards.sql" "$MIGRATIONS/0002_bound_pending_commission_vault_insert_guards.sql"
@@ -142,6 +157,15 @@ run_local_d1 execute "$DATABASE" --command "INSERT INTO orders(id,merchant_id,cu
 
 if run_local_d1 execute "$DATABASE" --command "UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='legacy-order';"; then
   echo "D1 upgrade failed: immutable destination policy version accepted a post-insert change" >&2
+  exit 1
+fi
+
+if run_local_d1 execute "$DATABASE" --command "INSERT INTO orders(id,merchant_id,customer_user_id,commission_destination_policy_version,idempotency_key,commission_snapshot_required) VALUES('invalid-modern-order','merchant-2','customer-2',NULL,'idem-modern',1);"; then
+  echo "D1 upgrade failed: legacy shared-snapshot order guard did not require destination v2" >&2
+  exit 1
+fi
+if run_local_d1 execute "$DATABASE" --command "UPDATE commission_pending_vault SET destination_plan_status='snapshot_approved_pending' WHERE order_id='legacy-order';"; then
+  echo "D1 upgrade failed: legacy pending-vault destination snapshot was mutable" >&2
   exit 1
 fi
 LEGACY_ROW_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS result FROM commission_pending_vault WHERE order_id='legacy-order' AND destination_plan_status='not_snapshotted';")"
