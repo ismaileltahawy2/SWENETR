@@ -200,7 +200,7 @@ for TRIGGER in \
   trg_agent_effect_attempt_supported_approval_class_guard \
   trg_agent_effect_no_approval_attempt_authority_binding; do
   EFFECT_ATTEMPT_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
+  printf '%s\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
   printf '%s' "$EFFECT_ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split execution-attempt guard $TRIGGER is missing" >&2
     exit 1
@@ -251,6 +251,41 @@ ATTEMPT_HUMAN_REVIEWER_SQL="$(wrangler d1 execute "$DATABASE" --local --config "
 for REQUIRED_SQL in "reviewer.status='active'" 'reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds' 'reviewer.tenant_id=t.tenant_id'; do
   printf '%s' "$ATTEMPT_HUMAN_REVIEWER_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: execution-attempt human reviewer binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# Migration 0218 splits no-approval authorization into bounded task, dispatch,
+# lease, workload, capability, policy and anti-parallel-approval checks.
+for TRIGGER in \
+  trg_agent_effect_no_approval_authorization_insert_guard \
+  trg_agent_effect_no_approval_authorization_task_guard \
+  trg_agent_effect_no_approval_authorization_dispatch_guard \
+  trg_agent_effect_no_approval_authorization_lease_guard \
+  trg_agent_effect_no_approval_authorization_workload_guard \
+  trg_agent_effect_no_approval_authorization_capability_guard \
+  trg_agent_effect_no_approval_authorization_policy_guard \
+  trg_agent_effect_no_approval_authorization_reject_existing_approval_guard; do
+  NO_APPROVAL_AUTH_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$NO_APPROVAL_AUTH_GUARD_CHECK"
+  printf '%s' "$NO_APPROVAL_AUTH_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split no-approval authorization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+NO_APPROVAL_SHAPE_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_insert_guard';")"
+for REQUIRED_SQL in "e.approval_class='none'" 'e.approval_id IS NULL' 'e.expires_at_epoch_seconds>CAST(strftime'; do
+  printf '%s' "$NO_APPROVAL_SHAPE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: no-approval authorization shape is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+NO_APPROVAL_CAPABILITY_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_capability_guard';")"
+for REQUIRED_SQL in "g.status='active'" "c.approval_class='none'" 'g.resource_id=e.resource_id'; do
+  printf '%s' "$NO_APPROVAL_CAPABILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: no-approval capability scope is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
