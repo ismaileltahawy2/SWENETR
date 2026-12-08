@@ -98,8 +98,8 @@ function database() {
   `);
   db.exec(activationMigration);
   db.exec(activationGuardsMigration);
-  db.exec(activationDepthMigration);
   db.exec(closedGateBasisGuardMigration);
+  db.exec(activationDepthMigration);
   return db;
 }
 
