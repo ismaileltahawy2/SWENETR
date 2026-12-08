@@ -3,9 +3,8 @@ set -euo pipefail
 
 # Compare effective SQLite SQL independently of cosmetic whitespace.
 
-# Reuse one authoritative sqlite_master snapshot for object-presence checks.
-# This avoids dozens of separate Wrangler process startups for identical
-# read-only metadata lookups while retaining all individual assertions.
+# Reuse one authoritative sqlite_master snapshot for object names and SQL bodies.
+# This avoids repeated Wrangler startups while retaining the individual assertions.
 d1_execute() {
   local database="$1"
   shift
@@ -241,7 +240,10 @@ for TRIGGER in \
   trg_commission_pending_vault_payload_pricing_guard \
   trg_commission_pending_vault_payload_payer_guard \
   trg_commission_pending_vault_payload_amounts_guard \
-  trg_commission_pending_vault_no_posted_allocation_guard; do
+  trg_commission_pending_vault_no_posted_allocation_guard \
+  trg_commission_pending_vault_no_replace \
+  trg_commission_pending_vault_no_update \
+  trg_commission_pending_vault_no_delete; do
   PENDING_VAULT_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$PENDING_VAULT_GUARD_CHECK"
   printf '%s' "$PENDING_VAULT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
@@ -249,6 +251,66 @@ for TRIGGER in \
     exit 1
   }
 done
+
+# Verify the effective SQL bodies, not only trigger names. These are the
+# financial snapshot, payer, allocation-exclusion, and append-only invariants.
+PENDING_VAULT_INSERT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_insert_guard';")"
+for REQUIRED_SQL in "o.id=NEW.order_id" "o.merchant_id=NEW.merchant_id" "o.status='accepted'" "o.commission_snapshot_required=1" "o.currency=NEW.currency"; do
+  contains_sql_fragment "$PENDING_VAULT_INSERT_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: pending-vault order-binding guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+PENDING_VAULT_IDENTITY_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_identity_guard';")"
+contains_sql_fragment "$PENDING_VAULT_IDENTITY_GUARD_SQL" "json_extract(NEW.payload_json,'$.snapshot.canonicalProductId') IS o.canonical_product_id" || {
+  echo "D1 smoke check failed: pending-vault canonical-product identity proof is missing" >&2
+  exit 1
+}
+
+PENDING_VAULT_PRICING_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_pricing_guard';")"
+for REQUIRED_SQL in "o.commission_basis_minor=NEW.gross_minor" "o.commission_total_minor=NEW.commission_total_minor" "json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor"; do
+  contains_sql_fragment "$PENDING_VAULT_PRICING_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: pending-vault pricing snapshot proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+PENDING_VAULT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_payer_guard';")"
+contains_sql_fragment "$PENDING_VAULT_PAYER_GUARD_SQL" "json_extract(NEW.payload_json,'$.snapshot.commissionPayer') IS o.commission_payer" || {
+  echo "D1 smoke check failed: pending-vault payer snapshot proof is missing" >&2
+  exit 1
+}
+
+PENDING_VAULT_AMOUNTS_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_amounts_guard';")"
+for REQUIRED_SQL in "json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS o.buyer_commission_minor" "json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor"; do
+  contains_sql_fragment "$PENDING_VAULT_AMOUNTS_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: pending-vault amount snapshot proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+PENDING_VAULT_ALLOCATION_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_no_posted_allocation_guard';")"
+contains_sql_fragment "$PENDING_VAULT_ALLOCATION_GUARD_SQL" "NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)" || {
+  echo "D1 smoke check failed: pending-vault posted-allocation exclusion is missing" >&2
+  exit 1
+}
+
+PENDING_VAULT_NO_REPLACE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_no_replace';")"
+contains_sql_fragment "$PENDING_VAULT_NO_REPLACE_SQL" "EXISTS(SELECT 1 FROM commission_pending_vault WHERE id=NEW.id OR order_id=NEW.order_id)" || {
+  echo "D1 smoke check failed: pending-vault no-replacement invariant is missing" >&2
+  exit 1
+}
+PENDING_VAULT_NO_UPDATE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_no_update';")"
+contains_sql_fragment "$PENDING_VAULT_NO_UPDATE_SQL" "RAISE(ABORT,'pending vault envelope is immutable')" || {
+  echo "D1 smoke check failed: pending-vault immutability invariant is missing" >&2
+  exit 1
+}
+PENDING_VAULT_NO_DELETE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_no_delete';")"
+contains_sql_fragment "$PENDING_VAULT_NO_DELETE_SQL" "RAISE(ABORT,'pending vault is append-only')" || {
+  echo "D1 smoke check failed: pending-vault append-only invariant is missing" >&2
+  exit 1
+}
 
 # Migration 0280's monolithic destination-plan trigger is replaced by bounded proofs.
 for TRIGGER in \
