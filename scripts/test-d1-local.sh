@@ -34,8 +34,8 @@ grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 mig
 ACTUAL_DUPLICATE_MIGRATION_VERSIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   test -f "$MIGRATION_FILE" || continue
   basename "$MIGRATION_FILE" | sed 's/_.*//'
-done | LC_ALL=C sort | uniq -c | awk '$1 > 1 { printf "%s:%s\\n", $2, $1 }')"
-EXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\\n' \
+done | LC_ALL=C sort | uniq -c | awk '$1 > 1 { printf "%s:%s\n", $2, $1 }')"
+EXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\n' \
   '0116:2' \
   '0117:2' \
   '0118:3' \
@@ -46,8 +46,8 @@ EXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\\n' \
   '0326:3')"
 if [[ "$ACTUAL_DUPLICATE_MIGRATION_VERSIONS" != "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS" ]]; then
   echo "D1 migration numeric-prefix collisions differ from the reviewed inventory:" >&2
-  diff -u <(printf '%s\\n' "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS") \
-    <(printf '%s\\n' "$ACTUAL_DUPLICATE_MIGRATION_VERSIONS") || true
+  diff -u <(printf '%s\n' "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS") \
+    <(printf '%s\n' "$ACTUAL_DUPLICATE_MIGRATION_VERSIONS") || true
   exit 1
 fi
 
