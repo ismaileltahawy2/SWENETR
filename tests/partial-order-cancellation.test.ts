@@ -144,7 +144,7 @@ test("fulfilled-order gate accepts the effective pending-vault snapshot but pres
 
 
 const pendingVaultTriggerBody = (name: string) => {
-  const start = migration.indexOf(\`CREATE TRIGGER \${name}\`);
+  const start = migration.indexOf(`CREATE TRIGGER ${name}`);
   const end = migration.indexOf("END;", start);
   return start >= 0 && end > start ? migration.slice(start, end + 4) : "";
 };
@@ -196,6 +196,6 @@ test("pending-vault effective snapshot proof is split across bounded independent
     "trg_commission_pending_vault_payload_amounts_guard",
     "trg_commission_pending_vault_no_posted_allocation_guard",
   ]) {
-    expect(migration).toContain(\`DROP TRIGGER \${name};\`);
+    expect(migration).toContain(`DROP TRIGGER ${name};`);
   }
 });
