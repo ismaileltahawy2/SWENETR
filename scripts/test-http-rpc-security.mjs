@@ -147,7 +147,7 @@ function findRpcId(functionName) {
         ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + match[0].length + 1800)
         : "";
       if (registration.includes(match[0])) {
-        const id = registration.match(/\bid\s*:\\s*[\"\']([a-f0-9]{64})[\"\']/)?.[1];
+        const id = registration.match(/\bid\s*:\s*["']([a-f0-9]{64})["']/)?.[1];
         if (id) return id;
       }
     }
