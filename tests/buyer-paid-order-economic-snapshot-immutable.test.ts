@@ -16,7 +16,7 @@ let nextDatabaseId = 0;
   baseline.exec("PRAGMA foreign_keys = ON");
   const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDirectory)
-    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const sql = readFileSync(join(migrationDirectory, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(baseline, file, sql);
