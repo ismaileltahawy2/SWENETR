@@ -175,7 +175,7 @@ printf '%s' "$FK_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 
 # D1's SQL authorizer rejects PRAGMA integrity_check with SQLITE_AUTH.
 # Use supported relational/schema invariants plus pragma_foreign_key_check instead.
-RESTORE_INTEGRITY_CHECK="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT CASE WHEN (SELECT COUNT(*) FROM backup_parent)=1 AND (SELECT COUNT(*) FROM backup_child)=1 AND (SELECT COUNT(*) FROM backup_parent_summary WHERE row_count=1 AND text_length=27)=1 AND (SELECT COUNT(*) FROM sqlite_master WHERE name IN ('backup_parent','backup_child','idx_backup_child_parent','backup_parent_summary','trg_backup_parent_amount_immutable'))=5 AND NOT EXISTS (SELECT 1 FROM pragma_foreign_key_check) THEN 'RESTORE_INTEGRITY_OK' ELSE 'RESTORE_INTEGRITY_FAILED' END;")"
+RESTORE_INTEGRITY_CHECK="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT CASE WHEN (SELECT COUNT(*) FROM backup_parent)=1 AND (SELECT COUNT(*) FROM backup_child)=1 AND (SELECT COUNT(*) FROM backup_parent_summary WHERE row_count=1 AND text_length=27)=1 AND (SELECT COUNT(*) FROM sqlite_master WHERE name IN ('backup_parent','backup_child','idx_backup_child_parent','backup_parent_summary','trg_backup_parent_amount_immutable'))=5 AND NOT EXISTS (SELECT 1 FROM backup_parent WHERE id='parent-after-export') AND NOT EXISTS (SELECT 1 FROM pragma_foreign_key_check) THEN 'RESTORE_INTEGRITY_OK' ELSE 'RESTORE_INTEGRITY_FAILED' END;")"
 printf '%s\n' "$RESTORE_INTEGRITY_CHECK"
 printf '%s' "$RESTORE_INTEGRITY_CHECK" | grep -Fq 'RESTORE_INTEGRITY_OK' || {
   echo "Restored D1 data/schema/relationship invariants failed." >&2
