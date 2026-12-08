@@ -6,7 +6,15 @@
 -- bind to the same order row; every guard must pass before the insert can commit.
 -- Existing databases replace the legacy trigger here. Fresh databases already
 -- receive these bounded guards from the corrected 0279 migration.
+-- Retire the complete prior guard set before SQLite reparses the evolving orders schema.
+-- Dropping only the public guard first causes D1 to recompile the remaining legacy
+-- trigger set while installing its replacement and can exceed expression depth 100.
 DROP TRIGGER IF EXISTS trg_commission_pending_vault_insert_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_vault_payload_identity_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_vault_payload_pricing_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_vault_payload_payer_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_vault_payload_amounts_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_vault_no_posted_allocation_guard;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_pending_vault_insert_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
