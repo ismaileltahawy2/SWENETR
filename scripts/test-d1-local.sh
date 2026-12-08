@@ -205,6 +205,11 @@ for TRIGGER in \
   }
 done
 
+DESTINATION_ORDER_POLICY_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_destination_policy_version_immutable';")"
+contains_sql_fragment "$DESTINATION_ORDER_POLICY_GUARD_SQL" 'OLD.commission_destination_policy_version IS NOT NEW.commission_destination_policy_version' || {
+  echo "D1 smoke check failed: order destination policy version immutability guard is missing" >&2
+  exit 1
+}
 DESTINATION_HEADER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_snapshot_guard';")"
 for REQUIRED_SQL in "snapshot_approved_pending" "commission-destination-v2-project50-association10-horizontal20-vertical20" "destinationPolicy.planSha256"; do
   contains_sql_fragment "$DESTINATION_HEADER_SQL" "$REQUIRED_SQL" || {
