@@ -286,7 +286,7 @@ PENDING_VAULT_QUANTITY_SNAPSHOT_GUARD_SQL="$(d1_execute "$DATABASE" --local --co
 for REQUIRED_SQL in \
   "json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') IS NOT NULL" \
   "json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))" \
-  "quantityAdjustmentSha256" \
+  "quantityAdjustmentsSha256" \
   "CAST(j.key AS INTEGER)=a.sequence_number-1" \
   "json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE" \
   "json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor"; do
@@ -2149,6 +2149,7 @@ bun test \
   tests/commission-default-closed-launch-gate.sqlite.test.ts \
   tests/commission-destination-snapshot-migration.test.ts \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
-  tests/commission-pending-vault-contract.test.ts
+  tests/commission-pending-vault-contract.test.ts \
+  tests/partial-order-cancellation.test.ts
 
 echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy, approval, and snapshotless cancellation guards are installed."
