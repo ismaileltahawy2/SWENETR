@@ -360,6 +360,38 @@ if printf '%s' "$DESTINATION_HEADER_SQL" | grep -Fq 'json_each'; then
   exit 1
 fi
 
+# Migration 0312: the compatibility allocation row must preserve the exact
+# destination-policy snapshot bound to its order, and that snapshot is immutable.
+ALLOCATION_DESTINATION_POLICY_COLUMN_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='commission_destination_policy_version';")"
+printf '%s\\n' "$ALLOCATION_DESTINATION_POLICY_COLUMN_CHECK"
+printf '%s' "$ALLOCATION_DESTINATION_POLICY_COLUMN_CHECK" | grep -Fq 'commission_destination_policy_version' || {
+  echo "D1 smoke check failed: commission_allocations destination policy snapshot column is missing" >&2
+  exit 1
+}
+
+ALLOCATION_DESTINATION_MATCH_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_destination_policy_matches_order';")"
+for REQUIRED_SQL in \\
+  "BEFORE INSERT ON commission_allocations" \\
+  "o.id=NEW.order_id" \\
+  "o.commission_destination_policy_version IS NEW.commission_destination_policy_version" \\
+  "allocation destination policy must match the immutable order snapshot"; do
+  contains_sql_fragment "$ALLOCATION_DESTINATION_MATCH_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation/order destination policy binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_DESTINATION_IMMUTABLE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_destination_policy_immutable';")"
+for REQUIRED_SQL in \\
+  "BEFORE UPDATE OF commission_destination_policy_version ON commission_allocations" \\
+  "NEW.commission_destination_policy_version IS NOT OLD.commission_destination_policy_version" \\
+  "allocation destination policy snapshot is immutable"; do
+  contains_sql_fragment "$ALLOCATION_DESTINATION_IMMUTABLE_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation destination policy immutability is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
 for TRIGGER in \
