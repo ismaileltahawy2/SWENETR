@@ -1,24 +1,40 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
-function createDatabase() {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name))
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-economic-snapshot-"));
+const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
+let nextDatabaseId = 0;
+
+{
+  const baseline = new Database(baselineDatabasePath);
+  baseline.exec("PRAGMA foreign_keys = ON");
+  const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDirectory)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
     .sort()) {
-    const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+    const sql = readFileSync(join(migrationDirectory, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(baseline, file, sql);
   }
-  seedApprovedEgpCurrencyFixture(db);
+  seedApprovedEgpCurrencyFixture(baseline);
+  baseline.close();
+}
+
+function createDatabase() {
+  const databasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselineDatabasePath, databasePath);
+  const db = new Database(databasePath);
+  db.exec("PRAGMA foreign_keys = ON");
   return db;
 }
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
+
 
 test("0182/0183 preserve the shared-payer economic, attribution, and idempotency snapshots", () => {
   const db = createDatabase();
