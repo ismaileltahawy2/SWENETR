@@ -46,18 +46,6 @@ INSERT INTO legacy_parent (id, amount_text)
 VALUES ('legacy-1', '900719925474099312345');
 SQL
 
-cat > "$MIGRATIONS/0002_interrupted_rebuild.sql" <<'SQL'
-CREATE TABLE migration_child (
-  id TEXT PRIMARY KEY,
-  parent_id TEXT NOT NULL REFERENCES legacy_parent(id),
-  amount_text TEXT NOT NULL
-);
-INSERT INTO migration_child (id, parent_id, amount_text)
-VALUES ('child-1', 'legacy-1', '900719925474099312345');
-INSERT INTO migration_table_that_does_not_exist (id)
-VALUES ('injected-failure');
-SQL
-
 # Every D1 invocation is pinned to the disposable local emulator and isolated
 # persistence path. Do not add --remote or --preview to this rehearsal.
 run_local_d1() {
@@ -74,6 +62,19 @@ run_local_d1() {
 
 echo "Applying the valid legacy fixture migration to disposable local D1..."
 run_local_d1 migrations apply "$DATABASE"
+
+# Add the deliberately broken migration only after 0001 has been recorded.
+cat > "$MIGRATIONS/0002_interrupted_rebuild.sql" <<'SQL'
+CREATE TABLE migration_child (
+  id TEXT PRIMARY KEY,
+  parent_id TEXT NOT NULL REFERENCES legacy_parent(id),
+  amount_text TEXT NOT NULL
+);
+INSERT INTO migration_child (id, parent_id, amount_text)
+VALUES ('child-1', 'legacy-1', '900719925474099312345');
+INSERT INTO migration_table_that_does_not_exist (id)
+VALUES ('injected-failure');
+SQL
 
 echo "Injecting a deterministic failure in migration 0002; failure is expected..."
 if run_local_d1 migrations apply "$DATABASE"; then
