@@ -210,8 +210,6 @@ function makeD1Adapter(database: Database): TestD1Database {
   } as unknown as TestD1Database;
 }
 
-afterEach(() => db.close());
-
 describe("persistent agent task runtime migration 0186", () => {
 
 
