@@ -1,6 +1,13 @@
 name: Verify SWENETR D1 migrations
 
 on:
+  push:
+    branches:
+      - integration/issue-202-218-architecture-20261203
+    paths:
+      - 'migrations/**'
+      - 'scripts/test-d1-*.sh'
+      - '.github/workflows/d1-verify.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,17 +18,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  d1:
+  local-migrations:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'migrations/') || contains(join(github.event.head_commit.added, ','), 'migrations/') || contains(join(github.event.head_commit.removed, ','), 'migrations/') || contains(join(github.event.head_commit.modified, ','), 'scripts/test-d1-local.sh') || contains(join(github.event.head_commit.added, ','), 'scripts/test-d1-local.sh') || contains(join(github.event.head_commit.removed, ','), 'scripts/test-d1-local.sh'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate D1 harness syntax
-        run: |
-          bash -n scripts/test-d1-local.sh
-          bash -n scripts/test-d1-interrupted-migration.sh
-          bash -n scripts/test-d1-backup-restore.sh
+      - name: Validate local D1 harness syntax
+        run: bash -n scripts/test-d1-local.sh
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -32,7 +37,43 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Local D1 migration smoke test
         run: bun run test:d1:local
+
+  interrupted-migration:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'scripts/test-d1-interrupted-migration.sh') || contains(join(github.event.head_commit.added, ','), 'scripts/test-d1-interrupted-migration.sh') || contains(join(github.event.head_commit.removed, ','), 'scripts/test-d1-interrupted-migration.sh'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate interrupted-migration harness syntax
+        run: bash -n scripts/test-d1-interrupted-migration.sh
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.4"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
       - name: Interrupted D1 migration rollback rehearsal
         run: bun run test:d1:interrupted
+
+  backup-restore:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'scripts/test-d1-backup-restore.sh') || contains(join(github.event.head_commit.added, ','), 'scripts/test-d1-backup-restore.sh') || contains(join(github.event.head_commit.removed, ','), 'scripts/test-d1-backup-restore.sh'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate backup/restore harness syntax
+        run: bash -n scripts/test-d1-backup-restore.sh
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.4"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
       - name: D1 backup and restore rehearsal
         run: bun run test:d1:backup-restore
