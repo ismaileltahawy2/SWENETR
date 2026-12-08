@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"
+test -x "$WRANGLER" || {
+  echo "Pinned project Wrangler executable is missing: $WRANGLER" >&2
+  exit 1
+}
+
 # This rehearsal creates its own temporary Wrangler config, migration directory,
 # and persistence directory. It never reads the project's deploy config.
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/swenetr-d1-interruption.XXXXXX")"
@@ -64,7 +71,7 @@ run_local_d1() {
         ;;
     esac
   done
-  bun run wrangler d1 "$@" --local --config "$CONFIG" --persist-to "$PERSIST"
+  "$WRANGLER" d1 "$@" --local --config "$CONFIG" --persist-to "$PERSIST"
 }
 
 echo "Applying the valid legacy fixture migration to disposable local D1..."
