@@ -161,6 +161,9 @@ END;
 -- separate BEFORE INSERT triggers so D1 never has to compile the combined tree.
 
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_task_mission_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_execution_lease_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_task_lease_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_task_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_lease_dispatch_guard;
@@ -168,11 +171,7 @@ DROP TRIGGER IF EXISTS trg_agent_approval_owner_workload_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_grant_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
 
--- The named canonical guard retains the top-level approval/effect/task/mission
--- and execution-lease/dispatch binding.
--- The owner authority proof is split into bounded independent guards.
--- Combining the effect, task, mission, lease and dispatch predicates in one
--- NOT EXISTS expression exceeds D1's SQLite expression-tree depth limit.
+-- Scalar envelope and requester identity.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
@@ -186,7 +185,30 @@ BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
 END;
 
-CREATE TRIGGER trg_agent_approval_owner_effect_task_guard
+-- Exact pending owner effect and its immutable expiry/requester binding.
+CREATE TRIGGER trg_agent_approval_owner_effect_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_effect_intents e
+    WHERE e.effect_sha256=NEW.effect_sha256
+      AND e.policy_version=NEW.policy_version
+      AND e.approval_class='owner'
+      AND e.status='approval_pending'
+      AND e.approval_id IS NULL
+      AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
+      AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND e.workload_id=NEW.requester_principal_id
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
+END;
+
+-- Task and mission must still be live, exact, and not self-approved by the
+-- original user requester.
+CREATE TRIGGER trg_agent_approval_owner_task_mission_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
   AND NOT EXISTS (
@@ -199,10 +221,6 @@ WHEN NEW.authority_class='owner'
       AND e.approval_class='owner'
       AND e.status='approval_pending'
       AND e.approval_id IS NULL
-      AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
-      AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-      AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
-      AND e.workload_id=NEW.requester_principal_id
       AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)
       AND t.status='running'
       AND t.current_lease_id=e.lease_id
@@ -219,6 +237,7 @@ BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
 END;
 
+-- The effect must retain its exact live execution lease and claimed dispatch.
 CREATE TRIGGER trg_agent_approval_owner_lease_dispatch_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
