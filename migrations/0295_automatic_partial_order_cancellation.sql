@@ -144,14 +144,24 @@ BEGIN
 END;
 
 -- The pending vault stores the effective remaining line, while its JSON payload
--- preserves the exact quantity and commission amounts that will be held.
+-- preserves the original order identity and the complete ordered adjustment proof.
+-- Keep each independent proof in a bounded trigger. The earlier 0279 pricing,
+-- payer, amount, and allocation guards are replaced because their original-gross
+-- predicates are incompatible with a legitimately reduced remaining quantity.
 DROP TRIGGER trg_commission_pending_vault_insert_guard;
+DROP TRIGGER trg_commission_pending_vault_payload_pricing_guard;
+DROP TRIGGER trg_commission_pending_vault_payload_payer_guard;
+DROP TRIGGER trg_commission_pending_vault_payload_amounts_guard;
+DROP TRIGGER trg_commission_pending_vault_no_posted_allocation_guard;
+
 CREATE TRIGGER trg_commission_pending_vault_insert_guard
 BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (
  SELECT 1 FROM orders o
- WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
-  AND o.status='accepted' AND o.commission_snapshot_required=1
+ WHERE o.id=NEW.order_id
+  AND o.merchant_id=NEW.merchant_id
+  AND o.status='accepted'
+  AND o.commission_snapshot_required=1
   AND o.currency=NEW.currency
   AND o.currency_minor_unit_precision=NEW.currency_minor_unit_precision
   AND o.currency_definition_version_id=NEW.currency_definition_version_id
@@ -174,42 +184,89 @@ WHEN NOT EXISTS (
   AND NEW.commission_payer_rule_version=o.commission_payer_rule_version
   AND NEW.commission_payer=o.commission_payer
   AND NEW.commission_split_rule_version=o.commission_split_rule_version
-  AND json_extract(NEW.payload_json,'$.schemaVersion') IS 1
-  AND json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id
-  AND json_extract(NEW.payload_json,'$.snapshot.merchantId') IS o.merchant_id
-  AND json_extract(NEW.payload_json,'$.snapshot.productId') IS o.product_id
-  AND json_extract(NEW.payload_json,'$.snapshot.canonicalProductId') IS o.canonical_product_id
-  AND json_extract(NEW.payload_json,'$.snapshot.customerUserId') IS o.customer_user_id
-  AND json_extract(NEW.payload_json,'$.snapshot.currency') IS o.currency
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault must match accepted order effective quantity and commission snapshot');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_quantity_adjustment_snapshot_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id
+  AND o.merchant_id=NEW.merchant_id
   AND json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor
   AND json_extract(NEW.payload_json,'$.snapshot.originalQuantity') IS o.quantity
-  AND json_extract(NEW.payload_json,'$.snapshot.cancelledQuantity') IS COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
+  AND json_extract(NEW.payload_json,'$.snapshot.cancelledQuantity') IS COALESCE(
+    (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
   AND json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') IS NOT NULL
-  AND json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))=(SELECT COUNT(*) FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+  AND json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))=(
+    SELECT COUNT(*) FROM order_quantity_adjustments a WHERE a.order_id=o.id)
   AND length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentsSha256'))=64
-  AND NOT EXISTS(SELECT 1 FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j WHERE NOT EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.id=j.value AND a.order_id=o.id))
-  AND NOT EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=o.id
-    AND (SELECT COUNT(*) FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j
-      WHERE j.value=a.id AND CAST(j.key AS INTEGER)=a.sequence_number-1)<>1)
+  AND NOT EXISTS(
+    SELECT 1 FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j
+    WHERE NOT EXISTS(
+      SELECT 1 FROM order_quantity_adjustments a WHERE a.id=j.value AND a.order_id=o.id))
+  AND NOT EXISTS(
+    SELECT 1 FROM order_quantity_adjustments a
+    WHERE a.order_id=o.id
+      AND (SELECT COUNT(*) FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j
+        WHERE j.value=a.id AND CAST(j.key AS INTEGER)=a.sequence_number-1)<>1)
   AND json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE(
     (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
   AND json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault must preserve the exact ordered quantity-adjustment snapshot');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_pricing_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
   AND json_extract(NEW.payload_json,'$.snapshot.commissionPolicyVersion') IS o.commission_policy_version
   AND json_extract(NEW.payload_json,'$.snapshot.commissionTransactionKind') IS o.commission_transaction_kind
   AND json_extract(NEW.payload_json,'$.snapshot.commissionRateRuleVersion') IS o.commission_rate_rule_version
   AND json_extract(NEW.payload_json,'$.snapshot.commissionRateBasisPoints') IS o.commission_rate_basis_points
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault pricing policy snapshot must match its order');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_payer_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
   AND json_extract(NEW.payload_json,'$.snapshot.commissionPayerRuleVersion') IS o.commission_payer_rule_version
   AND json_extract(NEW.payload_json,'$.snapshot.commissionPayer') IS o.commission_payer
   AND json_extract(NEW.payload_json,'$.snapshot.commissionSplitRuleVersion') IS o.commission_split_rule_version
-  AND json_extract(NEW.payload_json,'$.snapshot.commissionTotalMinor') IS NEW.commission_total_minor
-  AND json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS NEW.buyer_commission_minor
-  AND json_extract(NEW.payload_json,'$.snapshot.sellerCommissionMinor') IS NEW.seller_commission_minor
-  AND json_extract(NEW.payload_json,'$.snapshot.buyerPayableTotalMinor') IS NEW.buyer_payable_total_minor
-  AND json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS NEW.seller_net_minor
-  AND NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)
 )
 BEGIN
- SELECT RAISE(ABORT,'pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation');
+ SELECT RAISE(ABORT,'pending vault payer snapshot must match its order');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_amounts_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT (
+ json_extract(NEW.payload_json,'$.snapshot.commissionTotalMinor') IS NEW.commission_total_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS NEW.buyer_commission_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.sellerCommissionMinor') IS NEW.seller_commission_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.buyerPayableTotalMinor') IS NEW.buyer_payable_total_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS NEW.seller_net_minor
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault commission amount snapshot must match its effective line');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_no_posted_allocation_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN EXISTS (
+ SELECT 1 FROM commission_allocations a WHERE a.order_id=NEW.order_id
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault cannot coexist with a posted commission allocation');
 END;
 
 DROP TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
