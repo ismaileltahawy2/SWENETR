@@ -218,3 +218,48 @@ test("commission-enabled orders retain the exact v5 partial-cancellation arithme
     db.close();
   }
 });
+
+
+test("0329 keeps route ownership, actor identity, and unposted-commission guards fail-closed", () => {
+  const db = database();
+  const insertOrder = (id: string, status = "accepted") => db.query(\`
+    INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+      commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+    VALUES(?, 'p1','m1','c1',?,3,100,300,0,'EGP',2,'egp-v1')
+  \`).run(id, status);
+  const adjustment = (id: string, orderId: string) => insertAdjustment(db, {
+    id, orderId, sequence: 1, remaining: 2,
+    originalCommission: 0, originalBuyer: 0, originalSeller: 0,
+    remainingCommission: 0, remainingBuyer: 0, remainingSeller: 0,
+    adjustmentCommission: 0, adjustmentBuyer: 0, adjustmentSeller: 0,
+    cancelledCommission: 0, cancelledBuyer: 0, cancelledSeller: 0,
+  });
+
+  try {
+    insertOrder("vaulted");
+    db.query("INSERT INTO commission_pending_vault(order_id) VALUES ('vaulted')").run();
+    expect(() => adjustment("vaulted-adjustment", "vaulted")).toThrow();
+
+    insertOrder("allocated");
+    db.query("INSERT INTO commission_allocations(order_id) VALUES ('allocated')").run();
+    expect(() => adjustment("allocated-adjustment", "allocated")).toThrow();
+
+    insertOrder("route-without-session");
+    db.query("INSERT INTO stockout_route_order_intents(order_id,journey_id) VALUES ('route-without-session','journey-missing')").run();
+    expect(() => adjustment("route-without-session-adjustment", "route-without-session")).toThrow();
+
+    insertOrder("route-with-session");
+    db.query("INSERT INTO stockout_route_order_intents(order_id,journey_id) VALUES ('route-with-session','journey-valid')").run();
+    db.query("INSERT INTO stockout_route_chain_sessions(id,order_id,status) VALUES ('journey-valid','route-with-session','order_pending')").run();
+    adjustment("route-with-session-adjustment", "route-with-session");
+
+    insertOrder("not-pending", "cancelled");
+    expect(() => adjustment("not-pending-adjustment", "not-pending")).toThrow();
+
+    insertOrder("wrong-actor");
+    db.query("UPDATE users SET role='merchant' WHERE id='c1'").run();
+    expect(() => adjustment("wrong-actor-adjustment", "wrong-actor")).toThrow();
+  } finally {
+    db.close();
+  }
+});
