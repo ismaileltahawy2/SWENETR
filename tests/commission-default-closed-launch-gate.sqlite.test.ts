@@ -7,6 +7,7 @@ const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snap
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
 const activationGuardsMigration = readFileSync(new URL("../migrations/0310_existing_order_commission_snapshot_activation_guards.sql", import.meta.url), "utf8");
+const activationDepthMigration = readFileSync(new URL("../migrations/0339_split_commission_snapshot_activation_guard.sql", import.meta.url), "utf8");
 const closedGateBasisGuardMigration = readFileSync(new URL("../migrations/0332_closed_gate_basis_requires_activation.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
@@ -97,6 +98,7 @@ function database() {
   `);
   db.exec(activationMigration);
   db.exec(activationGuardsMigration);
+  db.exec(activationDepthMigration);
   db.exec(closedGateBasisGuardMigration);
   return db;
 }
@@ -119,6 +121,23 @@ function exactTahawySnapshot() {
     budgetSurplusRemainderTahawy: "0",
   });
 }
+
+test("0339 replaces the 97-clause activation validator with four bounded guards", () => {
+  const db = database();
+  try {
+    const names = db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_orders_validate_commission_snapshot_activation_guard_%' ORDER BY name").all() as Array<{name:string}>;
+    expect(names.map((row) => row.name)).toEqual([
+      "trg_orders_validate_commission_snapshot_activation_guard_01",
+      "trg_orders_validate_commission_snapshot_activation_guard_02",
+      "trg_orders_validate_commission_snapshot_activation_guard_03",
+      "trg_orders_validate_commission_snapshot_activation_guard_04",
+    ]);
+    expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation'").get())
+      .toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
 
 test("default-closed gate permits ordinary commercial snapshots but no commission basis or policy snapshot", () => {
   const db = database();
