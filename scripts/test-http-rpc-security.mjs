@@ -16,8 +16,76 @@ const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
 
+function addApprovedCurrencySnapshotToProductInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\\s+INTO\\s+products\\s*\\(/ig;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const open = source.indexOf("(", match.index);
+    let depth = 0, quote = null, close = -1;
+    for (let i = open; i < source.length; i++) {
+      const ch = source[i];
+      if (quote) {
+        if (ch === quote && source[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) { close = i; break; }
+    }
+    if (close < 0) continue;
+    const columns = source.slice(open + 1, close);
+    if (/currency_minor_unit_precision/i.test(columns) || /currency_definition_version_id/i.test(columns)) continue;
+    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(close + 1));
+    if (!valuesMatch) continue;
+    const valuesStart = close + 1 + valuesMatch[0].length;
+    let cursor = valuesStart;
+    while (cursor < source.length) {
+      while (/\\s|,/.test(source[cursor] ?? "") && cursor < source.length) cursor++;
+      if (source[cursor] !== "(") break;
+      let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
+      for (let i = cursor; i < source.length; i++) {
+        const ch = source[i];
+        if (tupleQuote) {
+          if (ch === tupleQuote && source[i + 1] === tupleQuote) { i++; continue; }
+          if (ch === tupleQuote) tupleQuote = null;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === "`") { tupleQuote = ch; continue; }
+        if (ch === "(") tupleDepth++;
+        else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
+      }
+      if (tupleEnd < 0) break;
+      edits.push({ at: tupleEnd, value: ",'EGP'='EGP'" });
+      // The product fixture currency column is EGP throughout this local security suite.
+      edits[edits.length - 1].value = ",2,'rpc-test-egp-818-v1'";
+      cursor = tupleEnd + 1;
+      let next = cursor;
+      while (/\\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    edits.push({ at: close, value: ",currency_minor_unit_precision,currency_definition_version_id" });
+    pattern.lastIndex = close + 1;
+  }
+  let result = source;
+  for (const edit of edits.sort((a,b)=>b.at-a.at)) result = result.slice(0,edit.at) + edit.value + result.slice(edit.at);
+  return result;
+}
+
 function runWrangler(args) {
-  return execFileSync("bunx", ["wrangler", ...args], {
+  const normalizedArgs = [...args];
+  const commandIndex = normalizedArgs.indexOf("--command");
+  if (commandIndex >= 0 && typeof normalizedArgs[commandIndex + 1] === "string") {
+    normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(normalizedArgs[commandIndex + 1]);
+  }
+  const fileIndex = normalizedArgs.indexOf("--file");
+  if (fileIndex >= 0 && normalizedArgs[fileIndex + 1] === seedSqlPath) {
+    writeFileSync(seedSqlPath, addApprovedCurrencySnapshotToProductInserts(readFileSync(seedSqlPath, "utf8")));
+  }
+  return execFileSync("bunx", ["wrangler", ...normalizedArgs], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -155,6 +223,35 @@ try {
     runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", migrationPath]);
   }
 
+  // Establish an isolated, explicitly approved EGP registry fixture before product seeds.
+  // This approval is test-only and does not alter the repository's production currency policy.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", `
+    INSERT INTO currency_definition_versions (
+      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+      source_release,source_evidence_reference,approval_status,effective_at,approved_by,approved_at,approval_reason
+    ) VALUES (
+      'rpc-test-egp-818-v1','EGP','818',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+      'https://six-group.example/local-test-fixture.xml','RPC-SECURITY-TEST-ONLY',
+      'synthetic local test fixture; not a production source record','approved',
+      '2026-12-08T00:00:00Z','rpc-security-test-owner','2026-12-08T00:00:00Z',
+      'Explicit test-only approval for isolated HTTP RPC security fixtures'
+    );
+    INSERT INTO currency_definition_registry_events (
+      id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+      source_release,source_sha256,actor_user_id,reason,created_at
+    ) VALUES (
+      'rpc-test-egp-activation','EGP','activated',NULL,'rpc-test-egp-818-v1',
+      'RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),'rpc-security-test-owner',
+      'Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+    INSERT INTO currency_definition_registry_current (
+      currency_code,definition_version_id,registry_status,source_release,source_sha256,
+      changed_by,change_reason,changed_at
+    ) VALUES (
+      'EGP','rpc-test-egp-818-v1','active','RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),
+      'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+  `]);
   writeFileSync(seedSqlPath, `
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-a','RPC Test Merchant A','rpc-merchant-a@example.invalid','unused','unused','merchant');
