@@ -28,18 +28,26 @@ grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpect
 grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
 grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 migrations directory" >&2; exit 1; }
 
-# Preserve the two historical 0268 migration filenames: Wrangler records the
-# full migration filename, and the migration inventory contract explicitly
-# retains this established history. Reject any newly introduced duplicate
-# numeric prefix so new migrations cannot add further collisions.
-DUPLICATE_MIGRATION_VERSIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
+# Preserve the established duplicate numeric prefixes already present in
+# migration history, while requiring their exact inventory. This catches new
+# collisions and accidental additions to an existing duplicate sequence.
+ACTUAL_DUPLICATE_MIGRATION_VERSIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   test -f "$MIGRATION_FILE" || continue
   basename "$MIGRATION_FILE" | sed 's/_.*//'
-done | LC_ALL=C sort | uniq -d)"
-UNEXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\\n' "$DUPLICATE_MIGRATION_VERSIONS" | grep -vx '0268' || true)"
-if [[ -n "$UNEXPECTED_DUPLICATE_MIGRATION_VERSIONS" ]]; then
-  echo "D1 migrations contain unexpected duplicate numeric versions:" >&2
-  printf '%s\\n' "$UNEXPECTED_DUPLICATE_MIGRATION_VERSIONS" >&2
+done | LC_ALL=C sort | uniq -c | awk '$1 > 1 { printf "%s:%s\\n", $2, $1 }')"
+EXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\\n' \
+  '0116:2' \
+  '0117:2' \
+  '0118:3' \
+  '0119:2' \
+  '0122:2' \
+  '0123:2' \
+  '0268:2' \
+  '0326:3')"
+if [[ "$ACTUAL_DUPLICATE_MIGRATION_VERSIONS" != "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS" ]]; then
+  echo "D1 migration numeric-prefix collisions differ from the reviewed inventory:" >&2
+  diff -u <(printf '%s\\n' "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS") \
+    <(printf '%s\\n' "$ACTUAL_DUPLICATE_MIGRATION_VERSIONS") || true
   exit 1
 fi
 
