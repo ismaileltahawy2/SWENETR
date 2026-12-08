@@ -130,7 +130,7 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
   for (const name of destinationGuards) {
     expect(pendingVaultGuardMigration).toContain(`CREATE TRIGGER IF NOT EXISTS ${name}`);
   }
-  expect(pendingVaultGuardMigration).toContain("orders.id is a primary key");
+  expect(pendingVaultGuardMigration).toContain("json_extract(NEW.payload_json,'$.destinationPolicy.planSha256') IS NEW.destination_plan_sha256");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
   expect(migration).toContain("must not coexist with posted allocation");
