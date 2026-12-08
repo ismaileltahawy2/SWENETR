@@ -1,12 +1,6 @@
 name: Verify SWENETR local D1 migrations
 
 on:
-  push:
-    branches:
-      - integration/issue-202-218-architecture-20261203
-    paths:
-      - 'migrations/**'
-      - 'scripts/test-d1-local.sh'
   workflow_dispatch:
 
 permissions:
