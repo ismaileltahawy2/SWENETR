@@ -37,7 +37,7 @@ d1_execute() {
   if [[ "$sql" =~ $name_query_re ]]; then
     local object_type="${BASH_REMATCH[1]}"
     local object_name="${BASH_REMATCH[2]}"
-    if printf '%s' "$SCHEMA_OBJECT_NAMES" | grep -Fq "$object_type|$object_name"; then
+    if printf '%s' "$SCHEMA_OBJECT_NAMES" | grep -Fq "$object_type|$object_name|"; then
       printf '%s\n' "$object_name"
     fi
     return 0
@@ -153,7 +153,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # Snapshot all object identities once. d1_execute serves exact sqlite_master
 # name lookups from this immutable post-migration snapshot.
 refresh_schema_object_names() {
-  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT type || '|' || name AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
+  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT type || '|' || name || '|' AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
 }
 refresh_schema_object_names
 if [[ -z "$SCHEMA_OBJECT_NAMES" ]]; then
