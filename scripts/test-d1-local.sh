@@ -290,6 +290,28 @@ for REQUIRED_SQL in "g.status='active'" "c.approval_class='none'" 'g.resource_id
   }
 done
 
+# Migration 0332 splits cancellation finalization's relational snapshot binding
+# from its serialized JSON shape proof while retaining both exact constraints.
+for TRIGGER in \
+  trg_agent_cancellation_finalization_insert_guard \
+  trg_agent_cancellation_finalization_case_snapshot_binding_guard \
+  trg_agent_cancellation_finalization_snapshot_shape_guard; do
+  CANCELLATION_FINALIZATION_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$CANCELLATION_FINALIZATION_GUARD_CHECK"
+  printf '%s' "$CANCELLATION_FINALIZATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split cancellation-finalization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+CANCELLATION_SNAPSHOT_SHAPE_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_snapshot_shape_guard';")"
+for REQUIRED_SQL in "'$.schemaVersion'" "'$.sourceRevision'" "'$.mission.mission_id'" "'$.decision.decision_id'" "'$.fence.fence_id'"; do
+  printf '%s' "$CANCELLATION_SNAPSHOT_SHAPE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: cancellation snapshot shape guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Migration 0325 splits owner approval authority into independent bounded proofs.
 for TRIGGER in \
   trg_agent_approval_requires_live_owner_authority \
