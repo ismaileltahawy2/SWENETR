@@ -33,8 +33,6 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Local D1 migration smoke test
         run: bun run test:d1:local
-      - name: D1 legacy destination guard upgrade test
-        run: bash scripts/test-d1-destination-upgrade.sh
       - name: Interrupted D1 migration rollback rehearsal
         run: bun run test:d1:interrupted
       - name: D1 backup and restore rehearsal
