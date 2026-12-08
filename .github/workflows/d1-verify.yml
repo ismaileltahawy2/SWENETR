@@ -12,7 +12,6 @@ concurrency:
 
 jobs:
   local-migrations:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'migrations/') || contains(join(github.event.head_commit.added, ','), 'migrations/') || contains(join(github.event.head_commit.removed, ','), 'migrations/') || contains(join(github.event.head_commit.modified, ','), 'scripts/test-d1-local.sh') || contains(join(github.event.head_commit.added, ','), 'scripts/test-d1-local.sh') || contains(join(github.event.head_commit.removed, ','), 'scripts/test-d1-local.sh'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -32,7 +31,6 @@ jobs:
         run: bun run test:d1:local
 
   interrupted-migration:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'scripts/test-d1-interrupted-migration.sh') || contains(join(github.event.head_commit.added, ','), 'scripts/test-d1-interrupted-migration.sh') || contains(join(github.event.head_commit.removed, ','), 'scripts/test-d1-interrupted-migration.sh'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -52,7 +50,6 @@ jobs:
         run: bun run test:d1:interrupted
 
   backup-restore:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'scripts/test-d1-backup-restore.sh') || contains(join(github.event.head_commit.added, ','), 'scripts/test-d1-backup-restore.sh') || contains(join(github.event.head_commit.removed, ','), 'scripts/test-d1-backup-restore.sh'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
