@@ -300,6 +300,36 @@ for TRIGGER in \
   }
 done
 
+ATTEMPT_SHAPE_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_guard';")"
+if printf '%s' "$ATTEMPT_SHAPE_SQL" | grep -Fq 'NOT EXISTS'; then
+  echo "D1 smoke check failed: scalar execution-attempt shape guard still contains a relational subquery" >&2
+  exit 1
+fi
+
+ATTEMPT_IDENTITY_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_effect_identity_guard';")"
+for REQUIRED_SQL in "e.status='executing'" 'e.workload_id=NEW.workload_id' 'e.lease_id=NEW.lease_id'; do
+  printf '%s' "$ATTEMPT_IDENTITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt identity guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ATTEMPT_DIGEST_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_digest_guard';")"
+for REQUIRED_SQL in 'e.effect_sha256=NEW.effect_sha256' 'e.payload_sha256=NEW.payload_sha256' "e.approval_class IN ('owner','human')"; do
+  printf '%s' "$ATTEMPT_DIGEST_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt digest guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ATTEMPT_LIFETIME_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_lifetime_guard';")"
+for REQUIRED_SQL in 'e.expires_at_epoch_seconds>NEW.started_at_epoch_seconds' "e.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)"; do
+  printf '%s' "$ATTEMPT_LIFETIME_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt lifetime guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Migration 0330 splits review-resolution authorization into bounded D1 guards.
 # Assert all independent invariants are installed and the depth-sensitive
 # monolithic trigger has been removed from the effective schema.
