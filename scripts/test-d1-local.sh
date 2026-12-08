@@ -180,7 +180,10 @@ for TRIGGER in \\
   trg_agent_approval_requires_live_owner_authority \\
   trg_agent_approval_owner_workload_guard \\
   trg_agent_approval_owner_grant_guard \\
-  trg_agent_approval_owner_policy_guard \\\n  trg_agent_approval_owner_effect_guard \\\n  trg_agent_approval_owner_task_mission_guard \\\n  trg_agent_approval_owner_lease_dispatch_guard; do
+  trg_agent_approval_owner_policy_guard
+  trg_agent_approval_owner_effect_guard \\
+  trg_agent_approval_owner_task_mission_guard \\
+  trg_agent_approval_owner_lease_dispatch_guard; do
   OWNER_APPROVAL_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\\n' "$OWNER_APPROVAL_GUARD_CHECK"
   printf '%s' "$OWNER_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
