@@ -1745,7 +1745,7 @@ done
 ORDERS_EXACT_PAYER_INSERT_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_require_exact_tahawy_payer_snapshot';")"
 for REQUIRED_SQL in \
   'commission-payer-v3-equal-125bp-tahawy' \
-  'buyer_commission_tahawy IS NOT seller_commission_tahawy' \
+  'NEW.buyer_commission_tahawy IS NOT NEW.seller_commission_tahawy' \
   "budget_surplus_remainder_tahawy IS NOT '0'" \
   'commission_payer_tahawy_snapshot_sha256' \
   "json_each(NEW.commission_payer_tahawy_snapshot_json))<>14"; do
