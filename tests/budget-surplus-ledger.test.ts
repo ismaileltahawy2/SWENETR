@@ -1,11 +1,16 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture, installLegacyV4OrderFixtureTrigger } from "./helpers/apply-test-migration";
 
-function migratedDatabase() {
-  const db = new Database(":memory:");
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-budget-surplus-"));
+const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
+let nextDatabaseId = 0;
+
+function buildMigratedBaseline(databasePath: string) {
+  const db = new Database(databasePath);
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
@@ -39,6 +44,25 @@ function migratedDatabase() {
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
   return db;
 }
+
+// Build the expensive immutable migration baseline once. Each test gets an
+// isolated file copy, so test mutations cannot leak and migration replay does
+// not consume every test's execution deadline.
+{
+  const baseline = buildMigratedBaseline(baselineDatabasePath);
+  baseline.close();
+}
+
+function migratedDatabase() {
+  const databasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselineDatabasePath, databasePath);
+  const db = new Database(databasePath);
+  db.exec("PRAGMA foreign_keys = ON");
+  return db;
+}
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
+
 
 test("clearly unearned referral and Association shares can be booked directly to Budget Surplus", () => {
   const db = migratedDatabase();
