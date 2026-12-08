@@ -2059,4 +2059,11 @@ for REQUIRED_SQL in \
   }
 done
 
+echo "Running focused D1-depth migration regression tests..."
+bun test \
+  tests/agent-approval-d1-migration-depth.test.ts \
+  tests/agent-cancellation-finalization-d1-migration.test.ts \
+  tests/agent-effect-attempt-insert-guard-depth.test.ts \
+  tests/agent-no-approval-authorization-d1-guards.test.ts
+
 echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy and approval guards are installed."
