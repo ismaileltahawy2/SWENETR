@@ -42,7 +42,7 @@ d1_execute() {
     fi
     return 0
   fi
-  "$WRANGLER" d1 execute "$database" "${args[@]}"
+  "$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
 }
 
 contains_sql_fragment() {
@@ -57,6 +57,7 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"
 CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
+PERSIST="$(mktemp -d "${TMPDIR:-/tmp}/swenetr-d1-local.XXXXXX")"
 cd "$PROJECT_ROOT"
 
 # Keep Wrangler's verbose migration ledger and schema-query output out of the
@@ -75,6 +76,7 @@ finish_d1_diagnostics() {
     tail -n 200 "$DIAGNOSTIC_LOG" >&3 || true
   fi
   rm -f "$DIAGNOSTIC_LOG"
+  rm -rf "$PERSIST"
   exit "$status"
 }
 trap finish_d1_diagnostics EXIT
@@ -104,10 +106,10 @@ if grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Eq -- 
 fi
 
 # Wrangler skips the confirmation prompt in non-interactive CI; --yes is not a supported flag.
-"$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG"
+"$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
 "$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG"
-"$WRANGLER" d1 migrations list "$DATABASE" --local --config "$CONFIG"
+"$WRANGLER" d1 migrations list "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
 
 # Verify Wrangler's actual local migration ledger contains every checked-in SQL migration.
 # This catches a migration file that exists in the repository but was skipped by the runner.
@@ -151,7 +153,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # Snapshot all object identities once. d1_execute serves exact sqlite_master
 # name lookups from this immutable post-migration snapshot.
 refresh_schema_object_names() {
-  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT type || '|' || name AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
+  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT type || '|' || name AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
 }
 refresh_schema_object_names
 if [[ -z "$SCHEMA_OBJECT_NAMES" ]]; then
