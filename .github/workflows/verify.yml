@@ -3,7 +3,7 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency, fix/commission-reserve-terminal-states, fix/termux-verification-defects-20261122, fix/shared-commission-payer-split-20261124, fix/termux-issue-200-full-suite-20261127, feat/issue-217-v4-pending-promotion-20261128]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency, fix/commission-reserve-terminal-states, fix/termux-verification-defects-20261122, fix/shared-commission-payer-split-20261124, fix/termux-issue-200-full-suite-20261127, feat/issue-217-v4-pending-promotion-20261128, fix/termux-d1-migration-chain-20261203]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
