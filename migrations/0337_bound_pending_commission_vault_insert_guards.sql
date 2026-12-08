@@ -1,7 +1,10 @@
 -- Forward-only finalizer for the bounded destination-policy proofs.
--- Migration 0280 now creates these bounded guards at their source, preventing
--- SQLite from ever compiling the former monolithic expression. This migration
--- reasserts the same definitions idempotently without dropping live triggers.
+-- Fresh replay must use the corrected 0280 source, which creates these bounded
+-- guards before any order can be written. Keep this migration CREATE-IF-MISSING:
+-- DROP TRIGGER on commission_pending_vault forces D1 to reparse the full trigger
+-- graph and previously reproduced the expression-depth failure. There is no
+-- deployed SWENETR D1 to upgrade from the pre-split 0280 build; local test state
+-- must be recreated from the current migration set rather than drop-repaired.
 -- Keep the six proven 0279 base guards intact. Recreating them here forces
 -- D1 to recompile unrelated order-trigger graphs and reintroduces the depth failure.
 
