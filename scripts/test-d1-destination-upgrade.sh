@@ -131,7 +131,7 @@ for fragment in 'destination_plan_status IS' 'destinationPolicy.planSha256' 'com
 done
 
 DESTINATION_GUARD_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS result FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_commission_pending_vault_destination_%_guard';")"
-printf '%s\\n' "$DESTINATION_GUARD_COUNT"
+printf '%s\n' "$DESTINATION_GUARD_COUNT"
 printf '%s' "$DESTINATION_GUARD_COUNT" | grep -Eq '(^|[^0-9])11([^0-9]|$)' || { echo "D1 upgrade failed: the complete set of 11 bounded destination guards was not installed" >&2; exit 1; }
 LEDGER="$(run_local_d1 execute "$DATABASE" --command "SELECT name FROM d1_migrations;")"
 printf '%s' "$LEDGER" | grep -Fq '0003_repair_legacy_destination_header_guard' || { echo "D1 upgrade migration is missing from ledger" >&2; exit 1; }
