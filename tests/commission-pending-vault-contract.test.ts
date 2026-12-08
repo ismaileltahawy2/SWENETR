@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const placement = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../migrations/0279_commission_pending_vault_and_gate_independent_snapshots.sql", import.meta.url), "utf8");
+const d1Harness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 const pendingVaultGuardMigration = readFileSync(new URL("../migrations/0337_bound_pending_commission_vault_insert_guards.sql", import.meta.url), "utf8");
 const destinationMigration = readFileSync(new URL("../migrations/0280_commission_destination_policy_snapshot.sql", import.meta.url), "utf8");
 const pendingDestinationMigration = readFileSync(new URL("../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql", import.meta.url), "utf8");
@@ -14,6 +15,10 @@ const pendingDestinationWriter = readFileSync(new URL("../src/lib/commerce/commi
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
+
+test("D1 harness guard lists never escape whitespace into a phantom trigger name", () => {
+  expect(d1Harness).not.toMatch(/\\[ \t]+[A-Za-z_]/);
+});
 
 test("new order placement keeps commission snapshots closed until the protected launch gate is explicitly enabled", () => {
   expect(placement).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
