@@ -433,8 +433,8 @@ for TRIGGER in \
     exit 1
   }
 done
-OLD_PARTIAL_CANCELLATION_GUARD="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
-if [[ -n "$OLD_PARTIAL_CANCELLATION_GUARD" ]]; then
+OLD_PARTIAL_CANCELLATION_GUARD="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
+if printf '%s' "$OLD_PARTIAL_CANCELLATION_GUARD" | grep -Fq 'PRESENT'; then
   echo "D1 smoke check failed: monolithic partial-cancellation trigger remains installed" >&2
   exit 1
 fi
