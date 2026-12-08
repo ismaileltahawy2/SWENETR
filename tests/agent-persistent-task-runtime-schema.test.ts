@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { claimAgentTask } from "../src/lib/agents/claim-agent-task.server";
 import { heartbeatAgentTaskLease } from "../src/lib/agents/heartbeat-agent-task-lease.server";
 import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server";
@@ -78,8 +79,16 @@ const approvalBindingMigration = readFileSync(
 
 let db: Database;
 
-beforeEach(() => {
-  db = new Database(":memory:");
+const agentFixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-agent-runtime-"));
+const agentBaselinePath = join(agentFixtureDirectory, "baseline.sqlite");
+let activeAgentDatabasePath: string | null = null;
+let nextAgentDatabaseId = 0;
+
+// Materialize the immutable agent-runtime schema and common fixtures once.
+// Each test gets a byte-for-byte isolated SQLite copy, avoiding repeated
+// execution of the same migration chain inside per-test lifecycle deadlines.
+{
+  db = new Database(agentBaselinePath);
   db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
   db.exec(identityMigration);
   db.exec(runtimeMigration);
@@ -120,7 +129,18 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0221_agent_effect_no_approval_authority_binding.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0301_agent_task_event_reconciliation_invalidation.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0318_allow_exact_approved_effect_transition.sql"), "utf8"));
-  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0325_split_agent_effect_intent_insert_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0324_review_resolution_checks_revocation_events.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0325_split_agent_approval_owner_authority_guard.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_authority_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_owner_authority_guard.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_effect_intent_insert_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0329_split_live_owner_approval_guard.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0329_split_owner_and_human_approval_authority_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0330_split_review_resolution_authority_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0331_split_effect_attempt_insert_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0332_split_effect_intent_update_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0332_split_cancellation_finalization_snapshot_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0332_split_mission_cancellation_finalization_guards.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -129,7 +149,25 @@ beforeEach(() => {
   db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:test','agent','agent:test','workload:test','grant:test','tenant:test','cap:test','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:test:idem')").run("a".repeat(64));
   db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:test','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:test:idem',150,150)").run("b".repeat(64),"c".repeat(64));
   db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:test','mission:test','read-one','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:test:idem',150,150)").run("d".repeat(64));
+  db.close();
+}
+
+beforeEach(() => {
+  activeAgentDatabasePath = join(agentFixtureDirectory, `case-${++nextAgentDatabaseId}.sqlite`);
+  copyFileSync(agentBaselinePath, activeAgentDatabasePath);
+  db = new Database(activeAgentDatabasePath);
+  db.exec("PRAGMA foreign_keys=ON");
 });
+
+afterEach(() => {
+  db.close();
+  if (activeAgentDatabasePath) {
+    try { unlinkSync(activeAgentDatabasePath); } catch { /* already removed */ }
+    activeAgentDatabasePath = null;
+  }
+});
+
+afterAll(() => rmSync(agentFixtureDirectory, { recursive: true, force: true }));
 
 
 type TestD1Database = D1Database & { lastBatchError(): string | null; lastBatchSql(): string | null };
@@ -181,8 +219,6 @@ function makeD1Adapter(database: Database): TestD1Database {
     lastBatchSql() { return lastBatchSql; },
   } as unknown as TestD1Database;
 }
-
-afterEach(() => db.close());
 
 describe("persistent agent task runtime migration 0186", () => {
 
@@ -301,32 +337,32 @@ describe("persistent agent task runtime migration 0186", () => {
     const evidence = "a".repeat(64);
     const insertApproval = (id: string, requesterId: string, approverId: string, expiresAt: number) =>
       db.query(`INSERT INTO agent_approval_records
-        (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+        (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
          authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
          created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-        SELECT ?,?,'agent',?,?,'owner',?,effect_sha256,policy_version,'approved',?,?,?
+        SELECT ?,'agent',?,?,'owner',?,effect_sha256,policy_version,'approved',?,?,?
         FROM agent_effect_intents WHERE effect_id=?`)
-        .run(id,pending.effectId,requesterId,approverId,evidence,now,expiresAt,`approval:${id}:idem`,pending.effectId);
+        .run(id,requesterId,approverId,evidence,now,expiresAt,`approval:${id}:idem`,pending.effectId);
     expect(() => insertApproval("approval:self-review","workload:test","user:owner",now+30)).toThrow();
     expect(() => insertApproval("approval:wrong-requester","workload:other","owner:test",now+30)).toThrow();
     expect(() => insertApproval("approval:overlong","workload:test","owner:test",now+90)).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 0 });
     db.query(`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT ?,?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+      SELECT ?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,pending.effectId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
+      .run(approvalId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
     expect(() => db.query(`INSERT INTO agent_approval_records
-      (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT 'approval:duplicate',?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+      SELECT 'approval:duplicate','agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(pending.effectId,evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
+      .run(evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
     db.query(`INSERT INTO agent_approval_events
       (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('revoke:db-test',?,'revoked','owner:test','operator_cancelled','revoke:db-test:idem',?)`)
@@ -2614,8 +2650,30 @@ describe("agent task reconciliation evidence migration 0208", () => {
     ).get() as {count:number}).count;
     // A legacy writer that predates the one-shot execution guard may append an attempt
     // after the case was marked ready. The invalidation trigger must fail closed.
-    db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
-    db.query("DROP TRIGGER trg_agent_effect_no_approval_attempt_authority_binding").run();
+    for (const trigger of [
+      "trg_agent_effect_attempt_insert_guard",
+      "trg_agent_effect_attempt_insert_effect_identity_guard",
+      "trg_agent_effect_attempt_insert_digest_guard",
+      "trg_agent_effect_attempt_insert_lifetime_guard",
+      "trg_agent_effect_attempt_insert_task_guard",
+      "trg_agent_effect_attempt_insert_lease_dispatch_guard",
+      "trg_agent_effect_attempt_insert_workload_guard",
+      "trg_agent_effect_attempt_insert_grant_guard",
+      "trg_agent_effect_attempt_insert_policy_guard",
+      "trg_agent_effect_attempt_insert_approval_guard",
+      "trg_agent_effect_attempt_insert_owner_authority_guard",
+      "trg_agent_effect_attempt_insert_human_reviewer_guard",
+      "trg_agent_effect_attempt_approval_guard",
+      "trg_agent_effect_attempt_approval_revocation_guard",
+      "trg_agent_effect_attempt_owner_reviewer_guard",
+      "trg_agent_effect_attempt_human_reviewer_guard",
+      "trg_agent_effect_attempt_human_reviewer_revocation_guard",
+      "trg_agent_effect_attempt_no_approval_authorization_guard",
+      "trg_agent_effect_attempt_supported_approval_class_guard",
+      "trg_agent_effect_no_approval_attempt_authority_binding",
+    ]) {
+      db.query(`DROP TRIGGER ${trigger}`).run();
+    }
     db.query(`INSERT INTO agent_effect_execution_attempts
       (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
        payload_sha256,idempotency_key,status,started_at_epoch_seconds)

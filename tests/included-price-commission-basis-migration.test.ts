@@ -1,19 +1,42 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
-function makeDb() {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  const dir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(dir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
-    const migration = readFileSync(join(dir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-included-price-"));
+const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+const migrationBaselines = new Map<string, string>();
+let nextDatabaseId = 0;
+
+function databaseFromMigrationPrefix(key: string, includeMigration: (name: string) => boolean) {
+  let baselinePath = migrationBaselines.get(key);
+  if (!baselinePath) {
+    baselinePath = join(fixtureDirectory, `baseline-${migrationBaselines.size + 1}.sqlite`);
+    const baseline = new Database(baselinePath);
+    baseline.exec("PRAGMA foreign_keys = ON");
+    for (const file of readdirSync(migrationDirectory)
+      .filter((name) => /^\d+_.*\.sql$/.test(name) && includeMigration(name))
+      .sort()) {
+      const migration = readFileSync(join(migrationDirectory, file), "utf8");
+      if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(baseline, file, migration);
+    }
+    baseline.close();
+    migrationBaselines.set(key, baselinePath);
   }
+
+  const casePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselinePath, casePath);
+  const db = new Database(casePath);
+  db.exec("PRAGMA foreign_keys = ON");
+  return db;
+}
+
+function makeDb() {
+  const db = databaseFromMigrationPrefix("full", () => true);
   const approvedEgpDefinitionId = seedApprovedEgpCurrencyFixture(db);
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("seller-a", "Seller A", "seller-a@example.invalid", "hash", "salt", "merchant");
@@ -25,15 +48,10 @@ function makeDb() {
 }
 
 function makeDbBeforeIncludedPriceMigration() {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  const dir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(dir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && name.localeCompare("0028_included_price_commission_basis.sql") < 0)
-    .sort()) {
-    const migration = readFileSync(join(dir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
-  }
+  const db = databaseFromMigrationPrefix(
+    "before-included-price",
+    (name) => name.localeCompare("0028_included_price_commission_basis.sql") < 0,
+  );
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("seller-old", "Seller Old", "seller-old@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -42,9 +60,23 @@ function makeDbBeforeIncludedPriceMigration() {
     .run("product-old", "seller-old", "Old Product", 50_000, 2);
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run("historical-order", "product-old", "seller-old", "Customer Old", "0000000000", "Historical address", 1, 50_500, 50_500, "accepted");
-  db.exec(readFileSync(join(dir, "0028_included_price_commission_basis.sql"), "utf8"));
+  db.exec(readFileSync(join(migrationDirectory, "0028_included_price_commission_basis.sql"), "utf8"));
   return db;
 }
+
+// Prebuild both migration prefixes during module setup, outside individual
+// test deadlines. Tests still receive isolated database copies.
+{
+  const fullBaseline = databaseFromMigrationPrefix("full", () => true);
+  fullBaseline.close();
+  const historicalBaseline = databaseFromMigrationPrefix(
+    "before-included-price",
+    (name) => name.localeCompare("0028_included_price_commission_basis.sql") < 0,
+  );
+  historicalBaseline.close();
+}
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
 
 function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, quantity = 1) {
   const payableTotal = 50_500 * quantity;

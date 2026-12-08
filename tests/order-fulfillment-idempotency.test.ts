@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
@@ -8,8 +9,12 @@ const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
 const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
 const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
 
-function createMigratedDatabase() {
-  const db = new Database(":memory:");
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-order-fulfillment-"));
+const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
+let nextDatabaseId = 0;
+
+function buildMigratedBaseline(databasePath: string) {
+  const db = new Database(databasePath);
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
@@ -45,6 +50,24 @@ function createMigratedDatabase() {
   `).run(currencyDefinitionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
   return db;
 }
+ 
+// Apply the full migration chain and common immutable fixtures once. Each test
+// receives an isolated SQLite copy, preserving independent mutation semantics.
+{
+  const baseline = buildMigratedBaseline(baselineDatabasePath);
+  baseline.close();
+}
+
+function createMigratedDatabase() {
+  const databasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselineDatabasePath, databasePath);
+  const db = new Database(databasePath);
+  db.exec("PRAGMA foreign_keys = ON");
+  return db;
+}
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
+
 
 test("retrying fulfillment after success cannot duplicate commission or fulfillment event", () => {
   const db = createMigratedDatabase();

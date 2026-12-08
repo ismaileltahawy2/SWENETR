@@ -65,7 +65,9 @@ run_local_d1() {
         ;;
     esac
   done
-  (cd "$working_dir" && "$WRANGLER" d1 "$@" --local --config "$config")
+  local persist_dir="$working_dir/.wrangler-state"
+  mkdir -p "$persist_dir"
+  (cd "$working_dir" && "$WRANGLER" d1 "$@" --local --config "$config" --persist-to "$persist_dir")
 }
 
 echo "Seeding isolated source D1 with exact-text amounts, relational data, index, view, and immutable trigger..."

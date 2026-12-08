@@ -6,6 +6,7 @@ on:
     branches:
       - fix/termux-verification-defects-20261122
       - feat/issue-217-v4-pending-promotion-20261128
+      - fix/termux-d1-migration-chain-20261203
     paths:
       - '.github/workflows/droidrunner-branch-verification.yml'
       - 'src/**'
@@ -26,7 +27,7 @@ jobs:
   verify-on-android:
     name: Verify selected branch on Android ARM64
     runs-on: [self-hosted, android, arm64]
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@v4
@@ -60,7 +61,7 @@ jobs:
           test "$actual_version" = "$version"
           echo "Verified Bun $actual_version"
       - name: Install locked dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: Check UI contract
         run: bun run check:ui
       - name: Check SWENETR adaptation contract
@@ -69,9 +70,10 @@ jobs:
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
-      - name: Run complete automated tests
-        # Android ARM64 migration fixtures are materially slower than hosted CI.
-        # Keep every test enabled; use a platform-appropriate per-test deadline.
-        run: bun test --timeout 15000 tests/*.test.ts
       - name: Verify complete D1 migration sequence locally
         run: bun run test:d1:local
+      - name: Run complete automated tests
+        # Android ARM64 migration fixtures are materially slower than hosted CI.
+        # Keep every test enabled and preserve assertions; allow expensive SQLite fixtures
+        # a longer deadline on the constrained self-hosted device.
+        run: bun test --timeout 60000 tests/*.test.ts

@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { calculateCommissionRateRestatementPreview } from "../src/lib/commerce/commission-restatement-preview";
-import { readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
@@ -10,8 +11,14 @@ const migrationFiles = readdirSync(migrationDir)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
 
-function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] = []) {
-  const db = new Database(":memory:");
+const ROUNDING_GROSS_SAMPLES = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001, 9_007_199_254_740_989, 9_007_199_254_740_991];
+
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-rate-restatement-"));
+const baselinePaths = new Map<string, string>();
+let nextDatabaseId = 0;
+
+function buildHistoricalAllocationBaseline(databasePath: string, additionalGrossMinor: number[]) {
+  const db = new Database(databasePath);
   db.exec("PRAGMA foreign_keys = ON");
   const preRateMigrations = migrationFiles.filter((name) =>
     name < "0133_versioned_commission_rate_rebuild.sql"
@@ -93,6 +100,33 @@ function insertPreview(db: Database, id = "restatement-preview") {
   db.query("INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run(id, "restatement-source", "restatement-order", id + "-key", "commission-rate-v1-100bp", "commission-rate-v2-250bp", "commission-split-v1-50-40-10", "commission-split-v2-50-20-20-10", "EGP", 100_000, 1_000, 2_500, 1_500);
 }
+
+function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] = []) {
+  const baselineKey = JSON.stringify(additionalGrossMinor);
+  let baselinePath = baselinePaths.get(baselineKey);
+  if (!baselinePath) {
+    baselinePath = join(fixtureDirectory, `baseline-${baselinePaths.size + 1}.sqlite`);
+    const baseline = buildHistoricalAllocationBaseline(baselinePath, additionalGrossMinor);
+    baseline.close();
+    baselinePaths.set(baselineKey, baselinePath);
+  }
+
+  const casePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselinePath, casePath);
+  const db = new Database(casePath);
+  db.exec("PRAGMA foreign_keys = ON");
+  return db;
+}
+
+// Warm both historical fixture variants during module setup. The costly
+// migration replay is excluded from individual test execution deadlines.
+for (const samples of [[], ROUNDING_GROSS_SAMPLES]) {
+  const warmup = createDatabaseWithHistoricalAllocation(samples);
+  warmup.close();
+}
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
+
 
 test("0134 records a 2.5% preview without rewriting the 1% source allocation", () => {
   const db = createDatabaseWithHistoricalAllocation();
@@ -216,7 +250,7 @@ test("0134 makes preview headers and components immutable and idempotent", () =>
 });
 
 test("0134 SQL reconciliation matches the pure calculator across rounding boundaries", () => {
-  const grossSamples = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001, 9_007_199_254_740_989, 9_007_199_254_740_991];
+  const grossSamples = ROUNDING_GROSS_SAMPLES;
   const db = createDatabaseWithHistoricalAllocation(grossSamples);
   try {
     for (let index = 0; index < grossSamples.length; index += 1) {

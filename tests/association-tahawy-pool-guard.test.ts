@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
@@ -10,7 +11,24 @@ const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-association-pool-"));
+const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
+let activeDatabasePath: string | null = null;
+let nextDatabaseId = 0;
 let db: Database;
+
+// Build the immutable schema baseline once per test process. Each test receives
+// an isolated copy instead of replaying hundreds of migrations in every hook.
+{
+  const baseline = new Database(baselineDatabasePath);
+  baseline.exec("PRAGMA foreign_keys = ON");
+  for (const name of migrationNames) {
+    const sql = readFileSync(join(migrationDirectory, name), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(baseline, name, sql);
+  }
+  seedApprovedEgpCurrencyFixture(baseline);
+  baseline.close();
+}
 
 const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
 const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
@@ -237,22 +255,64 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
-function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
-  db = new Database(":memory:");
+const fixtureSnapshotPaths = new Map<string, string>();
+
+function ensureFixtureSnapshot(
+  associationShareTahawy = "2500000000",
+  fulfillOrder = true,
+  associationSales = 3,
+  orderCanonicalProductId: string | null = "canonical-product",
+) {
+  const key = JSON.stringify([associationShareTahawy, fulfillOrder, associationSales, orderCanonicalProductId]);
+  const cached = fixtureSnapshotPaths.get(key);
+  if (cached) return cached;
+
+  const snapshotPath = join(fixtureDirectory, `fixture-${fixtureSnapshotPaths.size + 1}.sqlite`);
+  copyFileSync(baselineDatabasePath, snapshotPath);
+  db = new Database(snapshotPath);
   db.exec("PRAGMA foreign_keys = ON");
-  for (const name of migrationNames) {
-    const sql = readFileSync(join(migrationDirectory, name), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
-  }
-  seedApprovedEgpCurrencyFixture(db);
   seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
+  db.close();
+  fixtureSnapshotPaths.set(key, snapshotPath);
+  return snapshotPath;
 }
+
+function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
+  if (activeDatabasePath) {
+    try { db.close(); } catch { /* already closed */ }
+    try { unlinkSync(activeDatabasePath); } catch { /* already removed */ }
+  }
+  activeDatabasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(
+    ensureFixtureSnapshot(associationShareTahawy, fulfillOrder, associationSales, orderCanonicalProductId),
+    activeDatabasePath,
+  );
+  db = new Database(activeDatabasePath);
+  db.exec("PRAGMA foreign_keys = ON");
+}
+
+// Prebuild every standard fixture outside test hooks. ARM64 runs then copy an
+// immutable, fully seeded SQLite snapshot instead of replaying expensive
+// order/commission/Association trigger chains before each individual test.
+ensureFixtureSnapshot();
+ensureFixtureSnapshot("2500000000", true, 2);
+ensureFixtureSnapshot("2500000000", true, 3, null);
+ensureFixtureSnapshot("10000000000000000000");
+ensureFixtureSnapshot("2500000000", false);
 
 beforeEach(() => {
   resetDatabase();
 });
 
-afterEach(() => db.close());
+afterEach(() => {
+  db.close();
+  if (activeDatabasePath) {
+    try { unlinkSync(activeDatabasePath); } catch { /* already removed */ }
+    activeDatabasePath = null;
+  }
+});
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
 
 describe("TAHAWY Association pool context guard", () => {
   test("rejects non-canonical TAHAWY amount strings", () => {
