@@ -95,7 +95,20 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
     expect(migration).toContain(`CREATE TRIGGER ${name} BEFORE INSERT ON commission_pending_vault`);
     expect(pendingVaultGuardMigration).toContain(`CREATE TRIGGER IF NOT EXISTS ${name} BEFORE INSERT ON commission_pending_vault`);
   }
-  expect(pendingVaultGuardMigration).toContain("DROP TRIGGER IF EXISTS trg_commission_pending_vault_insert_guard");
+  const dropNames = [
+    "trg_commission_pending_vault_insert_guard",
+    "trg_commission_pending_vault_payload_identity_guard",
+    "trg_commission_pending_vault_payload_pricing_guard",
+    "trg_commission_pending_vault_payload_payer_guard",
+    "trg_commission_pending_vault_payload_amounts_guard",
+    "trg_commission_pending_vault_no_posted_allocation_guard",
+  ];
+  const firstCreate = pendingVaultGuardMigration.indexOf("CREATE TRIGGER IF NOT EXISTS");
+  for (const name of dropNames) {
+    const drop = pendingVaultGuardMigration.indexOf(`DROP TRIGGER IF EXISTS ${name}`);
+    expect(drop).toBeGreaterThanOrEqual(0);
+    expect(drop).toBeLessThan(firstCreate);
+  }
   expect(pendingVaultGuardMigration).toContain("orders.id is a primary key");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
