@@ -176,27 +176,31 @@ for TRIGGER in \
 done
 
 # Migrations 0200/0218 split the execution-attempt authority proof into bounded
-# guards. The canonical trigger must remain scalar-only; each authority domain
+# guards. The canonical trigger remains scalar-only; each authority domain
 # is checked independently and all insert guards must survive D1 application.
 for TRIGGER in \
   trg_agent_effect_attempt_insert_guard \
   trg_agent_effect_attempt_insert_effect_identity_guard \
   trg_agent_effect_attempt_insert_digest_guard \
   trg_agent_effect_attempt_insert_lifetime_guard \
-  trg_agent_effect_attempt_effect_task_guard \
-  trg_agent_effect_attempt_lease_dispatch_guard \
-  trg_agent_effect_attempt_workload_guard \
-  trg_agent_effect_attempt_capability_guard \
-  trg_agent_effect_attempt_policy_guard \
+  trg_agent_effect_attempt_insert_task_guard \
+  trg_agent_effect_attempt_insert_lease_dispatch_guard \
+  trg_agent_effect_attempt_insert_workload_guard \
+  trg_agent_effect_attempt_insert_grant_guard \
+  trg_agent_effect_attempt_insert_policy_guard \
+  trg_agent_effect_attempt_insert_approval_guard \
+  trg_agent_effect_attempt_insert_owner_authority_guard \
+  trg_agent_effect_attempt_insert_human_reviewer_guard \
   trg_agent_effect_attempt_approval_guard \
   trg_agent_effect_attempt_approval_revocation_guard \
   trg_agent_effect_attempt_owner_reviewer_guard \
   trg_agent_effect_attempt_human_reviewer_guard \
   trg_agent_effect_attempt_human_reviewer_revocation_guard \
   trg_agent_effect_attempt_no_approval_authorization_guard \
-  trg_agent_effect_attempt_supported_approval_class_guard; do
+  trg_agent_effect_attempt_supported_approval_class_guard \
+  trg_agent_effect_no_approval_attempt_authority_binding; do
   EFFECT_ATTEMPT_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
+  printf '%s\\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
   printf '%s' "$EFFECT_ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split execution-attempt guard $TRIGGER is missing" >&2
     exit 1
@@ -219,7 +223,7 @@ if printf '%s' "$ATTEMPT_SHAPE_GUARD_SQL" | grep -Fq 'NOT EXISTS'; then
   exit 1
 fi
 
-ATTEMPT_EFFECT_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_effect_task_guard';")"
+ATTEMPT_EFFECT_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_task_guard';")"
 for REQUIRED_SQL in "e.status='executing'" 'e.effect_sha256=NEW.effect_sha256' 't.current_lease_id=e.lease_id'; do
   printf '%s' "$ATTEMPT_EFFECT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: execution-attempt effect/task binding is missing $REQUIRED_SQL" >&2
