@@ -3,7 +3,6 @@
 -- by the preceding 0326 migration. Human checks are split by authority source
 -- so no single trigger compiles the full multi-table expression tree.
 
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_owner;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_human;
 
