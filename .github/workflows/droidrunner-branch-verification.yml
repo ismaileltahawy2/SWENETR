@@ -70,10 +70,10 @@ jobs:
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
+      - name: Verify complete D1 migration sequence locally
+        run: bun run test:d1:local
       - name: Run complete automated tests
         # Android ARM64 migration fixtures are materially slower than hosted CI.
         # Keep every test enabled and preserve assertions; allow expensive SQLite fixtures
         # a longer deadline on the constrained self-hosted device.
         run: bun test --timeout 60000 tests/*.test.ts
-      - name: Verify complete D1 migration sequence locally
-        run: bun run test:d1:local
