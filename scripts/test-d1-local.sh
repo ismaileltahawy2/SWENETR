@@ -2068,6 +2068,7 @@ bun test \
   tests/snapshotless-order-partial-cancellation.sqlite.test.ts \
   tests/partial-cancellation-zero-sentinel-guard.test.ts \
   tests/commission-default-closed-launch-gate.sqlite.test.ts \
-  tests/commission-destination-snapshot-migration.test.ts
+  tests/commission-destination-snapshot-migration.test.ts \
+  tests/commission-allocation-destination-policy-snapshot.test.ts
 
 echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy, approval, and snapshotless cancellation guards are installed."
