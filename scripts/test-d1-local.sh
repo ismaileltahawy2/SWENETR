@@ -2003,7 +2003,7 @@ done
 # file after 0335. Its bridge must be temporary: 0336 must restore the final
 # guards before the D1 smoke check below accepts the schema.
 d1_execute "$DATABASE" --local --config "$CONFIG" --file migrations/0218_z_retire_oversized_agent_effect_attempt_context_guard.sql
-refresh_schema_object_names
+refresh_schema_objects
 LATE_ATTEMPT_BRIDGE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_context_guard';")"
 printf '%s\n' "$LATE_ATTEMPT_BRIDGE_CHECK"
 printf '%s' "$LATE_ATTEMPT_BRIDGE_CHECK" | grep -Fq 'trg_agent_effect_attempt_context_guard' || {
@@ -2013,7 +2013,7 @@ printf '%s' "$LATE_ATTEMPT_BRIDGE_CHECK" | grep -Fq 'trg_agent_effect_attempt_co
 d1_execute "$DATABASE" --local --config "$CONFIG" --file migrations/0336_reassert_agent_effect_attempt_context_guards_after_legacy_bridge.sql
 # The 0218_z simulation and 0336 repair mutate sqlite_schema; refresh the
 # object-name snapshot before validating the final post-bridge guard set.
-refresh_schema_object_names
+refresh_schema_objects
 
 # 0331/0335/0336: execution-attempt authorization is split into D1-depth-bounded
 # guards. The temporary fail-closed bridge must be absent only after all
