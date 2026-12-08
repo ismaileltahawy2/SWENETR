@@ -37,6 +37,11 @@ WHEN NEW.authority_class<>'owner'
       AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=NEW.approver_user_id)
       AND t.status='running'
       AND t.current_lease_id=e.lease_id
+      AND t.resource_type=e.resource_type
+      AND t.resource_id=e.resource_id
+      AND t.operation=e.operation
+      AND t.policy_version=e.policy_version
+      AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=e.expires_at_epoch_seconds)
       AND t.assigned_agent_id IS NOT NULL
       AND t.tenant_id IS NOT NULL
       AND t.required_capability_id IS NOT NULL
