@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
@@ -10,7 +11,24 @@ const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-association-pool-"));
+const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
+let activeDatabasePath: string | null = null;
+let nextDatabaseId = 0;
 let db: Database;
+
+// Build the immutable schema baseline once per test process. Each test receives
+// an isolated copy instead of replaying hundreds of migrations in every hook.
+{
+  const baseline = new Database(baselineDatabasePath);
+  baseline.exec("PRAGMA foreign_keys = ON");
+  for (const name of migrationNames) {
+    const sql = readFileSync(join(migrationDirectory, name), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(baseline, name, sql);
+  }
+  seedApprovedEgpCurrencyFixture(baseline);
+  baseline.close();
+}
 
 const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
 const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
@@ -238,13 +256,13 @@ function insertAssociationReward(
 }
 
 function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
-  db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  for (const name of migrationNames) {
-    const sql = readFileSync(join(migrationDirectory, name), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
+  if (activeDatabasePath) {
+    try { unlinkSync(activeDatabasePath); } catch { /* already removed */ }
   }
-  seedApprovedEgpCurrencyFixture(db);
+  activeDatabasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselineDatabasePath, activeDatabasePath);
+  db = new Database(activeDatabasePath);
+  db.exec("PRAGMA foreign_keys = ON");
   seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
 }
 
@@ -252,7 +270,15 @@ beforeEach(() => {
   resetDatabase();
 });
 
-afterEach(() => db.close());
+afterEach(() => {
+  db.close();
+  if (activeDatabasePath) {
+    try { unlinkSync(activeDatabasePath); } catch { /* already removed */ }
+    activeDatabasePath = null;
+  }
+});
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
 
 describe("TAHAWY Association pool context guard", () => {
   test("rejects non-canonical TAHAWY amount strings", () => {
