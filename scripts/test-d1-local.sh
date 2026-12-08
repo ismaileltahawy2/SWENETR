@@ -392,6 +392,27 @@ for REQUIRED_SQL in \
   }
 done
 
+# Migration 0329: verify the final D1 schema retains the exact snapshotless
+# legacy-NULL/current-zero state gate and rejects posted or vaulted allocations.
+SNAPSHOTLESS_CANCELLATION_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
+for REQUIRED_SQL in \
+  "BEFORE INSERT ON order_quantity_adjustments" \
+  "o.commission_basis_minor IS NULL" \
+  "o.referral_tree_rule_version IS NULL" \
+  "o.referral_distribution_policy_version IS NULL" \
+  "o.commission_basis_minor IS 0" \
+  "registration-tree-v1-child-double-parent" \
+  "referral-distribution-v1-customer-tree-channel-fallback" \
+  "NEW.original_gross_minor=o.total_minor" \
+  "NEW.remaining_commission_minor=0" \
+  "NOT EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.order_id=o.id)" \
+  "NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)"; do
+  contains_sql_fragment "$SNAPSHOTLESS_CANCELLATION_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: exact snapshotless partial-cancellation guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
 for TRIGGER in \
