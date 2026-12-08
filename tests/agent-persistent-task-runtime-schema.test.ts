@@ -2614,7 +2614,6 @@ describe("agent task reconciliation evidence migration 0208", () => {
     });
     expect(pending.status).toBe("prepared");
     if(pending.status!=="prepared") return;
-    const now=Math.floor(Date.now()/1000);
     const authorization=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,idempotencyKey:"authorize:verifier-review:idem",
@@ -2627,6 +2626,10 @@ describe("agent task reconciliation evidence migration 0208", () => {
     });
     expect(execution.status).toBe("started");
     if(execution.status!=="started") return;
+    // Capture source timestamps only after the attempt is durably started. Capturing
+    // before the async authorization/execution calls can cross a Unix-second boundary
+    // and make valid verifier evidence appear older than the attempt itself.
+    const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:verifier-review'").run(now);
     db.query(`INSERT INTO agent_task_reconciliation_cases
       (case_id,task_id,mission_id,tenant_id,opened_reason,opened_by_principal_type,
