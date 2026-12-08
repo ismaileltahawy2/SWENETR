@@ -165,7 +165,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # Snapshot all object identities once. d1_execute serves exact sqlite_master
 # name lookups from this immutable post-migration snapshot.
 refresh_schema_object_names() {
-  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT type || '|' || name || '|' AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
+  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT group_concat(object_name,char(10)) AS object_names FROM (SELECT type || '|' || name || '|' AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name);")"
 }
 refresh_schema_object_names
 if [[ -z "$SCHEMA_OBJECT_NAMES" ]]; then
