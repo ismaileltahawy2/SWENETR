@@ -127,29 +127,9 @@ BEGIN
 END;
 
 -- Lease and dispatch are independently live and bound to the same effect.
-CREATE TRIGGER trg_agent_approval_owner_lease_dispatch_guard
-BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class='owner'
- AND NOT EXISTS (
-   SELECT 1
-   FROM agent_effect_intents e
-   JOIN agent_task_leases l ON l.lease_id=e.lease_id
-   JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
-   WHERE e.effect_sha256=NEW.effect_sha256
-     AND e.policy_version=NEW.policy_version
-     AND e.approval_class='owner'
-     AND l.task_id=e.task_id
-     AND l.dispatch_id=d.dispatch_id
-     AND l.workload_id=e.workload_id
-     AND l.released_at_epoch_seconds IS NULL
-     AND l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-     AND d.task_id=e.task_id
-     AND d.status='claimed'
-     AND d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
- )
-BEGIN
- SELECT RAISE(ABORT,'approval requires a live exact owner authority');
-END;
+-- The preceding 0325 migration already installs the stricter owner
+-- lease/dispatch guard. Keep it intact; the final 0329 migration performs
+-- the forward-only canonical replacement after all component guards exist.
 
 CREATE TRIGGER trg_agent_approval_human_lease_dispatch_guard
 BEFORE INSERT ON agent_approval_records
