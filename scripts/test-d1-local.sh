@@ -202,7 +202,10 @@ refresh_schema_objects() {
     process.stdin.on("data", chunk => input += chunk);
     process.stdin.on("end", () => {
       try {
-        const outer = JSON.parse(input);
+        // Wrangler writes its human-readable banner before the JSON result.
+        const jsonStart = input.indexOf("[");
+        if (jsonStart < 0) throw new Error("Wrangler output contains no JSON result array");
+        const outer = JSON.parse(input.slice(jsonStart));
         const nested = outer?.[0]?.results?.[0]?.schema_objects_json;
         if (typeof nested !== "string") throw new Error("Wrangler did not return schema_objects_json");
         const objects = JSON.parse(nested);
