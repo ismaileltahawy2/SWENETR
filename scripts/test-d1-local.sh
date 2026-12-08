@@ -223,10 +223,26 @@ if printf '%s' "$ATTEMPT_SHAPE_GUARD_SQL" | grep -Fq 'NOT EXISTS'; then
   exit 1
 fi
 
-ATTEMPT_EFFECT_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_task_guard';")"
-for REQUIRED_SQL in "e.status='executing'" 'e.effect_sha256=NEW.effect_sha256' 't.current_lease_id=e.lease_id'; do
-  printf '%s' "$ATTEMPT_EFFECT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: execution-attempt effect/task binding is missing $REQUIRED_SQL" >&2
+ATTEMPT_IDENTITY_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_effect_identity_guard';")"
+for REQUIRED_SQL in "e.status='executing'" 'e.effect_id=NEW.effect_id' 'e.workload_id=NEW.workload_id' 'e.lease_id=NEW.lease_id'; do
+  printf '%s' "$ATTEMPT_IDENTITY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt identity binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ATTEMPT_TASK_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_task_guard';")"
+for REQUIRED_SQL in "t.status='running'" 't.current_lease_id=e.lease_id' 't.execution_started_at_epoch_seconds IS NOT NULL'; do
+  printf '%s' "$ATTEMPT_TASK_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt task binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ATTEMPT_LIFETIME_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_lifetime_guard';")"
+for REQUIRED_SQL in 'e.expires_at_epoch_seconds>NEW.started_at_epoch_seconds' "e.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)"; do
+  printf '%s' "$ATTEMPT_LIFETIME_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: execution-attempt lifetime binding is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
