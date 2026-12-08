@@ -1,13 +1,6 @@
 name: Verify SWENETR D1 migrations
 
 on:
-  push:
-    branches:
-      - integration/issue-202-218-architecture-20261203
-    paths:
-      - 'migrations/**'
-      - 'scripts/test-d1-*.sh'
-      - '.github/workflows/d1-verify.yml'
   workflow_dispatch:
 
 permissions:
