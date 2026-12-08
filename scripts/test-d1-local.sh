@@ -54,7 +54,7 @@ d1_execute() {
           process.exitCode = 2;
         }
       });
-    ' "$selected_field" "$object_type" "$object_name"); then
+    ' "$selected_field" "$object_type" "$object_name")"; then
       if [[ -n "$cached_value" ]]; then
         printf '%s\n' "$cached_value"
         return 0
