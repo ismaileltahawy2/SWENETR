@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { claimAgentTask } from "../src/lib/agents/claim-agent-task.server";
 import { heartbeatAgentTaskLease } from "../src/lib/agents/heartbeat-agent-task-lease.server";
 import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server";
@@ -78,8 +79,16 @@ const approvalBindingMigration = readFileSync(
 
 let db: Database;
 
-beforeEach(() => {
-  db = new Database(":memory:");
+const agentFixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-agent-runtime-"));
+const agentBaselinePath = join(agentFixtureDirectory, "baseline.sqlite");
+let activeAgentDatabasePath: string | null = null;
+let nextAgentDatabaseId = 0;
+
+// Materialize the immutable agent-runtime schema and common fixtures once.
+// Each test gets a byte-for-byte isolated SQLite copy, avoiding repeated
+// execution of the same migration chain inside per-test lifecycle deadlines.
+{
+  db = new Database(agentBaselinePath);
   db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
   db.exec(identityMigration);
   db.exec(runtimeMigration);
@@ -121,6 +130,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0301_agent_task_event_reconciliation_invalidation.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0318_allow_exact_approved_effect_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0325_split_agent_effect_intent_insert_guards.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_live_owner_approval_authority_guards.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -129,7 +139,25 @@ beforeEach(() => {
   db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:test','agent','agent:test','workload:test','grant:test','tenant:test','cap:test','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:test:idem')").run("a".repeat(64));
   db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:test','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:test:idem',150,150)").run("b".repeat(64),"c".repeat(64));
   db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:test','mission:test','read-one','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:test:idem',150,150)").run("d".repeat(64));
+  db.close();
+}
+
+beforeEach(() => {
+  activeAgentDatabasePath = join(agentFixtureDirectory, `case-${++nextAgentDatabaseId}.sqlite`);
+  copyFileSync(agentBaselinePath, activeAgentDatabasePath);
+  db = new Database(activeAgentDatabasePath);
+  db.exec("PRAGMA foreign_keys=ON");
 });
+
+afterEach(() => {
+  db.close();
+  if (activeAgentDatabasePath) {
+    try { unlinkSync(activeAgentDatabasePath); } catch { /* already removed */ }
+    activeAgentDatabasePath = null;
+  }
+});
+
+afterAll(() => rmSync(agentFixtureDirectory, { recursive: true, force: true }));
 
 
 type TestD1Database = D1Database & { lastBatchError(): string | null; lastBatchSql(): string | null };
