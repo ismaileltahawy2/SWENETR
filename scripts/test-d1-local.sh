@@ -124,6 +124,39 @@ for TRIGGER in \
   }
 done
 
+# Migration 0280's monolithic destination-plan trigger is replaced by bounded proofs.
+for TRIGGER in \
+  trg_commission_pending_vault_destination_snapshot_guard \
+  trg_commission_pending_vault_destination_plan_totals_guard \
+  trg_commission_pending_vault_destination_component_totals_guard \
+  trg_commission_pending_vault_destination_line_shape_guard \
+  trg_commission_pending_vault_destination_line_reason_guard \
+  trg_commission_pending_vault_destination_recipient_scope_guard \
+  trg_commission_pending_vault_destination_association_evidence_guard \
+  trg_commission_pending_vault_destination_vertical_merchant_evidence_guard \
+  trg_commission_pending_vault_destination_vertical_customer_evidence_guard \
+  trg_commission_pending_vault_destination_horizontal_evidence_guard \
+  trg_commission_pending_vault_destination_component_routing_guard; do
+  DESTINATION_GUARD_CHECK="$(\"$WRANGLER\" d1 execute \"$DATABASE\" --local --config \"$CONFIG\" --command \"SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';\")"
+  printf '%s\\n' "$DESTINATION_GUARD_CHECK"
+  printf '%s' "$DESTINATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: bounded pending-vault destination guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+DESTINATION_HEADER_SQL="$(\"$WRANGLER\" d1 execute \"$DATABASE\" --local --config \"$CONFIG\" --command \"SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_snapshot_guard';\")"
+for REQUIRED_SQL in "snapshot_approved_pending" "commission-destination-v2-project50-association10-horizontal20-vertical20" "destinationPolicy.planSha256"; do
+  printf '%s' "$DESTINATION_HEADER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: pending-vault destination header guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+if printf '%s' "$DESTINATION_HEADER_SQL" | grep -Fq 'json_each'; then
+  echo "D1 smoke check failed: monolithic pending-vault destination proof remains installed" >&2
+  exit 1
+fi
+
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
 for TRIGGER in \
