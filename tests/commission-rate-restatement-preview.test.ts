@@ -11,6 +11,8 @@ const migrationFiles = readdirSync(migrationDir)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
 
+const ROUNDING_GROSS_SAMPLES = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001, 9_007_199_254_740_989, 9_007_199_254_740_991];
+
 const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-rate-restatement-"));
 const baselinePaths = new Map<string, string>();
 let nextDatabaseId = 0;
@@ -114,6 +116,13 @@ function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] =
   const db = new Database(casePath);
   db.exec("PRAGMA foreign_keys = ON");
   return db;
+}
+
+// Warm both historical fixture variants during module setup. The costly
+// migration replay is excluded from individual test execution deadlines.
+for (const samples of [[], ROUNDING_GROSS_SAMPLES]) {
+  const warmup = createDatabaseWithHistoricalAllocation(samples);
+  warmup.close();
 }
 
 afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
@@ -241,7 +250,7 @@ test("0134 makes preview headers and components immutable and idempotent", () =>
 });
 
 test("0134 SQL reconciliation matches the pure calculator across rounding boundaries", () => {
-  const grossSamples = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001, 9_007_199_254_740_989, 9_007_199_254_740_991];
+  const grossSamples = ROUNDING_GROSS_SAMPLES;
   const db = createDatabaseWithHistoricalAllocation(grossSamples);
   try {
     for (let index = 0; index < grossSamples.length; index += 1) {
