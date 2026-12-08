@@ -213,3 +213,15 @@ test("owner pending Budget Surplus read model preserves raw minor units with imm
   expect(ownerPage).toContain("entry.currency_definition_version_id");
   expect(ownerPage).toContain("غير محصّل");
 });
+
+const heldComponentRebuildMigration = readFileSync(new URL("../migrations/0315_referral_held_component_settlement_scope_upgrade.sql", import.meta.url), "utf8");
+
+test("held-component table rebuild does not rewrite and recompile the unrelated D1 commission trigger graph", () => {
+  const enable = heldComponentRebuildMigration.indexOf("PRAGMA legacy_alter_table = ON;");
+  const rename = heldComponentRebuildMigration.indexOf("ALTER TABLE commission_referral_held_components\\n  RENAME TO commission_referral_held_components_v0252;");
+  const disable = heldComponentRebuildMigration.indexOf("PRAGMA legacy_alter_table = OFF;");
+  expect(enable).toBeGreaterThanOrEqual(0);
+  expect(rename).toBeGreaterThan(enable);
+  expect(disable).toBeGreaterThan(rename);
+  expect(heldComponentRebuildMigration.slice(enable, disable)).toContain("RENAME TO commission_referral_held_components_v0252");
+});
