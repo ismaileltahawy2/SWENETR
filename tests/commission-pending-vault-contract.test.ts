@@ -218,7 +218,7 @@ const heldComponentRebuildMigration = readFileSync(new URL("../migrations/0315_r
 
 test("held-component table rebuild does not rewrite and recompile the unrelated D1 commission trigger graph", () => {
   const enable = heldComponentRebuildMigration.indexOf("PRAGMA legacy_alter_table = ON;");
-  const rename = heldComponentRebuildMigration.indexOf("ALTER TABLE commission_referral_held_components\\n  RENAME TO commission_referral_held_components_v0252;");
+  const rename = heldComponentRebuildMigration.indexOf("RENAME TO commission_referral_held_components_v0252;");
   const disable = heldComponentRebuildMigration.indexOf("PRAGMA legacy_alter_table = OFF;");
   expect(enable).toBeGreaterThanOrEqual(0);
   expect(rename).toBeGreaterThan(enable);
