@@ -101,7 +101,7 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
   }
   const firstCreate = pendingVaultGuardMigration.indexOf("CREATE TRIGGER IF NOT EXISTS");
   expect(firstCreate).toBeGreaterThanOrEqual(0);
-  expect(pendingVaultGuardMigration).not.toMatch(/^\\s*DROP\\s+TRIGGER\\b/im);
+  expect(pendingVaultGuardMigration).not.toMatch(/^\s*DROP\s+TRIGGER\b/im);
   for (const name of names) {
     expect(pendingVaultGuardMigration).not.toContain(`DROP TRIGGER IF EXISTS ${name}`);
   }
