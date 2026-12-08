@@ -247,6 +247,7 @@ done
 # Pending commission-vault snapshot proofs are split into D1-depth-bounded guards.
 for TRIGGER in \
   trg_commission_pending_vault_insert_guard \
+  trg_commission_pending_vault_quantity_adjustment_snapshot_guard \
   trg_commission_pending_vault_payload_identity_guard \
   trg_commission_pending_vault_payload_pricing_guard \
   trg_commission_pending_vault_payload_payer_guard \
@@ -281,6 +282,20 @@ if contains_sql_fragment "$PENDING_VAULT_INSERT_GUARD_SQL" "json_extract"; then
   exit 1
 fi
 
+PENDING_VAULT_QUANTITY_SNAPSHOT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_quantity_adjustment_snapshot_guard';")"
+for REQUIRED_SQL in \
+  "json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') IS NOT NULL" \
+  "json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))" \
+  "quantityAdjustmentSha256" \
+  "CAST(j.key AS INTEGER)=a.sequence_number-1" \
+  "json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE" \
+  "json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor"; do
+  contains_sql_fragment "$PENDING_VAULT_QUANTITY_SNAPSHOT_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: pending-vault quantity-adjustment snapshot proof is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 PENDING_VAULT_IDENTITY_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_identity_guard';")"
 contains_sql_fragment "$PENDING_VAULT_IDENTITY_GUARD_SQL" "json_extract(NEW.payload_json,'$.snapshot.canonicalProductId') IS o.canonical_product_id" || {
   echo "D1 smoke check failed: pending-vault canonical-product identity proof is missing" >&2
@@ -288,7 +303,7 @@ contains_sql_fragment "$PENDING_VAULT_IDENTITY_GUARD_SQL" "json_extract(NEW.payl
 }
 
 PENDING_VAULT_PRICING_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_pricing_guard';")"
-for REQUIRED_SQL in "o.commission_basis_minor=NEW.gross_minor" "o.commission_total_minor=NEW.commission_total_minor" "json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor"; do
+for REQUIRED_SQL in "json_extract(NEW.payload_json,'$.snapshot.commissionPolicyVersion') IS o.commission_policy_version" "json_extract(NEW.payload_json,'$.snapshot.commissionTransactionKind') IS o.commission_transaction_kind" "json_extract(NEW.payload_json,'$.snapshot.commissionRateRuleVersion') IS o.commission_rate_rule_version" "json_extract(NEW.payload_json,'$.snapshot.commissionRateBasisPoints') IS o.commission_rate_basis_points"; do
   contains_sql_fragment "$PENDING_VAULT_PRICING_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: pending-vault pricing snapshot proof is missing $REQUIRED_SQL" >&2
     exit 1
@@ -302,7 +317,7 @@ contains_sql_fragment "$PENDING_VAULT_PAYER_GUARD_SQL" "json_extract(NEW.payload
 }
 
 PENDING_VAULT_AMOUNTS_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_amounts_guard';")"
-for REQUIRED_SQL in "json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS o.buyer_commission_minor" "json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor"; do
+for REQUIRED_SQL in "json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS NEW.buyer_commission_minor" "json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS NEW.seller_net_minor"; do
   contains_sql_fragment "$PENDING_VAULT_AMOUNTS_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: pending-vault amount snapshot proof is missing $REQUIRED_SQL" >&2
     exit 1
@@ -310,7 +325,7 @@ for REQUIRED_SQL in "json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMi
 done
 
 PENDING_VAULT_ALLOCATION_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_no_posted_allocation_guard';")"
-contains_sql_fragment "$PENDING_VAULT_ALLOCATION_GUARD_SQL" "NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)" || {
+contains_sql_fragment "$PENDING_VAULT_ALLOCATION_GUARD_SQL" "EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=NEW.order_id)" || {
   echo "D1 smoke check failed: pending-vault posted-allocation exclusion is missing" >&2
   exit 1
 }
