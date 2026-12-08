@@ -24,19 +24,19 @@ async function collectJavaScript(root) {
 }
 
 function registeredFunctionId(source, functionName) {
-  const marker = 'name: "' + functionName + '"';
-  let cursor = 0;
-  while ((cursor = source.indexOf(marker, cursor)) !== -1) {
+  const escapedName = functionName.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const marker = new RegExp("\\bname\\s*:\\s*[\"']" + escapedName + "[\"']", "g");
+  for (const match of source.matchAll(marker)) {
+    const cursor = match.index ?? 0;
     const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
-    const nextRegistrationStart = source.indexOf("createServerRpc(", cursor + marker.length);
+    const nextRegistrationStart = source.indexOf("createServerRpc(", cursor + match[0].length);
     const registration = registrationStart >= 0
-      ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + marker.length + 1800)
-      : source.slice(Math.max(0, cursor - 1400), cursor + marker.length + 400);
-    if (registration.includes(marker)) {
-      const id = registration.match(/id: "([a-f0-9]{64})"/)?.[1];
+      ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + match[0].length + 1800)
+      : "";
+    if (registration.includes(match[0])) {
+      const id = registration.match(/\bid\s*:\s*["']([a-f0-9]{64})["']/)?.[1];
       if (id) return id;
     }
-    cursor += marker.length;
   }
   return null;
 }
