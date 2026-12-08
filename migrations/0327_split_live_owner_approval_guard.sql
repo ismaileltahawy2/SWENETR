@@ -7,6 +7,7 @@ DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_task_mission_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_lease_dispatch_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_execution_lease_guard;
 
 -- Scalar envelope and requester identity.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
