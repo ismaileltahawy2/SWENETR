@@ -150,7 +150,10 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 
 # Snapshot all object identities once. d1_execute serves exact sqlite_master
 # name lookups from this immutable post-migration snapshot.
-SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT type || '|' || name AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
+refresh_schema_object_names() {
+  SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT type || '|' || name AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
+}
+refresh_schema_object_names
 if [[ -z "$SCHEMA_OBJECT_NAMES" ]]; then
   echo "D1 smoke check failed: schema object snapshot is empty" >&2
   exit 1
@@ -1284,7 +1287,7 @@ done
 
 V3_REVERSAL_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_reversal_matches_claim';")"
 printf '%s\n' "$V3_REVERSAL_TRIGGER_SQL"
-printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at IS NEW.choice_confirmed_at' || {
+contains_sql_fragment "$V3_REVERSAL_TRIGGER_SQL" 'original.choice_confirmed_at IS NEW.choice_confirmed_at' || {
   echo "D1 smoke check failed: TAHAWY reversal does not preserve the original choice-confirmation timestamp" >&2
   exit 1
 }
@@ -1301,7 +1304,7 @@ done
 
 V3_RESERVE_CONSERVATION_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
 printf '%s\n' "$V3_RESERVE_CONSERVATION_SQL"
-printf '%s' "$V3_RESERVE_CONSERVATION_SQL" | grep -Fq 'vertical_source_pool_minor+s.horizontal_source_pool_minor' || {
+contains_sql_fragment "$V3_RESERVE_CONSERVATION_SQL" 'vertical_source_pool_minor+s.horizontal_source_pool_minor' || {
   echo "D1 smoke check failed: V3 TAHAWY reserve conservation guard does not reconcile both source pools" >&2
   exit 1
 }
@@ -1309,7 +1312,7 @@ printf '%s' "$V3_RESERVE_CONSERVATION_SQL" | grep -Fq 'vertical_source_pool_mino
 V3_RESERVE_LOCK_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_locks_referral_reserve_update';")"
 printf '%s\n' "$V3_RESERVE_LOCK_SQL"
 for LOCKED_FIELD in 'NEW.status' 'NEW.bucket_key' 'NEW.reason' 'NEW.allocation_id' 'NEW.amount_minor'; do
-  printf '%s' "$V3_RESERVE_LOCK_SQL" | grep -Fq "$LOCKED_FIELD" || {
+  contains_sql_fragment "$V3_RESERVE_LOCK_SQL" "$LOCKED_FIELD" || {
     echo "D1 smoke check failed: V3 TAHAWY reserve lock does not protect $LOCKED_FIELD" >&2
     exit 1
   }
@@ -1847,7 +1850,7 @@ for REQUIRED_GUARD_FRAGMENT in \
   "o.commission_basis_minor IS 0" \
   "o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'" \
   "o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'"; do
-  printf '%s' "$PARTIAL_CANCELLATION_GUARD_SQL" | grep -Fq "$REQUIRED_GUARD_FRAGMENT" || {
+  contains_sql_fragment "$PARTIAL_CANCELLATION_GUARD_SQL" "$REQUIRED_GUARD_FRAGMENT" || {
     echo "D1 smoke check failed: exact snapshotless partial-cancellation state is missing $REQUIRED_GUARD_FRAGMENT" >&2
     exit 1
   }
@@ -1879,6 +1882,9 @@ printf '%s' "$LATE_ATTEMPT_BRIDGE_CHECK" | grep -Fq 'trg_agent_effect_attempt_co
   exit 1
 }
 d1_execute "$DATABASE" --local --config "$CONFIG" --file migrations/0336_reassert_agent_effect_attempt_context_guards_after_legacy_bridge.sql
+# The 0218_z simulation and 0336 repair mutate sqlite_schema; refresh the
+# object-name snapshot before validating the final post-bridge guard set.
+refresh_schema_object_names
 
 # 0331/0335/0336: execution-attempt authorization is split into D1-depth-bounded
 # guards. The temporary fail-closed bridge must be absent only after all
