@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Compare effective SQLite SQL independently of cosmetic whitespace.
+contains_sql_fragment() {
+  local actual compact_actual compact_expected
+  actual="$1"
+  compact_actual="$(printf '%s' "$actual" | tr -d '[:space:]')"
+  compact_expected="$(printf '%s' "$2" | tr -d '[:space:]')"
+  [[ "$compact_actual" == *"$compact_expected"* ]]
+}
+
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"
 CONFIG="wrangler.d1-test.jsonc"
@@ -102,7 +111,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 CLOSED_GATE_BASIS_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_closed_gate_basis_requires_activation';")"
 printf '%s\n' "$CLOSED_GATE_BASIS_GUARD_SQL"
 for REQUIRED_SQL in "OLD.commission_snapshot_required=0" "NEW.commission_snapshot_required=0" "OLD.idempotency_key IS NOT NULL" "NEW.commission_basis_minor IS NOT OLD.commission_basis_minor"; do
-  printf '%s' "$CLOSED_GATE_BASIS_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$CLOSED_GATE_BASIS_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: closed-gate basis guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -147,7 +156,7 @@ done
 
 DESTINATION_HEADER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_snapshot_guard';")"
 for REQUIRED_SQL in "snapshot_approved_pending" "commission-destination-v2-project50-association10-horizontal20-vertical20" "destinationPolicy.planSha256"; do
-  printf '%s' "$DESTINATION_HEADER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$DESTINATION_HEADER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: pending-vault destination header guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -190,7 +199,7 @@ fi
 
 FINALIZATION_AUTHORITY_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_authority_guard';")"
 for REQUIRED_SQL in "d.decision='approved'" "d.request_sha256=f.request_sha256" "r.plan_sha256=f.plan_sha256" "m.plan_sha256=f.plan_sha256" "m.status=NEW.mission_from_status"; do
-  printf '%s' "$FINALIZATION_AUTHORITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$FINALIZATION_AUTHORITY_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: bounded finalization authority proof is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -198,7 +207,7 @@ done
 
 FINALIZATION_SNAPSHOT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_snapshot_guard';")"
 for REQUIRED_SQL in "s.snapshot_sha256=NEW.snapshot_sha256" "s.classification='quiescent'" "mission-cancellation-quiescence.v1" "$.mission.mission_id" "$.decision.decision_id" "$.fence.fence_id"; do
-  printf '%s' "$FINALIZATION_SNAPSHOT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$FINALIZATION_SNAPSHOT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: exact quiescence snapshot proof is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -269,7 +278,7 @@ for SPEC in \
   AUTHORITY="${SPEC#*|}"
   APPROVAL_TRANSITION_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   for REQUIRED_SQL in "NEW.authority_class='$AUTHORITY'" 'WHERE effect_id=NEW.effect_id' "AND status='approval_pending'"; do
-    printf '%s' "$APPROVAL_TRANSITION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$APPROVAL_TRANSITION_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: exact-effect approval transition $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -346,7 +355,7 @@ fi
 
 NO_APPROVAL_EXCLUSION_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_no_approval_authorization_approval_exclusion_guard';")"
 for REQUIRED_SQL in "approval.effect_id=e.effect_id" "approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256"; do
-  printf '%s' "$NO_APPROVAL_EXCLUSION_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$NO_APPROVAL_EXCLUSION_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: no-approval exact-effect exclusion is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -411,7 +420,7 @@ printf '%s' "$RESERVE_TERMINAL_TRIGGER_SQL" | grep -Fq "OLD.status IN ('released
 ALLOCATION_IDENTITY_TRIGGER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_identity_and_financial_facts_immutable_v2';")"
 printf '%s\n' "$ALLOCATION_IDENTITY_TRIGGER_SQL"
 for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' 'NEW.created_at IS NOT OLD.created_at' 'NEW.project_share_minor IS NOT OLD.project_share_minor'; do
-  printf '%s' "$ALLOCATION_IDENTITY_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_IDENTITY_TRIGGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: commission allocation V2 identity guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -420,7 +429,7 @@ done
 STOCKOUT_NOTIFICATION_TRIGGER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_identity_immutable';")"
 printf '%s\n' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL"
 for REQUIRED_SQL in "OLD.kind='stockout_referral'" "OLD.route_id IS NOT NULL" 'NEW.message IS NOT OLD.message'; do
-  printf '%s' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$STOCKOUT_NOTIFICATION_TRIGGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: scoped stockout notification identity guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -429,7 +438,7 @@ done
 STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_audit_fields_immutable';")"
 printf '%s\n' "$STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL"
 for REQUIRED_SQL in "OLD.kind='stockout_referral'" "NEW.kind='stockout_referral'" "OLD.route_id IS NOT NULL" "NEW.route_id IS NOT NULL" 'NEW.message IS NOT OLD.message'; do
-  printf '%s' "$STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: stockout audit reclassification guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -441,7 +450,7 @@ done
 ASSOCIATION_CASH_ELIGIBILITY_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_eligibility_insert';")"
 printf '%s\n' "$ASSOCIATION_CASH_ELIGIBILITY_SQL"
 for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" "completed.status = 'fulfilled'" ' < 3'; do
-  printf '%s' "$ASSOCIATION_CASH_ELIGIBILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ASSOCIATION_CASH_ELIGIBILITY_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: cash Association eligibility guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -450,7 +459,7 @@ done
 ASSOCIATION_TAHAWY_ELIGIBILITY_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_eligibility_guard';")"
 printf '%s\n' "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL"
 for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" 'a.currency = NEW.currency' "completed.status = 'fulfilled'" ' < 3'; do
-  printf '%s' "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY Association eligibility guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -461,7 +470,7 @@ done
 BUDGET_REFERRAL_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_referral_cap';")"
 printf '%s\n' "$BUDGET_REFERRAL_CAP_SQL"
 for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'budget_surplus_cash_net_by_allocation_bucket' "bucket_key='referral'" 'referral_share_minor'; do
-  printf '%s' "$BUDGET_REFERRAL_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$BUDGET_REFERRAL_CAP_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Budget Surplus referral cap is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -470,7 +479,7 @@ done
 BUDGET_ASSOCIATION_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_association_cap';")"
 printf '%s\n' "$BUDGET_ASSOCIATION_CAP_SQL"
 for REQUIRED_SQL in 'association_pool_rewards' 'budget_surplus_cash_net_by_allocation_bucket' "bucket_key='association'" 'association_pool_minor'; do
-  printf '%s' "$BUDGET_ASSOCIATION_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$BUDGET_ASSOCIATION_CAP_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Budget Surplus Association cap is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -479,7 +488,7 @@ done
 ASSOCIATION_UPDATE_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_pool_cap_update';")"
 printf '%s\n' "$ASSOCIATION_UPDATE_CAP_SQL"
 for REQUIRED_SQL in 'r.id <> OLD.id' 'commission_reserves' 'budget_surplus_cash_net_by_allocation_bucket' 'association_pool_minor'; do
-  printf '%s' "$ASSOCIATION_UPDATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ASSOCIATION_UPDATE_CAP_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Association update cap is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -497,7 +506,7 @@ for TRIGGER in \
   REFERRAL_AGGREGATE_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$REFERRAL_AGGREGATE_CAP_SQL"
   for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'commission_referral_reserve_balances' 'budget_surplus_cash_net_by_allocation_bucket' 'referral_share_minor' 'NEW.amount_minor'; do
-    printf '%s' "$REFERRAL_AGGREGATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$REFERRAL_AGGREGATE_CAP_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: referral aggregate cap $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -529,7 +538,7 @@ for TRIGGER in trg_commission_reserve_bucket_cap_insert trg_commission_reserve_b
   RESERVE_BUCKET_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$RESERVE_BUCKET_CAP_SQL"
   for REQUIRED_SQL in 'NEW.bucket_key' 'budget_surplus_cash_net_by_allocation_bucket' 'NEW.amount_minor' 'referral_share_minor' 'association_pool_minor' 'project_share_minor'; do
-    printf '%s' "$RESERVE_BUCKET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$RESERVE_BUCKET_CAP_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: reserve bucket cap $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -617,7 +626,7 @@ done
 JOURNEY_SESSION_INSERT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_insert_guard';")"
 printf '%s\n' "$JOURNEY_SESSION_INSERT_SQL"
 for REQUIRED_SQL in "NEW.status <> 'resolved'" 'NEW.order_id IS NOT NULL' 'NEW.terminal_hop_id IS NOT NULL' 'NEW.path_snapshot_sha256 IS NOT NULL' "r.route_status IN ('restock_notified','listing_hidden')"; do
-  printf '%s' "$JOURNEY_SESSION_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_SESSION_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey session insert guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -626,7 +635,7 @@ done
 # Event rows must describe only a persisted, permitted transition and match the session's current state/order.
 JOURNEY_EVENT_INSERT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_insert_guard';")"
 for REQUIRED_SQL in 's.status = NEW.to_status' 's.order_id IS NEW.order_id' "NEW.from_status IS NULL AND NEW.to_status = 'resolved'" "NEW.from_status = 'resolved' AND NEW.to_status = 'order_pending'" "NEW.from_status = 'order_pending' AND NEW.to_status IN ('fulfilled','cancelled')"; do
-  printf '%s' "$JOURNEY_EVENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_EVENT_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey event transition guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -647,7 +656,7 @@ done
 JOURNEY_HOP_INSERT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_hop_insert_guard';")"
 printf '%s\n' "$JOURNEY_HOP_INSERT_SQL"
 for REQUIRED_SQL in 'prior.hop_index = NEW.hop_index - 1' 'prior.receiving_product_id = NEW.original_product_id' 'visited.journey_id = NEW.journey_id'; do
-  printf '%s' "$JOURNEY_HOP_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_HOP_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: route journey hop guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -656,7 +665,7 @@ done
 JOURNEY_SESSION_UPDATE_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_update_guard';")"
 printf '%s\n' "$JOURNEY_SESSION_UPDATE_SQL"
 for REQUIRED_SQL in "OLD.status = 'resolved' AND NEW.status = 'order_pending'" "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256'; do
-  printf '%s' "$JOURNEY_SESSION_UPDATE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_SESSION_UPDATE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: route journey session transition guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -664,7 +673,7 @@ done
 
 # The state machine may cancel only before allocation, and may fulfill only with exact order/allocation/evidence linkage.
 for REQUIRED_SQL in "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id = OLD.order_id)' "e.event_type = 'cancelled'" 'JOIN commission_allocations a ON a.order_id = o.id' 'JOIN stockout_route_fulfilled_evidence e ON e.order_id = o.id' "o.status = 'fulfilled'" 'e.journey_id = OLD.id' 'e.terminal_hop_id = OLD.terminal_hop_id' 'e.path_snapshot_sha256 = OLD.path_snapshot_sha256'; do
-  printf '%s' "$JOURNEY_SESSION_UPDATE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_SESSION_UPDATE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey state transition guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -672,7 +681,7 @@ done
 
 # A hop cannot revisit a product or merchant already present in this journey.
 for REQUIRED_SQL in 'visited.original_product_id = NEW.receiving_product_id' 'visited.receiving_product_id = NEW.receiving_product_id' 'visited.original_merchant_id = NEW.receiving_merchant_id' 'visited.receiving_merchant_id = NEW.receiving_merchant_id' 'prior.manufacturing_year = NEW.manufacturing_year'; do
-  printf '%s' "$JOURNEY_HOP_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_HOP_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey hop cycle/continuity guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -680,7 +689,7 @@ done
 JOURNEY_EVIDENCE_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_fulfilled_evidence_journey_insert_guard';")"
 printf '%s\n' "$JOURNEY_EVIDENCE_SQL"
 for REQUIRED_SQL in 'commission_allocations a' 'i.journey_id = s.id' 'i.path_snapshot_sha256 = NEW.path_snapshot_sha256' "o.status = 'fulfilled'"; do
-  printf '%s' "$JOURNEY_EVIDENCE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_EVIDENCE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: route fulfilled evidence guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -720,7 +729,7 @@ done
 
 ALLOCATION_IDENTITY_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_identity_and_financial_facts_immutable_v2';")"
 for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' 'NEW.order_id IS NOT OLD.order_id' 'NEW.gross_minor IS NOT OLD.gross_minor' 'NEW.commission_rate_rule_version IS NOT OLD.commission_rate_rule_version' 'NEW.referral_share_minor IS NOT OLD.referral_share_minor'; do
-  printf '%s' "$ALLOCATION_IDENTITY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_IDENTITY_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: allocation identity/financial immutability guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -728,7 +737,7 @@ done
 
 ALLOCATION_SPLIT_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_split_rule';")"
 for REQUIRED_SQL in 'commission-split-v2-50-20-20-10' 'VALUES (0, 50), (1, 20), (2, 20), (3, 10)' 'NEW.referral_tree_share_minor = expected.tree_share' 'NEW.transaction_referral_share_minor = expected.transaction_share' 'NEW.association_pool_minor = expected.association_share'; do
-  printf '%s' "$ALLOCATION_SPLIT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_SPLIT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: allocation split guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -736,7 +745,7 @@ done
 
 ALLOCATION_CURRENT_POLICY_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_new_rows_require_current_policy';")"
 for REQUIRED_SQL in "NEW.rule_version <> 'commission-split-v2-50-20-20-10'" '250bp'; do
-  printf '%s' "$ALLOCATION_CURRENT_POLICY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_CURRENT_POLICY_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: current allocation policy guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -744,7 +753,7 @@ done
 
 ALLOCATION_PAYOUT_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_payout';")"
 for REQUIRED_SQL in "NEW.status IN ('payable', 'paid')" 'NEW.status IS NOT OLD.status'; do
-  printf '%s' "$ALLOCATION_PAYOUT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_PAYOUT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: unreviewed payout guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -752,7 +761,7 @@ done
 
 ALLOCATION_ORDER_BINDING_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
 for REQUIRED_SQL in "status = 'accepted'" 'commission_basis_minor = NEW.gross_minor' 'currency = NEW.currency'; do
-  printf '%s' "$ALLOCATION_ORDER_BINDING_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_ORDER_BINDING_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: allocation accepted-order binding is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -760,7 +769,7 @@ done
 
 ALLOCATION_TERMINAL_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_terminal_status_immutable';")"
 for REQUIRED_SQL in "OLD.status IN ('cancelled', 'reversed')" 'NEW.status IS NOT OLD.status'; do
-  printf '%s' "$ALLOCATION_TERMINAL_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_TERMINAL_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: allocation terminal-state guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -768,7 +777,7 @@ done
 
 ALLOCATION_CURRENCY_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_currency_code_insert';")"
 for REQUIRED_SQL in 'length(NEW.currency) <> 3' "NEW.currency GLOB '*[^A-Z]*'"; do
-  printf '%s' "$ALLOCATION_CURRENCY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_CURRENCY_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: allocation currency guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -776,7 +785,7 @@ done
 
 ALLOCATION_SAFE_INTEGER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_amounts_exact_safe_integers';")"
 for REQUIRED_SQL in "typeof(NEW.gross_minor) <> 'integer'" 'NEW.gross_minor <= 0' 'NEW.gross_minor > 9007199254740991' 'NEW.referral_tree_share_minor > 9007199254740991' 'NEW.transaction_referral_share_minor > 9007199254740991'; do
-  printf '%s' "$ALLOCATION_SAFE_INTEGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_SAFE_INTEGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: allocation exact-safe-integer guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -784,7 +793,7 @@ done
 
 ALLOCATION_TAHAWY_IMMUTABLE_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_v2_referral_components_immutable';")"
 for REQUIRED_SQL in 'referral_tree_share_minor' 'transaction_referral_share_minor' 'commission_tahawy' 'association_share_tahawy' 'tahawy_rule_version'; do
-  printf '%s' "$ALLOCATION_TAHAWY_IMMUTABLE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ALLOCATION_TAHAWY_IMMUTABLE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: commission/TAHAWY snapshot immutability guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -792,7 +801,7 @@ done
 
 JOURNEY_HOP_INSERT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_hop_insert_guard';")"
 for REQUIRED_SQL in "s.status = 'resolved'" "r.route_status IN ('restock_notified','listing_hidden')" 'r.canonical_product_id = NEW.canonical_product_id' 'prior.hop_index = NEW.hop_index - 1' 'prior.receiving_product_id = NEW.original_product_id' 'prior.receiving_merchant_id = NEW.original_merchant_id' 'visited.journey_id = NEW.journey_id'; do
-  printf '%s' "$JOURNEY_HOP_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_HOP_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey hop predecessor/route guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -800,7 +809,7 @@ done
 
 JOURNEY_SESSION_UPDATE_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_update_guard';")"
 for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' "OLD.status = 'resolved' AND NEW.status = 'order_pending'" "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256' "o.status = 'pending'" "o.status = 'cancelled'" "o.status = 'fulfilled'" 'e.path_snapshot_sha256 = OLD.path_snapshot_sha256'; do
-  printf '%s' "$JOURNEY_SESSION_UPDATE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_SESSION_UPDATE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey session transition/evidence guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -810,7 +819,7 @@ done
 # and exact linkage to the pending/fulfilled order path.
 JOURNEY_EVENT_INSERT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_insert_guard';")"
 for REQUIRED_SQL in 's.status = NEW.to_status' 's.order_id IS NEW.order_id' "NEW.from_status = 'resolved' AND NEW.to_status = 'order_pending'" "NEW.from_status = 'order_pending' AND NEW.to_status IN ('fulfilled','cancelled')"; do
-  printf '%s' "$JOURNEY_EVENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_EVENT_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey event transition guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -827,7 +836,7 @@ done
 
 JOURNEY_INTENT_INSERT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_intent_journey_insert_guard';")"
 for REQUIRED_SQL in "s.status = 'resolved'" 'h.journey_id = s.id' 'h.route_id = NEW.route_id' "o.status = 'pending'" 'o.idempotency_key = NEW.idempotency_key' 'length(NEW.path_snapshot_sha256) = 64'; do
-  printf '%s' "$JOURNEY_INTENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_INTENT_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey intent insert guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -847,14 +856,14 @@ done
 
 # Fulfilled evidence must bind the same journey, terminal hop, route, order, allocation and immutable path hash.
 for REQUIRED_SQL in 's.terminal_hop_id = h.id' 's.path_snapshot_sha256 = NEW.path_snapshot_sha256' 'i.terminal_hop_id = h.id' 'h.route_id = NEW.route_id' 'a.order_id = o.id' 's.status = '"'"'order_pending'"'"''; do
-  printf '%s' "$JOURNEY_EVIDENCE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_EVIDENCE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: fulfilled evidence guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
 JOURNEY_INTENT_IMMUTABLE_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_intent_journey_immutable';")"
 for REQUIRED_SQL in 'NEW.journey_id IS NOT OLD.journey_id' 'NEW.terminal_hop_id IS NOT OLD.terminal_hop_id' 'NEW.path_snapshot_sha256 IS NOT OLD.path_snapshot_sha256'; do
-  printf '%s' "$JOURNEY_INTENT_IMMUTABLE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$JOURNEY_INTENT_IMMUTABLE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey intent immutability guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -984,7 +993,7 @@ done
 V2_VERTICAL_SNAPSHOT_SCHEMA="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots';")"
 printf '%s\n' "$V2_VERTICAL_SNAPSHOT_SCHEMA"
 for REQUIRED_SQL in 'allocation_id' 'order_id' 'merchant_id' 'customer_user_id' 'tree_rule_version' 'distribution_policy_version' 'snapshot_json' 'snapshot_sha256' 'idempotency_key' 'UNIQUE' 'json_valid(snapshot_json)'; do
-  printf '%s' "$V2_VERTICAL_SNAPSHOT_SCHEMA" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$V2_VERTICAL_SNAPSHOT_SCHEMA" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: V2 vertical evidence snapshot schema is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1002,7 +1011,7 @@ done
 V2_VERTICAL_INSERT_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v2_vertical_evidence_insert_guard';")"
 printf '%s\n' "$V2_VERTICAL_INSERT_GUARD_SQL"
 for REQUIRED_SQL in "o.status='fulfilled'" 'o.merchant_id=NEW.merchant_id' 'o.customer_user_id=NEW.customer_user_id' 'a.referral_tree_rule_version=NEW.tree_rule_version' 'a.referral_distribution_policy_version=NEW.distribution_policy_version' 'merchantPath' 'customerPath' 'authoritativeComplete'; do
-  printf '%s' "$V2_VERTICAL_INSERT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$V2_VERTICAL_INSERT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: V2 vertical evidence insert guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1163,7 +1172,7 @@ done
 V3_SETTLEMENT_COMMIT_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_commit_guard';")"
 printf '%s\n' "$V3_SETTLEMENT_COMMIT_GUARD_SQL"
 for REQUIRED_SQL in 'source_mechanism_tahawy' 'ROW_NUMBER() OVER' 'arbitrary-precision TAHAWY source-pool conservation'; do
-  printf '%s' "$V3_SETTLEMENT_COMMIT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$V3_SETTLEMENT_COMMIT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: V3 settlement commit guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1173,7 +1182,7 @@ done
 TAHAWY_ONLY_HOLD_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_tahawy_hold_insert_guard';")"
 printf '%s\n' "$TAHAWY_ONLY_HOLD_GUARD_SQL"
 for REQUIRED_SQL in 'referral_share_minor=0' 'evidence_snapshot_sha256' 'fulfilled'; do
-  printf '%s' "$TAHAWY_ONLY_HOLD_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$TAHAWY_ONLY_HOLD_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY-only hold guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1183,7 +1192,7 @@ done
 V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_requires_tahawy_hold';")"
 printf '%s\n' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL"
 for REQUIRED_SQL in 'NEW.tahawy_hold_id' "h.status='held'" 'vertical_source_pool_tahawy' 'horizontal_source_pool_tahawy'; do
-  printf '%s' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: mixed-unit V3 settlement hold link is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1192,7 +1201,7 @@ done
 TAHAWY_ONLY_HOLD_COMMIT_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_tahawy_hold_commit_guard';")"
 printf '%s\n' "$TAHAWY_ONLY_HOLD_COMMIT_SQL"
 for REQUIRED_SQL in 'vertical_source_pool_tahawy' 'horizontal_source_pool_tahawy' 'commission_referral_v3_tahawy_hold_lines'; do
-  printf '%s' "$TAHAWY_ONLY_HOLD_COMMIT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$TAHAWY_ONLY_HOLD_COMMIT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY-only hold commit guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1209,7 +1218,7 @@ printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at 
 V3_TAHAWY_CLAIM_HOLD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
 printf '%s\n' "$V3_TAHAWY_CLAIM_HOLD_SQL"
 for REQUIRED_SQL in 'commission_referral_v3_tahawy_holds' 'commission_referral_v3_tahawy_hold_lines' "h.status='held'" 'source_mechanism_tahawy'; do
-  printf '%s' "$V3_TAHAWY_CLAIM_HOLD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$V3_TAHAWY_CLAIM_HOLD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY aggregation claim does not require its independent hold ($REQUIRED_SQL)" >&2
     exit 1
   }
@@ -1404,7 +1413,7 @@ done
 
 CORRECTION_SOURCE_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_correction_case_source_snapshot';")"
 for REQUIRED_SQL in 'budget_surplus_entries' 'budget_surplus_tahawy_entries' 'amount_minor' 'amount_tahawy' 'source_amount_text'; do
-  printf '%s' "$CORRECTION_SOURCE_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$CORRECTION_SOURCE_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: correction source snapshot guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1412,7 +1421,7 @@ done
 
 CORRECTION_REVERSAL_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_correction_reversal_guard';")"
 for REQUIRED_SQL in "event_type='approved'" 'WITH RECURSIVE' 'source_amount_text' 'amount_text'; do
-  printf '%s' "$CORRECTION_REVERSAL_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$CORRECTION_REVERSAL_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: exact cumulative correction cap is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1420,7 +1429,7 @@ done
 
 CORRECTION_TERMINAL_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_correction_reversed_event_guard';")"
 for REQUIRED_SQL in 'budget_surplus_correction_approvals' 'budget_surplus_correction_reversal_entries' "event_type='approved'" 'correction_amount_text'; do
-  printf '%s' "$CORRECTION_TERMINAL_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$CORRECTION_TERMINAL_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: correction terminal guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1428,7 +1437,7 @@ done
 
 CASH_NET_VIEW_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='budget_surplus_cash_net_by_allocation_bucket';")"
 for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' "e.event_type='reversed'" 'CAST(r.amount_text AS INTEGER)' 'GROUP BY s.allocation_id,s.bucket_key,s.currency'; do
-  printf '%s' "$CASH_NET_VIEW_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$CASH_NET_VIEW_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: net cash Budget Surplus view is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1460,7 +1469,7 @@ for TRIGGER in trg_budget_surplus_tahawy_canonical_pool_guard trg_association_re
   CANONICAL_TAHAWY_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$CANONICAL_TAHAWY_GUARD_SQL"
   for REQUIRED_SQL in "NOT GLOB '0*'" 'canonical positive decimal'; do
-    printf '%s' "$CANONICAL_TAHAWY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$CANONICAL_TAHAWY_GUARD_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: canonical TAHAWY pool guard $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -1471,7 +1480,7 @@ for TRIGGER in trg_association_reward_tahawy_aggregate_pool_cap trg_budget_surpl
   TAHAWY_NET_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TAHAWY_NET_CAP_SQL"
   for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' "e.event_type='reversed'" 'WITH RECURSIVE' 'association_share_tahawy'; do
-    printf '%s' "$TAHAWY_NET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$TAHAWY_NET_CAP_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: TAHAWY net pool guard $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -1488,7 +1497,7 @@ for TRIGGER in \
   ASSOCIATION_STOCK_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$ASSOCIATION_STOCK_GUARD_SQL"
   for REQUIRED_SQL in 'p.owner_id=NEW.merchant_id' 'p.stock>0'; do
-    printf '%s' "$ASSOCIATION_STOCK_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$ASSOCIATION_STOCK_GUARD_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: Association stock guard $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -1513,7 +1522,7 @@ for TRIGGER in \
     'o.merchant_id<>NEW.merchant_id' \
     "completed.status='fulfilled'" \
     '>=3'; do
-    printf '%s' "$ASSOCIATION_IDENTITY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$ASSOCIATION_IDENTITY_GUARD_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: Association identity guard $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -1523,7 +1532,7 @@ done
 ASSOCIATION_MINOR_AMOUNT_GUARD_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_pool_reward_positive_amount_insert';")"
 printf '%s\n' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL"
 for REQUIRED_SQL in 'NEW.amount_minor<=0' 'Association minor-unit reward must be positive'; do
-  printf '%s' "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ASSOCIATION_MINOR_AMOUNT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Association positive minor-unit amount guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1562,7 +1571,7 @@ for REQUIRED_SQL in \
   'association_reward_tahawy' \
   'association_pool_rewards' \
   'budget_surplus_tahawy_entries'; do
-  printf '%s' "$ASSOCIATION_REVIEW_INSERT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ASSOCIATION_REVIEW_INSERT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Association review-hold insert guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1578,7 +1587,7 @@ for REQUIRED_SQL in \
   "NEW.amount_tahawy NOT GLOB '*[1-9]*'" \
   "substr(NEW.amount_tahawy, 1, 1) = '0'" \
   'TAHAWY Association amount must be a canonical positive decimal integer'; do
-  printf '%s' "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: canonical TAHAWY Association amount guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1662,7 +1671,7 @@ for REQUIRED_SQL in \
   "budget_surplus_remainder_tahawy IS NOT '0'" \
   'commission_payer_tahawy_snapshot_sha256' \
   "json_each(NEW.commission_payer_tahawy_snapshot_json))<>14"; do
-  printf '%s' "$ORDERS_EXACT_PAYER_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ORDERS_EXACT_PAYER_INSERT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: exact order payer snapshot guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1675,7 +1684,7 @@ for REQUIRED_SQL in \
   'NEW.effective_payer_snapshot_sha256 IS NOT NULL' \
   "NEW.effective_payer_budget_surplus_remainder_tahawy IS '0'" \
   'effectiveCommissionPayerTahawySnapshotSha256'; do
-  printf '%s' "$PENDING_EXACT_PAYER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$PENDING_EXACT_PAYER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: pending-vault payer/order snapshot binding is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1697,7 +1706,7 @@ for SPEC in \
     else
       REMAINING=""
     fi
-    printf '%s' "$BODY" | grep -Fq "$REQUIRED_SQL" || {
+    contains_sql_fragment "$BODY" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: exact TAHAWY arithmetic/conservation trigger $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
@@ -1706,7 +1715,7 @@ done
 
 LEDGER_PAYER_TRIGGER_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_capture_vault';")"
 for REQUIRED_SQL in 'WHERE NEW.payer_commission_tahawy_rule_version IS NULL' 'commission_ledger_entries' 'commission-buyer-payer:' 'commission-seller-payer:'; do
-  printf '%s' "$LEDGER_PAYER_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$LEDGER_PAYER_TRIGGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: canonical commission ledger legacy/v3 payer separation is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1749,7 +1758,7 @@ for REQUIRED_SQL in \
   'NEW.commission_basis_minor=OLD.total_minor' \
   'NOT EXISTS' \
   'FROM commission_allocations allocation'; do
-  printf '%s' "$MERCHANT_GROSS_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$MERCHANT_GROSS_TRIGGER_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: legacy-safe merchant gross immutability exception is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -1834,7 +1843,7 @@ for REQUIRED_SQL in \
   'p.resource_id=e.resource_id' \
   'p.operation=e.operation' \
   'p.policy_version=e.policy_version'; do
-  printf '%s' "$ATTEMPT_POLICY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+  contains_sql_fragment "$ATTEMPT_POLICY_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: execution-attempt policy guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
