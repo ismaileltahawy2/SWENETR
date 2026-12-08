@@ -180,7 +180,7 @@ for TRIGGER in \\
   trg_agent_approval_requires_live_owner_authority \\
   trg_agent_approval_owner_workload_guard \\
   trg_agent_approval_owner_grant_guard \\
-  trg_agent_approval_owner_policy_guard; do
+  trg_agent_approval_owner_policy_guard \\\n  trg_agent_approval_owner_effect_guard \\\n  trg_agent_approval_owner_task_mission_guard \\\n  trg_agent_approval_owner_lease_dispatch_guard; do
   OWNER_APPROVAL_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\\n' "$OWNER_APPROVAL_GUARD_CHECK"
   printf '%s' "$OWNER_APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
@@ -189,24 +189,10 @@ for TRIGGER in \\
   }
 done
 
-# Migration 0327 completes the owner proof split into scalar, exact-effect,
-# task/mission and lease/dispatch guards. Assert these bounded predicates exist.
-for TRIGGER in \
-  trg_agent_approval_owner_effect_guard \
-  trg_agent_approval_owner_task_mission_guard \
-  trg_agent_approval_owner_lease_dispatch_guard; do
-  OWNER_APPROVAL_SPLIT_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$OWNER_APPROVAL_SPLIT_CHECK"
-  printf '%s' "$OWNER_APPROVAL_SPLIT_CHECK" | grep -Fq "$TRIGGER" || {
-    echo "D1 smoke check failed: refined owner approval guard $TRIGGER is missing" >&2
-    exit 1
-  }
-done
-
 OWNER_EFFECT_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_effect_guard';")"
 for REQUIRED_SQL in 'e.effect_sha256=NEW.effect_sha256' "e.status='approval_pending'" 'e.workload_id=NEW.requester_principal_id'; do
   printf '%s' "$OWNER_EFFECT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: refined owner effect guard is missing $REQUIRED_SQL" >&2
+    echo "D1 smoke check failed: owner effect guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
@@ -214,7 +200,7 @@ done
 OWNER_TASK_MISSION_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_task_mission_guard';")"
 for REQUIRED_SQL in "t.status='running'" 't.current_lease_id=e.lease_id' 'm.requester_principal_id=NEW.approver_user_id'; do
   printf '%s' "$OWNER_TASK_MISSION_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: refined owner task/mission guard is missing $REQUIRED_SQL" >&2
+    echo "D1 smoke check failed: owner task/mission guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
@@ -222,7 +208,7 @@ done
 OWNER_LEASE_DISPATCH_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_owner_lease_dispatch_guard';")"
 for REQUIRED_SQL in 'l.released_at_epoch_seconds IS NULL' "d.status='claimed'" 'l.workload_id=e.workload_id'; do
   printf '%s' "$OWNER_LEASE_DISPATCH_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: refined owner lease/dispatch guard is missing $REQUIRED_SQL" >&2
+    echo "D1 smoke check failed: owner lease/dispatch guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
