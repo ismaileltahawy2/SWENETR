@@ -17,6 +17,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate D1 harness syntax
+        run: |
+          bash -n scripts/test-d1-local.sh
+          bash -n scripts/test-d1-destination-upgrade.sh
+          bash -n scripts/test-d1-interrupted-migration.sh
+          bash -n scripts/test-d1-backup-restore.sh
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
