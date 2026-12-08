@@ -832,8 +832,10 @@ const usesPinnedLocalWrangler =
   localD1Harness.includes('"$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"') &&
   localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') &&
   localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') &&
-  !localD1Harness.includes("bun run wrangler") &&
-  !localD1Harness.includes("WRANGLER_COMMAND=");
+  localD1Harness.includes("WRANGLER_COMMAND='\"$WRANGLER\" d1 '") &&
+  localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Fv \'d1 execute "$database"\' | grep -Ev -- \'--local\'') &&
+  localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Eq -- \'--remote|--preview\'') &&
+  !localD1Harness.includes("bun run wrangler");
 const usesIsolatedLocalD1Config =
   localD1Config.includes('"name": "swenetr-d1-test-only"') &&
   localD1Config.includes('"database_name": "swenetr-d1-test-only"') &&
