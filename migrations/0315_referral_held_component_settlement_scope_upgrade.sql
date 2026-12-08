@@ -10,8 +10,17 @@ DROP TRIGGER IF EXISTS trg_commission_referral_held_components_no_delete;
 DROP TRIGGER IF EXISTS trg_commission_referral_settlement_commit_guard;
 DROP INDEX IF EXISTS idx_commission_referral_held_components_reserve;
 
+-- SQLite's normal ALTER TABLE RENAME rewrites every dependent trigger and view.
+-- On this mature schema that forces unrelated commission/order trigger programs
+-- to be recompiled as one dependency graph; D1 then reports expression depth
+-- overflow against trg_commission_pending_vault_insert_guard even though this
+-- migration does not change that guard. The dependent held-component guards
+-- and view were explicitly removed above, so preserve the remaining schema SQL
+-- verbatim during the temporary rename.
+PRAGMA legacy_alter_table = ON;
 ALTER TABLE commission_referral_held_components
   RENAME TO commission_referral_held_components_v0252;
+PRAGMA legacy_alter_table = OFF;
 
 CREATE TABLE commission_referral_held_components (
   id TEXT PRIMARY KEY,
