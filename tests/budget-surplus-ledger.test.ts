@@ -1,19 +1,22 @@
 import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture, installLegacyV4OrderFixtureTrigger } from "./helpers/apply-test-migration";
 
 const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-budget-surplus-"));
 const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
 let nextDatabaseId = 0;
 
-function buildMigratedBaseline(databasePath: string) {
-  const db = new Database(databasePath);
+// Build the immutable migrated schema and common Budget Surplus fixture once.
+// Every test receives a byte-for-byte isolated database copy rather than
+// replaying the full migration chain inside each test.
+{
+  const db = new Database(baselineDatabasePath);
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
+  for (const file of readdirSync(migrationDir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
@@ -42,27 +45,18 @@ function buildMigratedBaseline(databasePath: string) {
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, "commission-split-v2-50-20-20-10", 500, 500, "referral-channel-v2-full-share-to-sole-verified-path");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
-  return db;
-}
-
-// Build the expensive immutable migration baseline once. Each test gets an
-// isolated file copy, so test mutations cannot leak and migration replay does
-// not consume every test's execution deadline.
-{
-  const baseline = buildMigratedBaseline(baselineDatabasePath);
-  baseline.close();
+  db.close();
 }
 
 function migratedDatabase() {
-  const databasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
-  copyFileSync(baselineDatabasePath, databasePath);
-  const db = new Database(databasePath);
+  const casePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselineDatabasePath, casePath);
+  const db = new Database(casePath);
   db.exec("PRAGMA foreign_keys = ON");
   return db;
 }
 
 afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
-
 
 test("clearly unearned referral and Association shares can be booked directly to Budget Surplus", () => {
   const db = migratedDatabase();
