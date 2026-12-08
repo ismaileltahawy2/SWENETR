@@ -9,7 +9,6 @@ on:
       - 'README.md'
       - 'migrations/**'
       - 'scripts/test-d1-*.sh'
-      - '.github/workflows/**'
   pull_request:
     paths-ignore:
       - 'migrations/**'
@@ -27,9 +26,6 @@ concurrency:
 
 jobs:
   verify:
-    # D1-only work on this integration branch is covered by d1-verify.yml.
-    # Avoid launching the unrelated full application suite on PR synchronize.
-    if: github.ref_name != 'integration/issue-202-218-architecture-20261203' && github.head_ref != 'integration/issue-202-218-architecture-20261203'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
