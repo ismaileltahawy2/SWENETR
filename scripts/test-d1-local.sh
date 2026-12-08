@@ -427,7 +427,7 @@ for TRIGGER in \
   trg_order_quantity_adjustment_commission_math_zero_guard_01 \
   trg_order_quantity_adjustment_commission_math_zero_guard_02; do
   CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$CHECK"
+  printf '%s\n' "$CHECK"
   printf '%s' "$CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split partial-cancellation guard $TRIGGER is missing" >&2
     exit 1
