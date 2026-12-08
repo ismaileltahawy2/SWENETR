@@ -151,6 +151,10 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # Snapshot all object identities once. d1_execute serves exact sqlite_master
 # name lookups from this immutable post-migration snapshot.
 SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT type || '|' || name AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name;")"
+if [[ -z "$SCHEMA_OBJECT_NAMES" ]]; then
+  echo "D1 smoke check failed: schema object snapshot is empty" >&2
+  exit 1
+fi
 
 # The closed-gate basis sentinel may only be replaced by the validated same-order
 # commission activation (0 -> 1). Verify the forward guard exists and carries
