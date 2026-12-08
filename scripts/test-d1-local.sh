@@ -197,8 +197,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # Snapshot the effective schema definitions once. The JSON aggregate keeps
 # Wrangler's result to one row while caching exact names and SQL bodies for the
 # many assertions below; an unexpected cache miss is confirmed with one live lookup.
-refresh_schema_objects() {
-  local raw_snapshot
+refresh_schema_objects() {  local raw_snapshot
   raw_snapshot="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT json_group_array(json_object('type',type,'name',name,'sql',sql)) AS schema_objects_json FROM sqlite_master WHERE name IS NOT NULL AND type IN ('table','view','trigger','index');")"
   SCHEMA_OBJECTS_JSON="$(printf '%s' "$raw_snapshot" | node -e '
     let input = "";
@@ -397,8 +396,7 @@ for REQUIRED_SQL in "d.decision='approved'" "d.request_sha256=f.request_sha256" 
 done
 
 FINALIZATION_SNAPSHOT_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_snapshot_guard';")"
-for REQUIRED_SQL in "s.snapshot_sha256=NEW.snapshot_sha256" "s.classification='quiescent'" "mission-cancellation-quiescence.v1" "$.mission.mission_id" "$.decision.decision_id" "$.fence.fence_id"; do
-  contains_sql_fragment "$FINALIZATION_SNAPSHOT_SQL" "$REQUIRED_SQL" || {
+for REQUIRED_SQL in "s.snapshot_sha256=NEW.snapshot_sha256" "s.classification='quiescent'" "mission-cancellation-quiescence.v1" "$.mission.mission_id" "$.decision.decision_id" "$.fence.fence_id"; do  contains_sql_fragment "$FINALIZATION_SNAPSHOT_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: exact quiescence snapshot proof is missing $REQUIRED_SQL" >&2
     exit 1
   }
@@ -598,7 +596,6 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
   echo "D1 smoke check failed: commission allocation guard is missing after migrations" >&2
   exit 1
 }
-
 # Verify effective trigger bodies, not only trigger-name presence. This catches
 # CREATE TRIGGER IF NOT EXISTS collisions that leave an earlier body installed.
 RESERVE_TERMINAL_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserves_terminal_status_immutable';")"
@@ -797,8 +794,7 @@ for SPEC in 'trg_stockout_route_intent_verified_insert|o.status = '"'"'pending'"
       exit 1
     }
     if [ "$REQUIRED" = "$TOKEN" ]; then REQUIRED=""; else REQUIRED="${REQUIRED#*|}"; fi
-  done
-done
+  donedone
 # 0136 table-level uniqueness and bounds: enforce a single linear chain with at most four hops.
 for SPEC in 'stockout_route_chain_hops|UNIQUE (journey_id, hop_index)|UNIQUE (journey_id, route_id)|UNIQUE (journey_id, id)|UNIQUE (journey_id, predecessor_hop_id)|append_idempotency_key TEXT UNIQUE|CHECK (hop_index BETWEEN 1 AND 4)' 'stockout_route_chain_sessions|idempotency_key TEXT NOT NULL UNIQUE|order_id TEXT UNIQUE|json_valid(path_snapshot_json)|length(path_snapshot_sha256) = 64|path_snapshot_sha256 NOT GLOB' 'stockout_route_chain_events|idempotency_key TEXT NOT NULL UNIQUE|length(trim(idempotency_key)) > 0'; do
   TABLE="${SPEC%%|*}"
@@ -997,7 +993,6 @@ for REQUIRED_SQL in "s.status = 'resolved'" "r.route_status IN ('restock_notifie
     exit 1
   }
 done
-
 JOURNEY_SESSION_UPDATE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_update_guard';")"
 for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' "OLD.status = 'resolved' AND NEW.status = 'order_pending'" "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256' "o.status = 'pending'" "o.status = 'cancelled'" "o.status = 'fulfilled'" 'e.path_snapshot_sha256 = OLD.path_snapshot_sha256'; do
   contains_sql_fragment "$JOURNEY_SESSION_UPDATE_SQL" "$REQUIRED_SQL" || {
@@ -1198,7 +1193,6 @@ for TRIGGER in trg_referral_v2_vertical_evidence_insert_guard trg_referral_v2_ve
     exit 1
   }
 done
-
 V2_VERTICAL_INSERT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v2_vertical_evidence_insert_guard';")"
 printf '%s\n' "$V2_VERTICAL_INSERT_GUARD_SQL"
 for REQUIRED_SQL in "o.status='fulfilled'" 'o.merchant_id=NEW.merchant_id' 'o.customer_user_id=NEW.customer_user_id' 'a.referral_tree_rule_version=NEW.tree_rule_version' 'a.referral_distribution_policy_version=NEW.distribution_policy_version' 'merchantPath' 'customerPath' 'authoritativeComplete'; do
@@ -1398,7 +1392,6 @@ if contains_sql_fragment "$TAHAWY_ONLY_HOLD_GUARD_SQL" 'a.referral_share_minor=0
   exit 1
 fi
 
-
 V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_requires_tahawy_hold';")"
 printf '%s\n' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL"
 for REQUIRED_SQL in 'NEW.tahawy_hold_id' "h.status='held'" 'vertical_source_pool_tahawy' 'horizontal_source_pool_tahawy'; do
@@ -1597,8 +1590,7 @@ for TABLE in budget_surplus_correction_cases budget_surplus_correction_approvals
 done
 
 for TRIGGER in \
-  trg_budget_surplus_correction_case_source_snapshot \
-  trg_budget_surplus_correction_case_amount_within_source \
+  trg_budget_surplus_correction_case_source_snapshot \  trg_budget_surplus_correction_case_amount_within_source \
   trg_budget_surplus_correction_approval_independent \
   trg_budget_surplus_correction_approval_requires_request \
   trg_budget_surplus_correction_request_event_actor \
@@ -1797,8 +1789,7 @@ for REQUIRED_SQL in \
   "NEW.amount_tahawy NOT GLOB '*[1-9]*'" \
   "substr(NEW.amount_tahawy, 1, 1) = '0'" \
   'TAHAWY Association amount must be a canonical positive decimal integer'; do
-  contains_sql_fragment "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL" "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: canonical TAHAWY Association amount guard is missing $REQUIRED_SQL" >&2
+  contains_sql_fragment "$ASSOCIATION_TAHAWY_AMOUNT_GUARD_SQL" "$REQUIRED_SQL" || {    echo "D1 smoke check failed: canonical TAHAWY Association amount guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
@@ -1997,8 +1988,7 @@ for TRIGGER in \
   trg_association_reward_tahawy_exclude_transaction_principals_update; do
   ASSOCIATION_PRINCIPAL_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK"
-  printf '%s' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
-    echo "D1 smoke check failed: Association transaction-principal guard $TRIGGER is missing" >&2
+  printf '%s' "$ASSOCIATION_PRINCIPAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {    echo "D1 smoke check failed: Association transaction-principal guard $TRIGGER is missing" >&2
     exit 1
   }
 done
@@ -2068,6 +2058,8 @@ bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
   tests/agent-cancellation-finalization-d1-migration.test.ts \
   tests/agent-effect-attempt-insert-guard-depth.test.ts \
-  tests/agent-no-approval-authorization-d1-guards.test.ts
+  tests/agent-no-approval-authorization-d1-guards.test.ts \
+  tests/snapshotless-order-partial-cancellation.sqlite.test.ts \
+  tests/partial-cancellation-zero-sentinel-guard.test.ts
 
-echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy and approval guards are installed."
+echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy, approval, and snapshotless cancellation guards are installed."
