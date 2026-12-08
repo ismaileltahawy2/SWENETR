@@ -96,7 +96,7 @@ function insertAdjustment(db: Database, values: {
 
 test("0338 replaces the monolithic partial-cancellation trigger with bounded independent guards", () => {
   expect(splitGuardMigration).toContain("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard");
-  expect(splitGuardMigration).not.toMatch(/CREATE\\s+TRIGGER\\s+trg_order_quantity_adjustment_insert_guard\\b/i);
+  expect(splitGuardMigration).not.toContain("CREATE TRIGGER trg_order_quantity_adjustment_insert_guard");
   const created = [...splitGuardMigration.matchAll(/CREATE TRIGGER ([A-Za-z0-9_]+)/g)].map((match) => match[1]);
   expect(created.length).toBeGreaterThanOrEqual(10);
   expect(new Set(created).size).toBe(created.length);
@@ -123,7 +123,7 @@ test("snapshotless gate-closed orders accept append-only partial cancellations w
   }
 });
 
-test("0329 accepts only the exact current zero sentinel and rejects malformed snapshotless states", () => {
+test("0329 and 0338 accept only the exact current zero sentinel and reject malformed snapshotless states", () => {
   const db = database();
   try {
     db.query(`
