@@ -1875,6 +1875,7 @@ done
 # file after 0335. Its bridge must be temporary: 0336 must restore the final
 # guards before the D1 smoke check below accepts the schema.
 d1_execute "$DATABASE" --local --config "$CONFIG" --file migrations/0218_z_retire_oversized_agent_effect_attempt_context_guard.sql
+refresh_schema_object_names
 LATE_ATTEMPT_BRIDGE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_context_guard';")"
 printf '%s\n' "$LATE_ATTEMPT_BRIDGE_CHECK"
 printf '%s' "$LATE_ATTEMPT_BRIDGE_CHECK" | grep -Fq 'trg_agent_effect_attempt_context_guard' || {
