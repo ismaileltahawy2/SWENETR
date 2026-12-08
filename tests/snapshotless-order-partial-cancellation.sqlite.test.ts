@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
 const exactStateMigration = readFileSync(new URL("../migrations/0329_exact_snapshotless_partial_cancellation_state.sql", import.meta.url), "utf8");
+const splitGuardMigration = readFileSync(new URL("../migrations/0338_split_partial_cancellation_insert_guards.sql", import.meta.url), "utf8");
 
 function database() {
   const db = new Database(":memory:");
@@ -61,6 +62,7 @@ function database() {
   `);
   db.exec(migration);
   db.exec(exactStateMigration);
+  db.exec(splitGuardMigration);
   db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
   db.exec("INSERT INTO users(id,role) VALUES ('c1','customer')");
   return db;
@@ -91,6 +93,14 @@ function insertAdjustment(db: Database, values: {
     values.cancelledCommission,values.cancelledBuyer,values.cancelledSeller,values.payerRuleVersion ?? null,
   );
 }
+
+test("0338 replaces the monolithic partial-cancellation trigger with bounded independent guards", () => {
+  expect(splitGuardMigration).toContain("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard");
+  expect(splitGuardMigration).not.toMatch(/CREATE\\s+TRIGGER\\s+trg_order_quantity_adjustment_insert_guard\\b/i);
+  const created = [...splitGuardMigration.matchAll(/CREATE TRIGGER ([A-Za-z0-9_]+)/g)].map((match) => match[1]);
+  expect(created.length).toBeGreaterThanOrEqual(10);
+  expect(new Set(created).size).toBe(created.length);
+});
 
 test("snapshotless gate-closed orders accept append-only partial cancellations with zero commission deltas", () => {
   const db = database();
