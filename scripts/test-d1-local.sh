@@ -216,7 +216,7 @@ for REQUIRED_SQL in 'l.released_at_epoch_seconds IS NULL' "d.status='claimed'" '
   }
 done
 
-# Migration 0327 installs separately bounded tenant-human reviewer proofs.
+# Migration 0329 installs separately bounded tenant-human reviewer proofs.
 for TRIGGER in \\
   trg_agent_approval_owner_authority_shape_guard \\
   trg_agent_approval_human_effect_guard \\
@@ -233,7 +233,7 @@ for TRIGGER in \\
   }
 done
 
-# Migration 0328 splits review-resolution authorization into bounded D1 guards.
+# Migration 0330 splits review-resolution authorization into bounded D1 guards.
 # Assert all independent invariants are installed and the depth-sensitive
 # monolithic trigger has been removed from the effective schema.
 for TRIGGER in \
