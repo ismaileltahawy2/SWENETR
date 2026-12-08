@@ -496,12 +496,22 @@ for TRIGGER in \
   trg_referral_reserve_aggregate_share_cap_update; do
   REFERRAL_AGGREGATE_CAP_SQL="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$REFERRAL_AGGREGATE_CAP_SQL"
-  for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'commission_reserves' 'budget_surplus_cash_net_by_allocation_bucket' 'referral_share_minor' 'NEW.amount_minor'; do
+  for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'commission_referral_reserve_balances' 'budget_surplus_cash_net_by_allocation_bucket' 'referral_share_minor' 'NEW.amount_minor'; do
     printf '%s' "$REFERRAL_AGGREGATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: referral aggregate cap $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
   done
+  case "$TRIGGER" in
+    trg_referral_tree_reward_aggregate_share_cap_*|trg_transaction_referral_reward_aggregate_share_cap_*)
+      ;;
+    trg_referral_reserve_aggregate_share_cap_*)
+      printf '%s' "$REFERRAL_AGGREGATE_CAP_SQL" | grep -Fq 'commission_reserves' || {
+        echo "D1 smoke check failed: referral reserve aggregate cap $TRIGGER is not bound to commission_reserves" >&2
+        exit 1
+      }
+      ;;
+  esac
 done
 
 for TRIGGER in trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_referral_reserve_aggregate_share_cap_update; do
