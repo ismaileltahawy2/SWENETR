@@ -109,6 +109,27 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
     expect(drop).toBeGreaterThanOrEqual(0);
     expect(drop).toBeLessThan(firstCreate);
   }
+  const destinationGuards = [
+    "trg_commission_pending_vault_destination_snapshot_guard",
+    "trg_commission_pending_vault_destination_plan_totals_guard",
+    "trg_commission_pending_vault_destination_component_totals_guard",
+    "trg_commission_pending_vault_destination_line_shape_guard",
+    "trg_commission_pending_vault_destination_line_reason_guard",
+    "trg_commission_pending_vault_destination_recipient_scope_guard",
+    "trg_commission_pending_vault_destination_association_evidence_guard",
+    "trg_commission_pending_vault_destination_vertical_merchant_evidence_guard",
+    "trg_commission_pending_vault_destination_vertical_customer_evidence_guard",
+    "trg_commission_pending_vault_destination_horizontal_evidence_guard",
+    "trg_commission_pending_vault_destination_component_routing_guard",
+  ];
+  const legacyDestinationDrop = pendingVaultGuardMigration.indexOf(
+    "DROP TRIGGER IF EXISTS trg_commission_pending_vault_destination_snapshot_guard",
+  );
+  expect(legacyDestinationDrop).toBeGreaterThanOrEqual(0);
+  expect(legacyDestinationDrop).toBeLessThan(firstCreate);
+  for (const name of destinationGuards) {
+    expect(pendingVaultGuardMigration).toContain(`CREATE TRIGGER IF NOT EXISTS ${name}`);
+  }
   expect(pendingVaultGuardMigration).toContain("orders.id is a primary key");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.orderId') IS o.id");
   expect(migration).toContain("json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor");
