@@ -28,6 +28,18 @@ grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpect
 grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
 grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 migrations directory" >&2; exit 1; }
 
+# D1's migration ledger is versioned by the numeric filename prefix. Reject
+# duplicate prefixes before Wrangler can silently omit or collide migrations.
+DUPLICATE_MIGRATION_VERSIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
+  test -f "$MIGRATION_FILE" || continue
+  basename "$MIGRATION_FILE" | sed 's/_.*//' 
+done | LC_ALL=C sort | uniq -d)"
+if [[ -n "$DUPLICATE_MIGRATION_VERSIONS" ]]; then
+  echo "D1 migrations contain duplicate numeric versions:" >&2
+  printf '%s\\n' "$DUPLICATE_MIGRATION_VERSIONS" >&2
+  exit 1
+fi
+
 # Invoke Wrangler through its Node.js CLI entry point, never through Bun.
 # Every command is forced into this run's disposable local D1 persistence store.
 # Remote and preview modes are rejected even if a future caller adds such a flag.
