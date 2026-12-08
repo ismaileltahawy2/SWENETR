@@ -425,6 +425,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 -- before the Worker starts and before any RPC test runs.
 DROP TRIGGER trg_commission_allocations_new_rows_require_current_policy;
 DROP TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot;
+DROP TRIGGER trg_commission_allocations_require_current_referral_channel_rule;
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-legacy-restatement','rpc-merchant-a','RPC legacy restatement fixture',1000,'EGP',1,'active');
 INSERT INTO orders
@@ -456,6 +457,12 @@ BEFORE INSERT ON commission_allocations
 WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
 BEGIN
   SELECT RAISE(ABORT, 'new commission allocations must use the approved 250bp 50/20/20/10 policy');
+END;
+CREATE TRIGGER trg_commission_allocations_require_current_referral_channel_rule
+BEFORE INSERT ON commission_allocations
+WHEN NEW.referral_channel_rule_version <> 'referral-channel-v2-full-share-to-sole-verified-path'
+BEGIN
+  SELECT RAISE(ABORT, 'new commission allocations must use the current referral channel rule');
 END;
 CREATE TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot
 BEFORE UPDATE OF status ON orders
