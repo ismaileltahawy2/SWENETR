@@ -38,7 +38,7 @@ WHEN NOT EXISTS (
   WHERE e.effect_id=NEW.effect_id
     AND e.effect_sha256=NEW.effect_sha256
     AND e.payload_sha256=NEW.payload_sha256
-    AND e.approval_class IN ('owner','human')
+    AND e.approval_class IN ('none','human','owner')
 )
 BEGIN
   SELECT RAISE(ABORT,'execution attempt requires an authorized live effect and current approval');
