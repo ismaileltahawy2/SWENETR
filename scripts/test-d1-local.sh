@@ -11,11 +11,6 @@ d1_execute() {
   shift
   local sql=""
   local i
-  for ((i=0; i<$#-1; i++)); do
-    if [[ "${!((i+1))}" == "--command" ]]; then
-      break
-    fi
-  done
   local -a args=("$@")
   for ((i=0; i<${#args[@]}-1; i++)); do
     if [[ "${args[i]}" == "--command" ]]; then
