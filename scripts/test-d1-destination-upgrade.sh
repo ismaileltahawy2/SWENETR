@@ -30,8 +30,12 @@ cat > "$CONFIG" <<JSON
 JSON
 
 cat > "$MIGRATIONS/0001_legacy_destination_guard.sql" <<'SQL'
+-- Minimal pre-existing table shape required by the exact historical 0280 guard.
+-- The trigger body below is copied verbatim from the pre-split migration.
 CREATE TABLE orders (
   id TEXT PRIMARY KEY,
+  merchant_id TEXT,
+  customer_user_id TEXT,
   commission_destination_policy_version TEXT
 );
 CREATE TABLE commission_pending_vault (
@@ -44,10 +48,58 @@ CREATE TABLE commission_pending_vault (
 );
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_guard
 BEFORE INSERT ON commission_pending_vault
-WHEN EXISTS (
-  SELECT 1 FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-)
-BEGIN SELECT RAISE(ABORT,'legacy monolithic destination guard'); END;
+WHEN NEW.destination_plan_status IS NOT 'snapshot_approved_pending'
+ OR NEW.destination_policy_version IS NOT 'commission-destination-v2-project50-association10-horizontal20-vertical20'
+ OR NEW.destination_plan_sha256 IS NULL
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.status') IS NOT 'snapshot_approved_pending'
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.policyVersion') IS NOT NEW.destination_policy_version
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.planSha256') IS NOT NEW.destination_plan_sha256
+ OR json_type(NEW.payload_json,'$.destinationPolicy.evidenceSha256') IS NOT 'text'
+ OR length(json_extract(NEW.payload_json,'$.destinationPolicy.evidenceSha256'))<>64
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.policyVersion') IS NOT NEW.destination_policy_version
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.commissionMinor') IS NOT NEW.commission_total_minor
+ OR json_extract(NEW.payload_json,'$.destinationPolicy.plan.totalAccountedMinor') IS NOT NEW.commission_total_minor
+ OR json_type(NEW.payload_json,'$.destinationPolicy.plan.lines') IS NOT 'array'
+ OR json_extract(NEW.payload_json,'$.snapshot.commissionDestinationPolicyVersion') IS NOT NEW.destination_policy_version
+ OR NOT EXISTS (
+   SELECT 1 FROM orders o
+   WHERE o.id=NEW.order_id
+     AND o.commission_destination_policy_version=NEW.destination_policy_version
+ )
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines'))<>NEW.commission_total_minor
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='project')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor')
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='association')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor')
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='vertical')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor')
+ OR (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
+     FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
+     WHERE json_extract(value,'$.sourceComponent')='horizontal')<>json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor')
+ OR EXISTS (
+   SELECT 1 FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines') line
+   JOIN orders o ON o.id=NEW.order_id
+   WHERE json_type(line.value,'$.amountMinor') IS NOT 'integer'
+      OR CAST(json_extract(line.value,'$.amountMinor') AS INTEGER)<=0
+      OR json_extract(line.value,'$.sourceComponent') NOT IN ('project','association','vertical','horizontal')
+      OR json_extract(line.value,'$.destination') NOT IN ('project','association','vertical_merchant','vertical_customer','horizontal_merchant','budget_surplus')
+      OR json_extract(line.value,'$.disposition') NOT IN ('retained','reward','budget_surplus','held')
+      OR (json_extract(line.value,'$.destination') IN ('vertical_merchant','vertical_customer','horizontal_merchant')
+          AND json_extract(line.value,'$.recipientId') IN (o.merchant_id,o.customer_user_id))
+      OR (json_extract(line.value,'$.destination')='association' AND json_extract(line.value,'$.recipientId')=o.merchant_id)
+      OR (json_extract(line.value,'$.sourceComponent')='project' AND json_extract(line.value,'$.destination')<>'project')
+      OR (json_extract(line.value,'$.sourceComponent')='association' AND json_extract(line.value,'$.destination') NOT IN ('association','budget_surplus'))
+      OR (json_extract(line.value,'$.sourceComponent')='vertical' AND json_extract(line.value,'$.destination') NOT IN ('vertical_merchant','vertical_customer','budget_surplus'))
+      OR (json_extract(line.value,'$.sourceComponent')='horizontal' AND json_extract(line.value,'$.destination') NOT IN ('horizontal_merchant','budget_surplus'))
+ )
+BEGIN
+ SELECT RAISE(ABORT,'pending vault requires a complete conserved V2 destination plan bound to order and evidence');
+END;
+
 SQL
 
 cp "$PROJECT_ROOT/migrations/0338_repair_legacy_destination_header_guard.sql" "$MIGRATIONS/0002_repair_legacy_destination_header_guard.sql"
@@ -71,4 +123,12 @@ for fragment in 'destination_plan_status IS' 'destinationPolicy.planSha256' 'com
 done
 LEDGER="$(run_local_d1 execute "$DATABASE" --command "SELECT name FROM d1_migrations;")"
 printf '%s' "$LEDGER" | grep -Fq '0002_repair_legacy_destination_header_guard' || { echo "D1 upgrade migration is missing from ledger" >&2; exit 1; }
+# The repaired header must retain the pre-v2 policy-review path for legacy rows.
+run_local_d1 execute "$DATABASE" --command "INSERT INTO orders(id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES('legacy-order','merchant-1','customer-1',NULL); INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','not_snapshotted',NULL,NULL,'{}',100);"
+LEGACY_ROW_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS result FROM commission_pending_vault WHERE order_id='legacy-order' AND destination_plan_status='not_snapshotted';")"
+printf '%s' "$LEGACY_ROW_COUNT" | grep -Eq '(^|[^0-9])1([^0-9]|$)' || { echo "D1 upgrade failed: legacy policy-review row path was not preserved" >&2; exit 1; }
+if run_local_d1 execute "$DATABASE" --command "INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','snapshot_approved_pending',NULL,NULL,'{}',100);"; then
+  echo "D1 upgrade failed: incomplete approved destination snapshot was accepted" >&2
+  exit 1
+fi
 echo "PASS: D1 migration 0338 replaces the legacy monolithic destination guard on an already-migrated database."
