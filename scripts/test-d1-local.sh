@@ -39,8 +39,13 @@ d1_execute() {
     local object_name="${BASH_REMATCH[2]}"
     if printf '%s' "$SCHEMA_OBJECT_NAMES" | grep -Fq "$object_type|$object_name|"; then
       printf '%s\n' "$object_name"
+      return 0
     fi
-    return 0
+    # A snapshot miss is not proof that the object is absent: confirm directly
+    # against sqlite_master so output-size limits can never create false failures.
+    echo "D1 schema snapshot miss for $object_type $object_name; confirming directly" >&2
+    "$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
+    return $?
   fi
   "$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
 }
