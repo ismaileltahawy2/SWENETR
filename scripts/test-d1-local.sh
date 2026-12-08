@@ -148,7 +148,7 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
 done
 
 
-# Migration 0325 replaces the D1-depth-sensitive monolithic effect-intent
+# Migration 0326 replaces the D1-depth-sensitive monolithic effect-intent
 # insert guard with equivalent bounded task/dispatch/lease/workload/grant/policy
 # guards. Assert every independent validation trigger survives local D1 apply.
 for TRIGGER in \
@@ -167,7 +167,7 @@ for TRIGGER in \
 done
 
 
-# Migration 0326 splits owner approval authority into independent bounded proofs.
+# Migration 0325 splits owner approval authority into independent bounded proofs.
 for TRIGGER in \\
   trg_agent_approval_requires_live_owner_authority \\
   trg_agent_approval_owner_workload_guard \\
