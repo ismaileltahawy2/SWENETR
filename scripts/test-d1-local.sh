@@ -110,6 +110,10 @@ finish_d1_diagnostics() {
   local status=$?
   trap - EXIT
   if [[ "$status" -eq 0 ]]; then
+    # Preserve focused Bun test evidence before deleting the diagnostic log.
+    # Keep Actions output concise while exposing the pass/fail totals.
+    grep -E 'Running focused D1-depth migration regression tests|[0-9]+ pass|[0-9]+ fail|Ran [0-9]+ tests across' "$DIAGNOSTIC_LOG" \
+      | sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' >&3 || true
     printf 'PASS: local D1 migration smoke checks completed.\n' >&3
   else
     printf 'FAIL: local D1 migration smoke checks (exit %s); diagnostic tail follows.\n' "$status" >&3
