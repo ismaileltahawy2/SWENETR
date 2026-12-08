@@ -151,6 +151,32 @@ for TRIGGER in \
   }
 done
 
+
+# Migration 0326 splits review-resolution authorization into bounded D1 guards.
+# Assert all independent invariants are installed and the depth-sensitive
+# monolithic trigger has been removed from the effective schema.
+for TRIGGER in \
+  trg_agent_task_review_resolution_shape_guard \
+  trg_agent_task_review_resolution_evidence_guard \
+  trg_agent_task_review_resolution_lease_guard \
+  trg_agent_task_review_resolution_requester_guard \
+  trg_agent_task_review_resolution_grant_guard \
+  trg_agent_task_review_resolution_revocation_guard \
+  trg_agent_task_review_resolution_capability_guard; do
+  REVIEW_RESOLUTION_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$REVIEW_RESOLUTION_GUARD_CHECK"
+  printf '%s' "$REVIEW_RESOLUTION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split review-resolution guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+MONOLITHIC_REVIEW_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_task_review_resolution_requires_current_snapshot';")"
+if printf '%s' "$MONOLITHIC_REVIEW_GUARD_CHECK" | grep -Fq 'trg_agent_task_review_resolution_requires_current_snapshot'; then
+  echo "D1 smoke check failed: depth-sensitive monolithic review-resolution guard remains installed" >&2
+  exit 1
+fi
+
 REFERRAL_VERSION_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
