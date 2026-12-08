@@ -125,6 +125,8 @@ WHEN NEW.authority_class='human' AND NOT EXISTS (
     AND e.status='approval_pending'
     AND e.approval_id IS NULL
     AND g.workload_id=e.workload_id
+    AND g.tenant_id=t.tenant_id
+    AND g.capability_id=t.required_capability_id
     AND g.status='active'
     AND g.not_before_epoch_seconds<=NEW.created_at_epoch_seconds
     AND g.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
