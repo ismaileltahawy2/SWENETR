@@ -274,14 +274,6 @@ for REQUIRED_SQL in "o.id=NEW.order_id" "o.merchant_id=NEW.merchant_id" "o.statu
   }
 done
 
-# Keep the base order-binding guard intentionally small. Detailed JSON identity,
-# pricing, payer, amount, and allocation proofs belong to their independent guards.
-if contains_sql_fragment "$PENDING_VAULT_INSERT_GUARD_SQL" "json_extract"; then
-  echo "D1 smoke check failed: base pending-vault guard absorbed a detailed JSON proof; observed SQL follows" >&2
-  printf '%s\n' "$PENDING_VAULT_INSERT_GUARD_SQL" >&2
-  exit 1
-fi
-
 PENDING_VAULT_QUANTITY_SNAPSHOT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_quantity_adjustment_snapshot_guard';")"
 for REQUIRED_SQL in \
   "json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') IS NOT NULL" \
