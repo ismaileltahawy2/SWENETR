@@ -134,7 +134,9 @@ DESTINATION_GUARD_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT CO
 printf '%s\n' "$DESTINATION_GUARD_COUNT"
 printf '%s' "$DESTINATION_GUARD_COUNT" | grep -Eq '(^|[^0-9])11([^0-9]|$)' || { echo "D1 upgrade failed: the complete set of 11 bounded destination guards was not installed" >&2; exit 1; }
 LEDGER="$(run_local_d1 execute "$DATABASE" --command "SELECT name FROM d1_migrations;")"
-printf '%s' "$LEDGER" | grep -Fq '0003_repair_legacy_destination_header_guard' || { echo "D1 upgrade migration is missing from ledger" >&2; exit 1; }
+for migration in 0002_bound_pending_commission_vault_insert_guards 0003_repair_legacy_destination_header_guard; do
+  printf '%s' "$LEDGER" | grep -Fq "$migration" || { echo "D1 upgrade migration is missing from ledger: $migration" >&2; exit 1; }
+done
 # The repaired header must retain the pre-v2 policy-review path for legacy rows.
 run_local_d1 execute "$DATABASE" --command "INSERT INTO orders(id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES('legacy-order','merchant-1','customer-1',NULL); INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','not_snapshotted',NULL,NULL,'{}',100);"
 
