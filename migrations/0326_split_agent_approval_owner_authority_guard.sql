@@ -64,7 +64,8 @@ END;
 -- identity for the full approval decision time.
 CREATE TRIGGER trg_agent_approval_owner_workload_guard
 BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
@@ -89,7 +90,8 @@ END;
 -- valid for the same workload, tenant, resource, operation and policy.
 CREATE TRIGGER trg_agent_approval_owner_grant_guard
 BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
@@ -121,7 +123,8 @@ END;
 -- workload, grant, tenant, capability and resource operation.
 CREATE TRIGGER trg_agent_approval_owner_policy_guard
 BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
