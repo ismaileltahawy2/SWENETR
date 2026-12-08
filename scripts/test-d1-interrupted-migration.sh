@@ -61,7 +61,22 @@ run_local_d1() {
 }
 
 echo "Applying the valid legacy fixture migration to disposable local D1..."
+[[ ! -e "$MIGRATIONS/0002_interrupted_rebuild.sql" ]] || {
+  echo "Interrupted migration fixture was staged too early." >&2
+  exit 1
+}
 run_local_d1 migrations apply "$DATABASE"
+
+INITIAL_LEDGER="$(run_local_d1 execute "$DATABASE" --command "SELECT name FROM d1_migrations ORDER BY name;")"
+printf '%s\n' "$INITIAL_LEDGER"
+printf '%s' "$INITIAL_LEDGER" | grep -Fq '0001_legacy_fixture' || {
+  echo "Valid legacy fixture migration was not recorded before failure injection." >&2
+  exit 1
+}
+if printf '%s' "$INITIAL_LEDGER" | grep -Fq '0002_interrupted_rebuild'; then
+  echo "Broken migration was recorded before it was introduced." >&2
+  exit 1
+fi
 
 # Add the deliberately broken migration only after 0001 has been recorded.
 cat > "$MIGRATIONS/0002_interrupted_rebuild.sql" <<'SQL'
