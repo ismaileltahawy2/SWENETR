@@ -251,7 +251,7 @@ for TRIGGER in \
   trg_commission_pending_vault_payload_pricing_guard \
   trg_commission_pending_vault_payload_payer_guard \
   trg_commission_pending_vault_payload_amounts_guard \
-  trg_commission_pending_vault_no_posted_allocation_guard  
+  trg_commission_pending_vault_no_posted_allocation_guard \
   trg_commission_pending_vault_no_replace \
   trg_commission_pending_vault_no_update \
   trg_commission_pending_vault_no_delete; do
@@ -554,7 +554,7 @@ for TRIGGER in \
   trg_agent_approval_owner_effect_window_guard \
   trg_agent_approval_owner_task_mission_guard \
   trg_agent_approval_owner_lease_dispatch_guard \
-  trg_agent_approval_owner_workload_guard  
+  trg_agent_approval_owner_workload_guard \
   trg_agent_approval_owner_grant_guard \
   trg_agent_approval_owner_policy_guard \
   trg_agent_approval_requires_live_human_reviewer_authority \
@@ -1551,7 +1551,7 @@ for TRIGGER in \
   trg_agent_verifier_credential_version_allocator_initialization_guard \
   trg_agent_verifier_credential_version_allocator_no_delete \
   trg_agent_verifier_credential_version_allocator_single_step \
-  trg_agent_verifier_credential_version_allocator_identity_immutable  
+  trg_agent_verifier_credential_version_allocator_identity_immutable \
   trg_agent_verifier_credential_version_reservations_no_replace \
   trg_agent_verifier_credential_version_allocator_no_replace \
   agent_workload_secret_envelopes_no_update \
