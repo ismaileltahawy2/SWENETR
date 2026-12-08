@@ -273,6 +273,13 @@ for REQUIRED_SQL in "o.id=NEW.order_id" "o.merchant_id=NEW.merchant_id" "o.statu
   }
 done
 
+# Keep the base order-binding guard intentionally small. Detailed JSON identity,
+# pricing, payer, amount, and allocation proofs belong to their independent guards.
+if contains_sql_fragment "$PENDING_VAULT_INSERT_GUARD_SQL" "json_extract"; then
+  echo "D1 smoke check failed: base pending-vault guard absorbed a detailed JSON proof" >&2
+  exit 1
+fi
+
 PENDING_VAULT_IDENTITY_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_payload_identity_guard';")"
 contains_sql_fragment "$PENDING_VAULT_IDENTITY_GUARD_SQL" "json_extract(NEW.payload_json,'$.snapshot.canonicalProductId') IS o.canonical_product_id" || {
   echo "D1 smoke check failed: pending-vault canonical-product identity proof is missing" >&2
