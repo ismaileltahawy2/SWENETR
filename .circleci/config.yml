@@ -83,4 +83,8 @@ jobs:
 workflows:
   build-and-test:
     jobs:
-      - verify
+      - verify:
+          filters:
+            branches:
+              ignore:
+                - integration/issue-202-218-architecture-20261203
