@@ -9,7 +9,7 @@ WHEN NOT EXISTS (
   SELECT 1 FROM orders o
   JOIN products p ON p.id=o.product_id AND p.owner_id=o.merchant_id
   JOIN users actor ON actor.id=NEW.actor_user_id
-  WHERE WHERE o.id=NEW.order_id
+  WHERE o.id=NEW.order_id
     AND o.product_id=NEW.product_id
     AND o.merchant_id=NEW.merchant_id
     AND o.customer_user_id IS NEW.customer_user_id
