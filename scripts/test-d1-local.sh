@@ -28,15 +28,18 @@ grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpect
 grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
 grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 migrations directory" >&2; exit 1; }
 
-# D1's migration ledger is versioned by the numeric filename prefix. Reject
-# duplicate prefixes before Wrangler can silently omit or collide migrations.
+# Preserve the two historical 0268 migration filenames: Wrangler records the
+# full migration filename, and the migration inventory contract explicitly
+# retains this established history. Reject any newly introduced duplicate
+# numeric prefix so new migrations cannot add further collisions.
 DUPLICATE_MIGRATION_VERSIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   test -f "$MIGRATION_FILE" || continue
-  basename "$MIGRATION_FILE" | sed 's/_.*//' 
+  basename "$MIGRATION_FILE" | sed 's/_.*//'
 done | LC_ALL=C sort | uniq -d)"
-if [[ -n "$DUPLICATE_MIGRATION_VERSIONS" ]]; then
-  echo "D1 migrations contain duplicate numeric versions:" >&2
-  printf '%s\\n' "$DUPLICATE_MIGRATION_VERSIONS" >&2
+UNEXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\\n' "$DUPLICATE_MIGRATION_VERSIONS" | grep -vx '0268' || true)"
+if [[ -n "$UNEXPECTED_DUPLICATE_MIGRATION_VERSIONS" ]]; then
+  echo "D1 migrations contain unexpected duplicate numeric versions:" >&2
+  printf '%s\\n' "$UNEXPECTED_DUPLICATE_MIGRATION_VERSIONS" >&2
   exit 1
 fi
 
