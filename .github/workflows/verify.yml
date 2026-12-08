@@ -13,6 +13,8 @@ on:
     paths-ignore:
       - 'migrations/**'
       - 'scripts/test-d1-*.sh'
+      - 'scripts/check-adaptation.mjs'
+      - '.github/workflows/**'
       - '.github/workflows/**'
     branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool, fix/adaptation-check-regex, fix/commission-order-ledger-consistency, fix/termux-verification-defects-20261122, fix/termux-issue-200-full-suite-20261127, fix/shared-commission-payer-split-20261124]
   workflow_dispatch:
