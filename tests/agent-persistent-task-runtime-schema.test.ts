@@ -2649,6 +2649,9 @@ describe("agent task reconciliation evidence migration 0208", () => {
     // after the case was marked ready. The invalidation trigger must fail closed.
     for (const trigger of [
       "trg_agent_effect_attempt_insert_guard",
+      "trg_agent_effect_attempt_insert_effect_identity_guard",
+      "trg_agent_effect_attempt_insert_digest_guard",
+      "trg_agent_effect_attempt_insert_lifetime_guard",
       "trg_agent_effect_attempt_effect_task_guard",
       "trg_agent_effect_attempt_lease_dispatch_guard",
       "trg_agent_effect_attempt_workload_guard",
