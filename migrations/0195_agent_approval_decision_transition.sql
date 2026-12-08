@@ -1,3 +1,7 @@
+-- Canonical single-decision-per-effect invariant.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_approval_one_decision_per_effect
+  ON agent_approval_records(effect_sha256);
+
 -- D1 expression-depth repair for the owner-approval authority proof.
 -- Migration 0195 encoded every authority relationship in one NOT EXISTS tree.
 -- Keep the same fail-closed predicates, but evaluate independent proofs in
@@ -13,12 +17,13 @@ DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
 -- and execution-lease/dispatch binding.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class<>'owner'
-  OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-  OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-  OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-  OR NEW.requester_principal_type<>'agent'
-  OR NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND (
+    NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+    OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
+    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+    OR NEW.requester_principal_type<>'agent'
+    OR NOT EXISTS (
     SELECT 1
     FROM agent_effect_intents e
     JOIN agent_tasks t ON t.task_id=e.task_id
@@ -53,6 +58,7 @@ WHEN NEW.authority_class<>'owner'
       AND d.task_id=t.task_id
       AND d.status='claimed'
       AND d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+    )
   )
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
@@ -62,7 +68,8 @@ END;
 -- identity for the full approval decision time.
 CREATE TRIGGER trg_agent_approval_owner_workload_guard
 BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
@@ -87,7 +94,8 @@ END;
 -- valid for the same workload, tenant, resource, operation and policy.
 CREATE TRIGGER trg_agent_approval_owner_grant_guard
 BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
@@ -119,7 +127,8 @@ END;
 -- workload, grant, tenant, capability and resource operation.
 CREATE TRIGGER trg_agent_approval_owner_policy_guard
 BEFORE INSERT ON agent_approval_records
-WHEN NOT EXISTS (
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
