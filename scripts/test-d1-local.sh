@@ -167,8 +167,9 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   exit 1
 }
 
-# Snapshot all object identities once. d1_execute serves exact sqlite_master
-# name lookups from this immutable post-migration snapshot.
+# Snapshot all object identities once as a single aggregate row. Returning
+# hundreds of sqlite_master rows individually can truncate Wrangler's result;
+# d1_execute uses this complete snapshot and falls back to an exact lookup on miss.
 refresh_schema_object_names() {
   SCHEMA_OBJECT_NAMES="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT group_concat(object_name,char(10)) AS object_names FROM (SELECT type || '|' || name || '|' AS object_name FROM sqlite_master WHERE name IS NOT NULL ORDER BY type,name);")"
 }
