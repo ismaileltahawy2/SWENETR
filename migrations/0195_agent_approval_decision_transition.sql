@@ -15,6 +15,9 @@ DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
 
 -- The named canonical guard retains the top-level approval/effect/task/mission
 -- and execution-lease/dispatch binding.
+-- The owner authority proof is split into bounded independent guards.
+-- Combining the effect, task, mission, lease and dispatch predicates in one
+-- NOT EXISTS expression exceeds D1's SQLite expression-tree depth limit.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
@@ -23,13 +26,19 @@ WHEN NEW.authority_class='owner'
     OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
     OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
     OR NEW.requester_principal_type<>'agent'
-    OR NOT EXISTS (
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
+END;
+
+CREATE TRIGGER trg_agent_approval_owner_effect_task_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
     SELECT 1
     FROM agent_effect_intents e
     JOIN agent_tasks t ON t.task_id=e.task_id
     JOIN agent_missions m ON m.mission_id=t.mission_id
-    JOIN agent_task_leases l ON l.lease_id=e.lease_id
-    JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
     WHERE e.effect_sha256=NEW.effect_sha256
       AND e.policy_version=NEW.policy_version
       AND e.approval_class='owner'
@@ -50,6 +59,27 @@ WHEN NEW.authority_class='owner'
       AND t.assigned_agent_id IS NOT NULL
       AND t.tenant_id IS NOT NULL
       AND t.required_capability_id IS NOT NULL
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
+END;
+
+CREATE TRIGGER trg_agent_approval_owner_lease_dispatch_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_effect_intents e
+    JOIN agent_tasks t ON t.task_id=e.task_id
+    JOIN agent_task_leases l ON l.lease_id=e.lease_id
+    JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
+    WHERE e.effect_sha256=NEW.effect_sha256
+      AND e.policy_version=NEW.policy_version
+      AND e.approval_class='owner'
+      AND e.status='approval_pending'
+      AND e.approval_id IS NULL
+      AND t.status='running'
+      AND t.current_lease_id=e.lease_id
       AND l.task_id=t.task_id
       AND l.dispatch_id=d.dispatch_id
       AND l.workload_id=e.workload_id
@@ -58,7 +88,6 @@ WHEN NEW.authority_class='owner'
       AND d.task_id=t.task_id
       AND d.status='claimed'
       AND d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-    )
   )
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect and current authority');
