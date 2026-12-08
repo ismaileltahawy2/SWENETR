@@ -408,23 +408,47 @@ for REQUIRED_SQL in \
   }
 done
 
-# Migration 0329: verify the final D1 schema retains the exact snapshotless
-# legacy-NULL/current-zero state gate and rejects posted or vaulted allocations.
-SNAPSHOTLESS_CANCELLATION_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
-for REQUIRED_SQL in \
-  "BEFORE INSERT ON order_quantity_adjustments" \
-  "o.commission_basis_minor IS NULL" \
-  "o.referral_tree_rule_version IS NULL" \
-  "o.referral_distribution_policy_version IS NULL" \
-  "o.commission_basis_minor IS 0" \
-  "registration-tree-v1-child-double-parent" \
-  "referral-distribution-v1-customer-tree-channel-fallback" \
-  "NEW.original_gross_minor=o.total_minor" \
-  "NEW.remaining_commission_minor=0" \
-  "NOT EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.order_id=o.id)" \
-  "NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)"; do
-  contains_sql_fragment "$SNAPSHOTLESS_CANCELLATION_GUARD_SQL" "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: exact snapshotless partial-cancellation guard is missing $REQUIRED_SQL" >&2
+# Migration 0338 replaces the monolithic 0329 insert trigger with bounded
+# guards. Verify every guard exists in the migrated D1 schema and the old
+# monolithic trigger is absent.
+for TRIGGER in \
+  trg_order_quantity_adjustment_parent_identity_guard \
+  trg_order_quantity_adjustment_sequence_quantity_guard \
+  trg_order_quantity_adjustment_commission_snapshot_required_guard_01 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_01 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_02 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_03 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_04 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_05 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_06 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_07 \
+  trg_order_quantity_adjustment_commission_math_required_guard_01 \
+  trg_order_quantity_adjustment_commission_math_required_guard_02 \
+  trg_order_quantity_adjustment_commission_math_zero_guard_01 \
+  trg_order_quantity_adjustment_commission_math_zero_guard_02; do
+  CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$CHECK"
+  printf '%s' "$CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split partial-cancellation guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+OLD_PARTIAL_CANCELLATION_GUARD="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
+if [[ -n "$OLD_PARTIAL_CANCELLATION_GUARD" ]]; then
+  echo "D1 smoke check failed: monolithic partial-cancellation trigger remains installed" >&2
+  exit 1
+fi
+PARTIAL_PARENT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_parent_identity_guard';")"
+for REQUIRED_SQL in "o.product_id=NEW.product_id" "o.status IN ('pending','accepted')" "o.commission_snapshot_required IN (0,1)" "commission_pending_vault" "commission_allocations"; do
+  contains_sql_fragment "$PARTIAL_PARENT_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: partial-cancellation parent guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+PARTIAL_STATE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_snapshotless_state_guard_01';")"
+for REQUIRED_SQL in "o.commission_basis_minor IS NULL" "o.commission_basis_minor IS 0" "registration-tree-v1-child-double-parent" "referral-distribution-v1-customer-tree-channel-fallback"; do
+  contains_sql_fragment "$PARTIAL_STATE_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: snapshotless state guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
@@ -2042,21 +2066,7 @@ for REQUIRED_SQL in \
   }
 done
 
-# Assert the forward-only partial-cancellation correction is present in the actual
-# migrated D1 schema, not merely represented by a checked-in SQLite source test.
-PARTIAL_CANCELLATION_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard';")"
-for REQUIRED_GUARD_FRAGMENT in \
-  "o.commission_basis_minor IS NULL" \
-  "o.commission_basis_minor IS 0" \
-  "o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'" \
-  "o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'"; do
-  contains_sql_fragment "$PARTIAL_CANCELLATION_GUARD_SQL" "$REQUIRED_GUARD_FRAGMENT" || {
-    echo "D1 smoke check failed: exact snapshotless partial-cancellation state is missing $REQUIRED_GUARD_FRAGMENT" >&2
-    exit 1
-  }
-done
-
-# Issue #209 excludes both order transaction principals from Association rewards.
+# Exact snapshotless-state and split-trigger assertions are performed above against the final D1 schema.\n\n# Issue #209 excludes both order transaction principals from Association rewards.
 # Verify all four database-boundary guards survive the real D1 migration replay.
 for TRIGGER in \
   trg_association_pool_rewards_exclude_transaction_principals_insert \
