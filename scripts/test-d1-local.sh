@@ -43,7 +43,8 @@ EXPECTED_DUPLICATE_MIGRATION_VERSIONS="$(printf '%s\n' \
   '0122:2' \
   '0123:2' \
   '0268:2' \
-  '0326:3')"
+  '0326:3' \
+  '0329:2')"
 if [[ "$ACTUAL_DUPLICATE_MIGRATION_VERSIONS" != "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS" ]]; then
   echo "D1 migration numeric-prefix collisions differ from the reviewed inventory:" >&2
   diff -u <(printf '%s\n' "$EXPECTED_DUPLICATE_MIGRATION_VERSIONS") \
