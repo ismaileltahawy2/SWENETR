@@ -222,11 +222,11 @@ test("commission-enabled orders retain the exact v5 partial-cancellation arithme
 
 test("0329 keeps route ownership, actor identity, and unposted-commission guards fail-closed", () => {
   const db = database();
-  const insertOrder = (id: string, status = "accepted") => db.query(\`
+  const insertOrder = (id: string, status = "accepted") => db.query(`
     INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
       commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
     VALUES(?, 'p1','m1','c1',?,3,100,300,0,'EGP',2,'egp-v1')
-  \`).run(id, status);
+  `).run(id, status);
   const adjustment = (id: string, orderId: string) => insertAdjustment(db, {
     id, orderId, sequence: 1, remaining: 2,
     originalCommission: 0, originalBuyer: 0, originalSeller: 0,
