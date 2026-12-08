@@ -255,16 +255,50 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
+const fixtureSnapshotPaths = new Map<string, string>();
+
+function ensureFixtureSnapshot(
+  associationShareTahawy = "2500000000",
+  fulfillOrder = true,
+  associationSales = 3,
+  orderCanonicalProductId: string | null = "canonical-product",
+) {
+  const key = JSON.stringify([associationShareTahawy, fulfillOrder, associationSales, orderCanonicalProductId]);
+  const cached = fixtureSnapshotPaths.get(key);
+  if (cached) return cached;
+
+  const snapshotPath = join(fixtureDirectory, `fixture-${fixtureSnapshotPaths.size + 1}.sqlite`);
+  copyFileSync(baselineDatabasePath, snapshotPath);
+  db = new Database(snapshotPath);
+  db.exec("PRAGMA foreign_keys = ON");
+  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
+  db.close();
+  fixtureSnapshotPaths.set(key, snapshotPath);
+  return snapshotPath;
+}
+
 function resetDatabase(associationShareTahawy = "2500000000", fulfillOrder = true, associationSales = 3, orderCanonicalProductId: string | null = "canonical-product") {
   if (activeDatabasePath) {
+    try { db.close(); } catch { /* already closed */ }
     try { unlinkSync(activeDatabasePath); } catch { /* already removed */ }
   }
   activeDatabasePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
-  copyFileSync(baselineDatabasePath, activeDatabasePath);
+  copyFileSync(
+    ensureFixtureSnapshot(associationShareTahawy, fulfillOrder, associationSales, orderCanonicalProductId),
+    activeDatabasePath,
+  );
   db = new Database(activeDatabasePath);
   db.exec("PRAGMA foreign_keys = ON");
-  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales, orderCanonicalProductId);
 }
+
+// Prebuild every standard fixture outside test hooks. ARM64 runs then copy an
+// immutable, fully seeded SQLite snapshot instead of replaying expensive
+// order/commission/Association trigger chains before each individual test.
+ensureFixtureSnapshot();
+ensureFixtureSnapshot("2500000000", true, 2);
+ensureFixtureSnapshot("2500000000", true, 3, null);
+ensureFixtureSnapshot("10000000000000000000");
+ensureFixtureSnapshot("2500000000", false);
 
 beforeEach(() => {
   resetDatabase();
