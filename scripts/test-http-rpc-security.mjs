@@ -60,7 +60,7 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
     const columnNames = splitSqlList(columns).map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
     const currencyIndex = columnNames.indexOf("currency");
     if (currencyIndex < 0) continue;
-    const valuesMatch = /^\s*VALUES\\b/i.exec(source.slice(close + 1));
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(close + 1));
     if (!valuesMatch) continue;
     const valuesStart = close + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
