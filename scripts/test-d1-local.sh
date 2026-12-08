@@ -164,7 +164,7 @@ for TRIGGER in \
   trg_agent_task_review_resolution_revocation_guard \
   trg_agent_task_review_resolution_capability_guard; do
   REVIEW_RESOLUTION_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$REVIEW_RESOLUTION_GUARD_CHECK"
+  printf '%s\n' "$REVIEW_RESOLUTION_GUARD_CHECK"
   printf '%s' "$REVIEW_RESOLUTION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split review-resolution guard $TRIGGER is missing" >&2
     exit 1
