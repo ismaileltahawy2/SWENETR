@@ -138,7 +138,7 @@ function findRpcId(functionName) {
   for (const path of files) {
     const source = readFileSync(path, "utf8");
     const escapedName = functionName.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-    const marker = new RegExp("\\bname\\s*:\\s*[\"\']" + escapedName + "[\"\']");
+    const marker = new RegExp("\\bname\\s*:\\s*[\"\']" + escapedName + "[\"\']", "g");
     for (const match of source.matchAll(marker)) {
       const cursor = match.index ?? 0;
       const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
