@@ -23,7 +23,7 @@ d1_execute() {
     local object_type="${BASH_REMATCH[1]}"
     local object_name="${BASH_REMATCH[2]}"
     if printf '%s' "$SCHEMA_OBJECT_NAMES" | grep -Fq "$object_type|$object_name"; then
-      printf '%s\\n' "$object_name"
+      printf '%s\n' "$object_name"
     fi
     return 0
   fi
