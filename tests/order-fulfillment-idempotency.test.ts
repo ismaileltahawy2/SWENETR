@@ -5,6 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
+const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
+const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
+const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+
 const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-order-fulfillment-"));
 const baselineDatabasePath = join(fixtureDirectory, "baseline.sqlite");
 let nextDatabaseId = 0;
