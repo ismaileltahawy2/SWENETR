@@ -141,3 +141,61 @@ test("fulfilled-order gate accepts the effective pending-vault snapshot but pres
   expect(migration).toContain("v.seller_net_minor=v.gross_minor-v.seller_commission_minor");
   expect(migration).toContain("a.gross_minor=NEW.commission_basis_minor");
 });
+
+
+const pendingVaultTriggerBody = (name: string) => {
+  const start = migration.indexOf(\`CREATE TRIGGER \${name}\`);
+  const end = migration.indexOf("END;", start);
+  return start >= 0 && end > start ? migration.slice(start, end + 4) : "";
+};
+
+test("pending-vault effective snapshot proof is split across bounded independent guards", () => {
+  for (const name of [
+    "trg_commission_pending_vault_insert_guard",
+    "trg_commission_pending_vault_quantity_adjustment_snapshot_guard",
+    "trg_commission_pending_vault_payload_pricing_guard",
+    "trg_commission_pending_vault_payload_payer_guard",
+    "trg_commission_pending_vault_payload_amounts_guard",
+    "trg_commission_pending_vault_no_posted_allocation_guard",
+  ]) {
+    expect(pendingVaultTriggerBody(name).length).toBeGreaterThan(0);
+  }
+
+  const base = pendingVaultTriggerBody("trg_commission_pending_vault_insert_guard");
+  expect(base).toContain("NEW.gross_minor=o.unit_price_minor*");
+  expect(base).toContain("NEW.commission_total_minor=CAST((NEW.gross_minor*250+5000)/10000 AS INTEGER)");
+  expect(base).not.toContain("json_extract");
+  expect(base).not.toContain("quantityAdjustmentIds");
+
+  const quantity = pendingVaultTriggerBody("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
+  expect(quantity).toContain("quantityAdjustmentIds");
+  expect(quantity).toContain("quantityAdjustmentsSha256");
+  expect(quantity).toContain("CAST(j.key AS INTEGER)=a.sequence_number-1");
+  expect(quantity).toContain("json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE");
+  expect(quantity).toContain("json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor");
+
+  const pricing = pendingVaultTriggerBody("trg_commission_pending_vault_payload_pricing_guard");
+  expect(pricing).toContain("commissionPolicyVersion");
+  expect(pricing).not.toContain("o.commission_basis_minor=NEW.gross_minor");
+
+  const payer = pendingVaultTriggerBody("trg_commission_pending_vault_payload_payer_guard");
+  expect(payer).toContain("commissionPayerRuleVersion");
+  expect(payer).toContain("commissionSplitRuleVersion");
+
+  const amounts = pendingVaultTriggerBody("trg_commission_pending_vault_payload_amounts_guard");
+  expect(amounts).toContain("IS NEW.buyer_commission_minor");
+  expect(amounts).toContain("IS NEW.seller_net_minor");
+
+  const allocation = pendingVaultTriggerBody("trg_commission_pending_vault_no_posted_allocation_guard");
+  expect(allocation).toContain("EXISTS (");
+  expect(allocation).toContain("a.order_id=NEW.order_id");
+
+  for (const name of [
+    "trg_commission_pending_vault_payload_pricing_guard",
+    "trg_commission_pending_vault_payload_payer_guard",
+    "trg_commission_pending_vault_payload_amounts_guard",
+    "trg_commission_pending_vault_no_posted_allocation_guard",
+  ]) {
+    expect(migration).toContain(\`DROP TRIGGER \${name};\`);
+  }
+});
