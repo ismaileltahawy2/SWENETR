@@ -1228,12 +1228,31 @@ done
 
 TAHAWY_ONLY_HOLD_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_tahawy_hold_insert_guard';")"
 printf '%s\n' "$TAHAWY_ONLY_HOLD_GUARD_SQL"
-for REQUIRED_SQL in 'referral_share_minor=0' 'evidence_snapshot_sha256' 'fulfilled'; do
+# Migration 0178 supersedes the original 0177 cashless-only rule: a TAHAWY
+# hold may coexist with the exact held minor-unit referral reserve, or stand alone
+# when both minor-unit pools are zero. TAHAWY itself is never booked as cash.
+for REQUIRED_SQL in \
+  'a.referral_share_minor=e.vertical_source_pool_minor+e.horizontal_source_pool_minor' \
+  'a.referral_tree_share_minor=e.vertical_source_pool_minor' \
+  'a.transaction_referral_share_minor=e.horizontal_source_pool_minor' \
+  'e.vertical_source_pool_tahawy=NEW.vertical_source_pool_tahawy' \
+  'e.horizontal_source_pool_tahawy=NEW.horizontal_source_pool_tahawy' \
+  'a.referral_tree_share_tahawy=NEW.vertical_source_pool_tahawy' \
+  'a.transaction_referral_share_tahawy=NEW.horizontal_source_pool_tahawy' \
+  "o.status='fulfilled'" \
+  'e.vertical_source_pool_minor+e.horizontal_source_pool_minor=0' \
+  "r.reason='held_for_review'" \
+  "r.status='reserved'" \
+  'r.amount_minor=e.vertical_source_pool_minor+e.horizontal_source_pool_minor'; do
   contains_sql_fragment "$TAHAWY_ONLY_HOLD_GUARD_SQL" "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: TAHAWY-only hold guard is missing $REQUIRED_SQL" >&2
+    echo "D1 smoke check failed: TAHAWY hold cash/TAHAWY source conservation guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
+if contains_sql_fragment "$TAHAWY_ONLY_HOLD_GUARD_SQL" 'a.referral_share_minor=0'; then
+  echo "D1 smoke check failed: stale 0177 cashless-only hold restriction remains installed" >&2
+  exit 1
+fi
 
 
 V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_requires_tahawy_hold';")"
