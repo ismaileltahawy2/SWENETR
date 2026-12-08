@@ -284,6 +284,22 @@ for TRIGGER in \\
   }
 done
 
+# Migration 0331 splits the execution-attempt effect identity, digest and
+# lifetime checks so later effect-intent schema changes cannot recompile one
+# oversized dependent trigger.
+for TRIGGER in \
+  trg_agent_effect_attempt_insert_guard \
+  trg_agent_effect_attempt_insert_effect_identity_guard \
+  trg_agent_effect_attempt_insert_digest_guard \
+  trg_agent_effect_attempt_insert_lifetime_guard; do
+  EFFECT_ATTEMPT_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
+  printf '%s' "$EFFECT_ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split execution-attempt guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 # Migration 0330 splits review-resolution authorization into bounded D1 guards.
 # Assert all independent invariants are installed and the depth-sensitive
 # monolithic trigger has been removed from the effective schema.
