@@ -433,6 +433,24 @@ for TRIGGER in \
     exit 1
   }
 done
+for TRIGGER in \
+  trg_orders_validate_commission_snapshot_activation_guard_01 \
+  trg_orders_validate_commission_snapshot_activation_guard_02 \
+  trg_orders_validate_commission_snapshot_activation_guard_03 \
+  trg_orders_validate_commission_snapshot_activation_guard_04; do
+  TRIGGER_STATE="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
+  printf '%s' "$TRIGGER_STATE" | grep -Fq 'PRESENT' || {
+    echo "D1 smoke check failed: split commission activation guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+OLD_ACTIVATION_GUARD="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
+if printf '%s' "$OLD_ACTIVATION_GUARD" | grep -Fq 'PRESENT'; then
+  echo "D1 smoke check failed: monolithic commission snapshot activation trigger remains installed" >&2
+  exit 1
+fi
+
 OLD_PARTIAL_CANCELLATION_GUARD="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_insert_guard') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
 if printf '%s' "$OLD_PARTIAL_CANCELLATION_GUARD" | grep -Fq 'PRESENT'; then
   echo "D1 smoke check failed: monolithic partial-cancellation trigger remains installed" >&2
