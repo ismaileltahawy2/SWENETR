@@ -137,7 +137,7 @@ function findRpcId(functionName) {
   walk(join(root, "dist/server"));
   for (const path of files) {
     const source = readFileSync(path, "utf8");
-    const marker = 'name: "' + functionName + '"';
+    const marker = new RegExp(String.raw`\\bname\\s*:\\s*["']${functionName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\    const marker = 'name: "' + functionName + '"';
     let cursor = 0;
     while ((cursor = source.indexOf(marker, cursor)) !== -1) {
       const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
@@ -150,6 +150,18 @@ function findRpcId(functionName) {
         if (id) return id;
       }
       cursor += marker.length;
+    }")}["']`);
+    for (const match of source.matchAll(marker)) {
+      const cursor = match.index ?? 0;
+      const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
+      const nextRegistrationStart = source.indexOf("createServerRpc(", cursor + match[0].length);
+      const registration = registrationStart >= 0
+        ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + match[0].length + 1800)
+        : "";
+      if (registration.includes(match[0])) {
+        const id = registration.match(/\\bid\\s*:\\s*["']([a-f0-9]{64})["']/)?.[1];
+        if (id) return id;
+      }
     }
   }
   throw new Error("Could not derive server-function ID from this build: " + functionName);
