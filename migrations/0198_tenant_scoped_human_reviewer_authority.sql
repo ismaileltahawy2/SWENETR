@@ -162,6 +162,8 @@ END;
 
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_task_lease_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_task_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_lease_dispatch_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_workload_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_grant_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
