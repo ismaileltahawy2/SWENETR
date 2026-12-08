@@ -106,7 +106,7 @@ if grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Eq -- 
 fi
 
 # Wrangler skips the confirmation prompt in non-interactive CI; --yes is not a supported flag.
-"$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --persist-to "$PERSIST"
+"$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
 "$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
 "$WRANGLER" d1 migrations list "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
