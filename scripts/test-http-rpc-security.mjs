@@ -108,8 +108,14 @@ function runWrangler(args) {
     normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(normalizedArgs[commandIndex + 1]);
   }
   const fileIndex = normalizedArgs.indexOf("--file");
-  if (fileIndex >= 0 && normalizedArgs[fileIndex + 1] === seedSqlPath) {
-    writeFileSync(seedSqlPath, addApprovedCurrencySnapshotToProductInserts(readFileSync(seedSqlPath, "utf8")));
+  if (fileIndex >= 0 && typeof normalizedArgs[fileIndex + 1] === "string") {
+    const fixturePath = resolve(normalizedArgs[fileIndex + 1]);
+    // Apply the approved registry snapshot to every generated fixture SQL file,
+    // not only the initial seed. Migration files live outside persistDir and
+    // must remain byte-for-byte unchanged.
+    if (fixturePath.startsWith(persistDir + "/")) {
+      writeFileSync(fixturePath, addApprovedCurrencySnapshotToProductInserts(readFileSync(fixturePath, "utf8")));
+    }
   }
   return execFileSync("bunx", ["wrangler", ...normalizedArgs], {
     cwd: root,
