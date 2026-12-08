@@ -1,10 +1,7 @@
--- Forward-only D1 depth repair for the pending commission-vault insert proof.
--- Migration 0280 installed one oversized destination-policy trigger. D1 reparses
--- all triggers on commission_pending_vault when a later trigger is replaced, so
--- that monolithic proof blocks migration 0337 before its first bounded guard can
--- be installed. Retire it first and preserve its complete policy as bounded proofs.
-DROP TRIGGER IF EXISTS trg_commission_pending_vault_destination_snapshot_guard;
-
+-- Forward-only finalizer for the bounded destination-policy proofs.
+-- Migration 0280 now creates these bounded guards at their source, preventing
+-- SQLite from ever compiling the former monolithic expression. This migration
+-- reasserts the same definitions idempotently without dropping live triggers.
 -- Keep the six proven 0279 base guards intact. Recreating them here forces
 -- D1 to recompile unrelated order-trigger graphs and reintroduces the depth failure.
 
