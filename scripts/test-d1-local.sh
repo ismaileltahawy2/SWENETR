@@ -276,7 +276,8 @@ done
 # Keep the base order-binding guard intentionally small. Detailed JSON identity,
 # pricing, payer, amount, and allocation proofs belong to their independent guards.
 if contains_sql_fragment "$PENDING_VAULT_INSERT_GUARD_SQL" "json_extract"; then
-  echo "D1 smoke check failed: base pending-vault guard absorbed a detailed JSON proof" >&2
+  echo "D1 smoke check failed: base pending-vault guard absorbed a detailed JSON proof; observed SQL follows" >&2
+  printf '%s\n' "$PENDING_VAULT_INSERT_GUARD_SQL" >&2
   exit 1
 fi
 
