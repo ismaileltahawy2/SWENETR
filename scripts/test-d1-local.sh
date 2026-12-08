@@ -160,7 +160,7 @@ printf '%s\n' "$MIGRATION_STATUS" | grep -E '0050_commerce_currency_code_shape|0
 
 # Verify Wrangler's actual local migration ledger contains every checked-in SQL migration.
 # This catches a migration file that exists in the repository but was skipped by the runner.
-MIGRATION_LEDGER="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM d1_migrations ORDER BY name;")"
+MIGRATION_LEDGER="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT group_concat(name, '|') AS name FROM (SELECT name FROM d1_migrations ORDER BY name);")"
 # Emit only the boundary rows and the result envelope for actionable diagnostics.
 printf '%s\n' "$MIGRATION_LEDGER" | grep -E '0050_commerce_currency_code_shape|0051_payout_release_fail_closed|0059_legacy_paid_ledger_status_immutable|results|success' || true
 for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
