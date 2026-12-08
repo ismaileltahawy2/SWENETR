@@ -4,6 +4,11 @@
 -- and evaluate the independent proofs in separate fail-closed triggers.
 
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
+DROP TRIGGER IF EXISTS trg_agent_approval_live_owner_effect_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_live_owner_lease_dispatch_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_live_owner_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_live_owner_grant_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_live_owner_policy_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_owner;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_human;
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_workload_guard;
