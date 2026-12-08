@@ -626,10 +626,12 @@ VALUES
    'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
    'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-positive-customer');
 INSERT INTO referral_tree_edges
-  (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+  (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,
+   parent_role_at_creation,child_role_at_creation)
 VALUES
   ('rpc-settlement-positive-edge','rpc-merchant-b','rpc-settlement-positive-customer',
-   'RPC-SETTLEMENT-POSITIVE','verified','referral-tree-v1-parent-half-child');
+   'RPC-SETTLEMENT-POSITIVE','verified','referral-tree-v1-parent-half-child',
+   'merchant','customer');
 `]);
 
   const stockoutSalesSeedPath = join(persistDir, "stockout-sales-seed.sql");
