@@ -1,7 +1,8 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { afterAll, expect, test } from "bun:test";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { buildVaultFulfillmentGuard } from "../src/lib/commerce/terminal-vault-fulfillment-guard-writer";
 import { buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, planCommissionEntitlements, planCommissionTahawyEntitlements } from "../src/lib/commerce/commission-engine";
@@ -29,16 +30,33 @@ const SNAPSHOT = {
   seller_net_minor: 7_900,
 };
 
+const fixtureDirectory = mkdtempSync(join(tmpdir(), "swenetr-buyer-paid-snapshot-"));
+const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+const migrationBaselines = new Map<number, string>();
+let nextDatabaseId = 0;
+
+// Build each immutable migration prefix once. Every invocation gets an isolated
+// SQLite copy, preserving per-test state while avoiding repeated full-chain DDL.
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
-    .sort()) {
-    const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+  let baselinePath = migrationBaselines.get(maxMigration);
+  if (!baselinePath) {
+    baselinePath = join(fixtureDirectory, `baseline-${migrationBaselines.size + 1}.sqlite`);
+    const baseline = new Database(baselinePath);
+    baseline.exec("PRAGMA foreign_keys = ON");
+    for (const file of readdirSync(migrationDirectory)
+      .filter((name) => /^\\d+_.*\\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
+      .sort()) {
+      const sql = readFileSync(join(migrationDirectory, file), "utf8");
+      if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(baseline, file, sql);
+    }
+    baseline.close();
+    migrationBaselines.set(maxMigration, baselinePath);
   }
+
+  const casePath = join(fixtureDirectory, `case-${++nextDatabaseId}.sqlite`);
+  copyFileSync(baselinePath, casePath);
+  const db = new Database(casePath);
+  db.exec("PRAGMA foreign_keys = ON");
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run("buyer-fee-merchant", "Buyer Fee Merchant", "buyer-fee-merchant@example.invalid", "hash", "salt", "merchant");
@@ -67,6 +85,9 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   }
   return db;
 }
+
+
+afterAll(() => rmSync(fixtureDirectory, { recursive: true, force: true }));
 
 function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
