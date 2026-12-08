@@ -2646,8 +2646,24 @@ describe("agent task reconciliation evidence migration 0208", () => {
     ).get() as {count:number}).count;
     // A legacy writer that predates the one-shot execution guard may append an attempt
     // after the case was marked ready. The invalidation trigger must fail closed.
-    db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
-    db.query("DROP TRIGGER trg_agent_effect_no_approval_attempt_authority_binding").run();
+    for (const trigger of [
+      "trg_agent_effect_attempt_insert_guard",
+      "trg_agent_effect_attempt_effect_task_guard",
+      "trg_agent_effect_attempt_lease_dispatch_guard",
+      "trg_agent_effect_attempt_workload_guard",
+      "trg_agent_effect_attempt_capability_guard",
+      "trg_agent_effect_attempt_policy_guard",
+      "trg_agent_effect_attempt_approval_guard",
+      "trg_agent_effect_attempt_approval_revocation_guard",
+      "trg_agent_effect_attempt_owner_reviewer_guard",
+      "trg_agent_effect_attempt_human_reviewer_guard",
+      "trg_agent_effect_attempt_human_reviewer_revocation_guard",
+      "trg_agent_effect_attempt_no_approval_authorization_guard",
+      "trg_agent_effect_attempt_supported_approval_class_guard",
+      "trg_agent_effect_no_approval_attempt_authority_binding",
+    ]) {
+      db.query(`DROP TRIGGER ${trigger}`).run();
+    }
     db.query(`INSERT INTO agent_effect_execution_attempts
       (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
        payload_sha256,idempotency_key,status,started_at_epoch_seconds)
