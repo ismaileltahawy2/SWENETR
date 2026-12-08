@@ -265,7 +265,7 @@ test("migration 0280 rejects a plan whose line totals do not conserve the order 
       id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
     ) VALUES (?,?,?,?,?,?,?)`).run(
       "bad-vault","bad-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
-    )).toThrow(/complete conserved V2 destination plan/);
+    )).toThrow(/pending vault destination plan totals do not conserve commission/);
   } finally {
     db.close();
   }
@@ -323,7 +323,7 @@ test("migration 0280 rejects beneficiaries absent from the immutable evidence en
       id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
     ) VALUES (?,?,?,?,?,?,?)`).run(
       "evidence-vault","evidence-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
-    )).toThrow(/complete conserved V2 destination plan/);
+    )).toThrow(/vertical merchant reward lacks exact ancestry evidence/);
   } finally {
     db.close();
   }
