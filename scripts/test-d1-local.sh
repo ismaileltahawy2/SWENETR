@@ -180,6 +180,9 @@ done
 # is checked independently and all insert guards must survive D1 application.
 for TRIGGER in \
   trg_agent_effect_attempt_insert_guard \
+  trg_agent_effect_attempt_insert_effect_identity_guard \
+  trg_agent_effect_attempt_insert_digest_guard \
+  trg_agent_effect_attempt_insert_lifetime_guard \
   trg_agent_effect_attempt_effect_task_guard \
   trg_agent_effect_attempt_lease_dispatch_guard \
   trg_agent_effect_attempt_workload_guard \
@@ -193,12 +196,18 @@ for TRIGGER in \
   trg_agent_effect_attempt_no_approval_authorization_guard \
   trg_agent_effect_attempt_supported_approval_class_guard; do
   EFFECT_ATTEMPT_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
+  printf '%s\n' "$EFFECT_ATTEMPT_GUARD_CHECK"
   printf '%s' "$EFFECT_ATTEMPT_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: split execution-attempt guard $TRIGGER is missing" >&2
     exit 1
   }
 done
+
+ATTEMPT_DIGEST_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_digest_guard';")"
+printf '%s' "$ATTEMPT_DIGEST_GUARD_SQL" | grep -Fq "e.approval_class IN ('none','human','owner')" || {
+  echo "D1 smoke check failed: execution-attempt digest guard excludes a supported approval class" >&2
+  exit 1
+}
 
 ATTEMPT_SHAPE_GUARD_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_guard';")"
 printf '%s' "$ATTEMPT_SHAPE_GUARD_SQL" | grep -Fq "NEW.status<>'started'" || {
