@@ -147,10 +147,18 @@ for object in \
   }
 done
 
+SUMMARY_ROW="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT row_count || ':' || text_length FROM backup_parent_summary;")"
+printf '%s\n' "$SUMMARY_ROW"
+printf '%s' "$SUMMARY_ROW" | grep -Fq '1:27' || {
+  echo "Restored aggregate view did not preserve its source rows." >&2
+  exit 1
+}
+
 if run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "UPDATE backup_parent SET amount_text='1' WHERE id='parent-1';"; then
   echo "Restored immutable trigger did not reject a financial-text mutation." >&2
   exit 1
 fi
+echo "PASS: restored immutable trigger rejected a financial-text mutation."
 
 UNCHANGED_ROW="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT amount_text FROM backup_parent WHERE id='parent-1';")"
 printf '%s' "$UNCHANGED_ROW" | grep -Fq '900719925474099312345678901' || {
