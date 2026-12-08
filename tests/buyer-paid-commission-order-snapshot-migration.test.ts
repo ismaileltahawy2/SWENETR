@@ -947,7 +947,7 @@ test("0279 rejects a pending-vault payload whose immutable order snapshot fields
       payerTahawy.row.commission_payer_tahawy_snapshot_json,payerTahawy.row.commission_payer_tahawy_snapshot_sha256,
       snapshotSha256,1,payloadJson,payloadSha256,destinationPolicyVersion,destinationPlanSha256,
       "snapshot_approved_pending","buyer-fee-vault-invalid-guard",
-    )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation|pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation/);
+    )).toThrow(/pending vault must preserve the exact immutable TAHAWY payer snapshot from its order|pending vault must match accepted order snapshot and must not coexist with posted allocation|pending vault must match the accepted order remaining quantity snapshot and must not coexist with posted allocation|pending vault pricing snapshot does not match its order/);
     expect(db.query("SELECT status FROM orders WHERE id=?").get(orderId)).toEqual({status:"accepted"});
     expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE order_id=?").get(orderId))
       .toEqual({count:0});
