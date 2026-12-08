@@ -116,6 +116,13 @@ if printf '%s' "$TRIGGER_SQL" | grep -Fq 'json_each'; then
   echo "D1 upgrade failed: legacy monolithic destination trigger survived migration 0338" >&2
   exit 1
 fi
+
+ORDER_POLICY_GUARD_SQL="$(run_local_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_destination_policy_version_immutable';")"
+for fragment in 'OLD.commission_destination_policy_version IS NOT NEW.commission_destination_policy_version' 'order destination policy version is immutable'; do
+  compact_actual="$(printf '%s' "$ORDER_POLICY_GUARD_SQL" | tr -d '[:space:]')"
+  compact_fragment="$(printf '%s' "$fragment" | tr -d '[:space:]')"
+  [[ "$compact_actual" == *"$compact_fragment"* ]] || { echo "D1 upgrade failed: order destination policy immutability guard is missing $fragment" >&2; exit 1; }
+done
 for fragment in 'destination_plan_status IS' 'destinationPolicy.planSha256' 'commission_destination_policy_version'; do
   compact_actual="$(printf '%s' "$TRIGGER_SQL" | tr -d '[:space:]')"
   compact_fragment="$(printf '%s' "$fragment" | tr -d '[:space:]')"
@@ -125,6 +132,11 @@ LEDGER="$(run_local_d1 execute "$DATABASE" --command "SELECT name FROM d1_migrat
 printf '%s' "$LEDGER" | grep -Fq '0002_repair_legacy_destination_header_guard' || { echo "D1 upgrade migration is missing from ledger" >&2; exit 1; }
 # The repaired header must retain the pre-v2 policy-review path for legacy rows.
 run_local_d1 execute "$DATABASE" --command "INSERT INTO orders(id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES('legacy-order','merchant-1','customer-1',NULL); INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','not_snapshotted',NULL,NULL,'{}',100);"
+
+if run_local_d1 execute "$DATABASE" --command "UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='legacy-order';"; then
+  echo "D1 upgrade failed: immutable destination policy version accepted a post-insert change" >&2
+  exit 1
+fi
 LEGACY_ROW_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS result FROM commission_pending_vault WHERE order_id='legacy-order' AND destination_plan_status='not_snapshotted';")"
 printf '%s' "$LEGACY_ROW_COUNT" | grep -Eq '(^|[^0-9])1([^0-9]|$)' || { echo "D1 upgrade failed: legacy policy-review row path was not preserved" >&2; exit 1; }
 if run_local_d1 execute "$DATABASE" --command "INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','snapshot_approved_pending',NULL,NULL,'{}',100);"; then
