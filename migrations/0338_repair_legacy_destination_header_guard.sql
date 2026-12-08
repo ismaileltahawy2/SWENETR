@@ -2,6 +2,15 @@
 -- 0280 was split into bounded guards. CREATE TRIGGER IF NOT EXISTS in 0337
 -- cannot replace the legacy body because it retained the same trigger name.
 -- Drop only that legacy/same-name header trigger, then install its bounded proof.
+-- Older databases applied 0280 before this order-policy immutability guard
+-- was added to the canonical migration. Reassert it forward-only as well.
+CREATE TRIGGER IF NOT EXISTS trg_orders_destination_policy_version_immutable
+BEFORE UPDATE OF commission_destination_policy_version ON orders
+WHEN OLD.commission_destination_policy_version IS NOT NEW.commission_destination_policy_version
+BEGIN
+ SELECT RAISE(ABORT,'order destination policy version is immutable');
+END;
+
 DROP TRIGGER IF EXISTS trg_commission_pending_vault_destination_snapshot_guard;
 
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_guard
