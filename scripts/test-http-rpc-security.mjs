@@ -125,6 +125,39 @@ function runWrangler(args) {
   });
 }
 
+async function waitForChildExit(child, timeoutMs) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  return new Promise((resolve) => {
+    const onExit = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      child.removeListener("exit", onExit);
+      resolve(false);
+    }, timeoutMs);
+    child.once("exit", onExit);
+  });
+}
+
+async function stopChild(child, label) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  child.kill("SIGTERM");
+  if (await waitForChildExit(child, 5000)) return;
+  child.kill("SIGKILL");
+  if (!(await waitForChildExit(child, 5000))) {
+    throw new Error(label + " did not exit after SIGTERM and SIGKILL.");
+  }
+}
+
+async function closeServer(server) {
+  if (!server?.listening) return;
+  await new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections?.();
+  });
+}
+
 function findRpcId(functionName) {
   const files = [];
   function walk(dir) {
@@ -185,6 +218,7 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
     method: "POST",
     headers,
     body: JSON.stringify(await toJSONAsync({ data })),
+    signal: AbortSignal.timeout(30000),
   });
   const body = await response.text();
   let wire;
@@ -223,7 +257,9 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(baseUrl + "/_serverFn/" + id, { method: "GET", headers });
+  const response = await fetch(baseUrl + "/_serverFn/" + id, {
+    method: "GET", headers, signal: AbortSignal.timeout(30000),
+  });
   const body = await response.text();
   let wire;
   try { wire = JSON.parse(body); } catch { wire = null; }
@@ -749,7 +785,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   while (Date.now() - startedAt < 45000) {
     if (worker.exitCode !== null) break;
     try {
-      const response = await fetch(baseUrl + "/");
+      const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
       if (response.status === 200) { ready = true; break; }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -956,7 +992,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         responseDropProxy.close();
       });
     });
-    upstream.on("error", () => outgoing.destroy());
+    upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
+    incoming.on("aborted", () => upstream.destroy());
+    upstream.on("error", () => {
+      outgoing.destroy();
+      if (responseDropProxy?.listening) responseDropProxy.close();
+    });
     incoming.pipe(upstream);
   });
   const previewProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
@@ -1462,7 +1503,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         responseDropProxy.close();
       });
     });
-    upstream.on("error", () => outgoing.destroy());
+    upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
+    incoming.on("aborted", () => upstream.destroy());
+    upstream.on("error", () => {
+      outgoing.destroy();
+      if (responseDropProxy?.listening) responseDropProxy.close();
+    });
     incoming.pipe(upstream);
   });
   const responseDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
@@ -2472,7 +2518,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         responseDropProxy.close();
       });
     });
-    upstream.on("error", () => outgoing.destroy());
+    upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
+    incoming.on("aborted", () => upstream.destroy());
+    upstream.on("error", () => {
+      outgoing.destroy();
+      if (responseDropProxy?.listening) responseDropProxy.close();
+    });
     incoming.pipe(upstream);
   });
   const fulfillmentResponseDropClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
@@ -3522,8 +3573,7 @@ INSERT INTO orders (
 
   if (worker && worker.exitCode === null) {
     const v2Worker = worker;
-    v2Worker.kill("SIGTERM");
-    await new Promise((resolve) => v2Worker.once("exit", resolve));
+    await stopChild(v2Worker, "V2 local Worker");
   }
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
@@ -3537,7 +3587,7 @@ INSERT INTO orders (
   while (Date.now() - v3StartedAt < 45000) {
     if (worker.exitCode !== null) break;
     try {
-      const response = await fetch(baseUrl + "/");
+      const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
       if (response.status === 200) { v3Ready = true; break; }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -4750,8 +4800,10 @@ INSERT INTO orders (
 
   console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
 } finally {
-  if (responseDropProxy) responseDropProxy.close();
-  if (worker && worker.exitCode === null) worker.kill("SIGTERM");
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  rmSync(persistDir, { recursive: true, force: true });
+  try {
+    await closeServer(responseDropProxy);
+    await stopChild(worker, "Local HTTP/RPC Worker");
+  } finally {
+    rmSync(persistDir, { recursive: true, force: true });
+  }
 }
