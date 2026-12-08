@@ -12,6 +12,21 @@ d1_execute() {
   local sql=""
   local i
   local -a args=("$@")
+  local has_local=0
+  local arg
+  for arg in "${args[@]}"; do
+    case "$arg" in
+      --local) has_local=1 ;;
+      --remote*|--preview*)
+        echo "Refusing unsafe D1 execution flag: $arg" >&2
+        return 1
+        ;;
+    esac
+  done
+  if [[ "$has_local" -ne 1 ]]; then
+    echo "Every D1 query must explicitly use --local" >&2
+    return 1
+  fi
   for ((i=0; i<${#args[@]}-1; i++)); do
     if [[ "${args[i]}" == "--command" ]]; then
       sql="${args[i+1]}"
@@ -79,7 +94,7 @@ grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 mig
 # This harness intentionally always uses Wrangler's local D1 emulator.
 # Never remove --local, add --remote, or add a remote database identifier here.
 WRANGLER_COMMAND='"$WRANGLER" d1 '
-if grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Ev -- '--local'; then
+if grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Fv 'd1 execute "$database"' | grep -Ev -- '--local'; then
   echo "Every Wrangler D1 command in this harness must include --local" >&2
   exit 1
 fi
