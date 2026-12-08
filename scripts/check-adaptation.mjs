@@ -818,18 +818,25 @@ if (!usesApprovedCurrencyPrecision) {
 
 const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
-if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
+if (!localD1Harness.includes('CONFIG="$PROJECT_ROOT/wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
-    !localD1Harness.includes("database_id") ||
-    !localD1Harness.includes("00000000-0000-0000-0000-000000000000") ||
-    !localD1Harness.includes('grep -E \'^[[:space:]]*bun run wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"') ||
+    !localD1Harness.includes('TMP_ROOT="$(mktemp -d') ||
+    !localD1Harness.includes('PERSIST="$TMP_ROOT/persist"') ||
+    !localD1Harness.includes('trap cleanup EXIT') ||
+    !localD1Harness.includes('grep -Fq \'"database_id": "00000000-0000-0000-0000-000000000000"\' "$CONFIG"') ||
+    !localD1Harness.includes('grep -Fq \'"migrations_dir": "migrations"\' "$CONFIG"') ||
+    !localD1Harness.includes('Every Wrangler D1 command must explicitly include --local.') ||
+    !localD1Harness.includes('--remote|--remote=*|--preview|--preview=*') ||
+    !localD1Harness.includes('"$WRANGLER" "$@" --persist-to "$PERSIST"') ||
+    localD1Harness.includes('bun run wrangler') ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') ||
     localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"')) {
-  failures.push("Local D1 test harness must fail closed on unexpected test config and keep every Wrangler D1 command local-only");
+  failures.push("Local D1 test harness must fail closed, use Node Wrangler with per-run isolated persistence, and reject all non-local D1 execution");
 }
 
 if (failures.length > 0) {
