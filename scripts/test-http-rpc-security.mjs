@@ -16,10 +16,29 @@ const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
 
+function splitSqlList(source) {
+  const values = [];
+  let start = 0, depth = 0, quote = null;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === quote && source[i + 1] === quote) { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) { values.push(source.slice(start, i).trim()); start = i + 1; }
+  }
+  values.push(source.slice(start).trim());
+  return values;
+}
+
 function addApprovedCurrencySnapshotToProductInserts(sql) {
   const source = String(sql);
   const edits = [];
-  const pattern = /INSERT\s+INTO\s+products\s*\(/ig;
+  const pattern = /INSERT\\s+INTO\\s+products\\s*\\(/ig;
   let match;
   while ((match = pattern.exec(source))) {
     const open = source.indexOf("(", match.index);
@@ -38,12 +57,15 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
     if (close < 0) continue;
     const columns = source.slice(open + 1, close);
     if (/currency_minor_unit_precision/i.test(columns) || /currency_definition_version_id/i.test(columns)) continue;
-    const valuesMatch = /^\s*VALUES\\b/i.exec(source.slice(close + 1));
+    const columnNames = splitSqlList(columns).map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
+    const currencyIndex = columnNames.indexOf("currency");
+    if (currencyIndex < 0) continue;
+    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(close + 1));
     if (!valuesMatch) continue;
     const valuesStart = close + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
     while (cursor < source.length) {
-      while (/\s|,/.test(source[cursor] ?? "") && cursor < source.length) cursor++;
+      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
       let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
       for (let i = cursor; i < source.length; i++) {
@@ -58,11 +80,16 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
         else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
       }
       if (tupleEnd < 0) break;
-      // The product fixture currency column is EGP throughout this local security suite.
-      edits.push({ at: tupleEnd, value: ",2,'rpc-test-egp-818-v1'" });
+      const tupleValues = splitSqlList(source.slice(cursor + 1, tupleEnd));
+      const currencyValue = tupleValues[currencyIndex];
+      if (!currencyValue) throw new Error("Product test fixture is missing its currency value.");
+      edits.push({
+        at: tupleEnd,
+        value: ",(SELECT d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active'),(SELECT c.definition_version_id FROM currency_definition_registry_current c WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active')",
+      });
       cursor = tupleEnd + 1;
       let next = cursor;
-      while (/\s/.test(source[next] ?? "")) next++;
+      while (/\\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
@@ -248,6 +275,31 @@ try {
       changed_by,change_reason,changed_at
     ) VALUES (
       'EGP','rpc-test-egp-818-v1','active','RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),
+      'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+    INSERT INTO currency_definition_versions (
+      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+      source_release,source_evidence_reference,approval_status,effective_at,approved_by,approved_at,approval_reason
+    ) VALUES (
+      'rpc-test-usd-840-v1','USD','840',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+      'https://six-group.example/local-test-fixture.xml','RPC-SECURITY-TEST-ONLY',
+      'synthetic local test fixture; not a production source record','approved',
+      '2026-12-08T00:00:00Z','rpc-security-test-owner','2026-12-08T00:00:00Z',
+      'Explicit test-only approval for isolated HTTP RPC security fixtures'
+    );
+    INSERT INTO currency_definition_registry_events (
+      id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+      source_release,source_sha256,actor_user_id,reason,created_at
+    ) VALUES (
+      'rpc-test-usd-activation','USD','activated',NULL,'rpc-test-usd-840-v1',
+      'RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),'rpc-security-test-owner',
+      'Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+    INSERT INTO currency_definition_registry_current (
+      currency_code,definition_version_id,registry_status,source_release,source_sha256,
+      changed_by,change_reason,changed_at
+    ) VALUES (
+      'USD','rpc-test-usd-840-v1','active','RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),
       'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
     );
   `]);
