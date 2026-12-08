@@ -38,7 +38,7 @@ function splitSqlList(source) {
 function addApprovedCurrencySnapshotToProductInserts(sql) {
   const source = String(sql);
   const edits = [];
-  const pattern = /INSERT\s+INTO\s+products\s*\(/ig;
+  const pattern = /INSERT\s+INTO\s+(products|orders)\s*\(/ig;
   let match;
   while ((match = pattern.exec(source))) {
     const open = source.indexOf("(", match.index);
