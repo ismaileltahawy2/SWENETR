@@ -137,16 +137,16 @@ BEFORE INSERT ON commission_pending_vault
 WHEN NEW.destination_plan_status IS 'snapshot_approved_pending' AND NOT (
  (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
   FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-  WHERE json_extract(value,'$.sourceComponent')='project')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor')
+  WHERE json_extract(value,'$.sourceComponent') IS 'project') IS json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor')
  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
   FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-  WHERE json_extract(value,'$.sourceComponent')='association')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor')
+  WHERE json_extract(value,'$.sourceComponent') IS 'association') IS json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor')
  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
   FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-  WHERE json_extract(value,'$.sourceComponent')='vertical')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor')
+  WHERE json_extract(value,'$.sourceComponent') IS 'vertical') IS json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor')
  AND (SELECT COALESCE(SUM(CAST(json_extract(value,'$.amountMinor') AS INTEGER)),0)
   FROM json_each(NEW.payload_json,'$.destinationPolicy.plan.lines')
-  WHERE json_extract(value,'$.sourceComponent')='horizontal')=json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor')
+  WHERE json_extract(value,'$.sourceComponent') IS 'horizontal') IS json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor')
 )
 BEGIN SELECT RAISE(ABORT,'pending vault destination component totals do not conserve each independent pool'); END;
 
