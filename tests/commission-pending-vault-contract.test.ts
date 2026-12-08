@@ -95,19 +95,10 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
     expect(migration).toContain(`CREATE TRIGGER ${name} BEFORE INSERT ON commission_pending_vault`);
     expect(pendingVaultGuardMigration).toContain(`CREATE TRIGGER IF NOT EXISTS ${name} BEFORE INSERT ON commission_pending_vault`);
   }
-  const dropNames = [
-    "trg_commission_pending_vault_insert_guard",
-    "trg_commission_pending_vault_payload_identity_guard",
-    "trg_commission_pending_vault_payload_pricing_guard",
-    "trg_commission_pending_vault_payload_payer_guard",
-    "trg_commission_pending_vault_payload_amounts_guard",
-    "trg_commission_pending_vault_no_posted_allocation_guard",
-  ];
   const firstCreate = pendingVaultGuardMigration.indexOf("CREATE TRIGGER IF NOT EXISTS");
-  for (const name of dropNames) {
-    const drop = pendingVaultGuardMigration.indexOf(`DROP TRIGGER IF EXISTS ${name}`);
-    expect(drop).toBeGreaterThanOrEqual(0);
-    expect(drop).toBeLessThan(firstCreate);
+  expect(firstCreate).toBeGreaterThanOrEqual(0);
+  for (const name of names) {
+    expect(pendingVaultGuardMigration).not.toContain(`DROP TRIGGER IF EXISTS ${name}`);
   }
   const destinationGuards = [
     "trg_commission_pending_vault_destination_snapshot_guard",
