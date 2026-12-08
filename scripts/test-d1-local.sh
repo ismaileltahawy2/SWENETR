@@ -180,7 +180,7 @@ for TRIGGER in \\
   trg_agent_approval_requires_live_owner_authority \\
   trg_agent_approval_owner_workload_guard \\
   trg_agent_approval_owner_grant_guard \\
-  trg_agent_approval_owner_policy_guard
+  trg_agent_approval_owner_policy_guard \\
   trg_agent_approval_owner_effect_guard \\
   trg_agent_approval_owner_task_mission_guard \\
   trg_agent_approval_owner_lease_dispatch_guard; do
