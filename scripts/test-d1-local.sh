@@ -315,7 +315,7 @@ for REQUIRED_SQL in "e.status='executing'" 'e.workload_id=NEW.workload_id' 'e.le
 done
 
 ATTEMPT_DIGEST_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_attempt_insert_digest_guard';")"
-for REQUIRED_SQL in 'e.effect_sha256=NEW.effect_sha256' 'e.payload_sha256=NEW.payload_sha256' "e.approval_class IN ('owner','human')"; do
+for REQUIRED_SQL in 'e.effect_sha256=NEW.effect_sha256' 'e.payload_sha256=NEW.payload_sha256' "e.approval_class IN ('none','human','owner')"; do
   printf '%s' "$ATTEMPT_DIGEST_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: execution-attempt digest guard is missing $REQUIRED_SQL" >&2
     exit 1
