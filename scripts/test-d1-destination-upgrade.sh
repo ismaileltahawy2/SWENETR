@@ -48,6 +48,9 @@ CREATE TABLE commission_pending_vault (
   payload_json TEXT NOT NULL,
   commission_total_minor INTEGER NOT NULL
 );
+
+INSERT INTO orders(id,merchant_id,customer_user_id,commission_destination_policy_version,idempotency_key,commission_snapshot_required)
+VALUES('legacy-order','merchant-1','customer-1',NULL,NULL,0);
 CREATE TRIGGER trg_orders_new_shared_snapshot_requires_destination_v2
 BEFORE INSERT ON orders
 WHEN NEW.idempotency_key IS NOT NULL
@@ -118,13 +121,35 @@ BEGIN SELECT RAISE(ABORT,'pending vault destination snapshot is immutable'); END
 SQL
 
 cp "$PROJECT_ROOT/migrations/0337_bound_pending_commission_vault_insert_guards.sql" "$MIGRATIONS/0002_bound_pending_commission_vault_insert_guards.sql"
-cp "$PROJECT_ROOT/migrations/0338_repair_legacy_destination_header_guard.sql" "$MIGRATIONS/0003_repair_legacy_destination_header_guard.sql"
 run_local_d1() {
   for arg in "$@"; do
     case "$arg" in --remote*|--preview*) echo "Refusing unsafe D1 flag: $arg" >&2; return 1;; esac
   done
   "$WRANGLER" d1 "$@" --local --config "$CONFIG" --persist-to "$PERSIST"
 }
+run_local_d1 migrations apply "$DATABASE"
+
+# 0337 uses CREATE TRIGGER IF NOT EXISTS. On a legacy database it must leave
+# the pre-existing monolithic header untouched while installing the ten other
+# bounded guards; 0338 is the forward repair that replaces that same-name body.
+LEGACY_TRIGGER_BEFORE_REPAIR="$(run_local_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_snapshot_guard';")"
+printf '%s\\n' "$LEGACY_TRIGGER_BEFORE_REPAIR"
+printf '%s' "$LEGACY_TRIGGER_BEFORE_REPAIR" | grep -Fq 'json_each' || {
+  echo "D1 upgrade fixture failed: migration 0337 unexpectedly replaced the legacy header before 0338" >&2
+  exit 1
+}
+PRE_REPAIR_GUARD_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS result FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_commission_pending_vault_destination_%_guard';")"
+printf '%s\\n' "$PRE_REPAIR_GUARD_COUNT"
+printf '%s' "$PRE_REPAIR_GUARD_COUNT" | grep -Eq '(^|[^0-9])11([^0-9]|$)' || {
+  echo "D1 upgrade fixture failed: migration 0337 did not install the full bounded destination guard set" >&2
+  exit 1
+}
+if run_local_d1 execute "$DATABASE" --command "INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','not_snapshotted',NULL,NULL,'{}',100);"; then
+  echo "D1 upgrade fixture failed: the legacy monolithic guard unexpectedly accepted an unsnapshotted row" >&2
+  exit 1
+fi
+
+cp "$PROJECT_ROOT/migrations/0338_repair_legacy_destination_header_guard.sql" "$MIGRATIONS/0003_repair_legacy_destination_header_guard.sql"
 run_local_d1 migrations apply "$DATABASE"
 TRIGGER_SQL="$(run_local_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_snapshot_guard';")"
 printf '%s\n' "$TRIGGER_SQL"
@@ -153,7 +178,7 @@ for migration in 0002_bound_pending_commission_vault_insert_guards 0003_repair_l
   printf '%s' "$LEDGER" | grep -Fq "$migration" || { echo "D1 upgrade migration is missing from ledger: $migration" >&2; exit 1; }
 done
 # The repaired header must retain the pre-v2 policy-review path for legacy rows.
-run_local_d1 execute "$DATABASE" --command "INSERT INTO orders(id,merchant_id,customer_user_id,commission_destination_policy_version) VALUES('legacy-order','merchant-1','customer-1',NULL); INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','not_snapshotted',NULL,NULL,'{}',100);"
+run_local_d1 execute "$DATABASE" --command "INSERT INTO commission_pending_vault(order_id,destination_plan_status,destination_policy_version,destination_plan_sha256,payload_json,commission_total_minor) VALUES('legacy-order','not_snapshotted',NULL,NULL,'{}',100);"
 
 if run_local_d1 execute "$DATABASE" --command "UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='legacy-order';"; then
   echo "D1 upgrade failed: immutable destination policy version accepted a post-insert change" >&2
