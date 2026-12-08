@@ -426,6 +426,10 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 DROP TRIGGER trg_commission_allocations_new_rows_require_current_policy;
 DROP TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot;
 DROP TRIGGER trg_commission_allocations_require_current_referral_channel_rule;
+-- The historical fulfilled v1 rows intentionally have no v5 payer snapshot.
+-- Suspend only the v5 fulfillment snapshot guard while constructing those
+-- pre-snapshot records, then restore its exact migration-defined predicate.
+DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot;
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-legacy-restatement','rpc-merchant-a','RPC legacy restatement fixture',1000,'EGP',1,'active');
 INSERT INTO orders
@@ -452,6 +456,37 @@ VALUES
   ('rpc-legacy-commission-allocation-usd','rpc-order-legacy-restatement-usd','commission:rpc-order-legacy-restatement-usd',
    'USD',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
 UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement-usd';
+CREATE TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status='fulfilled' AND (
+ NEW.commission_snapshot_required IS NOT 1
+ OR NEW.commission_transaction_kind IS NOT 'ordinary_sale'
+ OR NEW.commission_rate_rule_version IS NOT 'commission-rate-v2-250bp'
+ OR NEW.commission_rate_basis_points IS NOT 250
+ OR NEW.commission_split_rule_version IS NOT 'commission-split-v2-50-20-20-10'
+ OR typeof(NEW.unit_price_minor)<>'integer' OR NEW.unit_price_minor<=0
+ OR typeof(NEW.quantity)<>'integer' OR NEW.quantity NOT BETWEEN 1 AND 100
+ OR typeof(NEW.total_minor)<>'integer' OR NEW.total_minor IS NOT NEW.unit_price_minor*NEW.quantity
+ OR NEW.commission_basis_minor IS NOT NEW.total_minor
+ OR NEW.commission_total_minor IS NOT CAST((NEW.commission_basis_minor*250+5000)/10000 AS INTEGER)
+ OR NOT (
+  (NEW.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+   AND NEW.commission_payer_rule_version='commission-payer-v1-buyer-full-fee'
+   AND NEW.commission_payer='buyer' AND NEW.buyer_commission_minor=NEW.commission_total_minor
+   AND NEW.seller_commission_minor=0 AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.commission_total_minor
+   AND NEW.seller_net_minor=NEW.total_minor)
+  OR
+  (NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+   AND NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp'
+   AND NEW.commission_payer='shared'
+   AND NEW.buyer_commission_minor=CAST((NEW.commission_total_minor+1)/2 AS INTEGER)
+   AND NEW.seller_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
+   AND NEW.buyer_commission_minor+NEW.seller_commission_minor=NEW.commission_total_minor
+   AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.buyer_commission_minor
+   AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor)
+ )
+)
+BEGIN SELECT RAISE(ABORT,'fulfillment requires a complete immutable commission payer snapshot'); END;
 CREATE TRIGGER trg_commission_allocations_new_rows_require_current_policy
 BEFORE INSERT ON commission_allocations
 WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
@@ -538,8 +573,8 @@ END;
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
   const restoredLegacyGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot');"]);
-  if (!restoredLegacyGuardState.includes("3")) {
+    "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot','trg_orders_fulfillment_requires_buyer_commission_snapshot');"]);
+  if (!restoredLegacyGuardState.includes("4")) {
     throw new Error("Legacy v1 test fixture did not restore all current commission/snapshot guards before Worker startup: " + restoredLegacyGuardState);
   }
   const legacyFixtureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
