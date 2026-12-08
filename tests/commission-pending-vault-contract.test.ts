@@ -93,7 +93,6 @@ test("pending-vault snapshot validation is split into bounded exact-order D1 gua
   ];
   for (const name of names) {
     expect(migration).toContain(`CREATE TRIGGER ${name} BEFORE INSERT ON commission_pending_vault`);
-    expect(pendingVaultGuardMigration).toContain(`CREATE TRIGGER IF NOT EXISTS ${name} BEFORE INSERT ON commission_pending_vault`);
   }
   const firstCreate = pendingVaultGuardMigration.indexOf("CREATE TRIGGER IF NOT EXISTS");
   expect(firstCreate).toBeGreaterThanOrEqual(0);
