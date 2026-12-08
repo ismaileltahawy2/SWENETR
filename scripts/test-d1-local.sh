@@ -51,13 +51,13 @@ d1_execute() {
           if (!object) process.exitCode = 3;
           else if (object[field] != null) process.stdout.write(String(object[field]));
         } catch (error) {
-          process.stderr.write("Invalid D1 schema snapshot JSON: " + error.message + "\\n");
+          process.stderr.write("Invalid D1 schema snapshot JSON: " + error.message + "\n");
           process.exitCode = 2;
         }
       });
     ' "$selected_field" "$object_type" "$object_name"); then
       if [[ -n "$cached_value" ]]; then
-        printf '%s\\n' "$cached_value"
+        printf '%s\n' "$cached_value"
         return 0
       fi
     else
@@ -210,7 +210,7 @@ refresh_schema_objects() {
         if (!Array.isArray(objects)) throw new Error("schema_objects_json is not an array");
         process.stdout.write(JSON.stringify(objects));
       } catch (error) {
-        process.stderr.write("Unable to decode D1 schema snapshot: " + error.message + "\\n");
+        process.stderr.write("Unable to decode D1 schema snapshot: " + error.message + "\n");
         process.exitCode = 1;
       }
     });
