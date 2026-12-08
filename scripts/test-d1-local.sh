@@ -60,6 +60,18 @@ DATABASE="swenetr-d1-test-only"
 PERSIST="$(mktemp -d "${TMPDIR:-/tmp}/swenetr-d1-local.XXXXXX")"
 cd "$PROJECT_ROOT"
 
+# The smoke database must never reuse project-local Wrangler state.
+case "$PERSIST" in
+  "$PROJECT_ROOT"/*)
+    echo "D1 smoke check failed: temporary persistence path is inside the repository" >&2
+    exit 1
+    ;;
+esac
+[[ -d "$PERSIST" && -w "$PERSIST" ]] || {
+  echo "D1 smoke check failed: isolated D1 persistence directory is unavailable" >&2
+  exit 1
+}
+
 # Keep Wrangler's verbose migration ledger and schema-query output out of the
 # Actions job log. On failure, emit only the diagnostic tail so the first real
 # SQLite/Wrangler error remains visible and retrievable.
