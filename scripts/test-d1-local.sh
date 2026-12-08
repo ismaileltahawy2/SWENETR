@@ -419,6 +419,45 @@ if printf '%s' "$MONOLITHIC_REVIEW_GUARD_CHECK" | grep -Fq 'trg_agent_task_revie
   exit 1
 fi
 
+# Migration 0332 decomposes mission-cancellation finalization into bounded
+# proofs while retaining the exact quiescence, approval and evidence invariants.
+for TRIGGER in \
+  trg_agent_cancellation_finalization_insert_guard \
+  trg_agent_cancellation_finalization_decision_fence_guard \
+  trg_agent_cancellation_finalization_mission_revision_guard \
+  trg_agent_cancellation_finalization_task_tenant_guard \
+  trg_agent_cancellation_finalization_task_presence_guard \
+  trg_agent_cancellation_finalization_task_status_guard \
+  trg_agent_cancellation_finalization_lease_quiescence_guard \
+  trg_agent_cancellation_finalization_attempt_quiescence_guard \
+  trg_agent_cancellation_finalization_effect_quiescence_guard \
+  trg_agent_cancellation_finalization_committed_effect_evidence_guard \
+  trg_agent_cancellation_finalization_attempt_effect_state_guard \
+  trg_agent_cancellation_finalization_verification_integrity_guard; do
+  FINALIZATION_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$FINALIZATION_GUARD_CHECK"
+  printf '%s' "$FINALIZATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: split mission-finalization guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+FINALIZATION_CORE_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_insert_guard';")"
+for REQUIRED_SQL in "s.classification='quiescent'" "'$.schemaVersion'" "'$.sourceRevision'"; do
+  printf '%s' "$FINALIZATION_CORE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: finalization snapshot guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+FINALIZATION_EVIDENCE_SQL="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_agent_cancellation_finalization_committed_effect_evidence_guard';")"
+for REQUIRED_SQL in "v.verdict='confirmed_applied'" 'a.committed_external_reference=e.committed_external_reference' 'v.external_reference=e.committed_external_reference'; do
+  printf '%s' "$FINALIZATION_EVIDENCE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: finalization committed-effect evidence is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 REFERRAL_VERSION_GUARD_CHECK="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
