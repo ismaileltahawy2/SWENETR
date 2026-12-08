@@ -153,12 +153,16 @@ fi
 "$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
 "$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
-"$WRANGLER" d1 migrations list "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
+MIGRATION_STATUS="$("$WRANGLER" d1 migrations list "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST")"
+# Keep a narrow status trace so a missing ledger entry can be distinguished
+# from a Wrangler output/formatting issue without dumping the full migration list.
+printf '%s\n' "$MIGRATION_STATUS" | grep -E '0050_commerce_currency_code_shape|0051_payout_release_fail_closed|0059_legacy_paid_ledger_status_immutable|[Pp]ending|[Aa]pplied' || true
 
 # Verify Wrangler's actual local migration ledger contains every checked-in SQL migration.
 # This catches a migration file that exists in the repository but was skipped by the runner.
 MIGRATION_LEDGER="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM d1_migrations ORDER BY name;")"
-printf '%s\n' "$MIGRATION_LEDGER"
+# Emit only the boundary rows and the result envelope for actionable diagnostics.
+printf '%s\n' "$MIGRATION_LEDGER" | grep -E '0050_commerce_currency_code_shape|0051_payout_release_fail_closed|0059_legacy_paid_ledger_status_immutable|results|success' || true
 for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   test -f "$MIGRATION_FILE" || continue
   MIGRATION_NAME="${MIGRATION_FILE##*/}"
