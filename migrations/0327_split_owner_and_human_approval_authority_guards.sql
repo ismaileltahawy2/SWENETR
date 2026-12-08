@@ -5,6 +5,9 @@
 
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_owner;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_human;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_lease_dispatch_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_policy_guard;
 
 -- Owner approvals must not carry a tenant reviewer grant. The preceding
 -- live-owner guards enforce the exact effect, execution, workload, grant and
