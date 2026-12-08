@@ -133,13 +133,13 @@ run_local_d1 migrations apply "$DATABASE"
 # the pre-existing monolithic header untouched while installing the ten other
 # bounded guards; 0338 is the forward repair that replaces that same-name body.
 LEGACY_TRIGGER_BEFORE_REPAIR="$(run_local_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_snapshot_guard';")"
-printf '%s\\n' "$LEGACY_TRIGGER_BEFORE_REPAIR"
+printf '%s\n' "$LEGACY_TRIGGER_BEFORE_REPAIR"
 printf '%s' "$LEGACY_TRIGGER_BEFORE_REPAIR" | grep -Fq 'json_each' || {
   echo "D1 upgrade fixture failed: migration 0337 unexpectedly replaced the legacy header before 0338" >&2
   exit 1
 }
 PRE_REPAIR_GUARD_COUNT="$(run_local_d1 execute "$DATABASE" --command "SELECT COUNT(*) AS result FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_commission_pending_vault_destination_%_guard';")"
-printf '%s\\n' "$PRE_REPAIR_GUARD_COUNT"
+printf '%s\n' "$PRE_REPAIR_GUARD_COUNT"
 printf '%s' "$PRE_REPAIR_GUARD_COUNT" | grep -Eq '(^|[^0-9])11([^0-9]|$)' || {
   echo "D1 upgrade fixture failed: migration 0337 did not install the full bounded destination guard set" >&2
   exit 1
