@@ -4,6 +4,11 @@
 
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_owner;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority_human;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_policy_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_lease_dispatch_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_policy_guard;
 
 -- Common temporal and principal-shape checks.
 CREATE TRIGGER trg_agent_approval_owner_base_guard
