@@ -2093,7 +2093,9 @@ for REQUIRED_SQL in \
   }
 done
 
-# Exact snapshotless-state and split-trigger assertions are performed above against the final D1 schema.\n\n# Issue #209 excludes both order transaction principals from Association rewards.
+# Exact snapshotless-state and split-trigger assertions are performed above against the final D1 schema.
+
+# Issue #209 excludes both order transaction principals from Association rewards.
 # Verify all four database-boundary guards survive the real D1 migration replay.
 for TRIGGER in \
   trg_association_pool_rewards_exclude_transaction_principals_insert \
