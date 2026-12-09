@@ -31,11 +31,11 @@ test("0345 preserves optional email snapshots and accepts legacy guest orders wi
   }
 });
 
-test("0345 makes the recorded order email immutable in both directions", () => {
+test("0345/0346 make the recorded order email and phone immutable", () => {
   const db = setup();
   try {
-    db.query("INSERT INTO orders (id,customer_email) VALUES (?,?)").run("email-order", "buyer@example.test");
-    db.query("INSERT INTO orders (id) VALUES (?)").run("phone-only-order");
+    db.query("INSERT INTO orders (id,customer_phone,customer_email) VALUES (?,?,?)").run("email-order", "01000000000", "buyer@example.test");
+    db.query("INSERT INTO orders (id,customer_phone) VALUES (?,?)").run("phone-only-order", "01000000001");
     expect(() => db.query("UPDATE orders SET customer_email='other@example.test' WHERE id='email-order'").run()).toThrow(/immutable/);
     expect(() => db.query("UPDATE orders SET customer_email=NULL WHERE id='email-order'").run()).toThrow(/immutable/);
     expect(() => db.query("UPDATE orders SET customer_email='later@example.test' WHERE id='phone-only-order'").run()).toThrow(/immutable/);
