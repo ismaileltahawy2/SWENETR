@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `8eaff44cc54d5ed32f6385b18622b692babd9b87`. Latest documentation checkpoint: `3e32b64f26c5329581b2b1a5fd95a79f3eae3361`.
+- Latest source/test checkpoint: `8eaff44cc54d5ed32f6385b18622b692babd9b87`. Latest documentation checkpoint before this register update: `996a9aeeae539142592bfc349127fb9b2b635473`.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
@@ -11,6 +11,8 @@
 - Migration `0342_exact_tahawy_adjustment_gross_arithmetic.sql` binds remaining and incremental-cancellation TAHAWY payer shares to exact 1.25% of their respective gross amounts for v3 adjustments. Decimal-text recursive arithmetic avoids SQLite INTEGER/REAL conversion of TAHAWY totals. Historical NULL-version adjustments remain compatible.
 - Migration `0343_exact_tahawy_gate_activation_gross_arithmetic.sql` binds a one-way gate-OFF to gate-ON order update to exact buyer/seller TAHAWY shares and total, based on the immutable order gross.
 - Migration `0344_fail_closed_tahawy_activation_rule_version.sql` replaces the activation arithmetic trigger so every 0-to-1 transition rejects a missing or unsupported TAHAWY payer rule version in that same database guard.
+- Regression artifacts: `tests/commission-destination-snapshot-migration.test.ts`; `tests/commission-payer-tahawy-adjustment-gross-arithmetic.sqlite.test.ts`; `tests/commission-payer-tahawy-activation-gross-arithmetic.sqlite.test.ts`; and `tests/commission-default-closed-launch-gate.sqlite.test.ts`. The new gross-arithmetic tests are included in the focused D1 harness list; the integrated gate test loads 0343/0344 after 0339.
+- Design-source updates: `docs/COMMISSION-LAUNCH-GATE.md` records the 0343/0344 activation boundary; `docs/COMMISSION-PENDING-VAULT-DESIGN-20261124.md` records 0341–0344 as forward-only hardening; `docs/ERROR-TRIAGE.md` and `docs/DAILY-PROGRESS-REPORT.md` now reflect the current source/test and skipped-verification state.
 - New focused SQLite regression files cover the 1–100 destination remainder cycle, exact and forged TAHAWY cancellation deltas, legacy cancellation compatibility, exact and forged gate activation, missing/unsupported versions, and maximum-safe gross arithmetic. The integrated default-closed gate fixture now applies the 0343/0344 guards after the existing 0339 split activation guards.
 - The D1 local smoke harness checks the effective 0341/0342/0343/0344 guard definitions and includes the new focused regression files. The harness has not been executed.
 - HTTP/RPC stockout-route fixtures now cover guest and authenticated merchant attempts, both rejected before order/route-intent/inventory/journey mutation. Normal guest checkout outside the stockout-route recovery flow remains distinct.
