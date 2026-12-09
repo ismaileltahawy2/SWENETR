@@ -35,6 +35,82 @@ function splitSqlList(source) {
   return values;
 }
 
+function assertAuthenticatedFulfillmentOrderFixtures(sql) {
+  const expectedOrderIds = [
+    "rpc-order-fulfill-failure",
+    "rpc-order-fulfill-concurrent",
+    "rpc-order-race",
+    "rpc-order-association-valid",
+    "rpc-order-association-remainder",
+    "rpc-order-association-no-eligible",
+    "rpc-order-association-race",
+  ];
+  const expected = new Set(expectedOrderIds);
+  const found = new Set();
+  const source = String(sql);
+  const insertPattern = /INSERT\\s+INTO\\s+orders\\s*\\(/ig;
+  let match;
+
+  function matchingParen(text, openIndex) {
+    let depth = 0, quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  while ((match = insertPattern.exec(source))) {
+    const columnsOpen = source.indexOf("(", match.index);
+    const columnsClose = matchingParen(source, columnsOpen);
+    if (columnsClose < 0) throw new Error("Could not parse an orders fixture column list.");
+    const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
+      .map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
+    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(columnsClose + 1));
+    if (!valuesMatch) continue;
+    const idIndex = columns.indexOf("id");
+    const customerIndex = columns.indexOf("customer_user_id");
+    if (idIndex < 0) throw new Error("An orders fixture insert has no explicit id column.");
+    let cursor = columnsClose + 1 + valuesMatch[0].length;
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      const tupleClose = matchingParen(source, cursor);
+      if (tupleClose < 0) throw new Error("Could not parse an orders fixture values tuple.");
+      const values = splitSqlList(source.slice(cursor + 1, tupleClose));
+      if (values.length !== columns.length) {
+        throw new Error("Orders fixture column/value count mismatch before HTTP/RPC startup.");
+      }
+      const orderId = values[idIndex].replace(/^['"]|['"]$/g, "");
+      if (expected.has(orderId)) {
+        if (customerIndex < 0 || values[customerIndex].replace(/^['"]|['"]$/g, "") !== "rpc-customer-a") {
+          throw new Error("Fulfillment scenario " + orderId + " must be bound to authenticated fixture customer rpc-customer-a before the HTTP/RPC Worker starts.");
+        }
+        found.add(orderId);
+      }
+      cursor = tupleClose + 1;
+      let next = cursor;
+      while (/\\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    insertPattern.lastIndex = columnsClose + 1;
+  }
+
+  const missing = expectedOrderIds.filter((orderId) => !found.has(orderId));
+  if (missing.length) {
+    throw new Error("Missing authenticated customer identity in fulfillment fixtures: " + missing.join(", "));
+  }
+  console.log("[http-rpc-security] preflight verified all seven fulfillment/Association fixtures use the authenticated customer principal.");
+}
+
 function addApprovedCurrencySnapshotToProductInserts(sql) {
   const source = String(sql);
   const edits = [];
@@ -675,6 +751,7 @@ BEGIN
   SELECT RAISE(ABORT, 'forced registration session failure');
 END;
 `);
+  assertAuthenticatedFulfillmentOrderFixtures(readFileSync(seedSqlPath, "utf8"));
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
   const restoredLegacyGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
