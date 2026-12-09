@@ -24,22 +24,29 @@ async function collectJavaScript(root) {
 }
 
 function registeredFunctionId(source, functionName) {
+  const registrationTokens = ["createServerRpc(", "createServerFn(", "createServerFunction("];
   const escapedName = functionName.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
   const marker = new RegExp("\\bname\\s*:\\s*[\"']" + escapedName + "[\"']", "g");
   for (const match of source.matchAll(marker)) {
     const cursor = match.index ?? 0;
-    const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
-    const nextRegistrationStart = source.indexOf("createServerRpc(", cursor + match[0].length);
-    const registration = registrationStart >= 0
-      ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + match[0].length + 1800)
-      : "";
-    if (registration.includes(match[0])) {
-      const id = registration.match(/\bid\s*:\s*["']([a-f0-9]{64})["']/)?.[1];
-      if (id) return id;
-    }
+    const markerEnd = cursor + match[0].length;
+    const priorStarts = registrationTokens
+      .map((token) => ({ token, index: source.lastIndexOf(token, cursor) }))
+      .filter((candidate) => candidate.index >= 0)
+      .sort((a, b) => b.index - a.index);
+    const nextStarts = registrationTokens
+      .map((token) => source.indexOf(token, markerEnd))
+      .filter((index) => index >= 0);
+    const registrationStart = priorStarts[0]?.index ?? Math.max(0, cursor - 4096);
+    const nextRegistrationStart = nextStarts.length ? Math.min(...nextStarts) : source.length;
+    const registration = source.slice(registrationStart, Math.max(markerEnd, nextRegistrationStart));
+    if (!registration.includes(match[0])) continue;
+    const id = registration.match(/\bid\s*:\s*["']([a-f0-9]{64})["']/)?.[1];
+    if (id) return id;
   }
   return null;
 }
+
 
 function requireCondition(condition, message) {
   if (!condition) throw new Error("[server-transport-contract] " + message);
