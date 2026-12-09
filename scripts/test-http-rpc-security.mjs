@@ -48,7 +48,7 @@ function assertAuthenticatedFulfillmentOrderFixtures(sql) {
   const expected = new Set(expectedOrderIds);
   const found = new Set();
   const source = String(sql);
-  const insertPattern = /INSERT\\s+INTO\\s+orders\\s*\\(/ig;
+  const insertPattern = /INSERT\s+INTO\s+orders\s*\(/ig;
   let match;
 
   function matchingParen(text, openIndex) {
@@ -73,14 +73,14 @@ function assertAuthenticatedFulfillmentOrderFixtures(sql) {
     if (columnsClose < 0) throw new Error("Could not parse an orders fixture column list.");
     const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
       .map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
-    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(columnsClose + 1));
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(columnsClose + 1));
     if (!valuesMatch) continue;
     const idIndex = columns.indexOf("id");
     const customerIndex = columns.indexOf("customer_user_id");
     if (idIndex < 0) throw new Error("An orders fixture insert has no explicit id column.");
     let cursor = columnsClose + 1 + valuesMatch[0].length;
     while (cursor < source.length) {
-      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
       const tupleClose = matchingParen(source, cursor);
       if (tupleClose < 0) throw new Error("Could not parse an orders fixture values tuple.");
@@ -97,7 +97,7 @@ function assertAuthenticatedFulfillmentOrderFixtures(sql) {
       }
       cursor = tupleClose + 1;
       let next = cursor;
-      while (/\\s/.test(source[next] ?? "")) next++;
+      while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
