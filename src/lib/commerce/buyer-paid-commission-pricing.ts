@@ -197,8 +197,9 @@ export type RevisedBuyerPaidCommissionOrderSnapshot = {
 /**
  * Derives the effective pre-fulfillment line after committed partial
  * cancellations without rewriting the original order snapshot. Historical v4
- * buyer-paid orders retain their payer rule; v5 orders retain the shared split.
- * All cancelled amounts are exact differences from the original snapshot.
+ * buyer-paid orders retain their payer rule; v5 orders retain non-allocating
+ * floor/floor minor projections. Gross and total commission are exact differences;
+ * payer-level v5 liabilities and cancellation deltas are authoritative only in TAHAWY.
  */
 export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   original: PersistedBuyerPaidCommissionOrderSnapshot;
