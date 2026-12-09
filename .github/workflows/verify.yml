@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   verify:
-    if: false # [NO-TESTS-HOLD] — re-enable only after fixture/source corrections are complete
+    if: false # [NO-TESTS-HOLD] — do not re-enable until all corrections are complete and the user explicitly authorizes final verification
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
