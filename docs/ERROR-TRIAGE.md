@@ -1,8 +1,9 @@
 ## Current controlling triage checkpoint — 2026-12-09
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source/test SHA:** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
-**Latest documentation checkpoint before this triage update:** `dba51662f52f1e08e5689d1e7e8e67115d0f7a6e`  
+**Latest source/test SHA (unchanged by documentation-only updates):** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
+**Current integration HEAD:** `79f41bda14948ee2f253658c7a59a011f593ad53`  
+**Latest documentation checkpoint before the 2026-12-09 reconciliation:** `79f41bda14948ee2f253658c7a59a011f593ad53`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
 **Exact evidence**
@@ -16,9 +17,9 @@
 | ID | Defect / work item | Current evidence | Required closure |
 |---|---|---|---|
 | TRIAGE-2026-01 | Mission-cancellation finalization revision binding | The 0214 quiescence counter and 0216 request-creation race counter remain distinct. The incorrect 0337 conflation was removed. The correction is source-reviewed; the current no-tests hold means no fresh full-suite acceptance is claimed. | Preserve the split-counter regression; include focused and full-suite verification in the owner-authorized final run. |
-| TRIAGE-2026-02 | Full migration lineage and populated-upgrade acceptance | Last full repository inventory is 2026-12-07: 321 numbered SQL files at that inventory. Current source adds forward migrations 0341–0344; the tree count was not recomputed. No D1 harness execution has occurred for the new chain. | Recompute exact migration inventory; prove clean replay, populated upgrade, second-apply no-op, exact migration ledger, FK checks, effective trigger set, rollback and backup/restore. |
+| TRIAGE-2026-02 | Full migration lineage and populated-upgrade acceptance | Exact current integration inventory is 329 numbered SQL migration files through 0344. #237 is a divergent alternative tree with 319 files and 11 differently named overlapping-prefix migrations; trigger redefinition conflicts are documented below. No D1 harness execution has occurred for the current chain. | Preserve the integration lineage; prove clean replay, populated upgrade, second-apply no-op, exact migration ledger, FK checks, effective trigger set, rollback and backup/restore. |
 | TRIAGE-2026-03 | Android/Termux full-suite acceptance | DroidRunner run 48226056648 is skipped; no exact-head device exit code 0 is recorded. | On the exact frozen SHA, run all required Android checks and retain the raw report after explicit owner authorization. |
-| TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open. #238 is the existing integration review; do not treat source reconciliation or mergeable metadata as acceptance. | Complete file-level ancestry/diff reconciliation, then separately review and authorize any merge decision. |
+| TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open. #238 is the existing integration review; do not treat source reconciliation or mergeable metadata as acceptance. | Exact ancestry and migration-lineage reconciliation are recorded. Preserve the selected integration tree; complete remaining source/test reconciliation, then separately review and authorize any merge decision. |
 | TRIAGE-2026-05 | Worker/D1/security/build acceptance | GitHub Actions verification is deliberately held. No current-head D1, Worker, transport, currency, HTTP/RPC, production-build or Android pass is claimed. | Execute each required gate on the exact frozen SHA only after source/fixture corrections are complete and owner authorization is given. |
 | TRIAGE-2026-06 | Guest orders have no safe fulfillment or account-claim path | Owner explicitly approved option 2 on 2026-12-09: preserve guest checkout and permit later account linking only after proof of ownership of the phone number or email recorded on that order, using a secure one-time claim. Source audit confirms `AppEnv` has no email/SMS delivery binding, `PublicUser` has no verified-contact state, and guest order placement currently stores phone but no guest email. Existing NULL-identity fulfillment rejection and 0070/0317 immutability remain active. | **DECISION RESOLVED / IMPLEMENTATION OPEN.** Add a server-only contact-delivery adapter that fails closed unless a real provider is configured; add guest email capture without changing existing order snapshots; issue only hashed, expiring, rate-limited challenges; atomically consume a challenge, append claim evidence, and perform the sole permitted `NULL -> customer ID` identity transition. Require an authenticated customer session and exact order-contact match. Reject merchant/supplier accounts, mismatched contact, already-claimed orders, duplicate claims, expired/replayed challenges, and all other identity mutations. Never expose OTPs in responses/logs. Do not treat an unverified account email as proof. Preserve guest checkout; fulfillment remains fail-closed until the claim path is implemented. |
 
@@ -38,9 +39,9 @@
 - `src/lib/api/order.functions.ts` sets the field from `currentUser()` only when the authenticated role is customer. A normal non-stockout guest order therefore stores NULL; only stockout-route guest checkout is stopped before insertion.
 - `src/lib/api/order-fulfillment.functions.ts` rejects a NULL customer identity before its commission-gate activation branch, even when the protected gate is ON.
 - `src/lib/api/identity.functions.ts` registration/login flows do not bind existing orders; `src/lib/api/customer-orders.functions.ts` reads only rows whose customer ID equals the authenticated session ID.
-- This is a live lifecycle blocker, not an accepted guest-order policy. No source or migration change has been made pending owner choice.
+- This remains a live lifecycle blocker, not a rejection of guest checkout. The owner decision is resolved; no guest-claim source or migration implementation has been added yet because the current Worker bindings provide no real email/SMS delivery service. Implementation must remain fail-closed until a provider-backed delivery contract is configured.
 
-No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
+No unapproved feature work is part of this queue. The approved guest-order claim path is a P0 implementation item. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
 
 ---
 
