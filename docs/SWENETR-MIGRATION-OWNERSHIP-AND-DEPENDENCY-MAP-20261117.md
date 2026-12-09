@@ -1,6 +1,6 @@
 # Current migration inventory refresh — 2026-12-09
 
-Audited exact Git tree at `3bc689b3a0e8fa53605634461951e744542e59f4`; current migration inventory includes forward-only 0349 and 0350.
+Audited exact Git tree at `1e34594d466eef56dd358df0688742188d6b373e`; current migration inventory includes forward-only 0349 and 0350.
 
 - **335 numbered SQL migration files**, highest prefix `0350`, with **326 distinct numeric prefixes**. The tree is complete (not truncated).
 - Duplicate numeric prefixes remain: `0116×2`, `0117×2`, `0118×3`, `0119×2`, `0122×2`, `0123×2`, `0218×2`, `0268×2`. Migration identity remains the complete filename; preserve lexical application order and never rename or renumber applied history.
