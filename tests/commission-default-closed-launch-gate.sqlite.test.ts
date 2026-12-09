@@ -268,8 +268,8 @@ test("0332 blocks modern idempotent gate-OFF basis changes but leaves legacy non
 
     // This isolated 0332 fixture proves only that the idempotency-scoped
     // basis guard does not block the legacy non-idempotent compatibility path.
-    // The 0316 AFTER INSERT initialization behavior still requires full-chain
-    // migration replay evidence; this fixture does not claim to exercise it.
+    // The actual 0316 AFTER INSERT initialization trigger is exercised separately
+    // above; neither isolated fixture substitutes for full-chain D1 migration replay.
     db.exec("UPDATE orders SET commission_basis_minor=200 WHERE id='off-legacy'");
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-legacy'").get())
       .toEqual({commission_snapshot_required:0,commission_basis_minor:200,total_minor:200});
