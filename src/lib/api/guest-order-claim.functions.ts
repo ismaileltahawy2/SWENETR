@@ -44,7 +44,7 @@ function unavailable() {
 function requestAcknowledged() {
   // Same response for unknown, ineligible, and eligible order IDs prevents enumeration.
   // The conditional wording does not assert that a message was actually delivered.
-  return { ok: true as const, message: "إذا كان الطلب قابلاً للتحقق، فستصلك رسالة إلى وسيلة الاتصال المسجلة." };
+  return { ok: true as const, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
 }
 
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
