@@ -119,7 +119,7 @@ test("0182/0183 preserve the shared-payer economic, attribution, and idempotency
       .toEqual({ customer_user_id: "snapshot-customer" });
     expect(() => db.query(
       "UPDATE orders SET customer_user_id='snapshot-other-customer' WHERE id='snapshot-order'",
-    ).run()).toThrow(/order customer identity is immutable/);
+    ).run()).toThrow(/order customer identity (?:is immutable|may change only through a verified guest claim)/);
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='snapshot-order'").get())
       .toEqual({ customer_user_id: "snapshot-customer" });
     expect(() => db.query(
