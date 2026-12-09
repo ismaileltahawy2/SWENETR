@@ -2206,7 +2206,7 @@ for REQUIRED_SQL in \
   }
 done
 
-# Covers the 0332 closed-gate basis guard followed by the 0339 activation split.
+# Covers the 0332 closed-gate basis guard, 0339 split activation checks, and 0343/0344 exact TAHAWY gross/version enforcement.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2225,4 +2225,4 @@ bun test \
   tests/commission-pending-vault-contract.test.ts \
   tests/partial-order-cancellation.test.ts
 
-echo "PASS: D1 execution-attempt context, lease, dispatch, workload, capability, policy, approval, and snapshotless cancellation guards are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, and exact TAHAWY order/cancellation/activation arithmetic guards are installed."
