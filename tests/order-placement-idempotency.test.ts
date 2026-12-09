@@ -11,6 +11,7 @@ const stored: StoredOrderPlacementIdentity = {
   referral_code: "REF-1",
   customer_user_id: "customer-1",
   stockout_route_id: "route-1",
+  stockout_journey_id: "journey-1",
 };
 
 const request: OrderPlacementRequestIdentity = {
@@ -23,6 +24,7 @@ const request: OrderPlacementRequestIdentity = {
   referralCode: "REF-1",
   customerUserId: "customer-1",
   stockoutRouteId: "route-1",
+  stockoutJourneyId: "journey-1",
 };
 
 test("same idempotency key may replay only the exact original order request identity", () => {
@@ -40,6 +42,7 @@ test("order placement idempotency rejects every changed request identity field",
     ["referral code", { referralCode: null }],
     ["customer account", { customerUserId: "customer-2" }],
     ["stockout route", { stockoutRouteId: "route-2" }],
+    ["stockout journey", { stockoutJourneyId: "journey-2" }],
   ];
 
   for (const [, mutation] of mutations) {
