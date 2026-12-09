@@ -48,9 +48,6 @@ const activationMigration = readFileSync(
 );
 
 test("commission snapshot activation accepts only the current zero-basis sentinel", () => {
-  const oldStateGuard = activationMigration.match(
-    /OLD\\.commission_basis_minor IS NOT 0/,
-  );
-  expect(oldStateGuard).not.toBeNull();
+  expect(activationMigration).toContain("OLD.commission_basis_minor IS NOT 0");
   expect(activationMigration).not.toContain("OLD.commission_basis_minor IS NOT NULL");
 });
