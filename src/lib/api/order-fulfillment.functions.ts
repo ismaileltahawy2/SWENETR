@@ -283,6 +283,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               commissionRateRuleVersion:order.commission_rate_rule_version,
               commissionRateBasisPoints:order.commission_rate_basis_points,
               commissionPayerRuleVersion:order.commission_payer_rule_version,
+              commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
               commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
               commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
               sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
