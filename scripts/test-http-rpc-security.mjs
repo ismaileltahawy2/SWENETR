@@ -234,6 +234,16 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
   return result;
 }
 
+function readMigrationTrigger(migrationPath, triggerName) {
+  const migration = readFileSync(resolve(root, migrationPath), "utf8");
+  const marker = "CREATE TRIGGER " + triggerName;
+  const start = migration.indexOf(marker);
+  if (start < 0) throw new Error("Missing authoritative trigger definition: " + triggerName);
+  const end = migration.indexOf("\nEND;", start);
+  if (end < 0) throw new Error("Unterminated authoritative trigger definition: " + triggerName);
+  return migration.slice(start, end + "\nEND;".length);
+}
+
 function runWrangler(args) {
   const normalizedArgs = [...args];
   const commandIndex = normalizedArgs.indexOf("--command");
@@ -694,14 +704,14 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-accept-cancel-race','rpc-product-accept-cancel-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','pending','pending');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill-concurrent','rpc-product-fulfill-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-race','rpc-product-association-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-valid','rpc-product-association-valid','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-remainder','rpc-product-association-remainder-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-remainder',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-no-eligible','rpc-product-association-no-eligible','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-no-eligible',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill-concurrent','rpc-product-fulfill-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-race','rpc-product-association-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-valid','rpc-product-association-valid','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-remainder','rpc-product-association-remainder-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-remainder',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-no-eligible','rpc-product-association-no-eligible','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-no-eligible',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
 -- Simulate a pre-0133 historical 1% allocation in this disposable database.
 -- Temporarily bypass only the current-policy/snapshotless-fulfillment guards so
 -- the fixture represents an already-fulfilled legacy order; restore both guards
@@ -739,43 +749,7 @@ VALUES
   ('rpc-legacy-commission-allocation-usd','rpc-order-legacy-restatement-usd','commission:rpc-order-legacy-restatement-usd',
    'USD',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
 UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement-usd';
-CREATE TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot
-BEFORE UPDATE OF status ON orders
-WHEN NEW.status='fulfilled' AND (
- NEW.commission_snapshot_required IS NOT 1
- OR NEW.commission_transaction_kind IS NOT 'ordinary_sale'
- OR NEW.commission_rate_rule_version IS NOT 'commission-rate-v2-250bp'
- OR NEW.commission_rate_basis_points IS NOT 250
- OR NEW.commission_split_rule_version IS NOT 'commission-split-v2-50-20-20-10'
- OR typeof(NEW.unit_price_minor)<>'integer' OR NEW.unit_price_minor<=0
- OR typeof(NEW.quantity)<>'integer' OR NEW.quantity NOT BETWEEN 1 AND 100
- OR typeof(NEW.total_minor)<>'integer' OR NEW.total_minor IS NOT NEW.unit_price_minor*NEW.quantity
- OR NEW.commission_basis_minor IS NOT NEW.total_minor
- OR NEW.commission_total_minor IS NOT CAST((NEW.commission_basis_minor*250+5000)/10000 AS INTEGER)
- OR NOT (
-  (NEW.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
-   AND NEW.commission_payer_rule_version='commission-payer-v1-buyer-full-fee'
-   AND NEW.commission_payer='buyer' AND NEW.buyer_commission_minor=NEW.commission_total_minor
-   AND NEW.seller_commission_minor=0 AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.commission_total_minor
-   AND NEW.seller_net_minor=NEW.total_minor)
-  OR
-  (NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
-   AND NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp'
-   AND NEW.commission_payer='shared'
-   AND NEW.buyer_commission_minor=CAST((NEW.commission_total_minor+1)/2 AS INTEGER)
-   AND NEW.seller_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
-   AND NEW.buyer_commission_minor+NEW.seller_commission_minor=NEW.commission_total_minor
-   AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.buyer_commission_minor
-   AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor)
- )
-)
-BEGIN SELECT RAISE(ABORT,'fulfillment requires a complete immutable commission payer snapshot'); END;
-CREATE TRIGGER trg_commission_allocations_new_rows_require_current_policy
-BEFORE INSERT ON commission_allocations
-WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
-BEGIN
-  SELECT RAISE(ABORT, 'new commission allocations must use the approved 250bp 50/20/20/10 policy');
-END;
+${readMigrationTrigger("migrations/0349_non_allocating_minor_payer_projections.sql", "trg_orders_fulfillment_requires_buyer_commission_snapshot")}
 CREATE TRIGGER trg_commission_allocations_require_current_referral_channel_rule
 BEFORE INSERT ON commission_allocations
 WHEN NEW.referral_channel_rule_version <> 'referral-channel-v2-full-share-to-sole-verified-path'
@@ -891,7 +865,7 @@ VALUES
    'Referral Settlement Customer','01000000009','Local test only',1,1000,1000,1000,'EGP',
    'accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
    'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-   'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-customer');
+   'commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-settlement-customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-settlement-positive-customer','Referral Tree Settlement Fixture Customer','rpc-settlement-positive@example.invalid','unused','unused','customer');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -908,7 +882,7 @@ VALUES
    'Referral Tree Customer','01000000010','Local test only',1,1000,1000,1000,'EGP',
    'accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
    'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-   'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-positive-customer');
+   'commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-settlement-positive-customer');
 INSERT INTO referral_tree_edges
   (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,
    parent_role_at_creation,child_role_at_creation)
@@ -922,9 +896,9 @@ VALUES
   writeFileSync(stockoutSalesSeedPath, `
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-history','rpc-merchant-a','RPC stockout completed-sale history fixture',1000,'EGP',3,'active','rpc-canonical-stockout');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-1','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-  ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-  ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-1','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+  ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+  ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-c','rpc-merchant-c','RPC stockout final receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -939,18 +913,18 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-stockout-receiver-h','rpc-merchant-h','RPC competing route receiver H',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-i','rpc-merchant-i','RPC competing route receiver I',1000,'EGP',5,'active','rpc-canonical-stockout');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 1','01000000011','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-  ('rpc-stockout-sale-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 2','01000000012','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 1','01000000011','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+  ('rpc-stockout-sale-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 2','01000000012','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES
-('rpc-stockout-sale-c-1','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 1','01000000021','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-c-2','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 2','01000000022','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-d-1','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 1','01000000031','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-d-2','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 2','01000000032','Local test only',1,1000,1000,1000,'EGP','accepted','pending', 'rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-d-3','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 3','01000000033','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+('rpc-stockout-sale-c-1','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 1','01000000021','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-c-2','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 2','01000000022','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-d-1','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 1','01000000031','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-d-2','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 2','01000000032','Local test only',1,1000,1000,1000,'EGP','accepted','pending', 'rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-d-3','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 3','01000000033','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES
-('rpc-stockout-sale-f-1','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 1','01000000041','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-f-2','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-f-3','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 3','01000000043','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+('rpc-stockout-sale-f-1','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 1','01000000041','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-f-2','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-f-3','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 3','01000000043','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 `);
   const stockoutSalesSeed = addVerifiedCustomerIdentityToOrderInserts(readFileSync(stockoutSalesSeedPath, "utf8"));
   const stockoutOrderInsertCount = [...stockoutSalesSeed.matchAll(/INSERT\s+INTO\s+orders\s*\(/ig)].length;
@@ -3908,7 +3882,7 @@ INSERT INTO orders (
   'rpc-customer-v3','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-  'commission-split-v2-50-20-20-10',25,13,12,1013,988
+  'commission-split-v2-50-20-20-10',25,12,12,1012,988
 );
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3-concurrent','RPC V3 Concurrent Customer','rpc-customer-v3-concurrent@example.invalid','unused','unused','customer');
@@ -3938,7 +3912,7 @@ INSERT INTO orders (
   'accepted','pending','rpc-customer-v3-concurrent','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-  'commission-split-v2-50-20-20-10',25,13,12,1013,988
+  'commission-split-v2-50-20-20-10',25,12,12,1012,988
 );
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3-cashless','RPC V3 Cashless Customer','rpc-customer-v3-cashless@example.invalid','unused','unused','customer');
@@ -4079,7 +4053,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const commitFaultFulfillment = await postServerFunction(id, {
@@ -4151,7 +4125,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const lostAckV3Fulfillment = await postServerFunction(id, {
@@ -4204,7 +4178,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const raceFulfillment = await postServerFunction(id, {
@@ -4249,7 +4223,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const concurrentSettlementFulfillment = await postServerFunction(id, {
