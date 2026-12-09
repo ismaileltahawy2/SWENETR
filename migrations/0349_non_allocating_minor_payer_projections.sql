@@ -40,6 +40,54 @@ OR (NEW.commission_snapshot_required=1 AND (
    AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor))))
 BEGIN SELECT RAISE(ABORT,'new orders require complete immutable commission snapshot'); END;
 
+DROP TRIGGER IF EXISTS trg_commission_allocation_matches_buyer_paid_order_snapshot;
+CREATE TRIGGER trg_commission_allocation_matches_buyer_paid_order_snapshot
+BEFORE INSERT ON commission_allocations
+WHEN EXISTS (
+  SELECT 1 FROM orders o
+  WHERE o.id=NEW.order_id AND o.commission_snapshot_required=1
+)
+AND NOT EXISTS (
+  SELECT 1 FROM orders o
+  WHERE o.id=NEW.order_id
+    AND o.status='accepted'
+    AND o.commission_snapshot_required=1
+    AND o.commission_policy_version IN (
+      'commission-policy-v4-ordinary-250bp-buyer-pays',
+      'commission-policy-v5-ordinary-250bp-shared-payers'
+    )
+    AND o.commission_transaction_kind='ordinary_sale'
+    AND o.commission_rate_rule_version='commission-rate-v2-250bp'
+    AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
+    AND o.commission_rate_basis_points=250
+    AND o.commission_split_rule_version='commission-split-v2-50-20-20-10'
+    AND o.commission_split_rule_version=NEW.rule_version
+    AND o.total_minor=NEW.gross_minor
+    AND o.commission_basis_minor=NEW.gross_minor
+    AND o.currency=NEW.currency
+    AND o.commission_total_minor=NEW.commission_minor
+    AND (
+      (o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+        AND o.commission_payer_rule_version='commission-payer-v1-buyer-full-fee'
+        AND o.commission_payer='buyer'
+        AND o.buyer_commission_minor=o.commission_total_minor
+        AND o.seller_commission_minor=0
+        AND o.buyer_payable_total_minor=o.total_minor+o.commission_total_minor
+        AND o.seller_net_minor=o.total_minor)
+      OR
+      (o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+        AND o.commission_payer_rule_version='commission-payer-v2-shared-125bp'
+        AND o.commission_payer='shared'
+        AND o.buyer_commission_minor=CAST(o.commission_total_minor/2 AS INTEGER)
+        AND o.seller_commission_minor=CAST(o.commission_total_minor/2 AS INTEGER)
+        AND o.buyer_payable_total_minor=o.total_minor+o.buyer_commission_minor
+        AND o.seller_net_minor=o.total_minor-o.seller_commission_minor)
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation must match the immutable commission payer snapshot');
+END;
+
 DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot;
 CREATE TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot
 BEFORE UPDATE OF status ON orders
