@@ -11,6 +11,7 @@ const customerApi = readFileSync(new URL("../src/lib/api/customer-orders.functio
 const merchantApi = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
 const customerUi = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const merchantUi = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 
 test("partial cancellation schema is append-only, actor-bound, idempotent and pre-fulfillment only", () => {
   expect(migration).toContain("CREATE TABLE order_quantity_adjustments");
@@ -61,6 +62,18 @@ test("partial cancellation records exact incremental and cumulative commission d
   expect(migration).toContain("NEW.remaining_quantity>0");
   expect(migration).toContain("EXISTS (SELECT 1 FROM commission_allocations a");
   expect(migration).toContain("OR EXISTS (");
+});
+
+test("new shared-payer minor projections never allocate an indivisible unit to either payer", () => {
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).not.toContain("(NEW.commission_total_minor+1)/2");
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.adjustment_cancelled_buyer_commission_minor=CASE");
+  expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.adjustment_cancelled_commission_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.cancelled_buyer_commission_minor=CASE");
+  expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.cancelled_commission_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
+  expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
