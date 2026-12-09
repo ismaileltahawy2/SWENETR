@@ -277,7 +277,7 @@ function sqlText(value) {
 function addExactPayerSnapshotToCurrentOrderInserts(sql) {
   const source = String(sql);
   const edits = [];
-  const pattern = /INSERT\\s+INTO\\s+orders\\s*\\(/ig;
+  const pattern = /INSERT\s+INTO\s+orders\s*\(/ig;
   let match;
 
   function matchingParen(text, openIndex) {
@@ -302,7 +302,7 @@ function addExactPayerSnapshotToCurrentOrderInserts(sql) {
     if (columnsClose < 0) throw new Error("Could not parse current fulfillment fixture columns.");
     const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
       .map((column) => column.replace(/["\x60]/g, "").trim().toLowerCase());
-    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(columnsClose + 1));
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(columnsClose + 1));
     if (!valuesMatch) {
       pattern.lastIndex = columnsClose + 1;
       continue;
@@ -339,7 +339,7 @@ function addExactPayerSnapshotToCurrentOrderInserts(sql) {
     let foundTarget = false;
 
     while (cursor < source.length) {
-      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
       const tupleClose = matchingParen(source, cursor);
       if (tupleClose < 0) throw new Error("Could not parse current fulfillment fixture values.");
@@ -435,7 +435,7 @@ function addExactPayerSnapshotToCurrentOrderInserts(sql) {
       }
       cursor = tupleClose + 1;
       let next = cursor;
-      while (/\\s/.test(source[next] ?? "")) next++;
+      while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
@@ -823,6 +823,15 @@ try {
       'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
     );
   `]);
+  const approvedCurrencyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'CURRENCY='||c.currency_code||'|'||d.minor_unit_precision||'|'||d.id||'=END' FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND d.approval_status='approved' AND c.currency_code IN ('EGP','USD');"]);
+  for (const match of approvedCurrencyOutput.matchAll(/CURRENCY=([A-Z]{3})\\|(\\d+)\\|([^|]+)=END/g)) {
+    approvedCurrencySnapshots.set(match[1], { minorUnitPrecision: Number(match[2]), definitionVersionId: match[3] });
+  }
+  if (!approvedCurrencySnapshots.has("EGP") || !approvedCurrencySnapshots.has("USD")) {
+    throw new Error("HTTP/RPC fixtures require the explicitly approved local EGP and USD currency definitions.");
+  }
+
   writeFileSync(seedSqlPath, addCurrentCommissionSnapshotToOrderInserts(`
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-a','RPC Test Merchant A','rpc-merchant-a@example.invalid','unused','unused','merchant');
