@@ -1,8 +1,9 @@
 ## Current controlling triage checkpoint — 2026-12-09
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source implementation checkpoint before this triage refresh:** `80fed25e51f3babe42cb0f308a5539397cb69236`  
-**PR head before this triage refresh:** `80fed25e51f3babe42cb0f308a5539397cb69236`  
+**Latest source implementation checkpoint before this triage refresh:** `649dc66fbcf958bb4c43f216ac608d4f03235d82`  
+**Latest authored regression checkpoint:** `02902d8f44f1b9981cd2a28d902d7dcb31dd4ad8`  
+**PR head before this triage refresh:** `02902d8f44f1b9981cd2a28d902d7dcb31dd4ad8`  
 **Last documentation checkpoint before the guest-email implementation:** `feed851750c001439409f9e232c18d0a38947535`  
 **Latest documentation checkpoint before the 2026-12-09 reconciliation:** `79f41bda14948ee2f253658c7a59a011f593ad53`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
