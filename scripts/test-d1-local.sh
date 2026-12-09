@@ -360,6 +360,7 @@ for TRIGGER in \
   }
 done
 
+DESTINATION_POOL_WEIGHTS_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_pool_weights_guard';")"
 HORIZONTAL_POOL_WEIGHT_SQL="${DESTINATION_POOL_WEIGHTS_SQL#*horizontalPoolMinor}"
 contains_sql_fragment "$HORIZONTAL_POOL_WEIGHT_SQL" '+ 1' || {
   echo "D1 smoke check failed: horizontal pool guard does not count the equal vertical remainder as its higher-priority tie competitor" >&2
@@ -383,7 +384,6 @@ if printf '%s' "$DESTINATION_HEADER_SQL" | grep -Fq 'json_each'; then
   exit 1
 fi
 
-DESTINATION_POOL_WEIGHTS_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_pool_weights_guard';")"
 for REQUIRED_SQL in "projectShareMinor" "associationPoolMinor" "verticalPoolMinor" "horizontalPoolMinor" "commission_total_minor*50" "commission_total_minor*20" "50/10/20/20 policy"; do
   contains_sql_fragment "$DESTINATION_POOL_WEIGHTS_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: destination 50/10/20/20 component-weight guard is missing $REQUIRED_SQL" >&2
