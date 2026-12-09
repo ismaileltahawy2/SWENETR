@@ -1833,9 +1833,26 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const hiddenAppendPredecessorId = hiddenAppendPredecessorOutput.match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!hiddenAppendPredecessorId) throw new Error("Could not recover the A -> B predecessor for the hidden-intermediate append scenario.");
 
+  const routedCheckoutJourneyKey = "10000000-0000-4000-8000-000000000077";
+  const routedCheckoutJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: routedCheckoutJourneyKey,
+  });
+  if (routedCheckoutJourneyStart.response.status >= 500
+    || !(routedCheckoutJourneyStart.okValue?.t === 2 && routedCheckoutJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the isolated routed-checkout journey: "
+      + routedCheckoutJourneyStart.body.slice(0, 900));
+  }
+  const routedCheckoutJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + routedCheckoutJourneyKey + "';"]);
+  const routedCheckoutJourneyId = routedCheckoutJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!routedCheckoutJourneyId) throw new Error("Could not recover the routed-checkout journey ID: " + routedCheckoutJourneyOutput);
+
   const routedCheckoutPayload = {
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
+    journeyId: routedCheckoutJourneyId,
     customerName: "Routed Checkout Customer",
     phone: "01000000027",
     address: "Local routed checkout test",
@@ -1843,6 +1860,25 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     referralCode: "",
     idempotencyKey: "10000000-0000-4000-8000-000000000028",
   };
+  const guestRoutedCheckoutKey = "10000000-0000-4000-8000-000000000078";
+  const guestRouteStockBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT stock FROM products WHERE id='rpc-product-stockout-receiver';"]);
+  const guestRoutedCheckout = await postOrder({
+    ...routedCheckoutPayload,
+    customerName: "Guest Routed Checkout Must Be Rejected",
+    idempotencyKey: guestRoutedCheckoutKey,
+  }, { cookie: null });
+  if (guestRoutedCheckout.response.status >= 500
+    || !(guestRoutedCheckout.okValue?.t === 2 && guestRoutedCheckout.okValue?.s === 3)) {
+    throw new Error("Guest checkout was not rejected before stockout-route order creation: HTTP "
+      + guestRoutedCheckout.response.status + " " + guestRoutedCheckout.body.slice(0, 900));
+  }
+  const guestRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "');"]);
+  if (!guestRoutedCheckoutState.includes(guestRouteStockBefore.trim() + "|0|0|resolved")) {
+    throw new Error("Rejected guest routed checkout changed inventory, created an order/route intent, or consumed the journey: " + guestRoutedCheckoutState);
+  }
+
   const routedCheckout = await postOrder(routedCheckoutPayload);
   if (routedCheckout.response.status >= 500 || !(routedCheckout.okValue?.t === 2 && routedCheckout.okValue?.s === 2)) {
     throw new Error("Valid stockout route was rejected by checkout: HTTP " + routedCheckout.response.status + " " + routedCheckout.body.slice(0, 800));
