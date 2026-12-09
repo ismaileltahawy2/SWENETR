@@ -41,3 +41,16 @@ test("snapshotless partial-cancellation guard accepts only the exact legacy NULL
     db.close();
   }
 });
+
+const activationMigration = readFileSync(
+  new URL("../migrations/0339_split_commission_snapshot_activation_guard.sql", import.meta.url),
+  "utf8",
+);
+
+test("commission snapshot activation accepts only the current zero-basis sentinel", () => {
+  const oldStateGuard = activationMigration.match(
+    /OLD\\.commission_basis_minor IS NOT 0/,
+  );
+  expect(oldStateGuard).not.toBeNull();
+  expect(activationMigration).not.toContain("OLD.commission_basis_minor IS NOT NULL");
+});
