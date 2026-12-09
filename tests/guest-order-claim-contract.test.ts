@@ -31,6 +31,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("guest-claim-account:");
     expect(claimSource).toContain("guest-claim-order:");
     expect(claimSource).toContain("guest-claim-destination:");
+    expect(claimSource).toContain("guest-claim-verify-destination:");
     expect(claimSource).toContain("resend_after>datetime('now')");
     expect(claimSource).toContain("SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL");
     expect(claimSource).toContain("expiresInSeconds: 600");
