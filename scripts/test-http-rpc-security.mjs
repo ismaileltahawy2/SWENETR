@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +16,7 @@ const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
 const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
+let approvedCurrencySnapshots = new Map();
 
 function splitSqlList(source) {
   const values = [];
@@ -234,6 +236,226 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
   return result;
 }
 
+const CURRENT_FULFILLMENT_FIXTURE_IDS = new Set([
+  "rpc-order-fulfill",
+  "rpc-order-referral-settlement",
+  "rpc-order-referral-tree-settlement",
+  "rpc-order-fulfill-failure",
+  "rpc-order-fulfill-concurrent",
+  "rpc-order-race",
+  "rpc-order-association-race",
+  "rpc-order-association-valid",
+  "rpc-order-association-remainder",
+  "rpc-order-association-no-eligible",
+  "rpc-order-v3-replay",
+  "rpc-order-v3-concurrent",
+  "rpc-order-v3-commit-fault",
+  "rpc-order-v3-lost-ack",
+  "rpc-order-v3-settlement-race",
+  "rpc-order-v3-concurrent-settlement",
+  "rpc-order-v3-cashless",
+]);
+
+function unquoteSqlLiteral(value) {
+  const text = String(value ?? "").trim();
+  if (text.toUpperCase() === "NULL") return null;
+  if (text.startsWith("'") && text.endsWith("'")) return text.slice(1, -1).replace(/''/g, "'");
+  if (text.startsWith('"') && text.endsWith('"')) return text.slice(1, -1).replace(/""/g, '"');
+  return text;
+}
+
+function sqlText(value) {
+  return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+/**
+ * The HTTP/RPC fixtures that enter fulfillment must model a current production
+ * order, not a pre-destination v5 row. Bind each fixture to an idempotency key,
+ * destination/referral policy versions, approved currency definition, and the
+ * exact immutable 1.25% + 1.25% TAHAWY payer snapshot.
+ */
+function addExactPayerSnapshotToCurrentOrderInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\\s+INTO\\s+orders\\s*\\(/ig;
+  let match;
+
+  function matchingParen(text, openIndex) {
+    let depth = 0, quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "\x60") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  while ((match = pattern.exec(source))) {
+    const columnsOpen = source.indexOf("(", match.index);
+    const columnsClose = matchingParen(source, columnsOpen);
+    if (columnsClose < 0) throw new Error("Could not parse current fulfillment fixture columns.");
+    const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
+      .map((column) => column.replace(/["\x60]/g, "").trim().toLowerCase());
+    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(columnsClose + 1));
+    if (!valuesMatch) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+    const valuesStart = columnsClose + 1 + valuesMatch[0].length;
+    const columnIndex = (name) => columns.indexOf(name);
+    const requiredBaseColumns = [
+      "id", "merchant_id", "unit_price_minor", "quantity", "total_minor",
+      "commission_basis_minor", "currency", "commission_snapshot_required",
+      "commission_policy_version", "commission_total_minor", "buyer_commission_minor",
+      "seller_commission_minor", "buyer_payable_total_minor", "seller_net_minor",
+    ];
+    if (requiredBaseColumns.some((name) => columnIndex(name) < 0)) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+
+    const fieldsToAppend = [
+      "idempotency_key",
+      "commission_destination_policy_version",
+      "referral_distribution_policy_version",
+      "currency_minor_unit_precision",
+      "currency_definition_version_id",
+      "commission_payer_tahawy_rule_version",
+      "commission_total_tahawy",
+      "buyer_commission_tahawy",
+      "seller_commission_tahawy",
+      "budget_surplus_remainder_tahawy",
+      "commission_payer_tahawy_snapshot_json",
+      "commission_payer_tahawy_snapshot_sha256",
+    ].filter((name) => columnIndex(name) < 0);
+    let cursor = valuesStart;
+    const tupleEdits = [];
+    let foundTarget = false;
+
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      const tupleClose = matchingParen(source, cursor);
+      if (tupleClose < 0) throw new Error("Could not parse current fulfillment fixture values.");
+      const values = splitSqlList(source.slice(cursor + 1, tupleClose));
+      if (values.length !== columns.length) throw new Error("Current fulfillment fixture column/value count mismatch.");
+      const valueOf = (name) => columnIndex(name) < 0 ? null : unquoteSqlLiteral(values[columnIndex(name)]);
+      const orderId = valueOf("id");
+      if (CURRENT_FULFILLMENT_FIXTURE_IDS.has(orderId)) {
+        foundTarget = true;
+        const merchantId = valueOf("merchant_id");
+        const idempotencyKey = valueOf("idempotency_key") ?? orderId;
+        const unitPriceMinor = Number(valueOf("unit_price_minor"));
+        const quantity = Number(valueOf("quantity"));
+        const totalMinor = Number(valueOf("total_minor"));
+        const grossMinor = Number(valueOf("commission_basis_minor"));
+        const currency = valueOf("currency");
+        const currencySnapshot = approvedCurrencySnapshots.get(currency);
+        const commissionTotalMinor = Number(valueOf("commission_total_minor"));
+        const buyerCommissionMinor = Number(valueOf("buyer_commission_minor"));
+        const sellerCommissionMinor = Number(valueOf("seller_commission_minor"));
+        const buyerPayableTotalMinor = Number(valueOf("buyer_payable_total_minor"));
+        const sellerNetMinor = Number(valueOf("seller_net_minor"));
+        const expectedCommission = (BigInt(grossMinor) * 250n + 5000n) / 10000n;
+        const expectedProjection = expectedCommission / 2n;
+        if (valueOf("commission_snapshot_required") !== "1"
+          || valueOf("commission_policy_version") !== "commission-policy-v5-ordinary-250bp-shared-payers"
+          || valueOf("commission_transaction_kind") !== "ordinary_sale"
+          || valueOf("commission_rate_rule_version") !== "commission-rate-v2-250bp"
+          || valueOf("commission_rate_basis_points") !== "250"
+          || valueOf("commission_payer_rule_version") !== "commission-payer-v2-shared-125bp"
+          || valueOf("commission_payer") !== "shared"
+          || valueOf("commission_split_rule_version") !== "commission-split-v2-50-20-20-10"
+          || !merchantId || !idempotencyKey || !currencySnapshot
+          || !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor <= 0
+          || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100
+          || !Number.isSafeInteger(totalMinor) || BigInt(unitPriceMinor) * BigInt(quantity) !== BigInt(totalMinor)
+          || grossMinor !== totalMinor || !Number.isSafeInteger(grossMinor)
+          || expectedCommission !== BigInt(commissionTotalMinor)
+          || expectedProjection !== BigInt(buyerCommissionMinor)
+          || expectedProjection !== BigInt(sellerCommissionMinor)
+          || BigInt(totalMinor) + expectedProjection !== BigInt(buyerPayableTotalMinor)
+          || BigInt(totalMinor) - expectedProjection !== BigInt(sellerNetMinor)) {
+          throw new Error("Current fulfillment fixture does not match the complete v5 shared-payer order snapshot: " + orderId);
+        }
+
+        const gross = BigInt(grossMinor);
+        const exactBuyerTahawy = gross * 1_250_000n;
+        const exactCommissionTahawy = exactBuyerTahawy * 2n;
+        const payerSnapshot = {
+          schemaVersion: 1,
+          payerRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+          lineId: idempotencyKey,
+          merchantId,
+          unitPriceMinor,
+          quantity,
+          grossMinor,
+          currency,
+          currencyMinorUnitPrecision: currencySnapshot.minorUnitPrecision,
+          currencyDefinitionVersionId: currencySnapshot.definitionVersionId,
+          commissionTahawy: exactCommissionTahawy.toString(),
+          buyerCommissionTahawy: exactBuyerTahawy.toString(),
+          sellerCommissionTahawy: exactBuyerTahawy.toString(),
+          budgetSurplusRemainderTahawy: "0",
+        };
+        const payerSnapshotJson = JSON.stringify(payerSnapshot);
+        const expectedFields = {
+          idempotency_key: idempotencyKey,
+          commission_destination_policy_version: "commission-destination-v2-project50-association10-horizontal20-vertical20",
+          referral_distribution_policy_version: "referral-distribution-v2-dual-vertical-independent-channels",
+          currency_minor_unit_precision: String(currencySnapshot.minorUnitPrecision),
+          currency_definition_version_id: currencySnapshot.definitionVersionId,
+          commission_payer_tahawy_rule_version: "commission-payer-v3-equal-125bp-tahawy",
+          commission_total_tahawy: exactCommissionTahawy.toString(),
+          buyer_commission_tahawy: exactBuyerTahawy.toString(),
+          seller_commission_tahawy: exactBuyerTahawy.toString(),
+          budget_surplus_remainder_tahawy: "0",
+          commission_payer_tahawy_snapshot_json: payerSnapshotJson,
+          commission_payer_tahawy_snapshot_sha256: createHash("sha256").update(payerSnapshotJson).digest("hex"),
+        };
+        for (const [name, expected] of Object.entries(expectedFields)) {
+          const index = columnIndex(name);
+          if (index >= 0) {
+            const existing = valueOf(name);
+            if (existing !== expected) {
+              throw new Error("Current fulfillment fixture has a mismatched " + name + ": " + orderId);
+            }
+          }
+        }
+        tupleEdits.push({
+          at: tupleClose,
+          value: fieldsToAppend.map((name) => sqlText(expectedFields[name])).join(",").replace(/^/, fieldsToAppend.length ? "," : ""),
+        });
+      }
+      cursor = tupleClose + 1;
+      let next = cursor;
+      while (/\\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+
+    if (foundTarget) {
+      if (fieldsToAppend.length) {
+        edits.push(...tupleEdits);
+        edits.push({ at: columnsClose, value: "," + fieldsToAppend.join(",") });
+      }
+    }
+    pattern.lastIndex = columnsClose + 1;
+  }
+
+  let result = source;
+  for (const edit of edits.sort((a, b) => b.at - a.at)) {
+    result = result.slice(0, edit.at) + edit.value + result.slice(edit.at);
+  }
+  return result;
+}
+
 function readMigrationTrigger(migrationPath, triggerName) {
   const migration = readFileSync(resolve(root, migrationPath), "utf8");
   const marker = "CREATE TRIGGER " + triggerName;
@@ -248,7 +470,7 @@ function runWrangler(args) {
   const normalizedArgs = [...args];
   const commandIndex = normalizedArgs.indexOf("--command");
   if (commandIndex >= 0 && typeof normalizedArgs[commandIndex + 1] === "string") {
-    normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(normalizedArgs[commandIndex + 1]);
+    normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(addCurrentCommissionSnapshotToOrderInserts(normalizedArgs[commandIndex + 1])));
   }
   const fileIndex = normalizedArgs.indexOf("--file");
   if (fileIndex >= 0 && typeof normalizedArgs[fileIndex + 1] === "string") {
@@ -257,7 +479,7 @@ function runWrangler(args) {
     // not only the initial seed. Migration files live outside persistDir and
     // must remain byte-for-byte unchanged.
     if (fixturePath.startsWith(persistDir + "/")) {
-      writeFileSync(fixturePath, addApprovedCurrencySnapshotToProductInserts(readFileSync(fixturePath, "utf8")));
+      writeFileSync(fixturePath, addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(addCurrentCommissionSnapshotToOrderInserts(readFileSync(fixturePath, "utf8")))));
     }
   }
   return execFileSync("bunx", ["wrangler", ...normalizedArgs], {
