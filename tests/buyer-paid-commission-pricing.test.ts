@@ -224,10 +224,12 @@ test("partial cancellation floors each shared-payer minor projection without ass
   });
   expect(historicalProjection.originalBuyerCommissionMinor).toBe(13);
   expect(historicalProjection.originalSellerCommissionMinor).toBe(12);
-  expect(historicalProjection.remainingBuyerCommissionMinor).toBe(6);
+  expect(historicalProjection.remainingBuyerCommissionMinor).toBe(7);
   expect(historicalProjection.remainingSellerCommissionMinor).toBe(6);
   expect(historicalProjection.cancelledBuyerCommissionMinor).toBe(6);
   expect(historicalProjection.cancelledSellerCommissionMinor).toBe(6);
+  expect(historicalProjection.remainingBuyerCommissionMinor + historicalProjection.cancelledBuyerCommissionMinor).toBe(13);
+  expect(historicalProjection.remainingSellerCommissionMinor + historicalProjection.cancelledSellerCommissionMinor).toBe(12);
 });
 
 test("preserves the historical v4 buyer-pays rule when deriving a partial order snapshot", () => {
