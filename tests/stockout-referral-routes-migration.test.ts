@@ -137,7 +137,7 @@ function insertSharedPayerOrderFixture(db: Database, input: {
   `).get() as { id: string; minor_unit_precision: number } | null;
   if (!currency) throw new Error("Stockout order fixture requires the active approved EGP definition.");
   const commissionTotalMinor = Math.floor((input.totalMinor * 250 + 5000) / 10000);
-  const buyerCommissionMinor = Math.ceil(commissionTotalMinor / 2);
+  const buyerCommissionMinor = Math.floor(commissionTotalMinor / 2);
   const sellerCommissionMinor = Math.floor(commissionTotalMinor / 2);
   const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
     lineId: input.idempotencyKey, merchantId: input.merchantId,
