@@ -1,3 +1,34 @@
+## Current controlling execution checkpoint — 2026-12-09
+
+**Active review line**
+- Repository: `ismaileltahawy2/SWENETR`.
+- Existing integration branch: `integration/issue-202-218-architecture-20261203`.
+- Latest source/test checkpoint: `8eaff44cc54d5ed32f6385b18622b692babd9b87`. Latest documentation checkpoint: `3e32b64f26c5329581b2b1a5fd95a79f3eae3361`.
+- PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
+
+**Forward-only source corrections**
+- Migration `0341_fix_horizontal_destination_pool_tie_break.sql` corrects the horizontal 20% largest-remainder tie rank to preserve vertical's earlier priority. The 8-minor-unit planner result is project 4 / Association 1 / vertical 2 / horizontal 1. The defect in 0340 was a false rejection of a valid plan; the separate conservation guard continued to reject over-allocation. Historical migration 0340 is unchanged.
+- Migration `0342_exact_tahawy_adjustment_gross_arithmetic.sql` binds remaining and incremental-cancellation TAHAWY payer shares to exact 1.25% of their respective gross amounts for v3 adjustments. Decimal-text recursive arithmetic avoids SQLite INTEGER/REAL conversion of TAHAWY totals. Historical NULL-version adjustments remain compatible.
+- Migration `0343_exact_tahawy_gate_activation_gross_arithmetic.sql` binds a one-way gate-OFF to gate-ON order update to exact buyer/seller TAHAWY shares and total, based on the immutable order gross.
+- Migration `0344_fail_closed_tahawy_activation_rule_version.sql` replaces the activation arithmetic trigger so every 0-to-1 transition rejects a missing or unsupported TAHAWY payer rule version in that same database guard.
+- New focused SQLite regression files cover the 1–100 destination remainder cycle, exact and forged TAHAWY cancellation deltas, legacy cancellation compatibility, exact and forged gate activation, missing/unsupported versions, and maximum-safe gross arithmetic. The integrated default-closed gate fixture now applies the 0343/0344 guards after the existing 0339 split activation guards.
+- The D1 local smoke harness checks the effective 0341/0342/0343/0344 guard definitions and includes the new focused regression files. The harness has not been executed.
+- HTTP/RPC stockout-route fixtures now cover guest and authenticated merchant attempts, both rejected before order/route-intent/inventory/journey mutation. Normal guest checkout outside the stockout-route recovery flow remains distinct.
+- Static review reconfirms that V4 vertical and horizontal source pools remain independent: an absent horizontal entitlement goes only to horizontal Budget Surplus, a single verified vertical side may receive the whole vertical pool, both absent vertical sides go to vertical Budget Surplus, and unverified evidence remains held. Association remains a distinct merchant-incentive component, not a referral path or spendable TAHAWY wallet.
+
+**Verification status — do not infer acceptance**
+- Verification remains intentionally held by `if: false` in all nine GitHub Actions jobs across the seven verification workflow files. No Bun tests, D1 replay, interrupted rollback, backup/restore, Worker, server transport, currency, HTTP/RPC security, production build or Android/DroidRunner test has been executed for the current source/test checkpoint.
+- Push commit `8eaff44cc54d5ed32f6385b18622b692babd9b87` produced Verify SWENETR and DroidRunner runs `48226056647` and `48226056648`, both **skipped**. Skipped is not a passing result. The following documentation commits produced no new push verification runs.
+- CircleCI reports success on the earlier test-source SHA `36171a42347f329bd15e7d432206c87d49900d02`, but the newer source/test commit `8eaff44...` has no equivalent successful verification evidence. The older result does not transfer to the newer head.
+- The no-tests hold remains active until known source and fixture corrections are complete and the owner explicitly authorizes final verification. No user intervention is currently required for the source-review work.
+
+**Financial, data and release boundary**
+- Preserve the approved 2.50% total payer split (buyer 1.25% / seller 1.25%) separately from the 50/10/20/20 destination split. TAHAWY values remain exact decimal text/BigInt and are not converted through SQLite floating-point or integer monetary totals.
+- Commission gate remains OFF. New migrations are forward-only source changes; no production D1 migration, commission activation, journal posting, collection, funded promotion, reserve release, settlement, payout, wallet transfer, FX write, deployment or publication was performed or authorized.
+- PR #238 remains the active integration review. Keep existing source histories intact; do not merge or release on the basis of source presence, skipped workflows, or earlier exact-head CI.
+
+---
+
 ## Current controlling execution checkpoint — 2026-12-07
 
 **Active review line**
