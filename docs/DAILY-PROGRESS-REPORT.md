@@ -3,7 +3,7 @@
 **Last refreshed:** 2026-12-09  
 **Active review branch:** `integration/issue-202-218-architecture-20261203`  
 **Latest source/test checkpoint:** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
-**Latest documentation checkpoint before this dashboard update:** `4b767026bf4f3811950b517d35e1a55a766382ef`  
+**Latest documentation checkpoint before this dashboard update:** `8a00c7d521c86d6d2ad6df0dbb946ce836d68f68`  
 **Active integration review:** PR #238 — Draft/open/unmerged.
 
 ## Current state
@@ -13,6 +13,7 @@
 - **Full test suite:** not run for the latest source/test checkpoint. GitHub Actions Verify SWENETR and DroidRunner invocations on `bae75ea...`, `6028954...`, `23d4a76...`, `c2c1e7d...`, `8757d6c...` and `154ff5d...` all completed as **skipped** under the deliberate no-tests hold. The latest Verify SWENETR `48229185719` and DroidRunner `48229185585` runs are **skipped**. CircleCI is pending, but the active branch is excluded and the job is unauditable.
 - **D1/Worker:** clean/populated migration replay, second apply, rollback, backup/restore, Worker runtime, server transport, currency precision and HTTP/RPC security remain unaccepted for the current source/test SHA.
 - **Android/Termux:** no exact-head DroidRunner exit code 0 is established.
+- **Guest checkout lifecycle:** ordinary guest checkout can create an order without `customer_user_id`; the database makes that identity immutable, fulfillment rejects the missing identity, and registration/login/customer history provide no claim path. This is a P0 owner decision; no guest policy or finance-routing change has been assumed.
 - **Integration:** PR #202, #218 and #238 remain Draft/open/unmerged. Preserve their histories; no bulk merge, rebase, close or new branch.
 - **Product scope:** finish the existing commerce, financial, referral/Association/TAHAWY, stockout-route and agent-control-plane acceptance work before expansion.
 - **Release/finance:** commission gate stays OFF. No production migration, deployment, commission activation/collection, funded posting/promotion, reserve release, settlement, payout, wallet/FX write or publication is authorized.
