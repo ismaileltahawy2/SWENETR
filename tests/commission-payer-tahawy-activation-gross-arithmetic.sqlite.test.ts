@@ -49,7 +49,7 @@ test("0343 accepts exact TAHAWY payer amounts when activating an existing gate-c
   const db = setup();
   try {
     insertGateOffOrder(db,"valid-activation",200);
-    activate(db,"valid-activation",200,payerShare(200n),payerShare(200n),(payerShare(200n) && (BigInt(payerShare(200n))*2n).toString()));
+    activate(db,"valid-activation",200,payerShare(200n),payerShare(200n),(BigInt(payerShare(200n))*2n).toString());
     expect(db.query("SELECT commission_snapshot_required,buyer_commission_tahawy,seller_commission_tahawy,commission_total_tahawy FROM orders WHERE id='valid-activation'").get())
       .toEqual({
         commission_snapshot_required:1,
