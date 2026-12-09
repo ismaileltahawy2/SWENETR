@@ -4968,6 +4968,53 @@ INSERT INTO orders (
 
 
 
+  // Exercise the real order limiter on one isolated IP after all other checkout
+  // scenarios. The first 20 invalid-product attempts must reach product validation;
+  // attempt 21 must be blocked, and no order/event may be written.
+  const orderRateLimitIp = "203.0.113.231";
+  const orderRateLimitBaseline = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT COUNT(*) FROM rate_limits WHERE rate_key='order:" + orderRateLimitIp + "';"]);
+  if (!orderRateLimitBaseline.includes("0")) {
+    throw new Error("Order-rate-limit fixture IP was not clean before the isolated 21-attempt security case: " + orderRateLimitBaseline);
+  }
+  for (let attempt = 1; attempt <= 20; attempt++) {
+    const key = "20000000-0000-4000-8000-" + String(attempt).padStart(12, "0");
+    const result = await postOrder({
+      productId: "rpc-product-rate-limit-nonexistent",
+      customerName: "Order Rate Limit Customer " + attempt,
+      phone: "01000000999",
+      address: "Local order rate-limit test",
+      quantity: 1,
+      referralCode: "",
+      idempotencyKey: key,
+    }, { clientIp: orderRateLimitIp });
+    if (result.response.status >= 500 || result.okValue?.s !== 3
+      || result.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
+      throw new Error("Order limiter blocked before attempt 21 or returned an unexpected result at attempt "
+        + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
+    }
+  }
+  const orderRateLimitBlocked = await postOrder({
+    productId: "rpc-product-rate-limit-nonexistent",
+    customerName: "Order Rate Limit Attempt 21",
+    phone: "01000000999",
+    address: "Local order rate-limit test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "20000000-0000-4000-8000-000000000021",
+  }, { clientIp: orderRateLimitIp });
+  if (orderRateLimitBlocked.response.status >= 500 || orderRateLimitBlocked.okValue?.s !== 3
+    || !orderRateLimitBlocked.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
+    throw new Error("Order IP limiter did not block attempt 21 after 20 allowed attempts: HTTP "
+      + orderRateLimitBlocked.response.status + " " + orderRateLimitBlocked.body.slice(0, 900));
+  }
+  const orderRateLimitState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT attempt_count FROM rate_limits WHERE rate_key='order:" + orderRateLimitIp + "')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key LIKE '20000000-0000-4000-8000-%')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key LIKE '20000000-0000-4000-8000-%');"]);
+  if (!orderRateLimitState.includes("21|0|0")) {
+    throw new Error("Order IP limiter did not persist exactly 21 attempts without creating orders or events: " + orderRateLimitState);
+  }
+  console.log("[http-rpc-security] order IP limiter allowed 20 attempts, blocked attempt 21, and created no order or event.");
+
   console.log("[http-rpc-security] hidden-terminal intermediate A -> B -> C path completed checkout and merchant-C fulfillment with full snapshot and terminal route evidence.");
 
   console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
