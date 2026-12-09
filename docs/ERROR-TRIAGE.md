@@ -1,4 +1,41 @@
-## Current controlling triage checkpoint — 2026-12-07
+## Current controlling triage checkpoint — 2026-12-09
+
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Latest source/test SHA:** `8eaff44cc54d5ed32f6385b18622b692babd9b87`  
+**Latest documentation checkpoint:** `84d3ece248053ef187cdfab93b080f010d6810f4`  
+**PR #238:** open / Draft / unmerged; current metadata reports mergeable. PR #202 and #218 remain preserved open Draft histories.
+
+**Exact evidence**
+- The GitHub combined status for source/test SHA `8eaff44...` reports `ci/circleci: verify = success`. This status context alone is not represented as a test log or Android acceptance.
+- GitHub Actions push run `48226056647` (Verify SWENETR) and DroidRunner run `48226056648` both completed as **skipped** because of the explicit no-tests hold. Skipped is not a pass.
+- No Bun suite, D1 clean/populated replay, rollback, backup/restore, Worker/HTTP-RPC scenario, production build or Android/DroidRunner exit-code-0 acceptance is claimed for this source/test checkpoint.
+- The verification jobs remain disabled until source and fixtures are complete and the owner explicitly authorizes final verification.
+
+### P0 — exact blockers
+
+| ID | Defect / work item | Current evidence | Required closure |
+|---|---|---|---|
+| TRIAGE-2026-01 | Mission-cancellation finalization revision binding | The 0214 quiescence counter and 0216 request-creation race counter remain distinct. The incorrect 0337 conflation was removed. The correction is source-reviewed; the current no-tests hold means no fresh full-suite acceptance is claimed. | Preserve the split-counter regression; include focused and full-suite verification in the owner-authorized final run. |
+| TRIAGE-2026-02 | Full migration lineage and populated-upgrade acceptance | Last full repository inventory is 2026-12-07: 321 numbered SQL files at that inventory. Current source adds forward migrations 0341–0344; the tree count was not recomputed. No D1 harness execution has occurred for the new chain. | Recompute exact migration inventory after source freeze; prove clean replay, populated upgrade, second-apply no-op, exact migration ledger, FK checks, effective trigger set, rollback and backup/restore. |
+| TRIAGE-2026-03 | Android/Termux full-suite acceptance | DroidRunner run 48226056648 is skipped; no exact-head device exit code 0 is recorded. | On the exact frozen SHA, run all required Android checks and retain the raw report after explicit owner authorization. |
+| TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open. #238 is the existing integration review; do not treat source reconciliation or mergeable metadata as acceptance. | Complete file-level ancestry/diff reconciliation, then separately review and authorize any merge decision. |
+| TRIAGE-2026-05 | Worker/D1/security/build acceptance | GitHub Actions verification is deliberately held. No current-head D1, Worker, transport, currency, HTTP/RPC, production-build or Android pass is claimed. | Execute each required gate on the exact frozen SHA only after source/fixture corrections are complete and owner authorization is given. |
+
+### P1 — already-built domain closure
+
+1. Commerce order/stock/fulfillment/cancellation atomicity and replay.
+2. Shared commission payer snapshots, default-closed launch gate, pending-vault evidence and canonical journal reconciliation.
+3. Independent V4 horizontal/vertical referral persistence, exact TAHAWY conservation, Association exclusions and Budget Surplus handling.
+4. Stockout route eligibility, exact canonical matching, fulfilled-sales evidence, route participant attribution, notification/episode lifecycle and journey completion.
+5. Agent control-plane approvals, task/lease/effect lifecycle, independent verification, secret quarantine and cancellation finalization.
+6. Currency registry precision and display-only FX boundaries.
+
+**Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies 0343/0344 after 0339. New HTTP/RPC fixtures cover guest and merchant stockout-route rejection before writes. These changes are CODED / NOT TESTED.
+
+No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
+
+---
+
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Last source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`  
