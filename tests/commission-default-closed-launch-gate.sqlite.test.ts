@@ -7,6 +7,7 @@ const tahawyMigration = readFileSync(new URL("../migrations/0302_commission_snap
 const v5Migration = readFileSync(new URL("../migrations/0303_default_closed_v5_commission_snapshot_gate.sql", import.meta.url), "utf8");
 const activationMigration = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
 const activationGuardsMigration = readFileSync(new URL("../migrations/0310_existing_order_commission_snapshot_activation_guards.sql", import.meta.url), "utf8");
+const zeroSentinelMigration = readFileSync(new URL("../migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", import.meta.url), "utf8");
 const activationDepthMigration = readFileSync(new URL("../migrations/0339_split_commission_snapshot_activation_guard.sql", import.meta.url), "utf8");
 const closedGateBasisGuardMigration = readFileSync(new URL("../migrations/0332_closed_gate_basis_requires_activation.sql", import.meta.url), "utf8");
 const exactTahawyActivationMigration = readFileSync(new URL("../migrations/0343_exact_tahawy_gate_activation_gross_arithmetic.sql", import.meta.url), "utf8");
@@ -26,7 +27,7 @@ function database() {
       status TEXT,
       idempotency_key TEXT,
       commission_snapshot_required INTEGER,
-      commission_basis_minor INTEGER,
+      commission_basis_minor INTEGER NOT NULL DEFAULT 0,
       total_minor INTEGER,
       unit_price_minor INTEGER,
       quantity INTEGER,
@@ -100,6 +101,16 @@ function database() {
   `);
   db.exec(activationMigration);
   db.exec(activationGuardsMigration);
+  const zeroSentinelOrderTriggers = zeroSentinelMigration.slice(
+    zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_commission_basis_default;"),
+    zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard;"),
+  );
+  if (!zeroSentinelOrderTriggers.startsWith("DROP TRIGGER IF EXISTS trg_order_commission_basis_default;")
+    || !zeroSentinelOrderTriggers.includes("trg_orders_require_exact_tahawy_payer_snapshot")
+    || !zeroSentinelOrderTriggers.includes("trg_orders_validate_commission_snapshot_activation")) {
+    throw new Error("Migration 0316 order-gate trigger section could not be isolated safely");
+  }
+  db.exec(zeroSentinelOrderTriggers);
   db.exec(closedGateBasisGuardMigration);
   db.exec(activationDepthMigration);
   db.exec(exactTahawyActivationMigration);
@@ -170,7 +181,7 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
     `)).toThrow();
 
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor,currency,referral_tree_rule_version,referral_distribution_policy_version FROM orders WHERE id='off-1'").get())
-      .toEqual({commission_snapshot_required:0,commission_basis_minor:null,total_minor:100,currency:"EGP",referral_tree_rule_version:"registration-tree-v1-child-double-parent",referral_distribution_policy_version:"referral-distribution-v1-customer-tree-channel-fallback"});
+      .toEqual({commission_snapshot_required:0,commission_basis_minor:0,total_minor:100,currency:"EGP",referral_tree_rule_version:"registration-tree-v1-child-double-parent",referral_distribution_policy_version:"referral-distribution-v1-customer-tree-channel-fallback"});
     expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' WHERE id='off-1'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_basis_minor=100 WHERE id='off-1'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='off-1'")).toThrow();
@@ -181,7 +192,7 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,commission_policy_version,commission_total_minor,commission_payer_tahawy_rule_version,buyer_commission_tahawy FROM orders WHERE id='off-1'").get())
       .toEqual({
         commission_snapshot_required:0,
-        commission_basis_minor:null,
+        commission_basis_minor:0,
         commission_policy_version:null,
         commission_total_minor:null,
         commission_payer_tahawy_rule_version:null,
