@@ -1890,6 +1890,26 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + guestRouteStateBefore + " after=" + guestRoutedCheckoutState);
   }
 
+  const merchantRoutedCheckoutKey = "10000000-0000-4000-8000-000000000079";
+  const merchantRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "');";
+  const merchantRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
+  const merchantRoutedCheckout = await postOrder({
+    ...routedCheckoutPayload,
+    customerName: "Merchant Routed Checkout Must Be Rejected",
+    idempotencyKey: merchantRoutedCheckoutKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (merchantRoutedCheckout.response.status >= 500
+    || !(merchantRoutedCheckout.okValue?.t === 2 && merchantRoutedCheckout.okValue?.s === 3)) {
+    throw new Error("Merchant-role checkout was not rejected before stockout-route order creation: HTTP "
+      + merchantRoutedCheckout.response.status + " " + merchantRoutedCheckout.body.slice(0, 900));
+  }
+  const merchantRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
+  const merchantRouteStateBeforeValue = merchantRouteStateBefore.match(/\\b\\d+\\|0\\|0\\|resolved\\b/)?.[0];
+  if (!merchantRouteStateBeforeValue || !merchantRoutedCheckoutState.includes(merchantRouteStateBeforeValue)) {
+    throw new Error("Rejected merchant-role routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
+      + merchantRouteStateBefore + " after=" + merchantRoutedCheckoutState);
+  }
+
   const routedCheckout = await postOrder(routedCheckoutPayload);
   if (routedCheckout.response.status >= 500 || !(routedCheckout.okValue?.t === 2 && routedCheckout.okValue?.s === 2)) {
     throw new Error("Valid stockout route was rejected by checkout: HTTP " + routedCheckout.response.status + " " + routedCheckout.body.slice(0, 800));
