@@ -2,7 +2,7 @@
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Latest source/test SHA (unchanged by documentation-only updates):** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
-**Current integration HEAD:** `9128af20d4c942f837b92e2412658b46bccb76f8`  
+**Integration HEAD at start of the static reconciliation:** `9128af20d4c942f837b92e2412658b46bccb76f8`  
 **Latest documentation checkpoint before the 2026-12-09 reconciliation:** `79f41bda14948ee2f253658c7a59a011f593ad53`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
