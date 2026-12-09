@@ -49,7 +49,7 @@ WHEN OLD.commission_snapshot_required=0
    OR    NEW.idempotency_key IS NOT OLD.idempotency_key
    OR    OLD.status<>'accepted'
    OR    NEW.status IS NOT OLD.status
-   OR    OLD.commission_basis_minor IS NOT NULL
+   OR    OLD.commission_basis_minor IS NOT 0
    OR    OLD.referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
    OR    OLD.referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback'
    OR    OLD.commission_destination_policy_version IS NOT NULL
