@@ -94,6 +94,7 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
     "submitPublicMessage",
     "updateOrderStatus",
     "updateOwnerProjectShareException",
+    "verifyGuestOrderClaim",
   ].sort();
 
   expect([...exportedNames].sort()).toEqual(expectedExports);
