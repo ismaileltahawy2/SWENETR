@@ -542,3 +542,20 @@ Migrations 0162–0164 and the active commerce API now implement and persist the
 - Migration 0133 is byte-identical on both refs (blob `57b0a8c8d550f232a4c60f5d013a39784db7eb3d`). Integration additionally contains forward migrations 0341–0344, including the fail-closed TAHAWY activation rule-version guard; these are not present on #237's current head.
 - All seven current verification workflow files were read from the integration head. Every executable job is explicitly guarded by `if: false` with the [NO-TESTS-HOLD] authorization comment. No test, migration rehearsal, build, Worker run, or DroidRunner job was started during this review.
 - #202, #218, #237 and #238 remain Draft/open/unmerged. This reconciliation establishes source ancestry and the selected forward D1 repair, not runtime acceptance or authorization to merge.
+
+### Source-policy drift against #237 — 2026-12-09
+
+A focused byte-level source comparison was performed for the application files that differ between the integration branch and #237's head. The integration versions preserve several required controls that are absent or weaker on #237; therefore #237 is not a safe replacement source tree and must not be merged/cherry-picked into this integration branch without a separate reviewed reconciliation:
+
+- `src/lib/api/order.functions.ts`: reject stockout-route checkout without an authenticated customer before idempotency replay, route lookup, or writes. This preserves ordinary guest checkout while keeping referral-route orders account-bound.
+- `src/lib/api/order-fulfillment.functions.ts`: reject fulfillment of an unclaimed guest order before creating commission/referral/Association effects; reject unversioned TAHAWY payer data; pass a non-account guest principal only to Association candidate loading so it cannot be mistaken for a merchant buyer identity.
+- Association candidate discovery, reward statement planning, replay validation, and migration 0330 consistently exclude both transaction principals (the executing seller and persisted buyer). The integration branch has explicit buyer-exclusion DB triggers and tests for insert/update attempts against both reward ledgers; #237 lacks migration 0330 and its source snapshots permit buyer eligibility.
+- `src/lib/api/order-partial-cancellation.functions.ts` accepts only the complete legacy NULL provenance tuple or the explicit current zero-sentinel/V1 tuple, rejecting mixed provenance; it also fails closed on unversioned TAHAWY payer fields. #237 has the weaker mixed-field emptiness predicate.
+- Agent approval source binds approvals to exact `effect_id` as well as effect digest; #237's compared code relies on digest-only joins in several paths. The integration cancellation finalizer also retains the DB rejection diagnostic while returning a fail-closed result.
+- Integration includes the merchant restock UI/API entry point in `src/routes/dashboard.tsx`, absent from #237's compared dashboard file. Referral geometric weighting validation is also consistently 1:2:4:8 in the integration source, versus 1:2:4 in #237.
+
+The integration head's source/test changes above were reviewed statically only. No tests or migration execution were run; these findings are source-level risk controls, not runtime acceptance. A focused follow-up review remains required for the 13 source and 25 test files that differ from #237 before any final verification authorization.
+
+### CI status interpretation — 2026-12-09
+
+The current integration head has no GitHub Actions push workflow runs returned for the recorded documentation commit. Its combined status contains only the legacy `ci/circleci: verify` success context. That context is not accepted as evidence for current D1 migration, Worker, HTTP/RPC, security, build, or Android/Termux acceptance. All such gates remain NOT ACCEPTED while their workflows are deliberately held.
