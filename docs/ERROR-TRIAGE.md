@@ -604,3 +604,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Extended `scripts/test-d1-local.sh` to inspect the effective migrated SQL for both guest claim triggers and require the attempt ceiling predicates (`OLD.attempts<5` and `c.attempts<5`).
 - Added `tests/guest-order-claim-contract.test.ts` to the focused D1-depth regression list. This is source/harness wiring only; the D1 workflow remains held and no test command was run.
 - Script correction checkpoint: `cebc81abc946c21be93a632fa15b7194cfe3d6c1`.
+
+
+### Guest-claim concurrent issuance failure isolation — 2026-12-09
+
+- Static review found that two simultaneous OTP issuance requests for the same order could race between cooldown lookup and the partial unique active-challenge index. The losing request could propagate a D1 constraint error through the server function.
+- The challenge-consume/insert batch is now caught and returns the same generic acknowledgement used for other non-eligible issuance cases. It does not expose the order, challenge conflict, or database error; the winning issuance remains the only active challenge.
+- Added a focused source-contract assertion for the concurrent-issuer fallback. No tests or D1 execution were run.
+- Source correction: `1cf600dd9cfd15e25fcb3218f07ac3ec2d9a7c85`; regression contract: `16e6d6e06d60f6d4ce15467ee0c9138ecaf07e32`.
