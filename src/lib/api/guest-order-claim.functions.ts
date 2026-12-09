@@ -41,10 +41,10 @@ function unavailable() {
   return { ok: false as const, message: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا." };
 }
 
-function requestAcknowledged() {
-  // Same response for unknown, ineligible, and eligible order IDs prevents enumeration.
+function requestAcknowledged(challengeId = crypto.randomUUID()) {
+  // Same response shape and opaque identifier for unknown, ineligible, and eligible order IDs.
   // The conditional wording does not assert that a message was actually delivered.
-  return { ok: true as const, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
+  return { ok: true as const, challengeId, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
 }
 
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
@@ -122,7 +122,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       return requestAcknowledged();
     }
     // The OTP and destination are never returned to the caller or written to logs.
-    return requestAcknowledged();
+    return requestAcknowledged(challengeId);
   });
 
 export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
