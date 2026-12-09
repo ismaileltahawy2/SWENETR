@@ -9,6 +9,8 @@ const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence
 const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
+const requestHandlerSource = claimSource.slice(claimSource.indexOf("export const requestGuestOrderClaim"), claimSource.indexOf("export const verifyGuestOrderClaim"));
+const verificationHandlerSource = claimSource.slice(claimSource.indexOf("export const verifyGuestOrderClaim"));
 
 describe("guest order claim security contract", () => {
   test("delivery and HMAC pepper are server-only optional bindings and fail closed", () => {
@@ -17,6 +19,11 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged()");
     expect(claimSource).toContain("if (!pepper || pepper.length < 32) return unavailable()");
     expect(exportSource).toContain("requestGuestOrderClaim, verifyGuestOrderClaim");
+  });
+
+  test("unexpected request and database failures are normalized by both RPC handlers", () => {
+    expect(requestHandlerSource.trimEnd()).toContain("} catch {\\n      return requestAcknowledged();\\n    }\\n  });");
+    expect(verificationHandlerSource.trimEnd()).toContain("} catch {\\n      return unavailable();\\n    }\\n  });");
   });
 
   test("codes are generated securely, keyed with HMAC, and never returned or logged", () => {
