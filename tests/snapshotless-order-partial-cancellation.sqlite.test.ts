@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
 const exactStateMigration = readFileSync(new URL("../migrations/0329_exact_snapshotless_partial_cancellation_state.sql", import.meta.url), "utf8");
 const splitGuardMigration = readFileSync(new URL("../migrations/0338_split_partial_cancellation_insert_guards.sql", import.meta.url), "utf8");
+const legacyProjectionMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
 
 function database() {
   const db = new Database(":memory:");
@@ -63,6 +64,7 @@ function database() {
   db.exec(migration);
   db.exec(exactStateMigration);
   db.exec(splitGuardMigration);
+  db.exec(legacyProjectionMigration);
   db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
   db.exec("INSERT INTO users(id,role) VALUES ('c1','customer')");
   return db;
@@ -100,6 +102,45 @@ test("0338 replaces the monolithic partial-cancellation trigger with bounded ind
   const created = [...splitGuardMigration.matchAll(/CREATE TRIGGER ([A-Za-z0-9_]+)/g)].map((match) => match[1]);
   expect(created.length).toBeGreaterThanOrEqual(10);
   expect(new Set(created).size).toBe(created.length);
+});
+
+test("0351 preserves pre-TAHAWY v5 projections and keeps TAHAWY-backed v5 floor/floor", () => {
+  const db = database();
+  try {
+    const insertOrder = (id: string, payerTahawyRuleVersion: string | null) => db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,commission_basis_minor,currency,currency_minor_unit_precision,
+        currency_definition_version_id,commission_policy_version,commission_total_minor,
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+        commission_payer_tahawy_rule_version
+      ) VALUES (?, 'p1','m1','c1','accepted',3,100,300,1,300,'EGP',2,'egp-v1',
+        'commission-policy-v5-ordinary-250bp-shared-payers',8,4,4,304,296,?)
+    `).run(id,payerTahawyRuleVersion);
+    insertOrder("legacy-v5-order",null);
+    insertOrder("current-v5-order","commission-payer-v3-equal-125bp-tahawy");
+
+    insertAdjustment(db,{
+      id:"legacy-v5-adjustment",orderId:"legacy-v5-order",sequence:1,remaining:2,
+      originalCommission:8,originalBuyer:4,originalSeller:4,
+      remainingCommission:5,remainingBuyer:3,remainingSeller:2,
+      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:2,
+      cancelledCommission:3,cancelledBuyer:1,cancelledSeller:2,
+    });
+    insertAdjustment(db,{
+      id:"current-v5-adjustment",orderId:"current-v5-order",sequence:1,remaining:2,
+      originalCommission:8,originalBuyer:4,originalSeller:4,
+      remainingCommission:5,remainingBuyer:2,remainingSeller:2,
+      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:1,
+      cancelledCommission:3,cancelledBuyer:1,cancelledSeller:1,
+    });
+    expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='legacy-v5-adjustment'").get())
+      .toEqual({remaining_buyer_commission_minor:3,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:2});
+    expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='current-v5-adjustment'").get())
+      .toEqual({remaining_buyer_commission_minor:2,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:1});
+  } finally {
+    db.close();
+  }
 });
 
 test("snapshotless gate-closed orders accept append-only partial cancellations with zero commission deltas", () => {
