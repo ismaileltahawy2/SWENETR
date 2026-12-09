@@ -666,3 +666,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static source cleanup commit: `3bdbbd7676dafecdc8c9d1facce66dbca9b534d4`.
 - No lint, typecheck, build, tests, D1, Worker, or runtime verification was run. The explicit no-tests workflow hold remains active.
 
+### Order idempotency — exact stockout journey identity — 2026-12-09
+
+- Static review found `matchesOrderPlacementRequest` treated a missing request `stockoutJourneyId` as a wildcard even when the persisted order was bound to a journey. That contradicted the helper's exact-original-request contract and could allow an incomplete retry payload to be accepted before the later route validation path.
+- Changed the comparison to require exact equality between stored and requested journey IDs, including `null`. Existing legacy route-only orders with both stored/request journey IDs NULL remain replayable; a request omitting a journey for a journey-bound order is now rejected.
+- Corrected an inconsistent no-route fixture that nulled the route ID but left a journey ID, and added a negative case for an omitted journey ID. The commerce source-contract test also explicitly forbids the wildcard predicate.
+- Source fix: `861c5d21cd4fc8967991e94ad7513b9e4b4ca89d`; focused fixture: `0937f1bacd8f790bebeb949ae51247225210aae4`; source-contract guard: `2eecc3179fde6bcf3360a2f4818233b286eea1f9`.
+- Static source/fixture correction only. No Bun test, lint, typecheck, build, D1, Worker or HTTP/RPC run was performed. Keep the no-test hold active.
+
