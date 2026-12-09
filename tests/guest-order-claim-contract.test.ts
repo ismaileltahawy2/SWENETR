@@ -50,6 +50,7 @@ describe("guest order claim security contract", () => {
   test("migration retains append-only claim evidence and permits only NULL-to-customer identity transition", () => {
     expect(migrationSource).toContain("CREATE TABLE guest_order_claim_challenges");
     expect(migrationSource).toContain("CREATE TABLE guest_order_claim_evidence");
+    expect(migrationSource).toContain("idx_guest_order_claim_one_active_per_order");
     expect(migrationSource).toContain("trg_guest_order_claim_challenge_no_delete");
     expect(migrationSource).toContain("trg_guest_order_claim_evidence_no_update");
     expect(migrationSource).toContain("trg_guest_order_claim_evidence_no_delete");
