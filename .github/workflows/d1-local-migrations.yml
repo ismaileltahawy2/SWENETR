@@ -6,6 +6,11 @@ on:
       - integration/issue-202-218-architecture-20261203
     paths:
       - '.github/workflows/**'
+      - 'tests/**'
+      - 'src/lib/commerce/**'
+      - 'src/lib/api/**'
+      - 'package.json'
+      - 'bun.lock'
   workflow_dispatch:
 
 permissions:
