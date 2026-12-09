@@ -2,7 +2,7 @@
 
 ## Current full-repository audit checkpoint — 2026-12-09
 
-- **Active review branch:** `integration/issue-202-218-architecture-20261203`. Latest source/test checkpoint: `c2c1e7d9f07cfe95492d6df8dc0ca49ec70865c8`. Latest controlling documentation checkpoint before this index update: `c95b9ce8b4d231f4de16fe1c6acd417ea228115b`. No new branch was created.
+- **Active review branch:** `integration/issue-202-218-architecture-20261203`. Latest source/test checkpoint: `8757d6c12d7705792669adaf0e308816f239c1ff`. Latest controlling documentation checkpoint before this index update: `a727ab693f3a9ee7f594b798ee508c338d69c3d1`. No new branch was created.
 - **PR #238:** remains the existing Draft/open/unmerged integration review; current metadata reports it open and mergeable. PR #202 and #218 remain preserved as separate Draft/open histories; do not merge, rebase, retarget or force-push them.
 - **Source corrections since the 2026-12-07 inventory:** forward-only migrations 0341–0344 correct destination-pool tie priority and exact TAHAWY cancellation/activation arithmetic. Focused regressions cover valid/forged values, invalid rule versions, legacy cancellation compatibility and the integrated default-closed gate activation trigger chain. The stockout-route HTTP/RPC fixtures cover guest and authenticated merchant rejection before writes.
 - **Verification hold:** all nine GitHub Actions verification jobs remain guarded with `if: false`. The latest test-source pushes `bae75ea...`, `6028954...`, `23d4a76...` and `c2c1e7d...` produced Verify SWENETR and DroidRunner invocations, all **skipped**. The checked-in `.circleci/config.yml` excludes this integration branch from `build-and-test`; its green `ci/circleci: verify` status context has no accessible job evidence and is not counted. No Bun, D1, Worker/HTTP-RPC, production-build or Android acceptance result is claimed.
@@ -15,8 +15,8 @@
 
 **Current index date:** 2026-12-09  
 **Audited branch:** `integration/issue-202-218-architecture-20261203`  
-**Last source/test SHA:** `c2c1e7d9f07cfe95492d6df8dc0ca49ec70865c8`  
-**Current documentation SHA before this index update:** `c95b9ce8b4d231f4de16fe1c6acd417ea228115b`  
+**Last source/test SHA:** `8757d6c12d7705792669adaf0e308816f239c1ff`  
+**Current documentation SHA before this index update:** `a727ab693f3a9ee7f594b798ee508c338d69c3d1`  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
