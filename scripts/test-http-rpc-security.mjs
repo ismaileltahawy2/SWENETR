@@ -472,7 +472,7 @@ function runWrangler(args) {
   const normalizedArgs = [...args];
   const commandIndex = normalizedArgs.indexOf("--command");
   if (commandIndex >= 0 && typeof normalizedArgs[commandIndex + 1] === "string") {
-    normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(addCurrentCommissionSnapshotToOrderInserts(normalizedArgs[commandIndex + 1])));
+    normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(normalizedArgs[commandIndex + 1]));
   }
   const fileIndex = normalizedArgs.indexOf("--file");
   if (fileIndex >= 0 && typeof normalizedArgs[fileIndex + 1] === "string") {
