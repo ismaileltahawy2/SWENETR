@@ -11,7 +11,7 @@
 ## Current review checkpoint — 2026-12-09
 
 - Exact tree HEAD: `67b94b286c17366fdf0e498ebb4cbde47ab8f145`; 1,778 recursive paths (1,640 files, 138 directories), non-truncated.
-- Current inventory: 333 active numbered SQL migrations through 0348; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
+- Current inventory: 334 active numbered SQL migrations through 0349; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
 - Nine no-test guards are active across the seven workflows. The last earlier source workflow failed at the adaptation contract due to a scanner false positive on a test that inspects the compatibility facade export surface; that scanner was corrected before the guard was reinstated. The Android ARM64 run failed during Bun package download (curl exit 56) before dependency installation, checks or tests. These are environment/harness observations, not product test results.
 - PR #238 remains Draft/open/unmerged; base is `fix/shared-commission-payer-split-20261124`. No D1, production, finance or deployment action is authorized.
 - The static review is not closed. This document is a live inventory checkpoint, not a final audit certificate.
@@ -23,9 +23,9 @@
 | Recursive tree paths | 1,778 |
 | Files | 1,640 |
 | Directories | 138 |
-| Numbered active SQL migrations | 333 |
-| Migration directory entries | 334 (333 active numbered SQL files plus the archived 0300 artifact) |
-| Highest active migration prefix | 0348 |
+| Numbered active SQL migrations | 334 |
+| Migration directory entries | 335 (334 active numbered SQL files plus the archived 0300 artifact) |
+| Highest active migration prefix | 0349 |
 | Test-directory files | 252 |
 | Files matching `tests/**/*.test.ts` | 250 |
 | Markdown files under `docs/` | 177 |
@@ -64,7 +64,7 @@ The active numeric-prefix inventory contains these repeated groups: `0116 ×2`, 
 
 Missing numeric prefixes are historical gaps, not automatic defects or permission to renumber: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306` and `0319`. Preserve full filenames and lexical order. The archived 0300 artifact remains outside the active migration glob.
 
-Static review covered all 333 active migration filenames, the repeated-prefix replacement sequences, the full-budget-surplus/commission-allocation/notification/referral-held-component rebuild migrations, and the current 0345–0348 guest-order identity lineage. The 0118/0119 notification transition is intentional: `IF NOT EXISTS` definitions are explicitly replaced by the scoped 0119 definitions. Migration numbering was not changed. No D1 migration was applied during static review.
+Static review covered all 334 active migration filenames, the repeated-prefix replacement sequences, the full-budget-surplus/commission-allocation/notification/referral-held-component rebuild migrations, and the current 0345–0348 guest-order identity lineage and 0349 exact payer projection correction. The 0118/0119 notification transition is intentional: `IF NOT EXISTS` definitions are explicitly replaced by the scoped 0119 definitions. Migration numbering was not changed. No D1 migration was applied during static review.
 
 ### Toolchain and package metadata
 
