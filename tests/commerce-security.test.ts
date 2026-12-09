@@ -697,6 +697,7 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(orderPlacementIdempotency).toContain("stored.customer_user_id === request.customerUserId");
   expect(orderPlacementIdempotency).toContain("stored.stockout_route_id === request.stockoutRouteId");
   expect(orderPlacementIdempotency).toContain("stored.stockout_journey_id === request.stockoutJourneyId");
+  expect(orderPlacementIdempotency).not.toContain("request.stockoutJourneyId === null ||");
   expect(handler).toContain("لم يُخصم المخزون مرة أخرى");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
