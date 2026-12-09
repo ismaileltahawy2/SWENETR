@@ -110,6 +110,8 @@ test("fulfillment derives the remaining quantity and commission from immutable a
   expect(api).toContain("const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null");
   expect(api).toContain("if (hasUnversionedTahawyPayerData)");
   expect(fulfillment).toContain("reviseBuyerPaidCommissionOrderSnapshot");
+  expect(api).toContain("commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version");
+  expect(fulfillment).toContain("commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version");
   expect(fulfillment).toContain("quantityAdjustmentEvidenceSha256");
   expect(fulfillment).toContain("originalQuantity:originalOrderQuantity");
   expect(fulfillment).toContain("quantityAdjustmentIds:quantityAdjustments.map");
