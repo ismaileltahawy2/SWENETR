@@ -2206,7 +2206,7 @@ for REQUIRED_SQL in \
   }
 done
 
-# Covers the 0332 closed-gate basis guard, 0339 split activation checks, and 0343/0344 exact TAHAWY gross/version enforcement.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, and 0343/0344 exact TAHAWY activation gross/version enforcement.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
