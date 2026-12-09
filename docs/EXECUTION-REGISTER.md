@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source implementation checkpoint before this register refresh: `92b063bf52ea79e0ccd1f098f3d625a5f90a6695`. Latest authored regression checkpoint: `9ecf3c66915a5d779c5ff4fb0319ca2c53fcaa61`. Latest PR head before this register refresh: `02902d8f44f1b9981cd2a28d902d7dcb31dd4ad8`. The work-order reconciliation is documentation-only; it does not alter the implementation SHA or provide verification evidence.
+- Latest source implementation checkpoint before this register refresh: `8ece8e9c6ec08a73c531e0ec441330d82c007d46`. Latest authored regression checkpoint: `bd5e942bc9e2dd26256cd596a96b0e04412c4fa6`. Latest PR head before this register refresh: `02902d8f44f1b9981cd2a28d902d7dcb31dd4ad8`. The work-order reconciliation is documentation-only; it does not alter the implementation SHA or provide verification evidence.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
