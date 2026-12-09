@@ -2,7 +2,7 @@
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/tree snapshot reviewed:** `07703dee2bc617286b4a7f9a4add0dfee364e943`  
+**Exact source/tree snapshot reviewed:** `190a894e950bcdc9282ba941611a257e11066a05`  
 **Active integration review:** PR #238, Draft/open/unmerged at the start of this pass; base `fix/shared-commission-payer-split-20261124`.  
 **Review disposition:** repository-wide static review is still in progress against this exact tree. Nine explicit no-test job guards are active across all seven GitHub Actions workflows. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification may run until the static review is explicitly closed. Earlier workflow failures/skips remain evidence only and are not acceptance.
 
@@ -10,8 +10,8 @@
 
 ## Current review checkpoint — 2026-12-09
 
-- Exact tree HEAD: `07703dee2bc617286b4a7f9a4add0dfee364e943`; 1,780 recursive paths (1,642 files, 138 directories), non-truncated.
-- Current inventory: 335 active numbered SQL migrations through 0350; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
+- Exact tree HEAD: `190a894e950bcdc9282ba941611a257e11066a05`; 1,781 recursive paths (1,643 files, 138 directories), non-truncated.
+- Current inventory: 336 active numbered SQL migrations through 0351; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
 - Nine no-test guards are active across the seven workflows. The last earlier source workflow failed at the adaptation contract due to a scanner false positive on a test that inspects the compatibility facade export surface; that scanner was corrected before the guard was reinstated. The Android ARM64 run failed during Bun package download (curl exit 56) before dependency installation, checks or tests. These are environment/harness observations, not product test results.
 - PR #238 remains Draft/open/unmerged; base is `fix/shared-commission-payer-split-20261124`. No D1, production, finance or deployment action is authorized.
 - The static review is not closed. This document is a live inventory checkpoint, not a final audit certificate.
@@ -20,12 +20,12 @@
 
 | Measure | 2026-12-09 observed value |
 |---|---:|
-| Recursive tree paths | 1,780 |
-| Files | 1,642 |
+| Recursive tree paths | 1,781 |
+| Files | 1,643 |
 | Directories | 138 |
-| Numbered active SQL migrations | 335 |
-| Migration directory entries | 336 (335 active numbered SQL files plus the archived 0300 artifact) |
-| Highest active migration prefix | 0350 |
+| Numbered active SQL migrations | 336 |
+| Migration directory entries | 337 (336 active numbered SQL files plus the archived 0300 artifact) |
+| Highest active migration prefix | 0351 |
 | Test-directory files | 252 |
 | Files matching `tests/**/*.test.ts` | 250 |
 | Markdown files under `docs/` | 177 |
@@ -64,7 +64,7 @@ The active numeric-prefix inventory contains these repeated groups: `0116 ×2`, 
 
 Missing numeric prefixes are historical gaps, not automatic defects or permission to renumber: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306` and `0319`. Preserve full filenames and lexical order. The archived 0300 artifact remains outside the active migration glob.
 
-Static review covered all 334 active migration filenames, the repeated-prefix replacement sequences, the full-budget-surplus/commission-allocation/notification/referral-held-component rebuild migrations, and the current 0345–0348 guest-order identity lineage, 0349 exact payer projection correction, and 0350 database-enforced challenge expiry. The 0118/0119 notification transition is intentional: `IF NOT EXISTS` definitions are explicitly replaced by the scoped 0119 definitions. Migration numbering was not changed. No D1 migration was applied during static review.
+Static review covered all 336 active migration filenames, the repeated-prefix replacement sequences, the full-budget-surplus/commission-allocation/notification/referral-held-component rebuild migrations, and the current 0345–0348 guest-order identity lineage, 0349 exact payer projection correction, and 0350 database-enforced challenge expiry plus 0351 legacy v5 partial-cancellation projection compatibility. The 0118/0119 notification transition is intentional: `IF NOT EXISTS` definitions are explicitly replaced by the scoped 0119 definitions. Migration numbering was not changed. No D1 migration was applied during static review.
 
 ### Toolchain and package metadata
 
