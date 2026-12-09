@@ -15,6 +15,8 @@ const pendingDestinationWriter = readFileSync(new URL("../src/lib/commerce/commi
 const vaultWriter = readFileSync(new URL("../src/lib/commerce/commission-pending-vault-writer.ts", import.meta.url), "utf8");
 const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-fulfillment-transition-writer.ts", import.meta.url), "utf8");
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
+const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
+const nonAllocatingProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 
 test("D1 harness guard lists never escape whitespace into a phantom trigger name", () => {
   expect(d1Harness).not.toMatch(/\\[ \t]+[A-Za-z_]/);
@@ -230,4 +232,14 @@ test("held-component table rebuild does not rewrite and recompile the unrelated 
   expect(rename).toBeGreaterThan(enable);
   expect(disable).toBeGreaterThan(rename);
   expect(heldComponentRebuildMigration.slice(enable, disable)).toContain("RENAME TO commission_referral_held_components_v0252");
+});
+
+test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor projections", () => {
+  expect(httpRpcHarness).toContain("const buyer = Math.floor(commission / 2);");
+  expect(httpRpcHarness).toContain("const seller = Math.floor(commission / 2);");
+  expect(httpRpcHarness).toContain("commission - buyer - seller !== commission % 2");
+  expect(httpRpcHarness).not.toContain("Math.floor((commission + 1) / 2)");
+  expect(nonAllocatingProjectionMigration).toContain("NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
+  expect(nonAllocatingProjectionMigration).toContain("NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
+  expect(nonAllocatingProjectionMigration).toContain("whole-minor payer values are non-allocating projections");
 });
