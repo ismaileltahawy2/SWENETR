@@ -34,7 +34,7 @@ function createMigratedDatabase() {
   ) VALUES (?,?,?,?,?,?,?,?,?,?, 'EGP',2,?,'accepted',1,
     'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',
     250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
-    3,2,1,102,99,'registration-tree-v1-child-double-parent',
+    3,1,1,101,99,'registration-tree-v1-child-double-parent',
     'referral-distribution-v2-dual-vertical-independent-channels',
     'commission-destination-v2-project50-association10-horizontal20-vertical20')`).run(
       "stock-bound-order","stock-bound-product","stock-bound-merchant","Fixture Customer","0000000000",
