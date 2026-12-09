@@ -8,6 +8,11 @@ on:
       - 'migrations/**'
       - 'scripts/test-d1-*.sh'
       - '.github/workflows/**'
+      - 'tests/**'
+      - 'src/lib/commerce/**'
+      - 'src/lib/api/**'
+      - 'package.json'
+      - 'bun.lock'
   workflow_dispatch:
 
 permissions:
