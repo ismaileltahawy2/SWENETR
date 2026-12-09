@@ -865,6 +865,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const loginId = findRpcId("loginAccount");
   const logoutId = findRpcId("logoutAccount");
   const getAccountId = findRpcId("getAccount");
+  const requestGuestOrderClaimId = findRpcId("requestGuestOrderClaim");
+  const verifyGuestOrderClaimId = findRpcId("verifyGuestOrderClaim");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const requestTahawyCompensationId = findRpcId("requestMyTahawyAggregationCompensation");
   const approveOwnerTahawyCompensationId = findRpcId("approveOwnerTahawyAggregationCompensation");
@@ -881,6 +883,32 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const correctionApprovalId = findRpcId("approveOwnerBudgetSurplusCorrection");
   const myCorrectionRequestsId = findRpcId("getMyBudgetSurplusCorrectionRequests");
 
+
+  // Guest-claim HTTP/RPC boundaries must fail closed before a real delivery
+  // provider and protected pepper are configured. No challenge or OTP is exposed.
+  const unauthenticatedGuestClaimRequest = await postServerFunction(requestGuestOrderClaimId, {
+    orderId: "rpc-guest-claim-nonexistent",
+    contactType: "email",
+  });
+  if (unauthenticatedGuestClaimRequest.response.status >= 500
+    || unauthenticatedGuestClaimRequest.okValue?.s !== 2
+    || unauthenticatedGuestClaimRequest.okValue?.v?.ok !== true
+    || Object.prototype.hasOwnProperty.call(unauthenticatedGuestClaimRequest.okValue?.v ?? {}, "code")) {
+    throw new Error("Unauthenticated guest-claim issuance did not return the generic non-disclosing acknowledgement: HTTP "
+      + unauthenticatedGuestClaimRequest.response.status + " " + unauthenticatedGuestClaimRequest.body.slice(0, 1000));
+  }
+  const unauthenticatedGuestClaimVerification = await postServerFunction(verifyGuestOrderClaimId, {
+    orderId: "rpc-guest-claim-nonexistent",
+    challengeId: "00000000-0000-4000-8000-000000000001",
+    code: "00000000",
+  });
+  if (unauthenticatedGuestClaimVerification.response.status >= 500
+    || unauthenticatedGuestClaimVerification.okValue?.s !== 2
+    || unauthenticatedGuestClaimVerification.okValue?.v?.ok !== false) {
+    throw new Error("Unauthenticated guest-claim verification did not fail closed through the server-function transport: HTTP "
+      + unauthenticatedGuestClaimVerification.response.status + " " + unauthenticatedGuestClaimVerification.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] guest-claim issuance and verification RPCs failed closed without authentication, delivery configuration, or OTP disclosure.");
 
   // Malformed percent-encoding in an untrusted session cookie must fail closed
   // as an unauthenticated read, not throw and turn the account endpoint into HTTP 500.
