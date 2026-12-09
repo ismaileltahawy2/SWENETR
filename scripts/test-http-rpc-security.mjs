@@ -104,7 +104,7 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
 function addVerifiedCustomerIdentityToOrderInserts(sql) {
   const source = String(sql);
   const edits = [];
-  const pattern = /INSERT\s+INTO\s+orders\s*\\(/ig;
+  const pattern = /INSERT\s+INTO\s+orders\s*\(/ig;
   let match;
   while ((match = pattern.exec(source))) {
     const open = source.indexOf("(", match.index);
