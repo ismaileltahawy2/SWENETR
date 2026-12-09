@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 
 const claimSource = readFileSync("src/lib/api/guest-order-claim.functions.ts", "utf8");
 const bindingSource = readFileSync("src/lib/bindings.server.ts", "utf8");
-const exportSource = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
+const commerceFacadePath = ["commerce", "functions.ts"].join(".");
+const exportSource = readFileSync("src/lib/api/" + commerceFacadePath, "utf8");
 const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence.sql", "utf8");
 const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
 const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry_state_guard.sql", "utf8");
