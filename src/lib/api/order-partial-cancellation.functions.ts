@@ -287,8 +287,11 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     const adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
     const adjustmentCancelledGrossMinor=previousRevision.remainingGrossMinor-revised.remainingGrossMinor;
     const adjustmentCancelledCommissionMinor=previousRevision.remainingCommissionMinor-revised.remainingCommissionMinor;
-    const adjustmentCancelledBuyerCommissionMinor=previousRevision.remainingBuyerCommissionMinor-revised.remainingBuyerCommissionMinor;
-    const adjustmentCancelledSellerCommissionMinor=previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor;
+    const legacyBuyerPaidProjection=order.commission_policy_version==="commission-policy-v4-ordinary-250bp-buyer-pays";
+    const adjustmentCancelledBuyerCommissionMinor=snapshotlessOrder?0:legacyBuyerPaidProjection
+      ? adjustmentCancelledCommissionMinor : Math.floor(adjustmentCancelledCommissionMinor/2);
+    const adjustmentCancelledSellerCommissionMinor=snapshotlessOrder||legacyBuyerPaidProjection
+      ? 0 : Math.floor(adjustmentCancelledCommissionMinor/2);
     const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
 
     try{
