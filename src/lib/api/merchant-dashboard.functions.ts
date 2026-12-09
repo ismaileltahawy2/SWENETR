@@ -45,8 +45,9 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
       FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50`).bind(user.id).all<MerchantDashboardOrderRow>(),
     db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN 1 ELSE 0 END) AS fulfilledOrders FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;fulfilledOrders:number|null}>()
   ]);
-  const projectedOrders = (orders.results ?? []).map(({ total_minor_text, customer_email: _privateCustomerEmail, ...order }) => {
+  const projectedOrders = (orders.results ?? []).map(({ total_minor_text, ...order }) => {
     const row = { ...order, total_minor: total_minor_text };
+    delete row.customer_email;
     if (row.commission_payer_tahawy_rule_version !== "commission-payer-v3-equal-125bp-tahawy"
       || row.remaining_total_commission_tahawy == null
       || row.remaining_buyer_commission_tahawy == null
