@@ -199,9 +199,10 @@ export type RevisedBuyerPaidCommissionOrderSnapshot = {
 /**
  * Derives the effective pre-fulfillment line after committed partial
  * cancellations without rewriting the original order snapshot. Historical v4
- * buyer-paid orders retain their payer rule; v5 orders retain non-allocating
- * floor/floor minor projections. Gross and total commission are exact differences;
- * payer-level v5 liabilities and cancellation deltas are authoritative only in TAHAWY.
+ * buyer-paid orders retain their payer rule; TAHAWY-backed v5 orders use
+ * non-allocating floor/floor minor projections. Pre-TAHAWY v5 rows (NULL payer
+ * rule version) retain their historical ceil/floor projection. Gross and total
+ * commission are exact differences; exact payer liabilities remain TAHAWY-authoritative.
  */
 export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   original: PersistedBuyerPaidCommissionOrderSnapshot;
