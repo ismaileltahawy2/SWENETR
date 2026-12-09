@@ -1871,7 +1871,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: "10000000-0000-4000-8000-000000000028",
   };
   const guestRoutedCheckoutKey = "10000000-0000-4000-8000-000000000078";
-  const guestRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "');";
+  const guestRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + routedCheckoutJourneyId + "');";
   const guestRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
   const guestRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
@@ -1884,14 +1884,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + guestRoutedCheckout.response.status + " " + guestRoutedCheckout.body.slice(0, 900));
   }
   const guestRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
-  const guestRouteStateBeforeValue = guestRouteStateBefore.match(/\b\d+\|0\|0\|resolved\b/)?.[0];
+  const guestRouteStateBeforeValue = guestRouteStateBefore.match(/\b\d+\|0\|0\|resolved\|\d+\|\d+\b/)?.[0];
   if (!guestRouteStateBeforeValue || !guestRoutedCheckoutState.includes(guestRouteStateBeforeValue)) {
     throw new Error("Rejected guest routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
       + guestRouteStateBefore + " after=" + guestRoutedCheckoutState);
   }
 
   const merchantRoutedCheckoutKey = "10000000-0000-4000-8000-000000000079";
-  const merchantRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "');";
+  const merchantRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + routedCheckoutJourneyId + "');";
   const merchantRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
   const merchantRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
@@ -1904,7 +1904,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + merchantRoutedCheckout.response.status + " " + merchantRoutedCheckout.body.slice(0, 900));
   }
   const merchantRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
-  const merchantRouteStateBeforeValue = merchantRouteStateBefore.match(/\b\d+\|0\|0\|resolved\b/)?.[0];
+  const merchantRouteStateBeforeValue = merchantRouteStateBefore.match(/\b\d+\|0\|0\|resolved\|\d+\|\d+\b/)?.[0];
   if (!merchantRouteStateBeforeValue || !merchantRoutedCheckoutState.includes(merchantRouteStateBeforeValue)) {
     throw new Error("Rejected merchant-role routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
       + merchantRouteStateBefore + " after=" + merchantRoutedCheckoutState);
