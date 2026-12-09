@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `8757d6c12d7705792669adaf0e308816f239c1ff`. Latest documentation checkpoint before this register update: `19ce2cd233238bd22a41e6c33bf52557aaa1e976`.
+- Latest source/test checkpoint: `154ff5d6fd132bfbd160d9f53de032bffd425a72`. Latest documentation checkpoint before this register update: `19df24ba6e5d9ba4e18fdc44fe1b971182fd0d5d`.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
@@ -23,6 +23,7 @@
 - The no-tests hold remains active: all nine GitHub Actions verification jobs across seven workflow files are guarded by `if: false`. No Bun tests, D1 replay, interrupted rollback, backup/restore, Worker, server transport, currency, HTTP/RPC security, production build or Android/DroidRunner test has been executed for the current source/test checkpoint.
 - Test-source commits `bae75ea792260ac64ad7ae1597d830ea413549a6`, `60289542f49ef513a073be16e67dc617b111addd`, `23d4a760fae5503bef128bcd70ea518094ec5620`, and `c2c1e7d9f07cfe95492d6df8dc0ca49ec70865c8` each produced Verify SWENETR and DroidRunner invocations; all eight invocations completed as **skipped**. Skipped is not a pass.
 - The 0316 trigger-section boundary hardening at `8757d6c12d7705792669adaf0e308816f239c1ff` produced Verify SWENETR run `48228057461` and DroidRunner run `48228057586`; both completed as **skipped**.
+- The authenticated-merchant spoofed-customer fixture at `154ff5d6fd132bfbd160d9f53de032bffd425a72` produced Verify SWENETR run `48228262933` and DroidRunner run `48228262935`; both completed as **skipped**.
 - GitHub displays a green `ci/circleci: verify` status context on these commits, but the checked-in `.circleci/config.yml` explicitly excludes `integration/issue-202-218-architecture-20261203` from its `build-and-test` workflow. The target job URL is not accessible for inspection. This status context is therefore unauditable against the active branch configuration and is **not counted as test evidence or acceptance**. The older CircleCI SHA `36171a...` also does not transfer.
 - The current source/test tree has authored corrections only; no automated test or D1 rehearsal is claimed as run. Keep the hold until source/fixture corrections are complete and the owner explicitly authorizes final verification.
 
