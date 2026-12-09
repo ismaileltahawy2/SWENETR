@@ -405,6 +405,96 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
   return { response, body, wire, okValue: decodeOkValue(wire) };
 }
 
+
+function addCurrentCommissionSnapshotToOrderInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\s+INTO\s+orders\s*\(/ig;
+  let match;
+
+  function matchingParen(text, openIndex) {
+    let depth = 0, quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "\`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  while ((match = pattern.exec(source))) {
+    const columnsOpen = source.indexOf("(", match.index);
+    const columnsClose = matchingParen(source, columnsOpen);
+    if (columnsClose < 0) throw new Error("Could not parse HTTP/RPC order fixture columns.");
+    const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
+      .map((column) => column.replace(/["\`]/g, "").trim().toLowerCase());
+    if (columns.includes("commission_snapshot_required")) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(columnsClose + 1));
+    if (!valuesMatch) throw new Error("HTTP/RPC order fixture must use explicit VALUES rows.");
+    const totalIndex = columns.indexOf("total_minor");
+    const basisIndex = columns.indexOf("commission_basis_minor");
+    const idIndex = columns.indexOf("id");
+    if (totalIndex < 0 || basisIndex < 0 || idIndex < 0) {
+      throw new Error("HTTP/RPC order fixture lacks its identity or commission basis columns.");
+    }
+    const valuesStart = columnsClose + 1 + valuesMatch[0].length;
+    let cursor = valuesStart;
+    const tupleEdits = [];
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      const tupleClose = matchingParen(source, cursor);
+      if (tupleClose < 0) throw new Error("Could not parse HTTP/RPC order fixture values.");
+      const values = splitSqlList(source.slice(cursor + 1, tupleClose));
+      if (values.length !== columns.length) throw new Error("HTTP/RPC order fixture column/value count mismatch.");
+      const orderId = values[idIndex].replace(/^['"]|['"]$/g, "");
+      if (orderId.startsWith("rpc-order-legacy-")) {
+        throw new Error("Historical legacy order fixtures must remain snapshotless and be inserted only while their dedicated guards are suspended.");
+      }
+      const total = Number(values[totalIndex]);
+      const basis = Number(values[basisIndex]);
+      if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(basis) || basis !== total) {
+        throw new Error("HTTP/RPC current-policy fixture has an invalid total or commission basis: " + orderId);
+      }
+      const commission = Math.floor((basis * 250 + 5000) / 10000);
+      const buyer = Math.ceil(commission / 2);
+      const seller = commission - buyer;
+      tupleEdits.push({
+        at: tupleClose,
+        value: ",1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10'," +
+          commission + "," + buyer + "," + seller + "," + (total + buyer) + "," + (total - seller),
+      });
+      cursor = tupleClose + 1;
+      let next = cursor;
+      while (/\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    if (!tupleEdits.length) throw new Error("No order tuples found for current-policy snapshot enrichment.");
+    edits.push(...tupleEdits);
+    edits.push({
+      at: columnsClose,
+      value: ",commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor",
+    });
+    pattern.lastIndex = columnsClose + 1;
+  }
+
+  let result = source;
+  for (const edit of edits.sort((a, b) => b.at - a.at)) {
+    result = result.slice(0, edit.at) + edit.value + result.slice(edit.at);
+  }
+  return result;
+}
+
 try {
   const config = readFileSync(configPath, "utf8");
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
@@ -484,7 +574,7 @@ try {
       'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
     );
   `]);
-  writeFileSync(seedSqlPath, `
+  writeFileSync(seedSqlPath, addCurrentCommissionSnapshotToOrderInserts(`
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-a','RPC Test Merchant A','rpc-merchant-a@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
@@ -750,7 +840,7 @@ WHEN NEW.user_id IN (SELECT id FROM users WHERE email='rpc-register-failure@exam
 BEGIN
   SELECT RAISE(ABORT, 'forced registration session failure');
 END;
-`);
+`));
   assertAuthenticatedFulfillmentOrderFixtures(readFileSync(seedSqlPath, "utf8"));
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
