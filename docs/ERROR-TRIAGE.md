@@ -578,15 +578,22 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - The source diffs were checked against these test contracts, including the optional email snapshot, request-idempotency binding, and merchant-payload redaction. No contradictory contract was found in the reviewed changed hunks; this is not a claim that all application behavior is correct or that tests pass. Full-file review of unrelated unchanged code and all runtime/upgrade behavior remain outside this static comparison.
 - Git compare from source/test checkpoint 33e48665cf2e30dfaac1f4be60f2e5b640ff4024 to documentation checkpoint 9128af20d4c942f837b92e2412658b46bccb76f8 reports exactly eight changed files, all under docs/; no source, migration, test, workflow, or fixture file changed in this interval.
 - Verification remains held. No Bun tests, D1 migrations, HTTP/RPC, Worker, build, or DroidRunner jobs were executed. Do not merge or mark runtime gates accepted based on static review.
-### Guest-order optional email snapshot — 2026-12-09
+### Guest-order contact and account-claim implementation — 2026-12-09
 
-- Added forward migrations 0345/0346: optional `orders.customer_email` and immutable `orders.customer_phone`. Legacy orders retain NULL email and their existing phone values; ordinary guest checkout remains available.
-- Storefront checkout captures an optional email. Server validation trims and validates the address, order insertion stores it, and both prior/concurrent idempotency paths require exact email equality so a retry cannot silently change the recorded contact.
-- Both recorded contact destinations are immutable after order creation. It is not marked verified, is not copied from an unverified account profile, and is not exposed in the merchant dashboard payload.
-- Added focused migration/idempotency/privacy contract tests. They have not been executed; no D1 migration or test command was run.
-- The secure one-time claim endpoint, challenge ledger, provider-backed delivery, and narrow `NULL -> customer_user_id` trigger transition remain unimplemented. Do not expose or generate a verification code until a real delivery service and dedicated secret/configuration are available.
+- Forward migrations 0345/0346 preserve optional `orders.customer_email` and immutable `orders.customer_phone`. Legacy orders retain NULL email and their existing phone values; ordinary guest checkout remains available. Checkout captures an optional email, idempotency binds it exactly, and merchant payloads redact it.
+- Migration 0347 adds expiring one-active-challenge persistence, HMAC digest fields, append-only claim evidence, and the evidence-backed one-way `NULL -> customer_user_id` transition. The server handlers use CSPRNG codes, HMAC-SHA256 digests and rate keys, bounded attempts, expiry, resend cooldown, and a server-only delivery binding.
+- Delivery and pepper configuration are intentionally absent; issuance fails closed with an enumeration-resistant acknowledgement, and no real OTP delivery or claim completion is currently available. Guest fulfillment continues to reject NULL customer identity.
+- Static review then identified a database-boundary gap: migration 0347 allowed a direct state transition to consume a challenge after its fifth failed attempt, and the evidence trigger did not independently reject exhausted challenges. Migration 0348 replaces both guards so consumed challenges and claim evidence require attempts below five.
+- `tests/guest-order-claim-contract.test.ts` now applies both migrations in an isolated SQLite fixture and adds exhausted-challenge rejection coverage. This test has been authored but NOT executed; no D1 migration rehearsal, Bun suite, HTTP/RPC, Worker, build, or Android verification was run.
+- Current implementation checkpoint: `dbc9c6f85597677a38219a83c65a3999b3342b86`; regression-contract checkpoint: `f55b5865abde8d57a0664efc189395fe62bf5951`. Static source review only; runtime acceptance remains open.
 
 ### Updated divergent-tree diff inventory — 2026-12-09
 
 - Current integration compared with #237: 999 commits ahead / 146 behind, merge base `037b5e1563d286e5318ddf356fedf1b1dc6c9729`, 179 changed files total.
 - The compared diff includes 16 application source files, 27 test files, and 32 migration files. The source/test files have received focused static review; the competing migration trees remain intentionally separate because same-prefix files redefine common triggers.
+
+### Guest-order attempt-exhaustion guard — 2026-12-09
+
+- Migration 0348 supersedes the 0347 challenge-state and evidence-insert triggers. It prohibits consumption once attempts reach five and independently requires `c.attempts < 5` before evidence insertion.
+- The regression fixture applies 0347 followed by 0348, proves a valid under-limit claim remains possible, and rejects both direct consumption and evidence insertion for an exhausted challenge.
+- No test was run; no verification gate is accepted from this source-only correction.
