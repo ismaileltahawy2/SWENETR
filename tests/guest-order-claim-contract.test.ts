@@ -22,8 +22,8 @@ describe("guest order claim security contract", () => {
   });
 
   test("unexpected request and database failures are normalized by both RPC handlers", () => {
-    expect(requestHandlerSource.trimEnd()).toContain("} catch {\\n      return requestAcknowledged();\\n    }\\n  });");
-    expect(verificationHandlerSource.trimEnd()).toContain("} catch {\\n      return unavailable();\\n    }\\n  });");
+    expect(requestHandlerSource.trimEnd()).toContain("} catch {\n      return requestAcknowledged();\n    }\n  });");
+    expect(verificationHandlerSource.trimEnd()).toContain("} catch {\n      return unavailable();\n    }\n  });");
   });
 
   test("codes are generated securely, keyed with HMAC, and never returned or logged", () => {
@@ -96,6 +96,10 @@ describe("guest order claim security contract", () => {
         customer_email TEXT,
         customer_phone TEXT NOT NULL
       );
+      CREATE TRIGGER trg_order_customer_identity_immutable
+      BEFORE UPDATE OF customer_user_id ON orders
+      WHEN NEW.customer_user_id IS NOT OLD.customer_user_id
+      BEGIN SELECT RAISE(ABORT,'order customer identity is immutable'); END;
     `);
     db.exec(migrationSource);
     db.exec(exhaustionGuardSource);
@@ -121,9 +125,17 @@ describe("guest order claim security contract", () => {
     expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run()).toThrow();
     db.query(`
       INSERT INTO guest_order_claim_evidence
-        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
-      VALUES ('evidence-1','guest-order-1','challenge-1','customer-1','email',?)
-    `).run("a".repeat(64));
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at)
+      SELECT ?,c.order_id,c.id,?,c.contact_type,c.contact_digest,datetime('now')
+      FROM guest_order_claim_challenges c
+      JOIN orders o ON o.id=c.order_id
+      WHERE c.id=? AND c.order_id=? AND c.requested_by_user_id=?
+        AND c.consumed_at IS NOT NULL
+        AND c.expires_at>=datetime('now')
+        AND o.customer_user_id IS NULL
+        AND changes()=1
+    `).run("evidence-1","customer-1","challenge-1","guest-order-1","customer-1");
+    expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_evidence WHERE id='evidence-1'").get()).toEqual({ count: 1 });
 
     db.query("UPDATE orders SET customer_user_id='customer-1' WHERE id='guest-order-1'").run();
     expect(() => db.query("UPDATE orders SET customer_user_id='customer-2' WHERE id='guest-order-1'").run()).toThrow();
