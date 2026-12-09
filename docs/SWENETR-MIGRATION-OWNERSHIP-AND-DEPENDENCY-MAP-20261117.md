@@ -1,3 +1,17 @@
+# Current migration inventory refresh — 2026-12-09
+
+Audited exact Git tree at `ba212ec8f501ac27d99e63a24258e952a996e845`; the later source-only FX cleanup and documentation commits did not alter migration paths or blobs.
+
+- **333 numbered SQL migration files**, highest prefix `0348`, with **324 distinct numeric prefixes**. The tree is complete (not truncated).
+- Duplicate numeric prefixes remain: `0116×2`, `0117×2`, `0118×3`, `0119×2`, `0122×2`, `0123×2`, `0218×2`, `0268×2`. Migration identity remains the complete filename; preserve lexical application order and never rename or renumber applied history.
+- Gaps through `0348`: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306`, `0319`. These are inventory gaps, not evidence that a migration is missing or safe to recreate.
+- Newer high-risk sequence after the prior 0336 inventory: `0337`–`0339` pending-vault/cancellation/commission activation guards; `0340`–`0341` database enforcement of the 50/10/20/20 destination pools and deterministic vertical-before-horizontal tie break; `0342`–`0344` exact TAHAWY gross arithmetic and fail-closed activation rule version; `0345`–`0346` immutable order contact snapshots; `0347` guest-order claim challenge/evidence and narrow identity-link transition; `0348` exhausted-challenge consumption/evidence guard.
+- Static lexical review of all 19 migrations `0330`–`0348` found balanced parentheses after stripping comments and SQL string literals. This is not SQLite parsing, migration replay, trigger acceptance, or proof of the hosted D1 applied ledger.
+- Preserve the previous 2026-12-07 inventory paragraph below as a historical snapshot; it is superseded by this 2026-12-09 tree count.
+- Acceptance remains pending: exact-head clean local Wrangler D1 replay, populated legacy upgrade, repeat-apply no-op, `d1_migrations` ledger equality, foreign-key check, effective trigger/index/view inspection, interrupted rollback, backup/restore and authenticated Worker/D1 runtime evidence. No production D1 migration is authorized.
+
+---
+
 ## Migration ownership update — 2026-11-25 currency registry sequence
 
 The branch now contains the following currency migrations after the pending-destination foundation. The historical inventory counts above have not been recomputed in this update.
@@ -20,7 +34,7 @@ The branch now contains the following currency migrations after the pending-dest
 - `0281_pending_destination_and_budget_surplus_ledgers.sql`: normalized pending destination lines, separate unfunded pending Budget Surplus entitlement rows, completeness commit, and `commission_vault_held` event guard. Depends on 0279 pending vault and 0280 destination snapshot. No funded cash posting, reserve release or payout.
 - Runtime replay, populated upgrade, concurrency and authenticated Worker/D1 acceptance remain pending despite source-level fixtures.
 
-# Current migration inventory refresh — 2026-12-07 (reconciled)
+# Historical migration inventory snapshot — 2026-12-07 (superseded)
 
 Audited source/test ref: `integration/issue-202-218-architecture-20261203` @ `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. This is a Git-tree inventory and source-lineage review, not evidence of an applied hosted D1 schema.
 
