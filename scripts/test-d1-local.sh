@@ -488,6 +488,21 @@ for TRIGGER in \
     echo "D1 smoke check failed: historical v5 projection compatibility is missing from $TRIGGER" >&2
     exit 1
   }
+  if [[ "$TRIGGER" == "trg_order_quantity_adjustment_commission_math_required_guard_01" ]]; then
+    contains_sql_fragment "$LEGACY_COMPAT_GUARD_SQL" "ELSE CAST(NEW.adjustment_cancelled_commission_minor/2 AS INTEGER) END" || {
+      echo "D1 smoke check failed: current floor/floor incremental projection is missing" >&2
+      exit 1
+    }
+  else
+    contains_sql_fragment "$LEGACY_COMPAT_GUARD_SQL" "ELSE CAST(NEW.remaining_commission_minor/2 AS INTEGER) END" || {
+      echo "D1 smoke check failed: current floor/floor remaining projection is missing" >&2
+      exit 1
+    }
+    contains_sql_fragment "$LEGACY_COMPAT_GUARD_SQL" "ELSE CAST(NEW.cancelled_commission_minor/2 AS INTEGER) END" || {
+      echo "D1 smoke check failed: current floor/floor cumulative cancellation projection is missing" >&2
+      exit 1
+    }
+  fi
 done
 INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
 ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
