@@ -235,12 +235,15 @@ test("partial cancellation floors each shared-payer minor projection without ass
   const historicalEvenOriginal = reviseBuyerPaidCommissionOrderSnapshot({
     original: {
       ...original,
+      unitPriceMinor: 480,
+      totalMinor: 960,
+      commissionBasisMinor: 960,
       commissionPayerTahawyRuleVersion: null,
       commissionTotalMinor: 24,
       buyerCommissionMinor: 12,
       sellerCommissionMinor: 12,
-      buyerPayableTotalMinor: 1_012,
-      sellerNetMinor: 988,
+      buyerPayableTotalMinor: 972,
+      sellerNetMinor: 948,
     },
     remainingQuantity: 1,
   });
