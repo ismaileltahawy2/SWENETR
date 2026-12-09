@@ -102,10 +102,9 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       const challengeDigest = await hmacHex(pepper, `guest-order-claim:v1:${order.id}:${challengeId}:${code}`);
       try {
         await db.batch([
-          // Supersede an older challenge only after its resend cooldown. Concurrent issuers then
+          // Supersede only after cooldown. Concurrent issuers that both passed lookup
           // leave the winner active and let the partial unique index reject the losing insert.
-          // Concurrent issuers may race on the partial unique index. Treat that as a
-          // generic acknowledgement rather than leaking a database conflict or order state.
+          // The catch returns a generic acknowledgement without exposing the conflict or order state.
           db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND resend_after<=datetime('now')")
             .bind(order.id),
           db.prepare(
