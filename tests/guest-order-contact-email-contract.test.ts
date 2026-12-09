@@ -46,6 +46,7 @@ test("order placement binds optional email to the immutable order and idempotenc
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
   const identity = readFileSync(join(import.meta.dir, "../src/lib/commerce/order-placement-idempotency.ts"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
+  const merchantDashboard = readFileSync(join(import.meta.dir, "../src/lib/api/merchant-dashboard.functions.ts"), "utf8");
 
   expect(api).toContain("customerEmail: z.preprocess(");
   expect(api).toContain("const customerEmail = data.customerEmail ?? null");
@@ -56,4 +57,5 @@ test("order placement binds optional email to the immutable order and idempotenc
   expect(storefront).toContain('name="customerEmail"');
   expect(storefront).toContain('type="email"');
   expect(storefront).toContain('customerEmail: String(form.get("customerEmail") || "")');
+  expect(merchantDashboard).toContain("delete row.customer_email");
 });
