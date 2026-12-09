@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/shared-commission-payer-split-20261124
+      - integration/issue-202-218-architecture-20261203
     paths:
       - "src/lib/commerce/commission-payer-tahawy.ts"
       - "src/lib/commerce/format-merchant-listed-price.ts"
@@ -27,6 +28,7 @@ on:
       - "tests/tahawy-aggregation-book.test.ts"
       - "bun.lock"
       - "package.json"
+      - ".github/workflows/**"
       - ".github/workflows/commission-payer-tahawy-focused.yml"
   pull_request:
     branches:
@@ -65,7 +67,7 @@ concurrency:
 
 jobs:
   focused:
-    if: false # [NO-TESTS-HOLD] final static review before tests
+    # Re-enabled after explicit owner authorization on 2026-12-09.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

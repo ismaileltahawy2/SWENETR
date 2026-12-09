@@ -6,6 +6,7 @@ on:
       - integration/issue-202-218-architecture-20261203
     paths:
       - 'scripts/test-d1-backup-restore.sh'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   backup-restore:
-    if: false # [NO-TESTS-HOLD] final static review before tests
+    # Re-enabled after explicit owner authorization on 2026-12-09.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

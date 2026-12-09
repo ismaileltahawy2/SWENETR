@@ -9,6 +9,7 @@ on:
       - fix/termux-d1-migration-chain-20261203
       - integration/issue-202-218-architecture-20261203
     paths:
+      - '.github/workflows/**'
       - '.github/workflows/droidrunner-branch-verification.yml'
       - 'src/**'
       - 'scripts/**'
