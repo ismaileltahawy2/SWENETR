@@ -46,7 +46,7 @@ This checkpoint supersedes earlier priority queues and branch-status statements 
 
 ### P0 — complete migration and database acceptance
 
-5. Audit all 331 numbered migrations by full filename and lexical order. Resolve duplicate-prefix and trigger-lineage ownership, especially the eight repeated-prefix groups (0116, 0117, 0118, 0119, 0122, 0123, 0218, 0268). Do not rename/backfill historical migrations or infer that a missing prefix means an omitted migration. Preserve the archived 0300 artifact and active 0252 held-component origin.
+5. Static filename/trigger review is now recorded for all eight repeated-prefix groups (0116, 0117, 0118, 0119, 0122, 0123, 0218, 0268): the material same-name transitions are lexical and explicit (0118→0119 notification-scope replacement; 0122 Association eligibility replacement; 0123 referral reserve-cap and stockout route guard replacements; 0218 z-retirement bridge before 0335 bounded guards). The active tree has 332 numbered migrations through 0347. Complete the remaining full migration-lineage and runtime audit without renaming/backfilling historical migrations or inferring omissions from prefix gaps. Preserve the archived 0300 artifact and active 0252 held-component origin.
 6. Prove clean D1 replay, populated legacy upgrade, second-apply idempotency, exact `d1_migrations` ledger equality, `PRAGMA foreign_key_check`, effective indexes/tables/triggers/views, append-only guards and rollback behavior. Run interrupted-migration recovery and backup/restore rehearsals. The Bun SQLite compatibility helper is not D1 evidence.
 7. Keep the D1 harness local-only. Confirm the exact Wrangler config and prove there are no remote/preview writes. No production D1 migration is part of this queue.
 
