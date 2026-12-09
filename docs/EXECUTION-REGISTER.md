@@ -8252,3 +8252,13 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [ ] Required coverage: gate-off order placement; gate-off acceptance and fulfillment; immutable snapshot and gross preservation; pending-vault conservation; concurrent fulfillment retry; gate reopen promotion; concurrent/replayed promotion; partial-failure recovery; gate close/reopen cycles; v4 historical compatibility.
 - **Safety boundary:** the pending vault is an accounting hold, not payment collection, payout, settlement, reserve release, or permission to move money. No production migration, live collection/payout, launch-gate activation, merge, or deployment is authorized by this decision.
 - **Current status:** snapshot placement and vault-backed fulfillment source are implemented. CircleCI outcomes are inconsistent on unchanged source/test files and raw failure logs are unavailable. Populated-upgrade and extended Worker/D1 concurrency/recovery acceptance remain open. Destination-policy reconciliation and promotion remain blocked.
+
+
+### 2026-12-09 — Guest claim OTP exhaustion boundary
+
+- [x] Static review identified that the original 0347 database state trigger allowed a consumed transition at five attempts and its evidence insert guard did not independently check the attempt ceiling.
+- [x] Added forward-only migration 0348 to reject challenge consumption when `OLD.attempts >= 5` and require `c.attempts < 5` for claim evidence.
+- [x] Extended `tests/guest-order-claim-contract.test.ts` to apply 0347 then 0348 and cover both valid under-limit claims and exhausted-challenge rejection.
+- [ ] Regression test not executed. D1 migration replay, HTTP/RPC, Worker, build, security and Android gates remain unaccepted. No workflow was intentionally re-enabled.
+- **Current checkpoints:** migration/source correction `dbc9c6f85597677a38219a83c65a3999b3342b86`; regression contract `f55b5865abde8d57a0664efc189395fe62bf5951`.
+- **Safety:** delivery provider and HMAC pepper remain unconfigured; no OTP is sent, no guest order can be claimed through a live provider, and guest fulfillment remains fail-closed. No merge, deployment or financial activation.
