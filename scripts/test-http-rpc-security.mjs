@@ -4975,7 +4975,7 @@ INSERT INTO orders (
   const orderRateLimitDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("order:" + orderRateLimitIp));
   const orderRateLimitKey = btoa(String.fromCharCode(...new Uint8Array(orderRateLimitDigest)));
   const orderRateLimitBaseline = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT 'BASELINE='||COUNT(*)||'=END' FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "';"]);
+    "--command", "SELECT 'BASELINE='||(SELECT COUNT(*) FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'=END';"]);
   const orderRateLimitBaselineCount = orderRateLimitBaseline.match(/BASELINE=(\d+)=END/)?.[1];
   if (orderRateLimitBaselineCount !== "0") {
     throw new Error("Order-rate-limit fixture IP was not clean before the isolated 21-attempt security case: " + orderRateLimitBaseline);
