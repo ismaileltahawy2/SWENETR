@@ -8287,3 +8287,10 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [x] Assertions require non-5xx fail-closed responses and ensure issuance does not expose a code field.
 - [ ] Build and HTTP/RPC harness remain unexecuted under the no-tests hold. Provider-backed authenticated issuance is not tested because the real delivery binding and pepper are not configured.
 - **Harness checkpoint:** `217a7edb1dcaee0aa4222ac593e22af8c923e8d5`.
+
+
+### 2026-12-09 — Guest-claim server transport registration
+
+- [x] Added both guest-claim endpoints to `scripts/verify-server-function-transport.mjs` target functions so future builds must prove server registration and client references.
+- [ ] Build/transport verification not executed under the no-tests hold.
+- **Checkpoint:** `7b8ffa36925d482dbeafe676d9f15aaddc58fa6a`.
