@@ -1904,7 +1904,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + merchantRoutedCheckout.response.status + " " + merchantRoutedCheckout.body.slice(0, 900));
   }
   const merchantRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
-  const merchantRouteStateBeforeValue = merchantRouteStateBefore.match(/\\b\\d+\\|0\\|0\\|resolved\\b/)?.[0];
+  const merchantRouteStateBeforeValue = merchantRouteStateBefore.match(/\b\d+\|0\|0\|resolved\b/)?.[0];
   if (!merchantRouteStateBeforeValue || !merchantRoutedCheckoutState.includes(merchantRouteStateBeforeValue)) {
     throw new Error("Rejected merchant-role routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
       + merchantRouteStateBefore + " after=" + merchantRoutedCheckoutState);
