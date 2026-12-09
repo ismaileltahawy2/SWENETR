@@ -98,7 +98,9 @@ WHEN NOT EXISTS (
     AND c.contact_type=NEW.contact_type
     AND c.contact_digest=NEW.contact_digest
     AND c.consumed_at IS NOT NULL
+    AND c.consumed_at <= NEW.verified_at
     AND c.expires_at >= NEW.verified_at
+    AND NEW.verified_at <= datetime('now')
     AND c.requested_by_user_id=NEW.customer_user_id
     AND o.customer_user_id IS NULL
     AND u.role='customer'
