@@ -350,7 +350,8 @@ for TRIGGER in \
   trg_commission_pending_vault_destination_vertical_merchant_evidence_guard \
   trg_commission_pending_vault_destination_vertical_customer_evidence_guard \
   trg_commission_pending_vault_destination_horizontal_evidence_guard \
-  trg_commission_pending_vault_destination_component_routing_guard; do
+  trg_commission_pending_vault_destination_component_routing_guard \
+  trg_commission_pending_vault_destination_pool_weights_guard; do
   DESTINATION_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$DESTINATION_GUARD_CHECK"
   printf '%s' "$DESTINATION_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
@@ -375,6 +376,14 @@ if printf '%s' "$DESTINATION_HEADER_SQL" | grep -Fq 'json_each'; then
   echo "D1 smoke check failed: monolithic pending-vault destination proof remains installed" >&2
   exit 1
 fi
+
+DESTINATION_POOL_WEIGHTS_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_pending_vault_destination_pool_weights_guard';")"
+for REQUIRED_SQL in "projectShareMinor" "associationPoolMinor" "verticalPoolMinor" "horizontalPoolMinor" "remainder_rank" "50/10/20/20 policy"; do
+  contains_sql_fragment "$DESTINATION_POOL_WEIGHTS_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: destination 50/10/20/20 component-weight guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
 
 # Migration 0312: the compatibility allocation row must preserve the exact
 # destination-policy snapshot bound to its order, and that snapshot is immutable.
