@@ -219,7 +219,7 @@ test("partial cancellation floors each shared-payer minor projection without ass
   expect(revised.cancelledSellerCommissionMinor).toBe(6);
 
   const historicalProjection = reviseBuyerPaidCommissionOrderSnapshot({
-    original: { ...original, buyerCommissionMinor: 13, sellerCommissionMinor: 12, buyerPayableTotalMinor: 1_013 },
+    original: { ...original, commissionPayerTahawyRuleVersion: null, buyerCommissionMinor: 13, sellerCommissionMinor: 12, buyerPayableTotalMinor: 1_013 },
     remainingQuantity: 1,
   });
   expect(historicalProjection.originalBuyerCommissionMinor).toBe(13);
