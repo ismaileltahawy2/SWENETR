@@ -690,7 +690,7 @@ END;
 
   const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=15 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
-    throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
+    throw new Error("Local Worker fixtures did not seed the expected fifteen orders: " + status);
   }
 
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", `
