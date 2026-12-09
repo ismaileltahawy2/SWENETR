@@ -183,6 +183,9 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
     }
 
     try {
+      // D1 batch is sequential and transactional: changes()=1 in statement two
+      // binds evidence insertion to this exact successful one-time consume. Keep
+      // the three statements ordered; a failure rolls the entire batch back.
       const results = await db.batch([
         db.prepare(
           "UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND order_id=? AND requested_by_user_id=? AND consumed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
