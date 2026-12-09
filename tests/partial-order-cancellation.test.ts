@@ -40,11 +40,14 @@ test("gate-closed snapshotless orders retain partial-cancellation rights with ze
   expect(zeroSentinelMigration).toContain("o.commission_basis_minor IS 0");
   expect(zeroSentinelMigration).toContain("o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'");
   expect(zeroSentinelMigration).toContain("o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'");
-  expect(api).toContain("(order.commission_basis_minor === null || order.commission_basis_minor === 0)");
+  expect(api).toContain("const hasLegacySnapshotlessProvenance = order.commission_basis_minor === null");
+  expect(api).toContain("&& order.referral_tree_rule_version === null");
+  expect(api).toContain("&& order.referral_distribution_policy_version === null");
+  expect(api).toContain("const hasCurrentSnapshotlessProvenance = order.commission_basis_minor === 0");
+  expect(api).toContain("&& order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
+  expect(api).toContain("&& order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
+  expect(api).toContain("(hasLegacySnapshotlessProvenance || hasCurrentSnapshotlessProvenance)");
   expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty");
-  expect(api).toContain("order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
-  expect(api).toContain("order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
-  expect(api).not.toContain("order.referral_tree_rule_version === null && order.referral_distribution_policy_version === null");
   expect(api).toContain("if (snapshotlessOrder)");
   expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
 });
