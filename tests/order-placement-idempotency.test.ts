@@ -53,3 +53,13 @@ test("empty referral code is normalized to null before comparing persisted ident
     { ...request, referralCode: null, stockoutRouteId: null },
   )).toBe(true);
 });
+
+test("legacy phone-only orders replay only when the retry omits the optional email", () => {
+  const storedWithoutEmail = { ...stored, customer_email: null };
+  const requestWithoutEmail = { ...request, customerEmail: null };
+  expect(matchesOrderPlacementRequest(storedWithoutEmail, requestWithoutEmail)).toBe(true);
+  expect(matchesOrderPlacementRequest(storedWithoutEmail, {
+    ...requestWithoutEmail,
+    customerEmail: "added-later@example.test",
+  })).toBe(false);
+});
