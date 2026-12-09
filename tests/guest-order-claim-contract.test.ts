@@ -7,6 +7,7 @@ const bindingSource = readFileSync("src/lib/bindings.server.ts", "utf8");
 const exportSource = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
 const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence.sql", "utf8");
 const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
+const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry_state_guard.sql", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
 const requestHandlerSource = claimSource.slice(claimSource.indexOf("export const requestGuestOrderClaim"), claimSource.indexOf("export const verifyGuestOrderClaim"));
@@ -83,6 +84,9 @@ describe("guest order claim security contract", () => {
     expect(migrationSource).toContain("DROP TRIGGER IF EXISTS trg_order_customer_identity_immutable");
     expect(exhaustionGuardSource).toContain("OLD.attempts<5");
     expect(exhaustionGuardSource).toContain("AND c.attempts < 5");
+    expect(expiryGuardSource).toContain("OLD.expires_at>datetime('now')");
+    expect(expiryGuardSource).toContain("NEW.consumed_at<OLD.expires_at");
+    expect(expiryGuardSource).toContain("NEW.consumed_at<=datetime('now')");
   });
 
   test("SQLite guards prevent exhausted challenges from being consumed or claimed", () => {
@@ -104,7 +108,7 @@ describe("guest order claim security contract", () => {
     `);
     db.exec(migrationSource);
     db.query("INSERT INTO users (id,role) VALUES ('merchant-1','merchant'),('customer-1','customer'),('customer-2','customer')").run();
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001')").run();
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001'),('guest-order-3','merchant-1',NULL,'expired@example.invalid','+201000000002')").run();
 
     const insertChallenge = db.query(`
       INSERT INTO guest_order_claim_challenges
@@ -176,6 +180,16 @@ describe("guest order claim security contract", () => {
         (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
       VALUES ('evidence-unconsumed-exhausted','guest-order-2','challenge-exhausted-post-guard','customer-1','email',?)
     `).run("f".repeat(64))).toThrow();
+
+    // Migration 0350 also prevents direct database writes from consuming or
+    // incrementing attempts on a challenge after its immutable expiry.
+    db.exec(expiryGuardSource);
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,created_at,expires_at,resend_after) VALUES ('challenge-expired','guest-order-3','customer-1','email',?,?,datetime('now','-20 minutes'),datetime('now','-10 minutes'),datetime('now','-15 minutes'))")
+      .run("9".repeat(64),"8".repeat(64));
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-expired'").run()).toThrow();
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-expired'").run()).toThrow();
+    expect(db.query("SELECT attempts,consumed_at FROM guest_order_claim_challenges WHERE id='challenge-expired'").get())
+      .toEqual({attempts:0,consumed_at:null});
 
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
