@@ -18,6 +18,8 @@ The complete destination split is now settled for new policy versions: 50% SWENE
 
 ## Current execution baseline — 2026-12-09
 
+**Owner-approved guest-order identity policy — 2026-12-09:** Preserve guest checkout. A guest order may be linked to a later customer account only after the claimant proves ownership of the phone number or email recorded for that order, through a secure one-time verification and claim process. The claim must be single-use, expiring, rate-limited, replay-resistant, recorded as append-only evidence, and atomic with the sole permitted identity transition from `customer_user_id=NULL` to the verified customer account. The existing identity immutability guard remains in force for every other update. This decision does not authorize anonymous fulfillment or a referral-allocation exception. Current source lacks an email/SMS delivery binding, guest-order email field, and verified-contact state; implementation must fail closed until a real server-side delivery provider is configured. Never expose verification codes in API responses or logs.
+
 The product vision, historical decisions and approved business rules above remain preserved. This checkpoint records the current integration-source state; it does not claim test acceptance, production readiness or live financial behavior.
 
 - **Active integration review:** `integration/issue-202-218-architecture-20261203`, PR #238. Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this update: `dba51662f52f1e08e5689d1e7e8e67115d0f7a6e`. PR #238 remains Draft/open/unmerged. Existing PR #202 and #218 histories remain preserved.
