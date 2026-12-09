@@ -7,6 +7,7 @@ const bindingSource = readFileSync("src/lib/bindings.server.ts", "utf8");
 const exportSource = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
 const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence.sql", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
+const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
 
 describe("guest order claim security contract", () => {
   test("delivery and HMAC pepper are server-only optional bindings and fail closed", () => {
@@ -108,6 +109,18 @@ describe("guest order claim security contract", () => {
     expect(() => db.query("DELETE FROM guest_order_claim_challenges WHERE id='challenge-1'").run()).toThrow();
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     db.close();
+  });
+
+  test("customer account exposes the guest claim request and verification flow without contact-value input", () => {
+    expect(accountUiSource).toContain("requestGuestOrderClaim");
+    expect(accountUiSource).toContain("verifyGuestOrderClaim");
+    expect(accountUiSource).toContain("guestClaimOrderId");
+    expect(accountUiSource).toContain("guestClaimContactType");
+    expect(accountUiSource).toContain("guestClaimChallengeId");
+    expect(accountUiSource).toContain("guestClaimCode");
+    expect(accountUiSource).toContain("customer_email");
+    expect(accountUiSource).not.toContain("setGuestClaimEmail");
+    expect(accountUiSource).toContain("guestClaimChallengeId)}");
   });
 
   test("guest fulfillment remains blocked until the customer identity has been claimed", () => {
