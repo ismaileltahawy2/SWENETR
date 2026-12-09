@@ -468,10 +468,13 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
         throw new Error("HTTP/RPC current-policy fixture has an invalid total or commission basis: " + orderId);
       }
       const commission = Math.floor((basis * 250 + 5000) / 10000);
-      const buyer = Math.floor((commission + 1) / 2);
+      // Current v5 minor-unit payer amounts are non-allocating projections:
+      // each side is floored independently. An odd minor remainder stays
+      // unassigned; exact equal 1.25% liabilities are conserved in TAHAWY.
+      const buyer = Math.floor(commission / 2);
       const seller = Math.floor(commission / 2);
-      if (buyer + seller !== commission) {
-        throw new Error("HTTP/RPC fixture payer split does not conserve the commission total: " + orderId);
+      if (buyer !== seller || commission - buyer - seller !== commission % 2) {
+        throw new Error("HTTP/RPC fixture minor payer projections violate the non-allocating floor/floor rule: " + orderId);
       }
       tupleEdits.push({
         at: tupleClose,
