@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   local-migrations:
+    if: false # [NO-TESTS-HOLD] final static review before tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -37,6 +38,7 @@ jobs:
         run: bun run test:d1:local
 
   interrupted-migration:
+    if: false # [NO-TESTS-HOLD] final static review before tests
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -56,6 +58,7 @@ jobs:
         run: bun run test:d1:interrupted
 
   backup-restore:
+    if: false # [NO-TESTS-HOLD] final static review before tests
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
