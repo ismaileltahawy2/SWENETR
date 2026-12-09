@@ -54,3 +54,19 @@ test("journey APIs isolate each traversal and restrict downstream appends to the
   expect(migration).toContain("hop_index BETWEEN 1 AND 4");
   expect(migration).toContain("journey hops are immutable");
 });
+
+
+test("merchant dashboard exposes owner-only explicit restock with a stable retry key", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const inventory = readFileSync(join(import.meta.dir, "../src/lib/api/inventory.functions.ts"), "utf8");
+
+  expect(dashboard).toContain('import { restockMerchantProduct } from "@/lib/api/inventory.functions"');
+  expect(dashboard).toContain('p.stock === 0 && p.status === "active"');
+  expect(dashboard).toContain("restockMerchantProduct({ data: { productId, quantity, idempotencyKey } })");
+  expect(dashboard).toContain("restockIdempotencyKeys[productId] ?? crypto.randomUUID()");
+  expect(dashboard).toContain("Keep the same key and quantity after an uncertain response");
+  expect(dashboard).toContain("إضافة مخزون وإغلاق حالة النفاد");
+  expect(inventory).toContain('actor.role !== "merchant"');
+  expect(inventory).toContain("product.owner_id !== actor.id");
+  expect(inventory).toContain("merchant_product_restock_events");
+});
