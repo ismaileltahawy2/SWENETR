@@ -2257,13 +2257,25 @@ contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "OLD.attempts<5" || {
   echo "D1 smoke check failed: exhausted guest claim challenge can still be consumed" >&2
   exit 1
 }
+contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "OLD.expires_at>datetime('now')" || {
+  echo "D1 smoke check failed: expired guest claim challenge can still advance attempts" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "NEW.consumed_at<OLD.expires_at" || {
+  echo "D1 smoke check failed: expired guest claim challenge can still be consumed" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "NEW.consumed_at<=datetime('now')" || {
+  echo "D1 smoke check failed: future-dated guest claim consumption is not blocked" >&2
+  exit 1
+}
 GUEST_CLAIM_EVIDENCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_guest_order_claim_evidence_insert_guard';")"
 contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.attempts<5" || {
   echo "D1 smoke check failed: exhausted guest claim challenge can still produce evidence" >&2
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, and 0347/0348 guest claim exhaustion.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, and 0347/0348 guest claim exhaustion plus 0350 expiry-state enforcement.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
