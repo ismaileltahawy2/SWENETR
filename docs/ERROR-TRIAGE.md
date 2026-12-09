@@ -659,3 +659,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - The focused SQLite contract uses distinct values (quiescence revision 9; request revision 23), confirms changing the request counter to 24 does not block a still-current quiescence snapshot, and separately confirms changing the quiescence revision to 10 blocks finalization. The contract also verifies that the 0215 bridge holds insertion until all 14 bounded guards are installed and that audit-write failure rolls back the finalization state.
 - No trigger, migration, or application source change was required by this static review. The contract was not executed, D1 was not run, and no runtime acceptance is claimed. Keep the D1 and full-suite workflow hold in place.
 
+### Final static sweep — FX API ownership boundary — 2026-12-09
+
+- Full source review of `src/lib/api/fx-display.functions.ts` found an unrelated copied Budget Surplus correction helper block (`compareCanonicalPositiveIntegerText`, `BudgetSurplusCorrectionSource`, and `loadBudgetSurplusCorrectionSource`) that had no call sites in the FX API module. It duplicated implementation owned by `budget-surplus.functions.ts` and obscured the FX module's actual scope.
+- Removed the dead helper block. The customer display-currency read/write handlers and the intentionally disabled legacy reporting-conversion endpoint remain unchanged; no financial conversion behavior was activated.
+- Static source cleanup commit: `3bdbbd7676dafecdc8c9d1facce66dbca9b534d4`.
+- No lint, typecheck, build, tests, D1, Worker, or runtime verification was run. The explicit no-tests workflow hold remains active.
+
