@@ -74,6 +74,7 @@ describe("D1-safe exact-effect approval migration bridge", () => {
       "trg_agent_no_approval_authorization_grant_guard",
       "trg_agent_no_approval_authorization_policy_guard",
       "trg_agent_no_approval_authorization_approval_exclusion_guard",
+      "trg_agent_no_approval_authorization_migration_hold",
     ];
     const dropped = [...sql.matchAll(/DROP TRIGGER IF EXISTS ([A-Za-z0-9_]+)/g)].map(match => match[1]);
     const created = [...sql.matchAll(/CREATE TRIGGER(?: IF NOT EXISTS)? ([A-Za-z0-9_]+)/g)].map(match => match[1]);
