@@ -468,7 +468,7 @@ for TRIGGER in \
   trg_order_quantity_adjustment_commission_math_required_guard_01 \
   trg_order_quantity_adjustment_commission_math_required_guard_02; do
   EFFECTIVE_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EFFECTIVE_PAYER_GUARD_SQL"
+  printf '%s\n' "$EFFECTIVE_PAYER_GUARD_SQL"
   printf '%s' "$EFFECTIVE_PAYER_GUARD_SQL" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: migration 0349 effective payer projection guard $TRIGGER is missing" >&2
     exit 1
