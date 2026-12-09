@@ -207,6 +207,7 @@ test("partial cancellation floors each shared-payer minor projection without ass
     commissionTransactionKind: "ordinary_sale", commissionRateRuleVersion: "commission-rate-v2-250bp",
     commissionRateBasisPoints: 250, commissionPayerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
     commissionPayer: "shared", commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionPayerTahawyRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
     commissionTotalMinor: 25, buyerCommissionMinor: 12, sellerCommissionMinor: 12,
     buyerPayableTotalMinor: 1_012, sellerNetMinor: 988,
   };
