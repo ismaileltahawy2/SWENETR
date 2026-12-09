@@ -68,7 +68,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   return db;
 }
 
-function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true) {
+function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP", includeTahawySnapshot = true, unitPriceMinor = 4_000, quantity = 2) {
   const orderColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map(row => row.name));
   const closedGate = snapshot.commission_snapshot_required === 0;
   const effectiveSnapshot = closedGate ? {
@@ -131,7 +131,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
       "seller_commission_tahawy","budget_surplus_remainder_tahawy","commission_payer_tahawy_snapshot_json",
       "commission_payer_tahawy_snapshot_sha256"].every(column => orderColumns.has(column))) {
     const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
-      lineId:id,merchantId:"buyer-fee-merchant",unitPriceMinor:4_000,quantity:2,currency,
+      lineId:id,merchantId:"buyer-fee-merchant",unitPriceMinor,quantity,currency,
       currencyMinorUnitPrecision:currencyDefinition.minor_unit_precision,
       currencyDefinitionVersionId:currencyDefinition.id,
     });
@@ -153,7 +153,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
-    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, closedGate ? 0 : 8_000,
+    "01000000000", "Test address, Cairo", quantity, unitPriceMinor, unitPriceMinor * quantity, closedGate ? 0 : unitPriceMinor * quantity,
     currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
   );
 }
@@ -271,6 +271,27 @@ test("new ordinary order persists a complete shared-payer 250bp snapshot without
       buyer_payable_total_minor: 8_100,
       seller_net_minor: 7_900,
     });
+  } finally {
+    db.close();
+  }
+});
+
+test("new odd-fee v5 orders keep the whole-minor payer remainder unassigned", () => {
+  const db = createDatabase();
+  try {
+    db.query("UPDATE products SET price_minor=500 WHERE id='buyer-fee-product'").run();
+    const oddSnapshot = {
+      ...SNAPSHOT, commission_total_minor:25, buyer_commission_minor:12, seller_commission_minor:12,
+      buyer_payable_total_minor:1_012, seller_net_minor:988,
+    };
+    insertOrder(db, "buyer-fee-odd-projection", oddSnapshot, "EGP", true, 500, 2);
+    expect(db.query("SELECT commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id='buyer-fee-odd-projection'").get())
+      .toEqual({commission_total_minor:25,buyer_commission_minor:12,seller_commission_minor:12,buyer_payable_total_minor:1_012,seller_net_minor:988});
+
+    const legacyAsymmetric = {
+      ...oddSnapshot, buyer_commission_minor:13, seller_commission_minor:12, buyer_payable_total_minor:1_013,
+    };
+    expect(() => insertOrder(db, "buyer-fee-odd-legacy-new-write", legacyAsymmetric, "EGP", true, 500, 2)).toThrow();
   } finally {
     db.close();
   }
