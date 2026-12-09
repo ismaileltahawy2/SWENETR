@@ -76,7 +76,7 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
   expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.cancelled_commission_minor/2 AS INTEGER)");
   expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
-  expect(legacyProjectionCompatibilityMigration).toContain("o.commission_total_minor%2=1");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND o.commission_payer_tahawy_rule_version IS NULL");
   expect(legacyProjectionCompatibilityMigration).toContain("o.buyer_commission_minor-NEW.remaining_buyer_commission_minor");
   expect(legacyProjectionCompatibilityMigration).toContain("o.seller_commission_minor-NEW.remaining_seller_commission_minor");
   expect(legacyProjectionCompatibilityMigration).toContain("CAST((NEW.remaining_commission_minor+1)/2 AS INTEGER)");
