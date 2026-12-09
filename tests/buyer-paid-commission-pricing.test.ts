@@ -15,6 +15,7 @@ test("ordinary-sale commission is 2.50% total and split between buyer and seller
     commissionMinor: 1_250,
     buyerCommissionMinor: 625,
     sellerCommissionMinor: 625,
+    minorUnitProjectionRemainder: 0,
     buyerPayableTotalMinor: 50_625,
     sellerNetMinor: 49_375,
     commissionTransactionKind: "ordinary_sale",
@@ -38,22 +39,24 @@ test("calculates and rounds the total fee once on complete order gross, then spl
   expect(calculateSharedCommissionOrderPrice(49, 1).commissionMinor * 3).toBe(3);
 });
 
-test("assigns an odd total-fee remainder to the buyer while conserving the exact 250bp total", () => {
+test("leaves an odd whole-minor projection remainder unassigned to either payer", () => {
   const result = calculateSharedCommissionOrderPrice(1_000, 1);
   expect(result.commissionMinor).toBe(25);
-  expect(result.buyerCommissionMinor).toBe(13);
+  expect(result.buyerCommissionMinor).toBe(12);
   expect(result.sellerCommissionMinor).toBe(12);
-  expect(result.buyerCommissionMinor + result.sellerCommissionMinor).toBe(result.commissionMinor);
-  expect(result.buyerPayableTotalMinor).toBe(1_013);
+  expect(result.minorUnitProjectionRemainder).toBe(1);
+  expect(result.buyerPayableTotalMinor).toBe(1_012);
   expect(result.sellerNetMinor).toBe(988);
 });
 
-test("assigns an indivisible one-minor-unit remainder to the buyer", () => {
+test("does not assign a one-minor-unit projection remainder to either payer", () => {
   const result = calculateSharedCommissionOrderPrice(20, 1);
   expect(result.commissionMinor).toBe(1);
-  expect(result.buyerCommissionMinor).toBe(1);
+  expect(result.buyerCommissionMinor).toBe(0);
   expect(result.sellerCommissionMinor).toBe(0);
-  expect(result.buyerCommissionMinor + result.sellerCommissionMinor).toBe(result.commissionMinor);
+  expect(result.minorUnitProjectionRemainder).toBe(1);
+  expect(result.buyerPayableTotalMinor).toBe(20);
+  expect(result.sellerNetMinor).toBe(20);
 });
 
 test("uses half-up minor-unit rounding and permits a zero-rounded fee for tiny gross values", () => {
@@ -95,6 +98,12 @@ test("accepts a complete new shared-payer order snapshot in its transaction curr
   };
   expect(hasValidBuyerPaidCommissionOrderSnapshot(valid)).toBe(true);
   expect(hasValidBuyerPaidCommissionOrderSnapshot({ ...valid, currency: "USD" })).toBe(true);
+  const historicalOddV5 = {
+    ...valid, unitPriceMinor: 1_000, quantity: 1, totalMinor: 1_000, commissionBasisMinor: 1_000,
+    commissionTotalMinor: 25, buyerCommissionMinor: 13, sellerCommissionMinor: 12,
+    buyerPayableTotalMinor: 1_013, sellerNetMinor: 988,
+  };
+  expect(hasValidBuyerPaidCommissionOrderSnapshot(historicalOddV5)).toBe(true);
   for (const [key, value] of [
     ["currency", "US"],
     ["commissionSnapshotRequired", 0],
