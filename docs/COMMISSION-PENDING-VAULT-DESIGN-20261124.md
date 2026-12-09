@@ -2,6 +2,17 @@
 
 # Pending Commission Vault — Design Contract (2026-11-24)
 
+## Database-boundary hardening addendum — 2026-12-09
+
+The following forward-only guards strengthen existing exact TAHAWY source invariants; they do not change the owner-approved commission rate, payer split, destination split, or vault state machine.
+
+- Migration 0341 corrects the horizontal 20% largest-remainder tie rank so the equal vertical remainder retains its earlier priority. This fixes a false rejection of a valid conserved plan; it does not authorize a different allocation.
+- Migration 0342 binds the v3 partial-cancellation remaining payer share and incremental cancelled payer share to their respective exact gross values at 1.25% each. Existing 0297–0299 rules continue to require an immutable order snapshot, complete canonical decimal fields, equality of payer shares and sequential conservation. Historical rows without the v3 rule remain on their original compatibility path.
+- Migrations 0343/0344 bind the one-way activation of an existing gate-OFF order to exact equal 1.25% TAHAWY shares, a total equal to twice either share, zero payer-split surplus, and an exact supported v3 payer-rule version. These guards are additional to the 0305/0310/0339 activation snapshot and compare-and-set guards.
+- The commission launch gate remains OFF. No commission snapshot is attached, entitlement is posted/funded, vault is promoted, reserve released, beneficiary settled or paid by the creation of these migrations.
+- Regression sources cover exact values, one-unit tampering, legacy NULL-version compatibility, unsupported/missing activation versions, and the maximum safe gross boundary. The integrated gate test applies the 0343/0344 triggers after 0339.
+- Verification for the latest source/test SHA `8eaff44cc54d5ed32f6385b18622b692babd9b87` remains incomplete: Verify SWENETR and DroidRunner runs `48226056647` and `48226056648` are skipped by the explicit no-tests hold. No Bun suite or D1 replay/rollback/backup result is claimed. Skipped jobs are not passes.
+
 ## Owner-approved behavior
 
 The commission launch gate is a ledger-posting control, not a commerce availability control.
