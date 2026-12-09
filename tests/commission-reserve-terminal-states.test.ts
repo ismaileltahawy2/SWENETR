@@ -96,7 +96,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   } else if (orderColumns.has("commission_snapshot_required")) {
     const baseColumns = [
       "id","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
-      "unit_price_minor","total_minor","commission_basis_minor","status","commission_snapshot_required",
+      "unit_price_minor","total_minor","currency","commission_basis_minor","status","commission_snapshot_required",
       "commission_policy_version","commission_transaction_kind","commission_rate_rule_version",
       "commission_rate_basis_points","commission_payer_rule_version","commission_payer",
       "commission_split_rule_version","commission_total_minor","buyer_commission_minor",
@@ -105,7 +105,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
     ];
     const baseValues: unknown[] = [
       "order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
-      "0000000000","Disposable test fixture",1,1000,1000,1000,"accepted",1,
+      "0000000000","Disposable test fixture",1,1000,1000,"EGP",1000,"accepted",1,
       "commission-policy-v4-ordinary-250bp-buyer-pays","ordinary_sale","commission-rate-v2-250bp",
       250,"commission-payer-v1-buyer-full-fee","buyer","commission-split-v2-50-20-20-10",
       25,25,0,1025,1000,...orderPolicyValues,
