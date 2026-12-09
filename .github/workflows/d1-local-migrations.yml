@@ -12,7 +12,6 @@ concurrency:
 
 jobs:
   local-migrations:
-    if: false # [NO-TESTS-HOLD] — do not re-enable until all corrections are complete and the user explicitly authorizes final verification
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -23,9 +22,9 @@ jobs:
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.4.5
       - name: Confirm Bun version
-        run: test "$(bun --version)" = "1.4.4"
+        run: test "$(bun --version)" = "1.4.5"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Local D1 migration smoke test

@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   verify:
     environment:
-      BUN_VERSION: "1.4.4"
+      BUN_VERSION: "1.4.5"
     docker:
       - image: cimg/node:22.14
     working_directory: ~/project

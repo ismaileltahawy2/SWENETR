@@ -8294,3 +8294,15 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [x] Added both guest-claim endpoints to `scripts/verify-server-function-transport.mjs` target functions so future builds must prove server registration and client references.
 - [ ] Build/transport verification not executed under the no-tests hold.
 - **Checkpoint:** `7b8ffa36925d482dbeafe676d9f15aaddc58fa6a`.
+
+
+## Final repository-wide static review — 2026-12-09
+
+- Baseline: `bd3c3f95b637e5d4440097bf605db83663db2ab5`; PR #238 integration line. Full repository inventory and migration-prefix inventory were refreshed against the recursive Git tree, not older report snippets.
+- Scope verified: 1,640 files / 1,778 recursive paths; all 333 active numbered migrations; 42 source files changed by the PR; 95 changed test specifications plus one helper; six changed scripts; and seven workflow files. Source/test import resolution found no missing local source path in the files reviewed.
+- The 15-order HTTP/RPC seed count was recalculated from the seed SQL. It contains exactly 15 unique order rows; the seven fulfillment/Association fault/race scenarios have the required authenticated test principal, while guest/unauthenticated/cancellation fixtures remain distinct. The preflight is placed before D1 seeding and Worker startup.
+- The static review confirmed the guest-order claim design remains fail-closed: migrations 0345–0348 preserve immutable contact facts, one-way account linking, expiring challenge/evidence, a five-attempt ceiling, and concurrent challenge preservation. D1 `batch()`/SQLite `changes()` behavior and the external delivery binding remain runtime/operations gates.
+- Mission-cancellation revisions remain independent: 0214's post-fence quiescence revision is the revision used by 0333 finalization guards; 0216 request-creation revision is a separate CAS. The authored fixture distinguishes the counters, but it was not executed in this static phase.
+- High-risk table rebuilds 0121, 0133, 0245, 0250 and 0315 were reviewed for dependent trigger detachment/recreation, deferred foreign keys, data copy, rename and FK-check placement. This is not a substitute for the local D1 clean replay, populated upgrade, second-apply, interruption rollback and backup/restore runs.
+- Root package and lock name are now `swenetr`; every CI/Android workflow uses Bun 1.4.5. The root package workspace remains private. The Higgsfield vendor package snapshot's `bundleSha256` placeholder and the incomplete Trade-primary source parity are explicit provenance/release blockers, not fabricated successes.
+- The nine explicit no-test holds were removed only after the static pass was closed and in accordance with the user's request to proceed to testing. The exact-head workflow statuses are pending separate review. No test/runtime result is inferred from this commit.

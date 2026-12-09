@@ -1,83 +1,79 @@
-# Current repository and integration snapshot — 2026-12-07
+# Current repository and integration snapshot — 2026-12-09
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
-**Current integration branch:** `integration/issue-202-218-architecture-20261203`  
-**Last source/test HEAD:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd` (later commits on this same branch update audit documentation only).  
-**Default branch:** `main` at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` — not the accepted integration baseline.  
-**Active integration review:** PR #238, Draft/open/unmerged, head follows this existing integration branch's documentation-only audit commits, base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`.
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Exact source/tree snapshot reviewed:** `bd3c3f95b637e5d4440097bf605db83663db2ab5`  
+**Active integration review:** PR #238, Draft/open/unmerged at the start of this pass; base `fix/shared-commission-payer-split-20261124`.  
+**Review disposition:** static review completed against this exact tree; metadata, toolchain and documentation corrections are included in the consolidated review commit. The final-verification workflows are re-enabled by that commit; their run results are separate evidence and must not be inferred from the trigger.
 
-> This dated checkpoint supersedes the 2026-12-04 active inventory values below. Older snapshots remain historical evidence. Counts describe the Git tree, not runtime coverage or completion.
+> Counts below are Git tree facts as of the reviewed parent SHA, not runtime coverage or completion. Historical snapshots below are retained as dated provenance and are not current branch status.
 
 ## Exact repository inventory
 
-> **Documentation cleanup — 2026-12-07:** 29 superseded policy/report/audit documents and the cumulative daily log were moved into `docs/archive/historical/`; former paths remain as short compatibility pointers. The full archive is indexed by `docs/archive/README.md`. No source, test, migration, ledger or branch history was deleted.
-
-| Measure | 2026-12-07 observed value |
+| Measure | 2026-12-09 observed value |
 |---|---:|
-| Recursive tree paths | 1,757 |
-| Files | 1,619 |
+| Recursive tree paths | 1,778 |
+| Files | 1,640 |
 | Directories | 138 |
-| Numbered SQL migrations | 321 |
-| Migration directory entries | 322 (includes one archived non-SQL artifact) |
-| Highest active migration prefix | 0336 |
-| Test files under `tests/` matching `.test.ts` | 246 |
-| Entries under `tests/` | 248 |
-| Markdown files under `docs/` | 177 (includes 30 full historical archive copies and compatibility pointers) |
-| Markdown files repository-wide | 190 |
-| Files under `src/` and `packages/` | 817 |
-| Script files under `scripts/` | 18 |
-| GitHub Actions workflows | 3 |
-| Branches | 125 |
-| Open pull requests | 62 |
-| Open pull requests marked Draft | 61 |
-| Closed pull requests | 40 |
-| Open issues | 23 |
+| Numbered active SQL migrations | 333 |
+| Migration directory entries | 334 (333 active numbered SQL files plus the archived 0300 artifact) |
+| Highest active migration prefix | 0348 |
+| Test-directory files | 252 |
+| Files matching `tests/**/*.test.ts` | 250 |
+| Markdown files under `docs/` | 177 |
+| Files under `src/` | 391 |
+| Files under `packages/` | 427 |
+| Files under `scripts/` | 18 |
+| Files under `public/` | 12 |
+| GitHub Actions workflow files | 7 |
 
 ### Code and package layout
 
-- `src/`: 390 files. Largest domain groups observed: `src/lib/commerce` (136), `src/lib/agents` (61), `src/lib/api` (24), and `src/components/ui` (62). The route/UI surface includes storefront, account, dashboard, merchant/developer and agent-review areas.
-- `packages/`: 427 files across `quanta`, `fnf`, `fnf-react`, and `app-landing`. Source counts: Quanta 238, FNF 121, FNF React 37, app landing 3; remaining entries are package configuration, docs and scripts.
-- `tests/`: 246 TypeScript test files span agent control plane, approvals, leases and secret quarantine; commerce/order/inventory; commission and canonical ledgers; referral V2/V3/V4; Association and Budget Surplus; TAHAWY; currency/FX display; stockout routes; UI and security contracts.
-- `scripts/`: UI/adaptation checks, currency source/precision tools, D1 local/rollback/backup-restore harnesses, HTTP/RPC security and server-transport verification, Worker probes and install/local verification.
-- `.github/workflows/`: `verify.yml`, `droidrunner-branch-verification.yml`, and `commission-payer-tahawy-focused.yml`; CircleCI configuration is separately present under `.circleci/`.
+- `src/`: 391 files. The reviewed PR diff changes 42 source files across agent control-plane, API, commerce, bindings and storefront/account/dashboard/developer routes.
+- `tests/`: 250 `.test.ts` specifications plus the test helper and fixture entry points counted in the 252 directory files. The reviewed PR diff changes 95 `.test.ts` specifications and one helper. Their local source imports were statically resolved against the exact repository tree.
+- `packages/`: 427 files across the private workspace packages `fnf`, `fnf-react`, `quanta` and `app-landing`. These are vendored/pinned workspace source, not SWENETR-owned business-domain modules.
+- `scripts/`: 18 scripts. The PR diff changes six verification/adaptation scripts, including local D1, interruption rollback, backup/restore, HTTP/RPC and server-function transport.
+- `.github/workflows/`: seven workflow files. Nine explicit no-test job guards were removed only after this static pass was closed and the owner requested proceeding to verification. CircleCI remains configured to exclude this integration branch, so a green CircleCI status context is not accepted as this branch's test result.
+
+### PR #238 changed-path inventory
+
+The PR patch lists 305 changed paths. Breakdown by top-level directory:
+
+- `.circleci`: 1
+- `.github`: 7
+- `[root]`: 3
+- `docs`: 90
+- `migrations`: 60
+- `scripts`: 6
+- `src`: 42
+- `tests`: 96
+
+The migration portion contains 60 migration files; the source portion contains 42 files; the test portion contains 95 `.test.ts` files and 1 helper/fixture file; the scripts portion contains six files. This diff count is distinct from the current tree counts above.
 
 ### Migration-lineage flags
 
-The 321 active numbered SQL files have these repeated numeric-prefix groups:
+The active numeric-prefix inventory contains these repeated groups: `0116 ×2`, `0117 ×2`, `0118 ×3`, `0119 ×2`, `0122 ×2`, `0123 ×2`, `0218 ×2`, `0268 ×2`.
 
-- `0116` ×2, `0117` ×2, `0118` ×3, `0119` ×2
-- `0122` ×2, `0123` ×2, `0218` ×2, `0268` ×2
+Missing numeric prefixes are historical gaps, not automatic defects or permission to renumber: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306` and `0319`. Preserve full filenames and lexical order. The archived 0300 artifact remains outside the active migration glob.
 
-A repeated prefix is an audit flag, not automatic permission to rename, renumber or delete. The full filename and lexical order determine replay order. In particular, retain the deliberate `0218_z_...` ordering and inspect every same-name trigger replacement and foreign-key dependency before changing migration order. Historical holes such as `0054`, `0137–0152`, `0169`, `0174`, and later absent prefixes are not instructions to invent migrations. The historical `0300` migration artifact is archived; `0252` remains the active origin for its held-component table.
+Static review covered all 333 active migration filenames, the repeated-prefix replacement sequences, the full-budget-surplus/commission-allocation/notification/referral-held-component rebuild migrations, and the current 0345–0348 guest-order identity lineage. The 0118/0119 notification transition is intentional: `IF NOT EXISTS` definitions are explicitly replaced by the scoped 0119 definitions. Migration numbering was not changed. No D1 migration was applied during static review.
 
-## Branch and pull-request position
+### Toolchain and package metadata
 
-- PR #202 remains Draft/open/unmerged: head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`, 172 commits, 159 changed files; it targets `fix/shared-commission-payer-split-20261124`.
-- PR #218 remains Draft/open/unmerged and currently non-mergeable: head `8a411356eb71a219decc8503e07ea137c6462369`, 655 commits, 139 changed files; it targets the #202 branch snapshot. Its recorded branch comparison with #202 is diverged (655 ahead / 129 behind; 74 paths changed on both sides).
-- PR #238 is the existing integration review, not authorization to merge. It carries the combined review history and remains Draft/open/unmerged. No new branch was created for this audit.
-- Preserve all three PR histories. Do not mass-merge, mass-rebase, mass-close or delete the other open PRs/branches by age or Draft state. Classify each remaining PR/branch against exact base/head SHAs and file-level deltas before any disposition.
+- Root package metadata and the Bun workspace lock now both use package name `swenetr`; the inherited `tanstack_start_ts` scaffold identifier is removed from the root manifest/lock workspace.
+- CircleCI and every GitHub Actions workflow pin Bun 1.4.5, matching the DroidRunner workflow; the previous 1.4.4/1.4.5 split is removed.
+- `packages/.snapshot.json` still declares source repository `higgsfield-ai/fnf-web`, pinned source ref `b8f86ca2cffa0576a3e85a42e18c78b4f8225de6`, and `bundleSha256: "not-generated-manual-sync"`. This is not a cryptographic bundle digest. It remains a third-party source-provenance/reproducibility blocker; no digest was fabricated and no vendor package was silently re-synced or modified.
 
-## Default branch and primary-source boundary
+### Source authority and release boundary
 
-- `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 791 tree paths, 656 files, four SQL migrations (0001–0004) and 10 test files. It is materially behind the integration tree and is not a valid substitute for the active integration baseline.
-- Open PR update-age distribution: 14 were updated in December, 15 in November and 33 in October; only 1 of 62 is not Draft. This is a reason to classify the graph by ancestry and diff, not to mass-close by age.
-- The 23 open issues include current Termux runner item #215, V4 canonical journal / TAHAWY / commission-gate items #217/#209/#207, and older referral/stockout/D1 work. Empty test placeholders #221/#222 were closed as not planned during cleanup; substantive engineering issues remain open pending dependency review.
-- Root `AGENTS.md` was rewritten on 2026-12-07 as SWENETR-specific engineering instructions; inherited scroll-scrub/Higgsfield template instructions were removed.
-- Reproducibility flag: CircleCI and the main GitHub verify workflow pin Bun 1.4.4, while the Android DroidRunner workflow and the observed Termux environment use Bun 1.4.5. Align or explicitly certify this difference before cross-platform failure comparisons.
-- The README states that the full application-source migration from the owner-designated primary source is incomplete and the GitHub repository is not ready for deployment.
-- The source authority remains SWENETR Trade primary / SWENETR Network backup. The 2026-11-17 parity audit established material divergence and explicitly prohibited copying GitHub migrations into Trade or treating Network as co-primary. That audit is itself dated; a fresh Trade-to-GitHub file-level parity pass remains a release prerequisite.
+- Root README and AGENTS continue to identify SWENETR Trade as the owner-designated primary source and SWENETR Network as backup; this GitHub repository is an implementation/reconciliation target and is not a byte-identical production mirror.
+- A fresh Trade-primary ↔ GitHub-target file-level parity audit is not part of this repository-only static pass and remains a release prerequisite.
+- Guest-order claim delivery still requires the external `GUEST_ORDER_CLAIM_DELIVERY` binding and protected HMAC pepper. Source remains fail-closed when either is absent; no live provider configuration or OTP delivery was verified.
+- No production D1 write, migration, deployment, commission activation/collection, funded ledger posting, reserve release, settlement, payout, wallet/FX write or public launch was performed or authorized.
 
-## Exact-head verification — do not conflate evidence
+### Verification sequence
 
-- CircleCI `ci/circleci: verify` reports SUCCESS on exact integration HEAD `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. The connected status observation does not, by itself, provide independently inspected step logs for this audit.
-- GitHub Actions returned no run associated with this exact SHA at the time of this snapshot. The immediately preceding SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47` ran 2,149 tests: 2,145 passed and 4 failed. UI/adaptation checks, lint and typecheck passed; the full test step failed, so FNF/FNF React/Quanta, local D1, rollback, backup/restore, Worker, transport, currency, security and production-build steps were skipped.
-- The four failures were mission-cancellation finalization tests. Diagnosis: migration 0214 owns the post-fence quiescence revision table `agent_mission_cancellation_source_revisions`; migration 0216 separately owns the request-creation race table `agent_mission_cancellation_request_source_revisions`. The short-lived 0337 correction incorrectly crossed these two domains. The 0337 file and its test application were removed from the active tree; the regression fixture now carries distinct values for both revision domains and asserts finalization binds to the 0214 quiescence counter. This correction is committed on the existing integration branch; exact-head full-suite re-verification is still required.
-- Android/DroidRunner acceptance is not established on `d9f36bd...`. Issue #215 remains open; no exit-code-0 device result is claimed.
-- CircleCI success is retained as one observed status, not a substitute for the GitHub full-suite result, D1 acceptance, Android verification or release approval.
-
-## Controlling work boundary
-
-The immediate work is closure of the already-existing source, migration, test, integration and acceptance backlog. Do not add product features, new workstreams, new branches or new migration paths while this closure is incomplete. No production D1 mutation, commission activation, collection, funded posting, reserve release, settlement, payout, deployment or public launch is authorized.
+The static audit did not run Bun tests, lint, TypeScript, build, D1, Worker, HTTP/RPC or Android commands. The nine no-test guards were then removed as the user explicitly requested moving to the verification phase after the final static pass. The new exact-head GitHub Actions and DroidRunner run statuses must be checked independently; pending, skipped, failed or unavailable jobs are not passes.
 
 ---
 
