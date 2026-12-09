@@ -2,6 +2,7 @@
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Latest implementation/source-test checkpoint:** `e1fda43d09c2a66f7ddac246d1dbc496364efe19`  
+**Latest documentation/PR head:** `1d7ebc4953ea4a193d082ef11f3044c0a6e3db6b`  
 **Last documentation checkpoint before the guest-email implementation:** `feed851750c001439409f9e232c18d0a38947535`  
 **Latest documentation checkpoint before the 2026-12-09 reconciliation:** `79f41bda14948ee2f253658c7a59a011f593ad53`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
@@ -41,7 +42,7 @@
 - `src/lib/api/order-fulfillment.functions.ts` rejects a NULL customer identity before its commission-gate activation branch, even when the protected gate is ON.
 - `migrations/0345_immutable_order_contact_email.sql` adds optional `orders.customer_email`, checks its bounded trimmed shape, and blocks all updates to the recorded value. Migration `0346_immutable_order_contact_phone.sql` blocks all updates to the recorded phone number, preserving the SMS claim destination. `src/lib/api/order.functions.ts` accepts it only as optional validated input, persists it, and binds it into both prior and concurrent idempotency replay comparisons. `src/routes/index.tsx` exposes an optional email field; `src/lib/api/merchant-dashboard.functions.ts` removes the field before returning merchant order rows.
 - `src/lib/api/identity.functions.ts` registration/login flows do not bind existing orders; `src/lib/api/customer-orders.functions.ts` reads only rows whose customer ID equals the authenticated session ID.
-- This remains a live lifecycle blocker, not a rejection of guest checkout. The owner decision is resolved. The first safe prerequisites are implemented: optional email capture is stored immutably and included in order idempotency; the phone number is immutable; and the merchant dashboard redacts email. No claim endpoint or challenge delivery is implemented because the current Worker bindings provide no real email/SMS delivery service. Implementation must remain fail-closed until a provider-backed delivery contract is configured.
+- This remains a live lifecycle blocker, not a rejection of guest checkout. The owner decision is resolved. The first safe prerequisites are implemented: optional email capture is stored immutably and included in order idempotency; the phone number is immutable; and the merchant dashboard redacts email. A fresh source review also confirmed that fulfillment reads only the required order identity/financial fields and still rejects NULL customer identity before any commission activation; customer order history remains session-scoped, and public statistics expose aggregates only. No claim endpoint or challengee delivery is implemented because the current Worker bindings provide no real email/SMS delivery service. Implementation must remain fail-closed until a provider-backed delivery contract is configured.
 
 No unapproved feature work is part of this queue. The approved guest-order claim path is a P0 implementation item. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
 
