@@ -547,7 +547,7 @@ function readMigrationTrigger(migrationPath, triggerName) {
           continue;
         }
         let terminator = i;
-        while (/\\s/.test(migration[terminator] ?? "")) terminator++;
+        while (/\s/.test(migration[terminator] ?? "")) terminator++;
         if (migration[terminator] === ";") return migration.slice(start, terminator + 1);
       }
       continue;
