@@ -1,5 +1,6 @@
 export { registerAccount, loginAccount, logoutAccount, getAccount } from "./identity.functions";
 export { placeOrder } from "./order.functions";
+export { requestGuestOrderClaim, verifyGuestOrderClaim } from "./guest-order-claim.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
 export { getMyOrders, getMyOrderDetails } from "./customer-orders.functions";
 export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
