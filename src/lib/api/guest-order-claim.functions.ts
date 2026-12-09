@@ -89,9 +89,12 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     if (orderCount > 5 || destinationCount > 5) return requestAcknowledged();
 
     const cooldown = await db.prepare(
-      "SELECT id FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
-    ).bind(order.id).first<{ id: string }>();
-    if (cooldown) return requestAcknowledged();
+      "SELECT id,requested_by_user_id,contact_type FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
+    ).bind(order.id).first<{ id: string; requested_by_user_id: string; contact_type: ContactType }>();
+    if (cooldown) {
+      const sameActiveFlow = cooldown.requested_by_user_id === user.id && cooldown.contact_type === data.contactType;
+      return requestAcknowledged(sameActiveFlow ? cooldown.id : undefined);
+    }
 
     const challengeId = crypto.randomUUID();
     const code = randomClaimCode();
