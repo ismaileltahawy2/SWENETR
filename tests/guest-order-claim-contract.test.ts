@@ -31,11 +31,12 @@ describe("guest order claim security contract", () => {
   });
 
   test("issuance throttles before lookup, limits destination/order, and supersedes old challenges", () => {
-    expect(claimSource).toContain("guest-claim-ip:");
-    expect(claimSource).toContain("guest-claim-account:");
-    expect(claimSource).toContain("guest-claim-order:");
-    expect(claimSource).toContain("guest-claim-destination:");
-    expect(claimSource).toContain("guest-claim-verify-destination:");
+    expect(claimSource).toContain("guest-claim-rate:v1:ip:");
+    expect(claimSource).toContain("guest-claim-rate:v1:account:");
+    expect(claimSource).toContain("guest-claim-rate:v1:order:");
+    expect(claimSource).toContain("guest-claim-rate:v1:destination:");
+    expect(claimSource).toContain("guest-claim-rate:v1:verify-destination:");
+    expect(claimSource).not.toContain("digestKey(");
     expect(claimSource).toContain("resend_after>datetime('now')");
     expect(claimSource).toContain("sameActiveFlow ? cooldown.id : undefined");
     expect(claimSource).toContain("SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL");
