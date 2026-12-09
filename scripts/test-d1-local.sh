@@ -2201,6 +2201,7 @@ bun test \
   tests/commission-default-closed-launch-gate.sqlite.test.ts \
   tests/buyer-paid-commission-order-snapshot-migration.test.ts \
   tests/commission-payer-tahawy-sqlite.test.ts \
+  tests/commission-payer-tahawy-adjustment-gross-arithmetic.sqlite.test.ts \
   tests/commission-destination-snapshot-migration.test.ts \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
