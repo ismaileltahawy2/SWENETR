@@ -11,6 +11,10 @@ const preRebuildMigration = readFileSync(
   join(import.meta.dir, "../migrations/0245_general_notifications_with_scoped_stockout_audit.sql"),
   "utf8",
 );
+const approvalBindingMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0328_agent_approval_bound_to_exact_effect_id.sql"),
+  "utf8",
+);
 const guardNames = [
   "trg_agent_no_approval_authorization_created_at_guard",
   "trg_agent_no_approval_authorization_effect_guard",
@@ -45,6 +49,18 @@ function installLegacyPreRebuildGuards(db: Database) {
     )
     BEGIN SELECT RAISE(ABORT,'legacy digest-wide no-approval authorization guard'); END;
   `);
+}
+
+function installMigration0328Hold(db: Database) {
+  const start = approvalBindingMigration.indexOf(
+    "DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard;",
+  );
+  const end = approvalBindingMigration.indexOf(
+    "DROP TRIGGER IF EXISTS trg_agent_no_approval_authorization_approval_exclusion_guard;",
+    start,
+  );
+  if (start < 0 || end <= start) throw new Error("Could not isolate 0328 fail-closed authorization hold");
+  db.exec(approvalBindingMigration.slice(start, end));
 }
 
 function createDatabase(applyForwardCorrection = true) {
@@ -100,6 +116,7 @@ function createDatabase(applyForwardCorrection = true) {
     );
   `);
   installLegacyPreRebuildGuards(db);
+  installMigration0328Hold(db);
   if (applyForwardCorrection) db.exec(migration);
   const timestamp = now();
   db.query(`
@@ -168,11 +185,19 @@ function rejects(change: (db: Database) => void) {
 }
 
 describe("D1-bounded no-approval authorization insert guards", () => {
-  test("0334 replaces the pre-rebuild 0245 split guards and 0328 monolithic guard as one bounded set", () => {
+  test("0334 replaces the pre-rebuild 0245 split guards and releases the 0328 fail-closed hold only after bounded guards exist", () => {
     const dropped = [...migration.matchAll(/DROP TRIGGER IF EXISTS ([A-Za-z0-9_]+)/g)].map(match => match[1]);
     const created = [...migration.matchAll(/CREATE TRIGGER(?: IF NOT EXISTS)? ([A-Za-z0-9_]+)/g)].map(match => match[1]);
-    expect(dropped).toEqual(["trg_agent_effect_no_approval_authorization_insert_guard", ...guardNames]);
-    expect(created).toEqual(guardNames);
+    expect(dropped).toEqual([
+      "trg_agent_effect_no_approval_authorization_insert_guard",
+      ...guardNames,
+      "trg_agent_no_approval_authorization_migration_hold",
+    ]);
+    expect(created).toEqual(["trg_agent_no_approval_authorization_migration_hold", ...guardNames]);
+    expect(migration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_migration_hold"))
+      .toBeLessThan(migration.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard"));
+    expect(migration.indexOf("DROP TRIGGER IF EXISTS trg_agent_no_approval_authorization_migration_hold"))
+      .toBeGreaterThan(migration.lastIndexOf("CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_approval_exclusion_guard"));
     for (const name of guardNames) {
       expect(migration.indexOf(`DROP TRIGGER IF EXISTS ${name}`)).toBeLessThan(
         migration.indexOf(`CREATE TRIGGER IF NOT EXISTS ${name}`),
@@ -181,6 +206,17 @@ describe("D1-bounded no-approval authorization insert guards", () => {
     expect(migration).toContain("t.assigned_agent_id=w.agent_id");
     expect(migration).toContain("approval.effect_id=e.effect_id");
     expect(migration).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
+  });
+
+  test("0328 fails closed after retiring the oversized proof until 0334 installs its bounded replacement", () => {
+    const db = createDatabase(false);
+    try {
+      expect(() => insertAuthorization(db)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations").get())
+        .toEqual({count:0});
+    } finally {
+      db.close();
+    }
   });
 
   test("admits an exact prepared no-approval effect with live task, dispatch, lease, workload, grant and policy", () => {
