@@ -8270,3 +8270,12 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [x] Added `tests/guest-order-claim-contract.test.ts` to the focused D1-depth regression command.
 - [ ] Shell syntax and D1 execution are intentionally not run during the no-tests hold. The workflow remains explicitly disabled; this is not verification evidence.
 - **Harness checkpoint:** `cebc81abc946c21be93a632fa15b7194cfe3d6c1`.
+
+
+### 2026-12-09 — Guest claim issuance race
+
+- [x] Static review identified a concurrent issuance race at the one-active-challenge partial unique index; the losing request could surface an unhandled D1 constraint exception.
+- [x] Wrapped the consume-old/insert-new batch in fail-closed handling and return the generic acknowledgement on conflict.
+- [x] Added a contract assertion for the conflict fallback.
+- [ ] Tests and D1 execution remain held; no runtime claim or delivery behavior is verified.
+- **Source:** `1cf600dd9cfd15e25fcb3218f07ac3ec2d9a7c85`; **contract:** `16e6d6e06d60f6d4ce15467ee0c9138ecaf07e32`.
