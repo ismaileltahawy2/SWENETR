@@ -12,6 +12,7 @@ const merchantApi = readFileSync(new URL("../src/lib/api/merchant-dashboard.func
 const customerUi = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const merchantUi = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
 const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
+const legacyProjectionCompatibilityMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
 const d1SmokeScript = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 test("partial cancellation schema is append-only, actor-bound, idempotent and pre-fulfillment only", () => {
@@ -75,6 +76,11 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
   expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.cancelled_commission_minor/2 AS INTEGER)");
   expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.commission_total_minor%2=1");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.buyer_commission_minor-NEW.remaining_buyer_commission_minor");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.seller_commission_minor-NEW.remaining_seller_commission_minor");
+  expect(legacyProjectionCompatibilityMigration).toContain("CAST((NEW.remaining_commission_minor+1)/2 AS INTEGER)");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.remaining_commission_minor/2 AS INTEGER) END");
   expect(d1SmokeScript).toContain("trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(d1SmokeScript).toContain("trg_orders_validate_commission_snapshot_activation_guard_03");
   expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_01");
