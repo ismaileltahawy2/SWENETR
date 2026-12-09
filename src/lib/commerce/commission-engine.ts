@@ -203,11 +203,12 @@ export function reviseCommissionLineQuantity(input: {
   const cancelledQuantity = original.quantity - input.remainingQuantity;
   const cancelledGrossMinor = original.grossSaleMinor - remaining.grossSaleMinor;
   const cancelledCommissionMinor = original.commissionMinor - remaining.commissionMinor;
-  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor - remaining.buyerCommissionMinor;
-  const cancelledSellerCommissionMinor = original.sellerCommissionMinor - remaining.sellerCommissionMinor;
+  const cancelledBuyerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
+  const cancelledSellerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
   if (cancelledGrossMinor < 0 || cancelledCommissionMinor < 0
     || cancelledBuyerCommissionMinor < 0 || cancelledSellerCommissionMinor < 0
-    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor !== cancelledCommissionMinor
+    || remaining.buyerCommissionMinor !== Math.floor(remaining.commissionMinor / 2)
+    || remaining.sellerCommissionMinor !== Math.floor(remaining.commissionMinor / 2)
     || remaining.grossSaleMinor + cancelledGrossMinor !== original.grossSaleMinor
     || remaining.commissionMinor + cancelledCommissionMinor !== original.commissionMinor) {
     throw new Error("commission line quantity revision does not conserve the original snapshot");
@@ -234,17 +235,18 @@ export type CommissionLineCancellation = {
 
 /** Full pre-sale cancellation releases the complete line commission without mutating its audit snapshot. */
 export function cancelCommissionLine(original: CommissionOrderLineSnapshot): CommissionLineCancellation {
-  if (original.buyerCommissionMinor + original.sellerCommissionMinor !== original.commissionMinor
+  if (original.buyerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.sellerCommissionMinor !== Math.floor(original.commissionMinor / 2)
     || original.commissionBasisMinor !== original.grossSaleMinor) {
-    throw new TypeError("cannot cancel a commission line with a non-conserving snapshot");
+    throw new TypeError("cannot cancel a commission line with a non-canonical non-allocating minor projection");
   }
   return Object.freeze({
     original,
     cancelledQuantity: original.quantity,
     cancelledGrossMinor: original.grossSaleMinor,
     cancelledCommissionMinor: original.commissionMinor,
-    cancelledBuyerCommissionMinor: original.buyerCommissionMinor,
-    cancelledSellerCommissionMinor: original.sellerCommissionMinor,
+    cancelledBuyerCommissionMinor: Math.floor(original.commissionMinor / 2),
+    cancelledSellerCommissionMinor: Math.floor(original.commissionMinor / 2),
   });
 }
 
@@ -292,11 +294,10 @@ export function appendCommissionLineForQuantityIncrease(input: {
   const combinedQuantity = safeAggregate(original.quantity, additional.quantity, "combined quantity");
   const combinedGrossMinor = safeAggregate(original.grossSaleMinor, additional.grossSaleMinor, "combined gross");
   const combinedCommissionMinor = safeAggregate(original.commissionMinor, additional.commissionMinor, "combined commission");
-  const combinedBuyerCommissionMinor = safeAggregate(original.buyerCommissionMinor, additional.buyerCommissionMinor, "combined buyer commission");
-  const combinedSellerCommissionMinor = safeAggregate(original.sellerCommissionMinor, additional.sellerCommissionMinor, "combined seller commission");
-  if (combinedBuyerCommissionMinor + combinedSellerCommissionMinor !== combinedCommissionMinor) {
-    throw new Error("quantity increase payer shares do not conserve the combined commission");
-  }
+  // The integer-minor values are non-allocating projections; exact payer
+  // liabilities remain the equal TAHAWY snapshots on each immutable line.
+  const combinedBuyerCommissionMinor = Math.floor(combinedCommissionMinor / 2);
+  const combinedSellerCommissionMinor = Math.floor(combinedCommissionMinor / 2);
   return Object.freeze({
     original,
     additional,
@@ -360,7 +361,9 @@ export function assertCommissionEntitlementConservation(input: {
       || line.commissionPolicyVersion !== SHARED_COMMISSION_POLICY_VERSION
       || line.destinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2
       || line.commissionBasisMinor !== line.grossSaleMinor
-      || line.buyerCommissionMinor + line.sellerCommissionMinor !== line.commissionMinor) {
+      || line.buyerCommissionMinor !== Math.floor(line.commissionMinor / 2)
+      || line.sellerCommissionMinor !== Math.floor(line.commissionMinor / 2)
+      || line.minorUnitProjectionRemainder !== line.commissionMinor % 2) {
       throw new TypeError("commission line snapshot does not satisfy the canonical policy envelope");
     }
     grossMinor += BigInt(line.grossSaleMinor);
