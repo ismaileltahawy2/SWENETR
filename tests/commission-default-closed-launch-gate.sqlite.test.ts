@@ -12,6 +12,7 @@ const activationDepthMigration = readFileSync(new URL("../migrations/0339_split_
 const closedGateBasisGuardMigration = readFileSync(new URL("../migrations/0332_closed_gate_basis_requires_activation.sql", import.meta.url), "utf8");
 const exactTahawyActivationMigration = readFileSync(new URL("../migrations/0343_exact_tahawy_gate_activation_gross_arithmetic.sql", import.meta.url), "utf8");
 const failClosedTahawyActivationMigration = readFileSync(new URL("../migrations/0344_fail_closed_tahawy_activation_rule_version.sql", import.meta.url), "utf8");
+const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
 
@@ -121,6 +122,7 @@ function database() {
   db.exec(activationDepthMigration);
   db.exec(exactTahawyActivationMigration);
   db.exec(failClosedTahawyActivationMigration);
+  db.exec(nonAllocatingMinorProjectionMigration);
   return db;
 }
 
@@ -351,8 +353,8 @@ test("gate reopening activates the same accepted snapshotless order exactly once
         commission_transaction_kind='ordinary_sale',commission_rate_rule_version='commission-rate-v2-250bp',
         commission_rate_basis_points=250,commission_payer_rule_version='commission-payer-v2-shared-125bp',
         commission_payer='shared',commission_split_rule_version='commission-split-v2-50-20-20-10',
-        commission_total_minor=3,buyer_commission_minor=2,seller_commission_minor=1,
-        buyer_payable_total_minor=102,seller_net_minor=99,
+        commission_total_minor=3,buyer_commission_minor=1,seller_commission_minor=1,
+        buyer_payable_total_minor=101,seller_net_minor=99,
         referral_tree_rule_version='registration-tree-v1-child-double-parent',
         referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels',
         commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20',
