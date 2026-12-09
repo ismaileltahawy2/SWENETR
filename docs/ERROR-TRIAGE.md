@@ -597,3 +597,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Migration 0348 supersedes the 0347 challenge-state and evidence-insert triggers. It prohibits consumption once attempts reach five and independently requires `c.attempts < 5` before evidence insertion.
 - The regression fixture applies 0347 followed by 0348, proves a valid under-limit claim remains possible, and rejects both direct consumption and evidence insertion for an exhausted challenge.
 - No test was run; no verification gate is accepted from this source-only correction.
+
+
+### D1 harness coverage for guest claim guards — 2026-12-09
+
+- Extended `scripts/test-d1-local.sh` to inspect the effective migrated SQL for both guest claim triggers and require the attempt ceiling predicates (`OLD.attempts<5` and `c.attempts<5`).
+- Added `tests/guest-order-claim-contract.test.ts` to the focused D1-depth regression list. This is source/harness wiring only; the D1 workflow remains held and no test command was run.
+- Script correction checkpoint: `cebc81abc946c21be93a632fa15b7194cfe3d6c1`.
