@@ -7,6 +7,7 @@ on:
       - fix/termux-verification-defects-20261122
       - feat/issue-217-v4-pending-promotion-20261128
       - fix/termux-d1-migration-chain-20261203
+      - integration/issue-202-218-architecture-20261203
     paths:
       - '.github/workflows/droidrunner-branch-verification.yml'
       - 'src/**'
