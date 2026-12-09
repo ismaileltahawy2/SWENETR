@@ -280,10 +280,12 @@ describe("execution-attempt insert guard depth", () => {
 
   test("0334 forward-corrects already-applied databases before recreating all nine bounded guards", () => {
     const sql = migration("0334_split_no_approval_authorization_insert_guards.sql");
+    const holdInstall = sql.indexOf("CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_migration_hold");
     const retiredLegacy = sql.indexOf("DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard");
-    const firstCreate = sql.indexOf("CREATE TRIGGER ");
-    expect(retiredLegacy).toBeGreaterThanOrEqual(0);
-    expect(firstCreate).toBeGreaterThan(retiredLegacy);
+    const firstBoundedCreate = sql.indexOf("CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_created_at_guard");
+    expect(holdInstall).toBeGreaterThanOrEqual(0);
+    expect(retiredLegacy).toBeGreaterThan(holdInstall);
+    expect(firstBoundedCreate).toBeGreaterThan(retiredLegacy);
     for (const trigger of noApprovalAuthorizationTriggers) {
       const drop = sql.indexOf(`DROP TRIGGER IF EXISTS ${trigger}`);
       const create = sql.indexOf(`CREATE TRIGGER IF NOT EXISTS ${trigger}`);
