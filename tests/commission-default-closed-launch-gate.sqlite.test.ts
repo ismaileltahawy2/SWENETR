@@ -9,6 +9,8 @@ const activationMigration = readFileSync(new URL("../migrations/0305_existing_or
 const activationGuardsMigration = readFileSync(new URL("../migrations/0310_existing_order_commission_snapshot_activation_guards.sql", import.meta.url), "utf8");
 const activationDepthMigration = readFileSync(new URL("../migrations/0339_split_commission_snapshot_activation_guard.sql", import.meta.url), "utf8");
 const closedGateBasisGuardMigration = readFileSync(new URL("../migrations/0332_closed_gate_basis_requires_activation.sql", import.meta.url), "utf8");
+const exactTahawyActivationMigration = readFileSync(new URL("../migrations/0343_exact_tahawy_gate_activation_gross_arithmetic.sql", import.meta.url), "utf8");
+const failClosedTahawyActivationMigration = readFileSync(new URL("../migrations/0344_fail_closed_tahawy_activation_rule_version.sql", import.meta.url), "utf8");
 const rule = "commission-payer-v3-equal-125bp-tahawy";
 const hash = createHash("sha256").update(exactTahawySnapshot()).digest("hex");
 
@@ -100,6 +102,8 @@ function database() {
   db.exec(activationGuardsMigration);
   db.exec(closedGateBasisGuardMigration);
   db.exec(activationDepthMigration);
+  db.exec(exactTahawyActivationMigration);
+  db.exec(failClosedTahawyActivationMigration);
   return db;
 }
 
