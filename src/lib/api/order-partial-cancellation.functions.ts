@@ -95,7 +95,8 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         commissionBasisMinor:order.commission_basis_minor!,commissionSnapshotRequired:order.commission_snapshot_required,
         commissionPolicyVersion:order.commission_policy_version,commissionTransactionKind:order.commission_transaction_kind,
         commissionRateRuleVersion:order.commission_rate_rule_version,commissionRateBasisPoints:order.commission_rate_basis_points,
-        commissionPayerRuleVersion:order.commission_payer_rule_version,commissionPayer:order.commission_payer,
+        commissionPayerRuleVersion:order.commission_payer_rule_version,
+              commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version,commissionPayer:order.commission_payer,
         commissionSplitRuleVersion:order.commission_split_rule_version,commissionTotalMinor:order.commission_total_minor,
         buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
         buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
@@ -289,9 +290,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     const adjustmentCancelledCommissionMinor=previousRevision.remainingCommissionMinor-revised.remainingCommissionMinor;
     const legacyBuyerPaidProjection=order.commission_policy_version==="commission-policy-v4-ordinary-250bp-buyer-pays";
     const legacyAsymmetricSharedProjection=order.commission_policy_version==="commission-policy-v5-ordinary-250bp-shared-payers"
-      && (order.commission_total_minor??0)%2===1
-      && order.buyer_commission_minor===Math.ceil((order.commission_total_minor??0)/2)
-      && order.seller_commission_minor===Math.floor((order.commission_total_minor??0)/2);
+      && order.commission_payer_tahawy_rule_version===null;
     const adjustmentCancelledBuyerCommissionMinor=snapshotlessOrder?0:legacyBuyerPaidProjection
       ? adjustmentCancelledCommissionMinor
       : legacyAsymmetricSharedProjection
