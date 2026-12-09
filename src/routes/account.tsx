@@ -292,8 +292,13 @@ function AccountPage() {
       if (result.ok) {
         setGuestClaimChallengeId("");
         setGuestClaimCode("");
-        const history = await getMyOrders();
-        if (history.ok) setOrders(history.orders);
+        try {
+          const history = await getMyOrders();
+          if (history.ok) setOrders(history.orders);
+          else setOrdersMessage(history.message);
+        } catch {
+          setOrdersMessage(t("تم الربط، لكن تعذر تحديث سجل الطلبات الآن.", "The order was linked, but order history could not be refreshed."));
+        }
       }
     } catch {
       setGuestClaimMessage(t("تعذر إتمام ربط الطلب. تحقق من الرمز أو اطلب رمزًا جديدًا.", "Could not link the order. Check the code or request a new one."));
