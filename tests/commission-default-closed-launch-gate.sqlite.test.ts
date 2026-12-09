@@ -61,6 +61,23 @@ function database() {
     );
   `);
   db.exec("CREATE TABLE commission_allocations (order_id TEXT PRIMARY KEY)");
+  db.exec(`
+    CREATE TABLE order_quantity_adjustments (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      accepted_quantity INTEGER NOT NULL,
+      remaining_gross_minor INTEGER NOT NULL,
+      adjustment_cancelled_commission_minor INTEGER NOT NULL,
+      adjustment_cancelled_buyer_commission_minor INTEGER NOT NULL,
+      adjustment_cancelled_seller_commission_minor INTEGER NOT NULL,
+      remaining_commission_minor INTEGER NOT NULL,
+      remaining_buyer_commission_minor INTEGER NOT NULL,
+      remaining_seller_commission_minor INTEGER NOT NULL,
+      cancelled_commission_minor INTEGER NOT NULL,
+      cancelled_buyer_commission_minor INTEGER NOT NULL,
+      cancelled_seller_commission_minor INTEGER NOT NULL
+    );
+  `);
   db.exec(tahawyMigration);
   db.exec(v5Migration);
   db.exec(`
