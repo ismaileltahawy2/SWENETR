@@ -180,3 +180,11 @@ The policy authority remains the exact equal 1.25% buyer / 1.25% seller TAHAWY s
 - Exact payer authority remains in migrations 0296–0299 and 0342–0344, the commission-payer-tahawy module, pending-vault payer snapshot and TAHAWY memo ledger.
 - Contract fixtures include odd whole-minor totals and one-minor-unit commissions. They have not been executed. Consumer/read-model/payload parity review remains open before tests.
 
+## Historical partial-cancellation minor projection compatibility — 2026-12-09
+
+- The immutable `commission_payer_tahawy_rule_version` is the discriminator: NULL identifies pre-TAHAWY v5 orders whose minor projection remains historical ceil/floor; the exact V3 rule identifies TAHAWY-backed orders whose current minor projection is floor/floor and non-allocating.
+- `src/lib/commerce/buyer-paid-commission-pricing.ts` carries this marker into deterministic quantity revision; `src/lib/api/order-partial-cancellation.functions.ts` uses previous-minus-new minor projections only for the pre-TAHAWY legacy branch; `src/lib/api/order-fulfillment.functions.ts` reconstructs the same marker-bound revision before vaulting.
+- Migration `0351_preserve_legacy_shared_payer_projection_cancellation.sql` installs matching DB insert guards for incremental and cumulative quantity-adjustment minor projections. It does not mutate the original order snapshot or earlier adjustment rows.
+- Customer order history retains ceil/floor only when the exact TAHAWY payer-rule marker is NULL. TAHAWY-backed rows mask lossy payer minor values and display exact TAHAWY. Merchant dashboard masks original minor payer fields for TAHAWY-backed rows.
+- Static unit/source contracts and D1 smoke assertions were updated; none has been executed. No D1, Worker, transport, settlement or production acceptance is claimed.
+
