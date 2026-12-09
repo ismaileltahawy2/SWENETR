@@ -154,7 +154,7 @@ test("0339 replaces the 97-clause activation validator with four bounded guards"
   }
 });
 
-test("default-closed gate permits ordinary commercial snapshots but no commission basis or policy snapshot", () => {
+test("gate-OFF orders retain the zero-basis sentinel and reject commission snapshot UPDATEs", () => {
   const db = database();
   try {
     db.query(`
@@ -203,7 +203,7 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
   }
 });
 
-test("modern idempotent gate-OFF basis remains zero while legacy non-idempotent initialization stays compatible", () => {
+test("0332 blocks modern idempotent gate-OFF basis changes but leaves legacy non-idempotent rows compatible", () => {
   const db = new Database(":memory:");
   try {
     db.exec(`
@@ -223,13 +223,15 @@ test("modern idempotent gate-OFF basis remains zero while legacy non-idempotent 
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-modern'").get())
       .toEqual({commission_snapshot_required:0,commission_basis_minor:0,total_minor:100});
 
-    // Preserve migration 0316's one-time initialization path for legacy rows
-    // without an idempotency key; it is not an app-created modern order.
+    // This isolated 0332 fixture proves the legacy non-idempotent exception;
+    // the complete 0316 AFTER INSERT initialization path is covered by migration replay, not this one-trigger fixture.
     db.exec("UPDATE orders SET commission_basis_minor=200 WHERE id='off-legacy'");
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-legacy'").get())
       .toEqual({commission_snapshot_required:0,commission_basis_minor:200,total_minor:200});
 
-    // The guard does not interfere with the separate validated 0 -> 1 activation boundary.
+    // Migration 0332 alone does not block a simultaneous 0 -> 1 basis transition.
+    // The complete snapshot, payer arithmetic and rule-version guards for activation
+    // are exercised by the integrated database() fixture above.
     db.exec("UPDATE orders SET commission_snapshot_required=1,commission_basis_minor=100 WHERE id='off-modern'");
     expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,total_minor FROM orders WHERE id='off-modern'").get())
       .toEqual({commission_snapshot_required:1,commission_basis_minor:100,total_minor:100});
