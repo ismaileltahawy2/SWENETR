@@ -1,15 +1,27 @@
-# Current controlling work order — full-backlog closure reset, 2026-12-07
+# Current controlling work order — full-backlog closure reset, 2026-12-09
 
-This checkpoint supersedes all earlier priority queues and branch-status statements in this document wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. The sole active queue is this document; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
+This checkpoint supersedes earlier priority queues and branch-status statements wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. This document remains the sole active dependency-ordered work queue; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
 
-## Audited baseline
+## Audited baseline — 2026-12-09
 
 - Active integration branch: `integration/issue-202-218-architecture-20261203`.
-- Source/test baseline after the December 7 cancellation-counter correction: `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`. All later commits on this branch through the audit refresh are documentation-only; no source/test file changed after that baseline.
-- Tree inventory after cleanup: 1,757 paths / 1,619 files; 321 numbered SQL migrations; 246 `.test.ts` files; 177 docs Markdown files (30 full historical copies); 817 files under `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches; 62 open PRs, 61 Draft. Twenty-nine superseded documents and the prior cumulative daily log are archived; no source, test or migration files were deleted.
-- `main` remains a historical/incomplete branch at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180` (4 migrations, 10 tests). Do not use it as the active development baseline.
-- PR #202, #218 and #238 remain Draft/open/unmerged. PR #218 is still non-mergeable against its recorded base; PR #238 is an integration review, not acceptance or merge approval.
-- Exact source/test verification is not yet complete: CircleCI reports SUCCESS on `d9f36bd...`; GitHub Actions returned no run associated with that exact SHA at the audit snapshot, and no Android/DroidRunner exit-code-0 result is established. The immediately preceding SHA `65dad20...` failed 4 mission-cancellation tests (2,145 passed / 4 failed / 2,149 total); the remaining pipeline stages were skipped.
+- Latest source/test checkpoint: `8eaff44cc54d5ed32f6385b18622b692babd9b87`. Latest documentation checkpoint before this queue refresh: `f9e833bf845b85759ec50f6873071cc30f91b936`.
+- PR #238 remains Draft/open/unmerged and is mergeable at the current metadata snapshot. PR #202 and #218 remain preserved Draft/open histories; no merge, rebase, retarget, cherry-pick or force-push is approved.
+- The full tree-count figures in the following historic inventory remain the 2026-12-07 snapshot; they have not been recomputed during this source-review pass. Do not infer current counts from that snapshot.
+- Source corrections since the prior checkpoint: forward-only migrations 0341–0344 correct the horizontal largest-remainder tie rank and bind exact TAHAWY partial-cancellation/activation gross arithmetic and payer-version checks. The integrated default-closed gate fixture now applies 0343/0344 after the existing 0339 split activation guards. HTTP/RPC stockout-route fixtures cover guest and authenticated merchant attempts before writes.
+- **Verification hold:** all nine GitHub Actions jobs across the seven verification workflow files remain guarded by `if: false`. The latest source/test push `8eaff44...` produced Verify SWENETR and DroidRunner runs `48226056647` and `48226056648`, both **skipped**. CircleCI success on the earlier SHA `36171a...` does not transfer to the newer source/test tree. No Bun, D1 replay/rollback/backup, Worker/HTTP-RPC, production build or Android acceptance is claimed. Do not treat skipped as success.
+- `main` remains a historical/incomplete branch and is not the active development baseline. Do not use it to overwrite or reset the integration line.
+
+## Current source-review disposition
+
+- Migration 0341 corrects a false rejection in the 0340 horizontal pool tie predicate. The independent pool conservation guard continued to reject over-allocation; the defect was that a valid 50/10/20/20 allocation could be rejected when vertical and horizontal remainders tied. For an 8-minor-unit commission the expected components are project 4 / Association 1 / vertical 2 / horizontal 1.
+- Migration 0342 binds remaining and incremental-cancelled v3 TAHAWY buyer shares to exact 1.25% of their own gross values, using decimal-text recursive arithmetic; old non-v3 NULL-version adjustments remain compatible.
+- Migrations 0343/0344 bind every existing-order 0-to-1 gate activation to exact 1.25% TAHAWY buyer and seller shares, the conserved 2.50% total, and the exact supported payer-rule version.
+- The default-closed order gate update guards were statically rechecked. Commission snapshots cannot be added through UPDATE while `commission_snapshot_required=0`; only the validated one-way activation path is permitted.
+- V4 referral source pools remain independent. A missing horizontal path routes only to horizontal Budget Surplus; a verified absent vertical side may transfer only within the vertical two-sided mechanism; unverified evidence remains held. Association remains distinct from TAHAWY and excludes both transaction principals.
+- These are source and authored-regression findings only. None of the new tests or migrations has been executed.
+
+**User-directed verification rule:** Keep Bun, D1, HTTP/RPC, Worker, build and Android verification held while known source/fixture corrections remain. Do not start or rerun verification merely because a workflow was triggered; only re-enable it after source corrections are complete and the user explicitly authorizes the final verification. All skipped checks remain unaccepted.
 
 ## Strict execution order — close existing work before any expansion
 
