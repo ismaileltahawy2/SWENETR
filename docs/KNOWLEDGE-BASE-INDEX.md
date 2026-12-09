@@ -2,9 +2,9 @@
 
 ## Current full-repository audit checkpoint — 2026-12-09
 
-- **Active review branch:** `integration/issue-202-218-architecture-20261203`. Latest source/test checkpoint: `8757d6c12d7705792669adaf0e308816f239c1ff`. Latest controlling documentation checkpoint before this index update: `a727ab693f3a9ee7f594b798ee508c338d69c3d1`. No new branch was created.
+- **Active review branch:** `integration/issue-202-218-architecture-20261203`. Latest source/test checkpoint: `154ff5d6fd132bfbd160d9f53de032bffd425a72`. Latest controlling documentation checkpoint before this index update: `19df24ba6e5d9ba4e18fdc44fe1b971182fd0d5d`. No new branch was created.
 - **PR #238:** remains the existing Draft/open/unmerged integration review; current metadata reports it open and mergeable. PR #202 and #218 remain preserved as separate Draft/open histories; do not merge, rebase, retarget or force-push them.
-- **Source corrections since the 2026-12-07 inventory:** forward-only migrations 0341–0344 correct destination-pool tie priority and exact TAHAWY cancellation/activation arithmetic. Focused regressions cover valid/forged values, invalid rule versions, legacy cancellation compatibility and the integrated default-closed gate activation trigger chain. The stockout-route HTTP/RPC fixtures cover guest and authenticated merchant rejection before writes.
+- **Source corrections since the 2026-12-07 inventory:** forward-only migrations 0341–0344 correct destination-pool tie priority and exact TAHAWY cancellation/activation arithmetic. Focused regressions cover valid/forged values, invalid rule versions, legacy cancellation compatibility and the integrated default-closed gate activation trigger chain. The stockout-route HTTP/RPC fixtures cover guest and authenticated merchant rejection before writes, including a merchant request that attempts to spoof the customer ID.
 - **Verification hold:** all nine GitHub Actions verification jobs remain guarded with `if: false`. The latest test-source pushes `bae75ea...`, `6028954...`, `23d4a76...` and `c2c1e7d...` produced Verify SWENETR and DroidRunner invocations, all **skipped**. The checked-in `.circleci/config.yml` excludes this integration branch from `build-and-test`; its green `ci/circleci: verify` status context has no accessible job evidence and is not counted. No Bun, D1, Worker/HTTP-RPC, production-build or Android acceptance result is claimed.
 - **Inventory authority:** use [REPOSITORY-INVENTORY-AND-RECONCILIATION.md](./REPOSITORY-INVENTORY-AND-RECONCILIATION.md) for exact repository counts and branch graph, this index for source authority, and [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the only active dependency-ordered work queue. The numeric tree counts below are the last full inventory snapshot from 2026-12-07 and have not been recomputed in this source-review pass.
 - **Last full inventory snapshot (2026-12-07):** 1,757 paths / 1,619 files / 138 directories; 321 numbered SQL migrations through active prefix 0336; 246 `.test.ts` files; 177 docs Markdown files including 30 full historical archive copies; 817 files across `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches and 62 open PRs (61 Draft). Do not treat these counts as a 2026-12-09 tree count.
@@ -15,7 +15,7 @@
 
 **Current index date:** 2026-12-09  
 **Audited branch:** `integration/issue-202-218-architecture-20261203`  
-**Last source/test SHA:** `8757d6c12d7705792669adaf0e308816f239c1ff`  
+**Last source/test SHA:** `154ff5d6fd132bfbd160d9f53de032bffd425a72`  
 **Current documentation SHA before this index update:** `a727ab693f3a9ee7f594b798ee508c338d69c3d1`  
 **Repository:** `ismaileltahawy2/SWENETR`
 
