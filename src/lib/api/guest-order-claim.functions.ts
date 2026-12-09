@@ -86,9 +86,14 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     const challengeId = crypto.randomUUID();
     const code = randomClaimCode();
     const challengeDigest = await hmacHex(pepper, `guest-order-claim:v1:${order.id}:${challengeId}:${code}`);
-    await db.prepare(
-      "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
-    ).bind(challengeId, order.id, user.id, data.contactType, destinationDigest, challengeDigest).run();
+    await db.batch([
+      // Only the newest issued code remains usable; older outstanding codes are consumed.
+      db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL")
+        .bind(order.id),
+      db.prepare(
+        "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
+      ).bind(challengeId, order.id, user.id, data.contactType, destinationDigest, challengeDigest),
+    ]);
 
     let delivered = false;
     try {
