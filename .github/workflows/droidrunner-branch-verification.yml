@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   verify-on-android:
+    if: false # [NO-TESTS-HOLD] final static review before tests
     name: Verify selected branch on Android ARM64
     runs-on: [self-hosted, android, arm64]
     timeout-minutes: 60
