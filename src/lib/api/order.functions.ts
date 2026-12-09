@@ -241,6 +241,12 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (data.stockoutRouteId && !data.journeyId) {
     return { ok: false as const, message: "يجب إنشاء رحلة موثقة والتحقق من جميع مراحل المسار قبل ربطه بالطلب." };
   }
+  // Route recovery orders require an attributable customer identity because
+  // referral settlement and fulfillment must bind to the same verified buyer.
+  // Reject guests before route lookup, stock reservation, or order creation.
+  if (data.stockoutRouteId && !customerUserId) {
+    return { ok: false as const, message: "الشراء عبر مسار الإحالة يتطلب تسجيل الدخول بحساب عميل موثق؛ لم يتم حجز المخزون أو إنشاء الطلب." };
+  }
   if (data.journeyId && !data.stockoutRouteId) {
     return { ok: false as const, message: "يجب تحديد المسار الأول للرحلة." };
   }
