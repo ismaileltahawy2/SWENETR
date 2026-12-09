@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: droidrunner-branch-verification-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   verify-on-android:
