@@ -78,8 +78,12 @@ test("fulfillment derives the remaining quantity and commission from immutable a
   expect(fulfillment).toContain("ORDER BY sequence_number ASC");
   expect(fulfillment).toContain("const snapshotlessActivationExists = activationEvent?.count === 1");
   expect(fulfillment).toContain("if (!snapshotlessActivationExists) throw new Error(\"TAHAWY adjustment evidence is missing without a snapshotless activation event\")");
+  expect(fulfillment).toContain("const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null");
+  expect(fulfillment).toContain("if (hasUnversionedTahawyPayerData)");
   expect(fulfillment).toContain("const hasPersistedTahawyAdjustment = [");
   expect(fulfillment).toContain("adjustment.payer_rule_version,adjustment.original_payer_commission_total_tahawy");
+  expect(api).toContain("const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null");
+  expect(api).toContain("if (hasUnversionedTahawyPayerData)");
   expect(fulfillment).toContain("reviseBuyerPaidCommissionOrderSnapshot");
   expect(fulfillment).toContain("quantityAdjustmentEvidenceSha256");
   expect(fulfillment).toContain("originalQuantity:originalOrderQuantity");
