@@ -5,7 +5,7 @@ This checkpoint supersedes earlier priority queues and branch-status statements 
 ## Audited baseline — 2026-12-09
 
 - Active integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this queue refresh: `8a00c7d521c86d6d2ad6df0dbb946ce836d68f68`.
+- Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this queue refresh: `dba51662f52f1e08e5689d1e7e8e67115d0f7a6e`.
 - PR #238 remains Draft/open/unmerged and is mergeable at the current metadata snapshot. PR #202 and #218 remain preserved Draft/open histories; no merge, rebase, retarget, cherry-pick or force-push is approved.
 - The full tree-count figures in the following historic inventory remain the 2026-12-07 snapshot; they have not been recomputed during this source-review pass. Do not infer current counts from that snapshot.
 - Source corrections since the prior checkpoint: forward-only migrations 0341–0344 correct the horizontal largest-remainder tie rank and bind exact TAHAWY partial-cancellation/activation gross arithmetic and payer-version checks. The integrated default-closed gate fixture now applies 0343/0344 after the existing 0339 split activation guards. HTTP/RPC stockout-route fixtures cover guest and authenticated merchant attempts before writes.
