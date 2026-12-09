@@ -173,7 +173,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // Enforce route-buyer authentication before idempotency replay as well as
   // route lookup and writes. This also blocks replay of legacy guest route orders.
   if (data.stockoutRouteId && !customerUserId) {
-    return { ok: false as const, message: "الشراء عبر مسار الإحالة يتطلب تسجيل الدخول بحساب عميل موثق؛ لم يتم حجز المخزون أو إنشاء الطلب." };
+    return { ok: false as const, message: "الشراء عبر مسار الإحالة يتطلب تسجيل الدخول بحساب عميل؛ لم يتم حجز المخزون أو إنشاء الطلب." };
   }
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
