@@ -104,7 +104,7 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
 function addVerifiedCustomerIdentityToOrderInserts(sql) {
   const source = String(sql);
   const edits = [];
-  const pattern = /INSERT\\s+INTO\\s+orders\\s*\\(/ig;
+  const pattern = /INSERT\s+INTO\s+orders\s*\\(/ig;
   let match;
   while ((match = pattern.exec(source))) {
     const open = source.indexOf("(", match.index);
@@ -123,12 +123,12 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
     if (close < 0) throw new Error("Could not parse stockout order fixture columns.");
     const columns = source.slice(open + 1, close);
     if (/customer_user_id/i.test(columns)) continue;
-    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(close + 1));
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(close + 1));
     if (!valuesMatch) throw new Error("Stockout order fixture must use explicit VALUES rows.");
     const valuesStart = close + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
     while (cursor < source.length) {
-      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
       let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
       for (let i = cursor; i < source.length; i++) {
@@ -146,7 +146,7 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
       edits.push({ at: tupleEnd, value: ",'rpc-customer-a'" });
       cursor = tupleEnd + 1;
       let next = cursor;
-      while (/\\s/.test(source[next] ?? "")) next++;
+      while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
