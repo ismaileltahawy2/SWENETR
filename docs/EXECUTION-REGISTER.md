@@ -3,12 +3,12 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest inspected exact source/tree checkpoint: `069b793470b6be56d31f54328a60e2bb046cc569`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories.
+- Latest inspected exact source/tree checkpoint: `c8ca7b160d1fb03b89ee75eac73f68a63c8886b9`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories.
 - This is a static-review checkpoint, not a test/build/production acceptance certificate. The full repository-wide review remains open; do not treat prior checkpoints as a complete audit of the current tree.
 
 **Current repository inventory**
-- Recursive tree: 1,780 paths / 1,642 files / 138 directories, non-truncated.
-- 335 numbered SQL migrations through 0350; 252 files under `tests/` (250 `.test.ts` files); 391 files under `src/`; 427 under `packages/`; 18 under `scripts/`; 177 Markdown files under `docs/`; seven GitHub Actions workflows.
+- Recursive tree: 1,781 paths / 1,643 files / 138 directories, non-truncated.
+- 336 numbered SQL migrations through 0351; 252 files under `tests/` (250 `.test.ts` files); 391 files under `src/`; 427 under `packages/`; 18 under `scripts/`; 177 Markdown files under `docs/`; seven GitHub Actions workflows.
 - Duplicate migration prefixes and gaps are inventoried in `SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md`. They are historical identities, not defects to fix by renaming, renumbering or backfilling.
 
 **Static corrections made during this review**
@@ -18,7 +18,7 @@
 - The adaptation scanner's legacy-facade check was narrowed to executable imports. It no longer flags a static test that reads the compatibility facade's export surface as text.
 - Removed unrelated, unused Budget Surplus correction helpers accidentally duplicated inside `fx-display.functions.ts`; FX/customer display handlers and the disabled reporting-conversion endpoint were left unchanged.
 - The migration inventory and active repository/test/triage/governance records were refreshed. The owner-approved guest checkout + later verified account-linking decision (2026-12-09, option 2) is recorded in canonical policy Section 11A and mapped to source/migrations.
-- Migration 0349 corrects new v5 currency-minor payer projections to floor/floor and leaves the 0-or-1 minor-unit projection remainder unassigned; exact 1.25% / 1.25% liabilities remain authoritative in TAHAWY. Existing immutable v5 ceil/floor snapshots remain readable; v4 buyer-pays compatibility remains separate. Merchant dashboard read models now suppress lossy original minor payer fields when exact TAHAWY is present. Migration 0350 enforces unexpired guest challenge attempt increments and consumption at the database boundary.
+- Migration 0349 corrects new v5 currency-minor payer projections to floor/floor and leaves the 0-or-1 minor-unit projection remainder unassigned; exact 1.25% / 1.25% liabilities remain authoritative in TAHAWY. Existing immutable v5 ceil/floor snapshots remain readable; v4 buyer-pays compatibility remains separate. Merchant dashboard read models now suppress lossy original minor payer fields when exact TAHAWY is present. Migration 0350 enforces unexpired guest challenge attempt increments and consumption at the database boundary. Migration 0351 preserves the historical pre-TAHAWY v5 ceil/floor projection for partial cancellation, while exact TAHAWY-backed current v5 snapshots continue using floor/floor non-allocating projections.
 
 **Verification hold — mandatory**
 - All nine `[NO-TESTS-HOLD]` guards remain active across seven GitHub Actions workflow files.
@@ -8314,4 +8314,12 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - Added SQLite contract cases for expired challenge attempt and consume writes, and D1 smoke assertions for the effective trigger predicates. The new migration has balanced parentheses, no negative nesting, and no unterminated quotes/comments; this is lexical evidence only.
 - Current inventory: 1,780 recursive paths / 1,642 files / 138 directories; 335 numbered migrations through 0350; 252 test-directory files (250 .test.ts); 391 src files; 427 package files; 18 scripts; 177 docs Markdown files; seven workflows.
 - All nine no-test workflow guards remain active. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC or Android verification has been run after these changes. The static review remains open.
+
+## Current static review continuation — 2026-12-09 (legacy partial-cancellation projection parity)
+
+- Cross-layer review found that customer order history intentionally uses the historical ceil/floor buyer/seller minor projection when a v5 order has no exact TAHAWY payer-rule snapshot. Migration 0349 and the partial-cancellation helper initially recalculated all v5 adjustments as floor/floor, which could make a pre-TAHAWY order's new adjustment disagree with the legacy read model.
+- The stable discriminator is the immutable `commission_payer_tahawy_rule_version`: NULL on pre-TAHAWY v5 snapshots, exact V3 rule on current TAHAWY-backed snapshots. The helper and partial-cancellation API now carry that marker; pre-TAHAWY v5 adjustments preserve ceil/floor and original minor-projection conservation. TAHAWY-backed v5 snapshots remain floor/floor, with any odd minor remainder unassigned. Historical v4 buyer-pays remains separate.
+- Forward-only migration `0351_preserve_legacy_shared_payer_projection_cancellation.sql` replaces the two quantity-adjustment guards with the same marker-based branch. It does not rewrite original orders or earlier adjustment rows. Unit and source-contract cases cover odd and even original minor totals; D1 smoke checks the effective legacy marker. No tests were run.
+- Current inventory: 1,781 recursive paths / 1,643 files / 138 directories; 336 numbered migrations through 0351; 252 test-directory files (250 .test.ts); 391 src files; 427 package files; 18 scripts; 177 docs Markdown files; seven workflows.
+- All nine no-test guards remain active. No Bun tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC or Android verification has run. Static review remains open.
 
