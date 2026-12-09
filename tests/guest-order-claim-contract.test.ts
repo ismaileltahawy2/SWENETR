@@ -8,6 +8,7 @@ const exportSource = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
 const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence.sql", "utf8");
 const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
 const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry_state_guard.sql", "utf8");
+const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
 const requestHandlerSource = claimSource.slice(claimSource.indexOf("export const requestGuestOrderClaim"), claimSource.indexOf("export const verifyGuestOrderClaim"));
@@ -87,6 +88,9 @@ describe("guest order claim security contract", () => {
     expect(expiryGuardSource).toContain("OLD.expires_at>datetime('now')");
     expect(expiryGuardSource).toContain("NEW.consumed_at<OLD.expires_at");
     expect(expiryGuardSource).toContain("NEW.consumed_at<=datetime('now')");
+    expect(d1SmokeSource).toContain("OLD.expires_at>datetime('now')");
+    expect(d1SmokeSource).toContain("NEW.consumed_at<OLD.expires_at");
+    expect(d1SmokeSource).toContain("NEW.consumed_at<=datetime('now')");
   });
 
   test("SQLite guards prevent exhausted challenges from being consumed or claimed", () => {
