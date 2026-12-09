@@ -69,9 +69,9 @@ function makePlan() {
   });
 }
 
-function makeSurplusPlan() {
+function makeSurplusPlan(commissionMinor = 1000) {
   return buildCommissionDestinationPlanV2({
-    commissionMinor: 1000, sellerMerchantId: "seller", customerId: "customer",
+    commissionMinor, sellerMerchantId: "seller", customerId: "customer",
     associationMerchantIds: [], associationState: "verified_absent",
     verticalMerchant: { state: "verified_absent", recipients: [] },
     verticalCustomer: { state: "verified_absent", recipients: [] },
@@ -99,10 +99,28 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
     },
   });
   db.query("INSERT INTO commission_pending_vault (id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status) VALUES (?,?,?,?,?,?,?)")
-    .run(vaultId,orderId,1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
+    .run(vaultId,orderId,plan.commissionMinor,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
   return { planSha256, evidenceSha256 };
 }
 
+
+test("migration 0340 matches the planner's deterministic largest-remainder 50/10/20/20 split", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+      .run("small-commission-order","seller","customer","small-commission-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const plan = makeSurplusPlan(3);
+    expect(plan.projectShareMinor).toBe(1);
+    expect(plan.associationPoolMinor).toBe(0);
+    expect(plan.verticalPoolMinor).toBe(1);
+    expect(plan.horizontalPoolMinor).toBe(1);
+    insertApprovedVault(db,"small-commission-order","small-commission-vault",plan);
+    expect(db.query("SELECT commission_total_minor FROM commission_pending_vault WHERE id='small-commission-vault'").get())
+      .toEqual({ commission_total_minor: 3 });
+  } finally {
+    db.close();
+  }
+});
 
 test("migration 0340 rejects a conserved destination plan with policy-invalid component weights", () => {
   const db = setup();
