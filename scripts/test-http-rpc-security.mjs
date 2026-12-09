@@ -477,19 +477,24 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
       if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(basis) || basis !== total) {
         throw new Error("HTTP/RPC current-policy fixture has an invalid total or commission basis: " + orderId);
       }
-      const commission = Math.floor((basis * 250 + 5000) / 10000);
+      // Keep the fixture calculator exact even near JavaScript's safe-integer limit.
+      const commissionBig = (BigInt(basis) * 250n + 5000n) / 10000n;
+      const maxSafeMinor = BigInt(Number.MAX_SAFE_INTEGER);
+      const buyerBig = commissionBig / 2n;
+      const sellerBig = commissionBig / 2n;
+      const buyerPayableBig = BigInt(total) + buyerBig;
+      const sellerNetBig = BigInt(total) - sellerBig;
+      if (commissionBig > maxSafeMinor || buyerPayableBig > maxSafeMinor || sellerNetBig < 0n
+        || buyerBig !== sellerBig || commissionBig - buyerBig - sellerBig !== commissionBig % 2n) {
+        throw new Error("HTTP/RPC fixture minor payer projections exceed safe bounds or violate the non-allocating floor/floor rule: " + orderId);
+      }
       // Current v5 minor-unit payer amounts are non-allocating projections:
       // each side is floored independently. An odd minor remainder stays
       // unassigned; exact equal 1.25% liabilities are conserved in TAHAWY.
-      const buyer = Math.floor(commission / 2);
-      const seller = Math.floor(commission / 2);
-      if (buyer !== seller || commission - buyer - seller !== commission % 2) {
-        throw new Error("HTTP/RPC fixture minor payer projections violate the non-allocating floor/floor rule: " + orderId);
-      }
       tupleEdits.push({
         at: tupleClose,
         value: ",1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10'," +
-          commission + "," + buyer + "," + seller + "," + (total + buyer) + "," + (total - seller),
+          commissionBig + "," + buyerBig + "," + sellerBig + "," + buyerPayableBig + "," + sellerNetBig,
       });
       cursor = tupleClose + 1;
       let next = cursor;
