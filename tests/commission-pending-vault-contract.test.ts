@@ -235,10 +235,12 @@ test("held-component table rebuild does not rewrite and recompile the unrelated 
 });
 
 test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor projections", () => {
-  expect(httpRpcHarness).toContain("const buyer = Math.floor(commission / 2);");
-  expect(httpRpcHarness).toContain("const seller = Math.floor(commission / 2);");
   expect(httpRpcHarness).toContain("const commissionBig = (BigInt(basis) * 250n + 5000n) / 10000n;");
+  expect(httpRpcHarness).toContain("const buyerBig = commissionBig / 2n;");
+  expect(httpRpcHarness).toContain("const sellerBig = commissionBig / 2n;");
   expect(httpRpcHarness).toContain("commissionBig - buyerBig - sellerBig !== commissionBig % 2n");
+  expect(httpRpcHarness).not.toContain("const buyer = Math.floor(commission / 2);");
+  expect(httpRpcHarness).not.toContain("const seller = Math.floor(commission / 2);");
   expect(httpRpcHarness).not.toContain("Math.floor((commission + 1) / 2)");
   expect(httpRpcHarness).toContain("25,12,12,1012,988");
   expect(httpRpcHarness).not.toContain("25,13,12,1013,988");
