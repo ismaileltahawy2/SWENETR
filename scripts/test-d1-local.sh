@@ -1990,7 +1990,8 @@ for TRIGGER in \
   trg_orders_exact_tahawy_payer_arithmetic \
   trg_commission_pending_vault_exact_tahawy_arithmetic \
   trg_order_quantity_adjustment_exact_tahawy_arithmetic \
-  trg_order_quantity_adjustment_exact_tahawy_conservation; do
+  trg_order_quantity_adjustment_exact_tahawy_conservation \
+  trg_order_quantity_adjustment_exact_tahawy_gross_arithmetic; do
   EXACT_PAYER_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$EXACT_PAYER_TRIGGER_CHECK"
   printf '%s' "$EXACT_PAYER_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -2046,6 +2047,19 @@ for SPEC in \
       exit 1
     }
   done
+done
+
+ADJUSTMENT_TAHAWY_GROSS_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_exact_tahawy_gross_arithmetic';")"
+for REQUIRED_SQL in \
+  'NEW.remaining_gross_minor' \
+  'NEW.remaining_payer_buyer_commission_tahawy' \
+  'NEW.adjustment_cancelled_gross_minor' \
+  'NEW.adjustment_cancelled_payer_buyer_commission_tahawy' \
+  '1250000+carry'; do
+  contains_sql_fragment "$ADJUSTMENT_TAHAWY_GROSS_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: exact TAHAWY adjustment gross binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
 done
 
 LEDGER_PAYER_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_capture_vault';")"
