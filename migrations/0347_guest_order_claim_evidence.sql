@@ -13,7 +13,8 @@ CREATE TABLE guest_order_claim_challenges (
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
   consumed_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK (consumed_at IS NULL OR consumed_at >= created_at)
+  CHECK (consumed_at IS NULL OR consumed_at >= created_at),
+  CHECK (resend_after <= expires_at)
 );
 
 CREATE INDEX idx_guest_order_claim_challenge_order
@@ -73,7 +74,7 @@ CREATE TRIGGER trg_guest_order_claim_challenge_state
 BEFORE UPDATE OF attempts,consumed_at ON guest_order_claim_challenges
 WHEN NOT (
   (NEW.attempts=OLD.attempts AND NEW.consumed_at IS OLD.consumed_at)
-  OR (NEW.attempts=OLD.attempts+1 AND NEW.attempts<=5 AND NEW.consumed_at IS OLD.consumed_at)
+  OR (OLD.consumed_at IS NULL AND NEW.attempts=OLD.attempts+1 AND NEW.attempts<=5 AND NEW.consumed_at IS NULL)
   OR (NEW.attempts=OLD.attempts AND OLD.consumed_at IS NULL AND NEW.consumed_at IS NOT NULL)
 )
 BEGIN
