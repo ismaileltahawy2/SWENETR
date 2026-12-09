@@ -102,7 +102,6 @@ describe("guest order claim security contract", () => {
       BEGIN SELECT RAISE(ABORT,'order customer identity is immutable'); END;
     `);
     db.exec(migrationSource);
-    db.exec(exhaustionGuardSource);
     db.query("INSERT INTO users (id,role) VALUES ('merchant-1','merchant'),('customer-1','customer'),('customer-2','customer')").run();
     db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001')").run();
 
@@ -122,7 +121,6 @@ describe("guest order claim security contract", () => {
     db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run();
     expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=0 WHERE id='challenge-1'").run()).toThrow();
     db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-1'").run();
-    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run()).toThrow();
     db.query(`
       INSERT INTO guest_order_claim_evidence
         (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at)
@@ -136,6 +134,7 @@ describe("guest order claim security contract", () => {
         AND changes()=1
     `).run("evidence-1","customer-1","challenge-1","guest-order-1","customer-1");
     expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_evidence WHERE id='evidence-1'").get()).toEqual({ count: 1 });
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run()).toThrow();
 
     db.query("UPDATE orders SET customer_user_id='customer-1' WHERE id='guest-order-1'").run();
     expect(() => db.query("UPDATE orders SET customer_user_id='customer-2' WHERE id='guest-order-1'").run()).toThrow();
@@ -143,17 +142,34 @@ describe("guest order claim security contract", () => {
     expect(() => db.query("DELETE FROM guest_order_claim_evidence WHERE id='evidence-1'").run()).toThrow();
     expect(() => db.query("DELETE FROM guest_order_claim_challenges WHERE id='challenge-1'").run()).toThrow();
 
-    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-exhausted','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+    // Reproduce the 0347 defect before applying the forward 0348 repair:
+    // a five-attempt challenge can be consumed, but the new evidence guard
+    // must independently reject it after 0348 is installed.
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-exhausted-pre-guard','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
       .run("d".repeat(64),"e".repeat(64));
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-exhausted'").run();
+      db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-exhausted-pre-guard'").run();
     }
-    expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-exhausted'").run()).toThrow();
+    db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-exhausted-pre-guard'").run();
+    db.exec(exhaustionGuardSource);
     expect(() => db.query(`
       INSERT INTO guest_order_claim_evidence
         (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
-      VALUES ('evidence-exhausted','guest-order-2','challenge-exhausted','customer-1','email',?)
+      VALUES ('evidence-exhausted','guest-order-2','challenge-exhausted-pre-guard','customer-1','email',?)
     `).run("d".repeat(64))).toThrow();
+
+    // After 0348, an exhausted challenge cannot be consumed either.
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-exhausted-post-guard','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("f".repeat(64),"a".repeat(64));
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-exhausted-post-guard'").run();
+    }
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-exhausted-post-guard'").run()).toThrow();
+    expect(() => db.query(`
+      INSERT INTO guest_order_claim_evidence
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
+      VALUES ('evidence-unconsumed-exhausted','guest-order-2','challenge-exhausted-post-guard','customer-1','email',?)
+    `).run("f".repeat(64))).toThrow();
 
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
