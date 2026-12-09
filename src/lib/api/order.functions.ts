@@ -170,6 +170,11 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const db = requireDb();
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
+  // Enforce route-buyer authentication before idempotency replay as well as
+  // route lookup and writes. This also blocks replay of legacy guest route orders.
+  if (data.stockoutRouteId && !customerUserId) {
+    return { ok: false as const, message: "الشراء عبر مسار الإحالة يتطلب تسجيل الدخول بحساب عميل موثق؛ لم يتم حجز المخزون أو إنشاء الطلب." };
+  }
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
@@ -240,12 +245,6 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   let routeIntent: { id: string; original_product_id: string; original_merchant_id: string; receiving_product_id: string; receiving_merchant_id: string; canonical_product_id: string; manufacturing_year: string; route_status: string } | null = null;
   if (data.stockoutRouteId && !data.journeyId) {
     return { ok: false as const, message: "يجب إنشاء رحلة موثقة والتحقق من جميع مراحل المسار قبل ربطه بالطلب." };
-  }
-  // Route recovery orders require an attributable customer identity because
-  // referral settlement and fulfillment must bind to the same verified buyer.
-  // Reject guests before route lookup, stock reservation, or order creation.
-  if (data.stockoutRouteId && !customerUserId) {
-    return { ok: false as const, message: "الشراء عبر مسار الإحالة يتطلب تسجيل الدخول بحساب عميل موثق؛ لم يتم حجز المخزون أو إنشاء الطلب." };
   }
   if (data.journeyId && !data.stockoutRouteId) {
     return { ok: false as const, message: "يجب تحديد المسار الأول للرحلة." };
