@@ -159,6 +159,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
         };
       }
+      const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null
+        && [order.commission_total_tahawy,order.buyer_commission_tahawy,order.seller_commission_tahawy,
+          order.budget_surplus_remainder_tahawy,order.commission_payer_tahawy_snapshot_json,
+          order.commission_payer_tahawy_snapshot_sha256].some(value => value !== null);
+      if (hasUnversionedTahawyPayerData) {
+        return {ok:false as const,message:"بيانات توزيع TAHAWY موجودة دون إصدار أو لقطة أصلية موثقة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+      }
       let originalPayerTahawySnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
       if (order.commission_payer_tahawy_rule_version !== null) {
         try {
