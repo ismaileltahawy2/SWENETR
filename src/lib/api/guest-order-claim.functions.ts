@@ -41,7 +41,7 @@ function unavailable() {
   return { ok: false as const, message: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا." };
 }
 
-function requestAcknowledged(challengeId = crypto.randomUUID()) {
+function requestAcknowledged(challengeId: string = crypto.randomUUID()) {
   // Same response shape and opaque identifier for unknown, ineligible, and eligible order IDs.
   // The conditional wording does not assert that a message was actually delivered.
   return { ok: true as const, challengeId, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
