@@ -779,7 +779,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const stockoutVerifiedCustomerValueCount = [...stockoutSalesSeed.matchAll(/'rpc-customer-a'/g)].length;
   if (stockoutOrderInsertCount !== 4 || stockoutCustomerColumnCount !== stockoutOrderInsertCount
     || stockoutVerifiedCustomerValueCount !== 13) {
-    throw new Error("Stockout history fixtures must bind all 13 seeded orders across all 4 INSERT statements to the verified customer account; refusing to run HTTP/RPC tests with incomplete identity fixtures.");
+    throw new Error("Stockout history fixtures must bind all 13 seeded orders across all 4 INSERT statements to the authenticated customer account; refusing to run HTTP/RPC tests with incomplete identity fixtures.");
   }
   writeFileSync(stockoutSalesSeedPath, stockoutSalesSeed);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
