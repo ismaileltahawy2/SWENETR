@@ -788,11 +788,19 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const placeOrderId = findRpcId("placeOrder");
   // This disposable integration worker explicitly tests the post-launch 250bp path.
   // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
+  const orderFixtureClientIp = (idempotencyKey) => {
+    const hex = idempotencyKey.replace(/-/g, "").toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(hex)) throw new Error("Order fixture requires a UUID idempotency key before selecting its isolated IP.");
+    const suffix = hex.slice(-24);
+    return "2001:db8:" + suffix.slice(0,4) + ":" + suffix.slice(4,8) + ":"
+      + suffix.slice(8,12) + ":" + suffix.slice(12,16) + ":" + suffix.slice(16,20) + ":" + suffix.slice(20,24);
+  };
   const postOrder = (data, options = {}) => postServerFunction(
     placeOrderId,
     { ...data, commissionLaunchEnabled: true },
     {
       ...(data.stockoutRouteId ? { cookie: "swenetr_session=rpc-session-customer-a" } : {}),
+      ...(options.clientIp === undefined ? { clientIp: orderFixtureClientIp(data.idempotencyKey) } : {}),
       ...options,
     },
   );
