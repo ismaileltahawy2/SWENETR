@@ -199,6 +199,37 @@ test("derives a partial v5 commission snapshot by exact difference and conserves
   });
 });
 
+test("partial cancellation floors each shared-payer minor projection without assigning an odd remainder", () => {
+  const original = {
+    unitPriceMinor: 500, quantity: 2, currency: "EGP", totalMinor: 1_000,
+    commissionBasisMinor: 1_000, commissionSnapshotRequired: 1,
+    commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commissionTransactionKind: "ordinary_sale", commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionRateBasisPoints: 250, commissionPayerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
+    commissionPayer: "shared", commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionTotalMinor: 25, buyerCommissionMinor: 12, sellerCommissionMinor: 12,
+    buyerPayableTotalMinor: 1_012, sellerNetMinor: 988,
+  };
+  const revised = reviseBuyerPaidCommissionOrderSnapshot({ original, remainingQuantity: 1 });
+  expect(revised.remainingCommissionMinor).toBe(13);
+  expect(revised.remainingBuyerCommissionMinor).toBe(6);
+  expect(revised.remainingSellerCommissionMinor).toBe(6);
+  expect(revised.cancelledCommissionMinor).toBe(12);
+  expect(revised.cancelledBuyerCommissionMinor).toBe(6);
+  expect(revised.cancelledSellerCommissionMinor).toBe(6);
+
+  const historicalProjection = reviseBuyerPaidCommissionOrderSnapshot({
+    original: { ...original, buyerCommissionMinor: 13, sellerCommissionMinor: 12, buyerPayableTotalMinor: 1_013 },
+    remainingQuantity: 1,
+  });
+  expect(historicalProjection.originalBuyerCommissionMinor).toBe(13);
+  expect(historicalProjection.originalSellerCommissionMinor).toBe(12);
+  expect(historicalProjection.remainingBuyerCommissionMinor).toBe(6);
+  expect(historicalProjection.remainingSellerCommissionMinor).toBe(6);
+  expect(historicalProjection.cancelledBuyerCommissionMinor).toBe(6);
+  expect(historicalProjection.cancelledSellerCommissionMinor).toBe(6);
+});
+
 test("preserves the historical v4 buyer-pays rule when deriving a partial order snapshot", () => {
   const original = {
     unitPriceMinor: 49,
