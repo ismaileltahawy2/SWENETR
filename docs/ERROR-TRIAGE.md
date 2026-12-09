@@ -1,12 +1,12 @@
 ## Current controlling triage checkpoint — 2026-12-09
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source/test SHA:** `154ff5d6fd132bfbd160d9f53de032bffd425a72`  
-**Latest documentation checkpoint before this triage update:** `19df24ba6e5d9ba4e18fdc44fe1b971182fd0d5d`  
+**Latest source/test SHA:** `27c00dddf817ac7e6fd0a17a452f407ac452b7d1`  
+**Latest documentation checkpoint before this triage update:** `13d01f3d0af650a9df6712b1826041fae09c2fa4`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
 **Exact evidence**
-- GitHub Actions Verify SWENETR and DroidRunner invocations for commits `bae75ea...`, `6028954...`, `23d4a76...` and exact source/test SHA `c2c1e7d...`, `8757d6c...` and `154ff5d...` all completed as **skipped** because of the explicit no-tests hold. Skipped is not a pass.
+- GitHub Actions Verify SWENETR and DroidRunner invocations for commits `bae75ea...`, `6028954...`, `23d4a76...` and exact source/test SHA `c2c1e7d...`, `8757d6c...`, `154ff5d...` and `27c00dd...` all completed with their returned GHA invocations **skipped** because of the explicit no-tests hold. Skipped is not a pass.
 - GitHub displays `ci/circleci: verify = success` on these commits, but the checked-in `.circleci/config.yml` explicitly ignores this integration branch in `build-and-test`, and the target job URL is inaccessible. Do not count the green context as completed verification without auditable exact-head job evidence.
 - No Bun suite, D1 clean/populated replay, rollback, backup/restore, Worker/HTTP-RPC scenario, production build or Android/DroidRunner exit-code-0 acceptance is claimed for this source/test checkpoint.
 - The verification jobs remain disabled until source and fixtures are complete and the owner explicitly authorizes final verification.
@@ -30,7 +30,7 @@
 5. Agent control-plane approvals, task/lease/effect lifecycle, independent verification, secret quarantine and cancellation finalization.
 6. Currency registry precision and display-only FX boundaries.
 
-**Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies the 0316 zero-sentinel order guards and then composes 0339 with 0343/0344. Its 0332-only basis fixture is explicitly scoped as a single-trigger test, not full migration replay. HTTP/RPC guest and merchant rejection fixtures now compare route-hop/event counts as well as inventory/order/intent/journey state; the merchant case also attempts a spoofed customer principal and must still be rejected based on the server session role. These changes are CODED / NOT TESTED.
+**Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies the 0316 zero-sentinel order guards and then composes 0339 with 0343/0344. Its 0332-only basis fixture is explicitly scoped as a single-trigger test, not full migration replay. HTTP/RPC guest and merchant rejection fixtures now compare route-hop/event counts as well as inventory/order/intent/journey state; the merchant case also attempts a spoofed customer principal and must still be rejected based on the server session role. A separate focused fixture runs migration 0316's actual AFTER INSERT basis-default trigger to assert modern zero-sentinel retention and legacy non-idempotent gross initialization. These changes are CODED / NOT TESTED.
 
 No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
 
