@@ -4975,8 +4975,9 @@ INSERT INTO orders (
   const orderRateLimitDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("order:" + orderRateLimitIp));
   const orderRateLimitKey = btoa(String.fromCharCode(...new Uint8Array(orderRateLimitDigest)));
   const orderRateLimitBaseline = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT COUNT(*) FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "';"]);
-  if (!orderRateLimitBaseline.includes("0")) {
+    "--command", "SELECT 'BASELINE='||COUNT(*)||'=END' FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "';"]);
+  const orderRateLimitBaselineCount = orderRateLimitBaseline.match(/BASELINE=(\d+)=END/)?.[1];
+  if (orderRateLimitBaselineCount !== "0") {
     throw new Error("Order-rate-limit fixture IP was not clean before the isolated 21-attempt security case: " + orderRateLimitBaseline);
   }
   for (let attempt = 1; attempt <= 20; attempt++) {
@@ -4991,6 +4992,7 @@ INSERT INTO orders (
       idempotencyKey: key,
     }, { clientIp: orderRateLimitIp });
     if (result.response.status >= 500 || result.okValue?.s !== 3
+      || !result.body.includes("المنتج غير متاح للطلب حاليًا")
       || result.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
       throw new Error("Order limiter blocked before attempt 21 or returned an unexpected result at attempt "
         + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
@@ -5011,8 +5013,9 @@ INSERT INTO orders (
       + orderRateLimitBlocked.response.status + " " + orderRateLimitBlocked.body.slice(0, 900));
   }
   const orderRateLimitState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT (SELECT attempt_count FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key LIKE '20000000-0000-4000-8000-%')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key LIKE '20000000-0000-4000-8000-%');"]);
-  if (!orderRateLimitState.includes("21|0|0")) {
+    "--command", "SELECT 'STATE='||(SELECT attempt_count FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key LIKE '20000000-0000-4000-8000-%')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key LIKE '20000000-0000-4000-8000-%')||'=END';"]);
+  const orderRateLimitStateValue = orderRateLimitState.match(/STATE=(\d+\|\d+\|\d+)=END/)?.[1];
+  if (orderRateLimitStateValue !== "21|0|0") {
     throw new Error("Order IP limiter did not persist exactly 21 attempts without creating orders or events: " + orderRateLimitState);
   }
   console.log("[http-rpc-security] order IP limiter allowed 20 attempts, blocked attempt 21, and created no order or event.");
