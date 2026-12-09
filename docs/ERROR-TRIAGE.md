@@ -2,7 +2,7 @@
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Latest source/test SHA:** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
-**Latest documentation checkpoint before this triage update:** `4b767026bf4f3811950b517d35e1a55a766382ef`  
+**Latest documentation checkpoint before this triage update:** `8a00c7d521c86d6d2ad6df0dbb946ce836d68f68`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
 **Exact evidence**
@@ -20,6 +20,7 @@
 | TRIAGE-2026-03 | Android/Termux full-suite acceptance | DroidRunner run 48226056648 is skipped; no exact-head device exit code 0 is recorded. | On the exact frozen SHA, run all required Android checks and retain the raw report after explicit owner authorization. |
 | TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open. #238 is the existing integration review; do not treat source reconciliation or mergeable metadata as acceptance. | Complete file-level ancestry/diff reconciliation, then separately review and authorize any merge decision. |
 | TRIAGE-2026-05 | Worker/D1/security/build acceptance | GitHub Actions verification is deliberately held. No current-head D1, Worker, transport, currency, HTTP/RPC, production-build or Android pass is claimed. | Execute each required gate on the exact frozen SHA only after source/fixture corrections are complete and owner authorization is given. |
+| TRIAGE-2026-06 | Guest orders have no safe fulfillment or account-claim path | `placeOrder` allows non-stockout guest checkout with `customer_user_id=NULL`; migrations 0070 and 0317 make that identity immutable after INSERT; `updateOrderStatus` refuses fulfillment when it is NULL; register/login do not claim old orders; customer history filters by the authenticated customer ID. | **OWNER DECISION REQUIRED** before code change: disable guest checkout, approve a verified one-time account-claim mechanism, or explicitly approve guest fulfillment without buyer-side ancestry and define the vertical-pool treatment. Do not bypass the immutable identity guard or assume a financial fallback. |
 
 ### P1 — already-built domain closure
 
@@ -31,6 +32,13 @@
 6. Currency registry precision and display-only FX boundaries.
 
 **Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies the 0316 zero-sentinel order guards and then composes 0339 with 0343/0344. Its 0332-only basis fixture is explicitly scoped as a single-trigger test, not full migration replay. HTTP/RPC guest and merchant rejection fixtures now compare route-hop/event counts as well as inventory/order/intent/journey state; the merchant case also attempts a spoofed customer principal and must still be rejected based on the server session role. A separate focused fixture runs migration 0316's actual AFTER INSERT basis-default trigger to assert modern zero-sentinel retention and legacy non-idempotent gross initialization. Order placement and storefront preview are now also source-contract checked against the protected Worker binding and uncached status read. These changes are CODED / NOT TESTED.
+
+**Source evidence for TRIAGE-2026-06**
+- `migrations/0070_order_customer_account_link.sql` adds nullable `orders.customer_user_id`, requires any supplied ID to be a distinct customer account at INSERT, and rejects every later change to that identity. Migration `0317_order_customer_identity_immutable_after_rebuild.sql` restores the same UPDATE guard after orders-table rebuilds.
+- `src/lib/api/order.functions.ts` sets the field from `currentUser()` only when the authenticated role is customer. A normal non-stockout guest order therefore stores NULL; only stockout-route guest checkout is stopped before insertion.
+- `src/lib/api/order-fulfillment.functions.ts` rejects a NULL customer identity before its commission-gate activation branch, even when the protected gate is ON.
+- `src/lib/api/identity.functions.ts` registration/login flows do not bind existing orders; `src/lib/api/customer-orders.functions.ts` reads only rows whose customer ID equals the authenticated session ID.
+- This is a live lifecycle blocker, not an accepted guest-order policy. No source or migration change has been made pending owner choice.
 
 No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
 
