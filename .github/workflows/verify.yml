@@ -28,7 +28,6 @@ concurrency:
 
 jobs:
   verify:
-    if: false # [NO-TESTS-HOLD] final static review before tests
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
