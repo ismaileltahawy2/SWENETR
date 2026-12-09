@@ -1,6 +1,14 @@
 -- Forward correction for databases that already applied the 0218/0245/0328 authorization guards.
 -- 0245 installs bounded guards before its notification-table rebuild so SQLite can reparse the schema.
--- 0328 later restores the monolithic proof after effect_id is added; replace it here with exact-effect guards.
+-- 0328 leaves a fail-closed hold after retiring the oversized insert proof.
+-- Install the hold here too for databases that reach this forward migration from an
+-- earlier partially corrected state; remove it only after every bounded guard exists.
+CREATE TRIGGER IF NOT EXISTS trg_agent_no_approval_authorization_migration_hold
+BEFORE INSERT ON agent_effect_no_approval_authorizations
+BEGIN
+  SELECT RAISE(ABORT,'no-approval authorization is held until bounded authority guards are installed');
+END;
+
 -- Drop every previous generation before installing the one canonical bounded guard set.
 DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard;
 DROP TRIGGER IF EXISTS trg_agent_no_approval_authorization_created_at_guard;
@@ -186,3 +194,7 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'no-approval authorization is blocked by an approval for this exact effect or an ambiguous legacy digest approval');
 END;
+
+-- Release the temporary fail-closed hold only after all bounded authority
+-- and approval-exclusion guards above have been installed.
+DROP TRIGGER IF EXISTS trg_agent_no_approval_authorization_migration_hold;
