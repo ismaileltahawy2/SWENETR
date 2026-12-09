@@ -61,6 +61,13 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     const ip = requestIp();
     if (!ip) return requestAcknowledged();
     const db = requireDb();
+    const ipKey = await digestKey(`guest-claim-ip:${ip}`);
+    const accountKey = await digestKey(`guest-claim-account:${user.id}`);
+    const [ipCount, accountCount] = await Promise.all([
+      incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey),
+    ]);
+    if (ipCount > 20 || accountCount > 5) return requestAcknowledged();
+
     const order = await db.prepare(
       "SELECT id,merchant_id,customer_user_id,customer_email,customer_phone FROM orders WHERE id=?",
     ).bind(data.orderId).first<{
@@ -74,15 +81,12 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     if (!destination) return requestAcknowledged();
 
     const destinationDigest = await hmacHex(pepper, `guest-order-contact:v1:${data.contactType}:${destination}`);
-    const ipKey = await digestKey(`guest-claim-ip:${ip}`);
-    const accountKey = await digestKey(`guest-claim-account:${user.id}`);
     const orderKey = await digestKey(`guest-claim-order:${order.id}`);
     const destinationKey = await digestKey(`guest-claim-destination:${destinationDigest}`);
-    const [ipCount, accountCount, orderCount, destinationCount] = await Promise.all([
-      incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey),
+    const [orderCount, destinationCount] = await Promise.all([
       incrementRateLimit(db, orderKey), incrementRateLimit(db, destinationKey),
     ]);
-    if (ipCount > 20 || accountCount > 5 || orderCount > 5 || destinationCount > 5) return requestAcknowledged();
+    if (orderCount > 5 || destinationCount > 5) return requestAcknowledged();
 
     const cooldown = await db.prepare(
       "SELECT id FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
