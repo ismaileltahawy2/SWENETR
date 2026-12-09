@@ -60,7 +60,8 @@ describe("guest order claim security contract", () => {
     expect(migrationSource).toContain("CREATE TABLE guest_order_claim_evidence");
     expect(migrationSource).toContain("idx_guest_order_claim_one_active_per_order");
     expect(migrationSource).toContain("OLD.consumed_at IS NULL AND NEW.attempts=OLD.attempts+1");
-    expect(migrationSource).toContain("CHECK (resend_after <= expires_at)");
+    expect(migrationSource).toContain("CHECK (expires_at > created_at)");
+    expect(migrationSource).toContain("CHECK (resend_after > created_at AND resend_after <= expires_at)");
     expect(migrationSource).toContain("trg_guest_order_claim_challenge_no_delete");
     expect(migrationSource).toContain("trg_guest_order_claim_evidence_no_update");
     expect(migrationSource).toContain("c.consumed_at <= NEW.verified_at");
