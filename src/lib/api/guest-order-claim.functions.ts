@@ -162,6 +162,9 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       || challenge.merchant_id === user.id || challenge.consumed_at !== null || challenge.attempts >= 5
       || challenge.expires_at <= new Date().toISOString().replace("T", " ").slice(0, 19)) return unavailable();
 
+    const destinationKey = await digestKey(`guest-claim-verify-destination:${challenge.contact_digest}`);
+    if (await incrementRateLimit(db, destinationKey) > 10) return unavailable();
+
     const rawDestination = challenge.contact_type === "email" ? challenge.customer_email : challenge.customer_phone;
     const destination = rawDestination ? normalizeContact(challenge.contact_type, rawDestination) : null;
     if (!destination) return unavailable();
