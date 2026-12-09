@@ -1,5 +1,5 @@
 -- Preserve immutable historical v5 ceil/floor currency-minor projections
--- when partially cancelling orders created before migration 0349. New v5
+-- when partially cancelling pre-TAHAWY v5 orders (payer-rule version NULL). New v5
 -- snapshots are floor/floor and keep their indivisible remainder unassigned.
 -- Exact payer liabilities remain authoritative in TAHAWY for V3 snapshots.
 DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_commission_math_required_guard_01;
