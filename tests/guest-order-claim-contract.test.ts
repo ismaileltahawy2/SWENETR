@@ -23,6 +23,8 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain('name: "HMAC"');
     expect(claimSource).toContain("guest-order-claim:v1:");
     expect(claimSource).toContain("constantTimeEqual");
+    expect(claimSource).toContain("requestAcknowledged(challengeId)");
+    expect(claimSource).toContain("challengeId, message:");
     expect(claimSource).not.toContain("console.log");
     expect(claimSource).not.toContain("return { ok: true as const, code");
     expect(claimSource).not.toContain("otp:");
