@@ -2206,7 +2206,28 @@ for REQUIRED_SQL in \
   }
 done
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, and 0343/0344 exact TAHAWY activation gross/version enforcement.
+# 0347/0348: guest-order claim evidence is one-way and a challenge cannot
+# be consumed or support evidence after its five-attempt ceiling is exhausted.
+for TRIGGER in trg_guest_order_claim_challenge_state trg_guest_order_claim_evidence_insert_guard; do
+  GUEST_CLAIM_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$GUEST_CLAIM_TRIGGER_CHECK"
+  printf '%s' "$GUEST_CLAIM_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: guest claim guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+GUEST_CLAIM_STATE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_guest_order_claim_challenge_state';")"
+contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "OLD.attempts<5" || {
+  echo "D1 smoke check failed: exhausted guest claim challenge can still be consumed" >&2
+  exit 1
+}
+GUEST_CLAIM_EVIDENCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_guest_order_claim_evidence_insert_guard';")"
+contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.attempts<5" || {
+  echo "D1 smoke check failed: exhausted guest claim challenge can still produce evidence" >&2
+  exit 1
+}
+
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, and 0347/0348 guest claim exhaustion.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2223,6 +2244,7 @@ bun test \
   tests/commission-destination-snapshot-migration.test.ts \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
+  tests/guest-order-claim-contract.test.ts \
   tests/partial-order-cancellation.test.ts
 
 echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, and exact TAHAWY order/cancellation/activation arithmetic guards are installed."
