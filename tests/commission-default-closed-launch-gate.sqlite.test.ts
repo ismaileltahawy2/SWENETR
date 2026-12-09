@@ -101,14 +101,20 @@ function database() {
   `);
   db.exec(activationMigration);
   db.exec(activationGuardsMigration);
+  const zeroSentinelTriggerStart = zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_commission_basis_default;");
+  const zeroSentinelAdjustmentGuardStart = zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard;");
+  if (zeroSentinelTriggerStart < 0 || zeroSentinelAdjustmentGuardStart <= zeroSentinelTriggerStart) {
+    throw new Error("Migration 0316 order-gate trigger section boundaries are missing or reversed");
+  }
   const zeroSentinelOrderTriggers = zeroSentinelMigration.slice(
-    zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_commission_basis_default;"),
-    zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard;"),
+    zeroSentinelTriggerStart,
+    zeroSentinelAdjustmentGuardStart,
   );
   if (!zeroSentinelOrderTriggers.startsWith("DROP TRIGGER IF EXISTS trg_order_commission_basis_default;")
     || !zeroSentinelOrderTriggers.includes("trg_orders_require_exact_tahawy_payer_snapshot")
+    || !zeroSentinelOrderTriggers.includes("trg_orders_idempotent_insert_requires_shared_snapshot")
     || !zeroSentinelOrderTriggers.includes("trg_orders_validate_commission_snapshot_activation")) {
-    throw new Error("Migration 0316 order-gate trigger section could not be isolated safely");
+    throw new Error("Migration 0316 order-gate trigger section is incomplete");
   }
   db.exec(zeroSentinelOrderTriggers);
   db.exec(closedGateBasisGuardMigration);
