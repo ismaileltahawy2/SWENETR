@@ -45,41 +45,6 @@ export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
     return { ok: true as const, displayCurrency: data.displayCurrency };
   });
 
-
-function compareCanonicalPositiveIntegerText(left: string, right: string): number {
-  if (left.length !== right.length) return left.length < right.length ? -1 : 1;
-  return left === right ? 0 : left < right ? -1 : 1;
-}
-
-type BudgetSurplusCorrectionSource = {
-  id: string;
-  allocation_id: string;
-  component_key: string;
-  amount_text: string;
-  currency: string;
-};
-
-async function loadBudgetSurplusCorrectionSource(
-  db: ReturnType<typeof requireDb>,
-  sourceKind: "cash_minor" | "tahawy",
-  sourceEntryId: string,
-): Promise<BudgetSurplusCorrectionSource | null> {
-  if (sourceKind === "cash_minor") {
-    return await db.prepare(
-      "SELECT id,allocation_id,bucket_key AS component_key,CAST(amount_minor AS TEXT) AS amount_text,currency FROM budget_surplus_entries WHERE id=? LIMIT 1",
-    ).bind(sourceEntryId).first<BudgetSurplusCorrectionSource>();
-  }
-  return await db.prepare(
-    "SELECT id,allocation_id,component_key,amount_tahawy AS amount_text,currency FROM budget_surplus_tahawy_entries WHERE id=? LIMIT 1",
-  ).bind(sourceEntryId).first<BudgetSurplusCorrectionSource>();
-}
-
-/**
- * A signed-in non-owner may submit a correction request for review. This only
- * creates an immutable request; it never changes the surplus balance. The
- * configured project owner is the independent approver and final executor.
- */
-
 export const createOrderReportingConversion = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
   rateSnapshotId: z.string().trim().min(1).max(120),
