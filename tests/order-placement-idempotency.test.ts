@@ -43,6 +43,7 @@ test("order placement idempotency rejects every changed request identity field",
     ["customer account", { customerUserId: "customer-2" }],
     ["stockout route", { stockoutRouteId: "route-2" }],
     ["stockout journey", { stockoutJourneyId: "journey-2" }],
+    ["omitted stockout journey", { stockoutJourneyId: null }],
   ];
 
   for (const [, mutation] of mutations) {
@@ -52,8 +53,8 @@ test("order placement idempotency rejects every changed request identity field",
 
 test("empty referral code is normalized to null before comparing persisted identity", () => {
   expect(matchesOrderPlacementRequest(
-    { ...stored, referral_code: null, stockout_route_id: null },
-    { ...request, referralCode: null, stockoutRouteId: null },
+    { ...stored, referral_code: null, stockout_route_id: null, stockout_journey_id: null },
+    { ...request, referralCode: null, stockoutRouteId: null, stockoutJourneyId: null },
   )).toBe(true);
 });
 
