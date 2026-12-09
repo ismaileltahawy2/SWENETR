@@ -104,19 +104,26 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
 }
 
 
-test("migration 0340 matches the planner's deterministic largest-remainder 50/10/20/20 split", () => {
+test("migration 0340 matches the planner's deterministic largest-remainder 50/10/20/20 split for every minor-unit remainder class", () => {
   const db = setup();
   try {
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
-      .run("small-commission-order","seller","customer","small-commission-order-key",COMMISSION_DESTINATION_POLICY_V2);
-    const plan = makeSurplusPlan(3);
-    expect(plan.projectShareMinor).toBe(1);
-    expect(plan.associationPoolMinor).toBe(0);
-    expect(plan.verticalPoolMinor).toBe(1);
-    expect(plan.horizontalPoolMinor).toBe(1);
-    insertApprovedVault(db,"small-commission-order","small-commission-vault",plan);
-    expect(db.query("SELECT commission_total_minor FROM commission_pending_vault WHERE id='small-commission-vault'").get())
-      .toEqual({ commission_total_minor: 3 });
+    // The four percentage remainders repeat every 100 minor units. Exercising
+    // one full cycle covers every largest-remainder ordering and tie-break.
+    for (let amount = 1; amount <= 100; amount++) {
+      const orderId = "small-commission-order-" + amount;
+      const vaultId = "small-commission-vault-" + amount;
+      db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+        .run(orderId,"seller","customer",orderId + "-key",COMMISSION_DESTINATION_POLICY_V2);
+      const plan = makeSurplusPlan(amount);
+      insertApprovedVault(db,orderId,vaultId,plan);
+      expect(db.query("SELECT commission_total_minor FROM commission_pending_vault WHERE id=?").get(vaultId))
+        .toEqual({ commission_total_minor: amount });
+    }
+    const threeMinorPlan = makeSurplusPlan(3);
+    expect(threeMinorPlan.projectShareMinor).toBe(1);
+    expect(threeMinorPlan.associationPoolMinor).toBe(0);
+    expect(threeMinorPlan.verticalPoolMinor).toBe(1);
+    expect(threeMinorPlan.horizontalPoolMinor).toBe(1);
   } finally {
     db.close();
   }
