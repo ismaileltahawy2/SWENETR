@@ -15,8 +15,8 @@ function setup() {
       payer_rule_version TEXT,
       remaining_gross_minor INTEGER NOT NULL,
       adjustment_cancelled_gross_minor INTEGER NOT NULL,
-      remaining_payer_buyer_commission_tahawy TEXT NOT NULL,
-      adjustment_cancelled_payer_buyer_commission_tahawy TEXT NOT NULL
+      remaining_payer_buyer_commission_tahawy TEXT,
+      adjustment_cancelled_payer_buyer_commission_tahawy TEXT
     );
   `);
   db.exec(migration);
@@ -50,6 +50,21 @@ test("0342 accepts exact 1.25% TAHAWY amounts for the remaining and incrementall
       remainingBuyerTahawy:exactPayerShare(200n),
       cancelledBuyerTahawy:exactPayerShare(100n),
     });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({count:1});
+  } finally {
+    db.close();
+  }
+});
+
+test("0342 leaves historical adjustments without the v3 payer rule unchanged", () => {
+  const db = setup();
+  try {
+    db.query(`
+      INSERT INTO order_quantity_adjustments (
+        id,payer_rule_version,remaining_gross_minor,adjustment_cancelled_gross_minor,
+        remaining_payer_buyer_commission_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy
+      ) VALUES ('legacy-adjustment',NULL,200,100,NULL,NULL)
+    `).run();
     expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({count:1});
   } finally {
     db.close();
