@@ -788,6 +788,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const placeOrderId = findRpcId("placeOrder");
   // This disposable integration worker explicitly tests the post-launch 250bp path.
   // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
+  // Give independent checkout fixtures deterministic documentation-range IPv6 identities.
+  // Replays with the same idempotency key retain the same IP; the dedicated limiter case overrides it.
   const orderFixtureClientIp = (idempotencyKey) => {
     const hex = idempotencyKey.replace(/-/g, "").toLowerCase();
     if (!/^[0-9a-f]{32}$/.test(hex)) throw new Error("Order fixture requires a UUID idempotency key before selecting its isolated IP.");
