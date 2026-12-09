@@ -245,6 +245,9 @@ test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor p
   expect(httpRpcHarness).toContain("25,12,12,1012,988");
   expect(httpRpcHarness).not.toContain("25,13,12,1013,988");
   expect(httpRpcHarness).toContain('readMigrationTrigger("migrations/0349_non_allocating_minor_payer_projections.sql", "trg_orders_fulfillment_requires_buyer_commission_snapshot")');
+  expect(httpRpcHarness).toContain("let caseDepth = 0;");
+  expect(httpRpcHarness).toContain('if (migration[terminator] === ";") return migration.slice(start, terminator + 1);');
+  expect(httpRpcHarness).toContain("Unterminated authoritative trigger definition:");
   expect(httpRpcHarness).toContain("function addExactPayerSnapshotToCurrentOrderInserts");
   expect(httpRpcHarness).toContain("addExactPayerSnapshotToCurrentOrderInserts(normalizedArgs[commandIndex + 1])");
   expect(httpRpcHarness).toContain("CURRENT_FULFILLMENT_FIXTURE_IDS");
