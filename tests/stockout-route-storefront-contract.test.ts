@@ -70,3 +70,13 @@ test("merchant dashboard exposes owner-only explicit restock with a stable retry
   expect(inventory).toContain("product.owner_id !== actor.id");
   expect(inventory).toContain("merchant_product_restock_events");
 });
+
+
+test("stockout route authentication is enforced before idempotency replay", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
+  const routeAuthGate = api.indexOf("if (data.stockoutRouteId && !customerUserId)");
+  const idempotencyLookup = api.indexOf("const prior = await db.prepare(");
+  expect(routeAuthGate).toBeGreaterThanOrEqual(0);
+  expect(idempotencyLookup).toBeGreaterThanOrEqual(0);
+  expect(routeAuthGate).toBeLessThan(idempotencyLookup);
+});
