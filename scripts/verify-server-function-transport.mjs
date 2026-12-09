@@ -8,6 +8,7 @@ const targetFunctions = [
   "getOwnerReferralSettlementEvidencePreview", "materializeOwnerReferralEntitlements",
   "getOwnerReferralSettlementAudit",
   "recordMyTahawyAggregationChoice", "getMyDisplayCurrencyPreference", "setMyDisplayCurrencyPreference",
+  "restockMerchantProduct",
 ];
 
 async function collectJavaScript(root) {
