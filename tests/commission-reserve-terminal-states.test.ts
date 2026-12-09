@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture, installLegacyV4OrderFixtureTrigger } from "./helpers/apply-test-migration";
 
@@ -63,6 +64,23 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       "commission_payer_tahawy_snapshot_json","commission_payer_tahawy_snapshot_sha256",
       ...orderPolicyColumns,
     ];
+    const payerSnapshotJson = JSON.stringify({
+      schemaVersion:1,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",
+      lineId:"test-current-v5-fixture:order-reserve-test",
+      merchantId:"merchant-reserve-test",
+      unitPriceMinor:1000,
+      quantity:1,
+      grossMinor:1000,
+      currency:"EGP",
+      currencyMinorUnitPrecision:reserveCurrency.currency_minor_unit_precision,
+      currencyDefinitionVersionId:reserveCurrency.currency_definition_version_id,
+      commissionTahawy:"2500000000",
+      buyerCommissionTahawy:"1250000000",
+      sellerCommissionTahawy:"1250000000",
+      budgetSurplusRemainderTahawy:"0",
+    });
+    const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
     const baseValues: unknown[] = [
       "order-reserve-test","test-current-v5-fixture:order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
       "0000000000","Disposable test fixture",1,1000,1000,1000,"EGP",
@@ -70,8 +88,8 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       "commission-policy-v5-ordinary-250bp-shared-payers","ordinary_sale","commission-rate-v2-250bp",250,
       "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",25,12,12,1012,988,
       "commission-payer-v3-equal-125bp-tahawy","2500000000","1250000000","1250000000","0",
-      JSON.stringify({schemaVersion:1,payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",lineId:"test-current-v5-fixture:order-reserve-test",merchantId:"merchant-reserve-test",unitPriceMinor:1000,quantity:1,grossMinor:1000,currency:"EGP",currencyMinorUnitPrecision:reserveCurrency.currency_minor_unit_precision,currencyDefinitionVersionId:reserveCurrency.currency_definition_version_id,commissionTahawy:"2500000000",buyerCommissionTahawy:"1250000000",sellerCommissionTahawy:"1250000000",budgetSurplusRemainderTahawy:"0"}),
-      "0".repeat(64),...orderPolicyValues,
+      payerSnapshotJson,
+      payerSnapshotSha256,...orderPolicyValues,
     ];
     db.query(`INSERT INTO orders (${baseColumns.join(",")}) VALUES (${baseColumns.map(() => "?").join(",")})`)
       .run(...baseValues);
