@@ -3,12 +3,12 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest inspected exact source/tree checkpoint: `4c2ae037dc0432d1f7036a910b884527f4960438`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories.
+- Latest inspected exact source/tree checkpoint: `069b793470b6be56d31f54328a60e2bb046cc569`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories.
 - This is a static-review checkpoint, not a test/build/production acceptance certificate. The full repository-wide review remains open; do not treat prior checkpoints as a complete audit of the current tree.
 
 **Current repository inventory**
-- Recursive tree: 1,779 paths / 1,641 files / 138 directories, non-truncated.
-- 334 numbered SQL migrations through 0349; 252 files under `tests/` (250 `.test.ts` files); 391 files under `src/`; 427 under `packages/`; 18 under `scripts/`; 177 Markdown files under `docs/`; seven GitHub Actions workflows.
+- Recursive tree: 1,780 paths / 1,642 files / 138 directories, non-truncated.
+- 335 numbered SQL migrations through 0350; 252 files under `tests/` (250 `.test.ts` files); 391 files under `src/`; 427 under `packages/`; 18 under `scripts/`; 177 Markdown files under `docs/`; seven GitHub Actions workflows.
 - Duplicate migration prefixes and gaps are inventoried in `SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md`. They are historical identities, not defects to fix by renaming, renumbering or backfilling.
 
 **Static corrections made during this review**
@@ -18,7 +18,7 @@
 - The adaptation scanner's legacy-facade check was narrowed to executable imports. It no longer flags a static test that reads the compatibility facade's export surface as text.
 - Removed unrelated, unused Budget Surplus correction helpers accidentally duplicated inside `fx-display.functions.ts`; FX/customer display handlers and the disabled reporting-conversion endpoint were left unchanged.
 - The migration inventory and active repository/test/triage/governance records were refreshed. The owner-approved guest checkout + later verified account-linking decision (2026-12-09, option 2) is recorded in canonical policy Section 11A and mapped to source/migrations.
-- Migration 0349 corrects new v5 currency-minor payer projections to floor/floor and leaves the 0-or-1 minor-unit projection remainder unassigned; exact 1.25% / 1.25% liabilities remain authoritative in TAHAWY. Existing immutable v5 ceil/floor snapshots remain readable; v4 buyer-pays compatibility remains separate. Merchant dashboard read models now suppress lossy original minor payer fields when exact TAHAWY is present.
+- Migration 0349 corrects new v5 currency-minor payer projections to floor/floor and leaves the 0-or-1 minor-unit projection remainder unassigned; exact 1.25% / 1.25% liabilities remain authoritative in TAHAWY. Existing immutable v5 ceil/floor snapshots remain readable; v4 buyer-pays compatibility remains separate. Merchant dashboard read models now suppress lossy original minor payer fields when exact TAHAWY is present. Migration 0350 enforces unexpired guest challenge attempt increments and consumption at the database boundary.
 
 **Verification hold — mandatory**
 - All nine `[NO-TESTS-HOLD]` guards remain active across seven GitHub Actions workflow files.
@@ -8306,4 +8306,12 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - Remaining open consumer audit: inspect every UI/API/export/payload/receipt/report consumer of commission_total_minor, buyer_payable_total_minor and seller_net_minor, including pending-vault payload integrity and replay/read models, to prove none treats currency-minor projections as exact payer liabilities. Also reconcile the register's historical workflow hold-removal statements; the current effective state is active holds.
 - **Verification hold:** all nine no-test guards are confirmed present in the seven current workflow files (1 + 1 + 1 + 1 + 3 + 1 + 1). No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android checks have been run after these source changes. Do not remove the hold until the full static source/route/migration/test-fixture/workflow/docs audit is closed.
 - No production migration, deployment, commission activation/collection, settlement, payout, reserve release, wallet transfer, FX write or publication is authorized.
+
+## Current static review continuation — 2026-12-09 (guest claim expiry guard)
+
+- Added forward-only migration `0350_guest_order_claim_expiry_state_guard.sql` after static review found the database state trigger from 0348 enforced the five-attempt ceiling but did not independently enforce challenge expiry for direct SQL attempt increments or consumption. The HTTP handler and evidence trigger already rejected expired challenges; 0350 closes the state-transition layer as well.
+- Migration 0350 permits attempt increments only while `OLD.expires_at > datetime('now')`; consumption requires `OLD.attempts < 5`, `NEW.consumed_at < OLD.expires_at`, and `NEW.consumed_at <= datetime('now')`. It does not rewrite prior challenge/evidence records.
+- Added SQLite contract cases for expired challenge attempt and consume writes, and D1 smoke assertions for the effective trigger predicates. The new migration has balanced parentheses, no negative nesting, and no unterminated quotes/comments; this is lexical evidence only.
+- Current inventory: 1,780 recursive paths / 1,642 files / 138 directories; 335 numbered migrations through 0350; 252 test-directory files (250 .test.ts); 391 src files; 427 package files; 18 scripts; 177 docs Markdown files; seven workflows.
+- All nine no-test workflow guards remain active. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC or Android verification has been run after these changes. The static review remains open.
 
