@@ -108,6 +108,8 @@ export type PersistedBuyerPaidCommissionOrderSnapshot = {
   commissionRateRuleVersion: string | null;
   commissionRateBasisPoints: number | null;
   commissionPayerRuleVersion: string | null;
+  /** Null identifies pre-TAHAWY v5 snapshots that retain the historical ceil/floor projection. */
+  commissionPayerTahawyRuleVersion?: string | null;
   commissionPayer: string | null;
   commissionSplitRuleVersion: string | null;
   commissionTotalMinor: number | null;
@@ -219,9 +221,7 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const remainingPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, input.remainingQuantity);
   const buyerPaid = original.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION;
   const legacyAsymmetricSharedProjection = !buyerPaid
-    && original.commissionTotalMinor! % 2 === 1
-    && original.buyerCommissionMinor === Math.ceil(original.commissionTotalMinor! / 2)
-    && original.sellerCommissionMinor === Math.floor(original.commissionTotalMinor! / 2);
+    && original.commissionPayerTahawyRuleVersion === null;
   const remainingBuyerCommissionMinor = buyerPaid
     ? remainingPrice.commissionMinor
     : legacyAsymmetricSharedProjection
