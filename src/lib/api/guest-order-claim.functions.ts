@@ -53,11 +53,6 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     const user = await currentUser();
     if (!user || user.role !== "customer") return requestAcknowledged();
 
-    const env = bindings();
-    const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
-    const delivery = env.GUEST_ORDER_CLAIM_DELIVERY;
-    if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
-
     const ip = requestIp();
     if (!ip) return requestAcknowledged();
     const db = requireDb();
@@ -67,6 +62,11 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey),
     ]);
     if (ipCount > 20 || accountCount > 5) return requestAcknowledged();
+
+    const env = bindings();
+    const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
+    const delivery = env.GUEST_ORDER_CLAIM_DELIVERY;
+    if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
 
     const order = await db.prepare(
       "SELECT id,merchant_id,customer_user_id,customer_email,customer_phone FROM orders WHERE id=?",
