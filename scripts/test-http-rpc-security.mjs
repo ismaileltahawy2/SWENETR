@@ -254,6 +254,19 @@ const CURRENT_FULFILLMENT_FIXTURE_IDS = new Set([
   "rpc-order-v3-settlement-race",
   "rpc-order-v3-concurrent-settlement",
   "rpc-order-v3-cashless",
+  "rpc-stockout-sale-1",
+  "rpc-stockout-sale-2",
+  "rpc-stockout-sale-3",
+  "rpc-stockout-sale-b-1",
+  "rpc-stockout-sale-b-2",
+  "rpc-stockout-sale-c-1",
+  "rpc-stockout-sale-c-2",
+  "rpc-stockout-sale-d-1",
+  "rpc-stockout-sale-d-2",
+  "rpc-stockout-sale-d-3",
+  "rpc-stockout-sale-f-1",
+  "rpc-stockout-sale-f-2",
+  "rpc-stockout-sale-f-3",
 ]);
 
 function unquoteSqlLiteral(value) {
