@@ -653,3 +653,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - This complements the source assertion for `resend_after<=datetime('now')`; it is contract code only and has not been executed. No new runtime/CI acceptance is claimed.
 - Regression-contract commit: `b72d93eb49faa9bed787e1a62043ac924bc988fd`; stale assertion cleanup: `200191ebe524ded08b75acc10b9b0b9a17c32526`.
 
+### Mission-cancellation revision-domain static reconciliation — 2026-12-09
+
+- Re-read migrations 0214, 0215, 0216 and 0333 plus `tests/agent-cancellation-finalization-d1-migration.test.ts` at the integration head.
+- The 0214 `agent_mission_cancellation_source_revisions` counter remains the post-fence quiescence/snapshot revision. The 0216 `agent_mission_cancellation_request_source_revisions` counter remains the pre-request source-capture CAS domain. Migration 0333's bounded finalization source guard reads only the 0214 table and requires exact equality with `NEW.source_revision`; it does not read or compare the separate request counter.
+- The focused SQLite contract uses distinct values (quiescence revision 9; request revision 23), confirms changing the request counter to 24 does not block a still-current quiescence snapshot, and separately confirms changing the quiescence revision to 10 blocks finalization. The contract also verifies that the 0215 bridge holds insertion until all 14 bounded guards are installed and that audit-write failure rolls back the finalization state.
+- No trigger, migration, or application source change was required by this static review. The contract was not executed, D1 was not run, and no runtime acceptance is claimed. Keep the D1 and full-suite workflow hold in place.
+
