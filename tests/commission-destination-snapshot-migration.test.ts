@@ -14,6 +14,7 @@ const migration = readFileSync(join(import.meta.dir, "../migrations/0280_commiss
 const ledgerMigration = readFileSync(join(import.meta.dir, "../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql"), "utf8");
 const currencySnapshotMigration = readFileSync(join(import.meta.dir, "../migrations/0282_currency_definition_precision_snapshots.sql"), "utf8");
 const destinationPoolWeightsMigration = readFileSync(join(import.meta.dir, "../migrations/0340_enforce_commission_destination_pool_weights.sql"), "utf8");
+const destinationPoolWeightsTieBreakMigration = readFileSync(join(import.meta.dir, "../migrations/0341_fix_horizontal_destination_pool_tie_break.sql"), "utf8");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function setup() {
@@ -40,6 +41,7 @@ function setup() {
   db.exec(migration);
   db.exec(ledgerMigration);
   db.exec(destinationPoolWeightsMigration);
+  db.exec(destinationPoolWeightsTieBreakMigration);
   // This focused legacy destination-ledger fixture predates migration 0282;
   // add only the columns needed to exercise the updated writer contract.
   db.exec(`
@@ -104,7 +106,7 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
 }
 
 
-test("migration 0340 matches the planner's deterministic largest-remainder 50/10/20/20 split for every minor-unit remainder class", () => {
+test("migration 0341 matches the planner's deterministic largest-remainder 50/10/20/20 split for every minor-unit remainder class", () => {
   const db = setup();
   try {
     // The four percentage remainders repeat every 100 minor units. Exercising
@@ -119,6 +121,11 @@ test("migration 0340 matches the planner's deterministic largest-remainder 50/10
       expect(db.query("SELECT commission_total_minor FROM commission_pending_vault WHERE id=?").get(vaultId))
         .toEqual({ commission_total_minor: amount });
     }
+    const eightMinorPlan = makeSurplusPlan(8);
+    expect(eightMinorPlan.projectShareMinor).toBe(4);
+    expect(eightMinorPlan.associationPoolMinor).toBe(1);
+    expect(eightMinorPlan.verticalPoolMinor).toBe(2);
+    expect(eightMinorPlan.horizontalPoolMinor).toBe(1);
     const threeMinorPlan = makeSurplusPlan(3);
     expect(threeMinorPlan.projectShareMinor).toBe(1);
     expect(threeMinorPlan.associationPoolMinor).toBe(0);
@@ -129,7 +136,7 @@ test("migration 0340 matches the planner's deterministic largest-remainder 50/10
   }
 });
 
-test("migration 0340 rejects a conserved destination plan with policy-invalid component weights", () => {
+test("migration 0341 rejects a conserved destination plan with policy-invalid component weights", () => {
   const db = setup();
   try {
     db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
