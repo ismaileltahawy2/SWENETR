@@ -51,7 +51,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain('user.role !== "customer"');
     expect(claimSource).toContain("requested_by_user_id");
     expect(claimSource).toContain("challenge.attempts >= 5");
-    expect(claimSource).toContain("challenge.expires_at <= new Date().toISOString()");
+    expect(claimSource).toContain('challenge.expires_at <= new Date().toISOString().replace("T", " ").slice(0, 19)');
     expect(claimSource).toContain("SET attempts=attempts+1");
     expect(claimSource).toContain("SET consumed_at=datetime('now')");
     expect(claimSource).toContain("changes()=1");
