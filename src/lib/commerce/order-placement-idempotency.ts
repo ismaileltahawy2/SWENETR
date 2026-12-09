@@ -42,5 +42,5 @@ export function matchesOrderPlacementRequest(
     && stored.referral_code === request.referralCode
     && stored.customer_user_id === request.customerUserId
     && stored.stockout_route_id === request.stockoutRouteId
-    && (request.stockoutJourneyId === null || stored.stockout_journey_id === request.stockoutJourneyId);
+    && stored.stockout_journey_id === request.stockoutJourneyId;
 }
