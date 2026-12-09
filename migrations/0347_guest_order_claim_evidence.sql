@@ -20,6 +20,8 @@ CREATE INDEX idx_guest_order_claim_challenge_order
   ON guest_order_claim_challenges(order_id, created_at DESC);
 CREATE INDEX idx_guest_order_claim_challenge_requester
   ON guest_order_claim_challenges(requested_by_user_id, created_at DESC);
+CREATE UNIQUE INDEX idx_guest_order_claim_one_active_per_order
+  ON guest_order_claim_challenges(order_id) WHERE consumed_at IS NULL;
 
 CREATE TABLE guest_order_claim_evidence (
   id TEXT PRIMARY KEY,
