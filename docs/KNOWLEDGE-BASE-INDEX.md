@@ -1,21 +1,22 @@
 # SWENETR — Knowledge Base and Source-of-Truth Index
 
-## Current full-repository audit checkpoint — 2026-12-07
+## Current full-repository audit checkpoint — 2026-12-09
 
-- **Active review branch:** `integration/issue-202-218-architecture-20261203`. The 2026-12-07 audit source/test baseline is `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; later commits on the same branch refresh existing audit documents only. No branch was created.
-- **PR #202:** Draft/open/unmerged, head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`. **PR #218:** Draft/open/unmerged and non-mergeable, head `8a411356eb71a219decc8503e07ea137c6462369`. **PR #238:** the existing Draft integration review follows the current documentation-only audit commits; keep all three open and unmerged.
-- **Inventory authority:** use [REPOSITORY-INVENTORY-AND-RECONCILIATION.md](./REPOSITORY-INVENTORY-AND-RECONCILIATION.md) for exact counts/branch graph, this index for source authority, and [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the only active dependency-ordered work queue.
-- **Current tree after documentation cleanup:** 1,757 paths / 1,619 files / 138 directories; 321 numbered SQL migrations (highest active prefix 0336), 246 `.test.ts` files, 177 docs Markdown files including 30 full historical archive copies, 817 files across `src/` and `packages/`, 18 scripts, 3 GitHub workflows, 125 branches and 62 open PRs (61 Draft). Twenty-nine superseded reports/policy documents were moved to `docs/archive/historical/`; former paths are short compatibility pointers. The cumulative daily report was replaced by a compact current dashboard, with its full text archived.
-- **Default branch warning:** `main` is at `e0cbcb55aefb2ac95f3f515fbf8223ccf41cf180`, with 4 migrations and 10 tests. It is not the active integration baseline. Do not use it to overwrite or reset the existing integration line.
-- **Exact verification:** CircleCI reports SUCCESS on `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; no GitHub Actions run was returned for that exact SHA at audit time, and no DroidRunner exit-code-0 result is recorded. The preceding exact SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47` failed 4 mission-cancellation tests (2,145 pass / 4 fail / 2,149 total); dependent workflow stages were skipped.
-- **Revision-domain correction:** migration 0214's post-fence quiescence counter is `agent_mission_cancellation_source_revisions`; migration 0216's request-race counter is `agent_mission_cancellation_request_source_revisions`. They are distinct by design. The incorrect in-branch 0337 correction that conflated them has been removed; tests now assert the two counters remain separate. Full-suite re-verification on the corrected exact head is still required.
+- **Active review branch:** `integration/issue-202-218-architecture-20261203`. Latest source/test checkpoint: `8eaff44cc54d5ed32f6385b18622b692babd9b87`. Latest controlling documentation checkpoint before this index update: `f9e833bf845b85759ec50f6873071cc30f91b936`. No new branch was created.
+- **PR #238:** remains the existing Draft/open/unmerged integration review and is mergeable at its current metadata snapshot. PR #202 and #218 remain preserved as separate Draft/open histories; do not merge, rebase, retarget or force-push them.
+- **Source corrections since the 2026-12-07 inventory:** forward-only migrations 0341–0344 correct destination-pool tie priority and exact TAHAWY cancellation/activation arithmetic. Focused regressions cover valid/forged values, invalid rule versions, legacy cancellation compatibility and the integrated default-closed gate activation trigger chain. The stockout-route HTTP/RPC fixtures cover guest and authenticated merchant rejection before writes.
+- **Verification hold:** all nine GitHub Actions verification jobs remain guarded with `if: false`. The latest source/test push on `8eaff44...` produced Verify SWENETR and DroidRunner runs `48226056647` and `48226056648`, both **skipped**. No Bun, D1, Worker/HTTP-RPC, production-build or Android acceptance result is claimed. CircleCI success on the earlier `36171a...` test-source SHA does not transfer to the newer source/test head.
+- **Inventory authority:** use [REPOSITORY-INVENTORY-AND-RECONCILIATION.md](./REPOSITORY-INVENTORY-AND-RECONCILIATION.md) for exact repository counts and branch graph, this index for source authority, and [ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md](./ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md) as the only active dependency-ordered work queue. The numeric tree counts below are the last full inventory snapshot from 2026-12-07 and have not been recomputed in this source-review pass.
+- **Last full inventory snapshot (2026-12-07):** 1,757 paths / 1,619 files / 138 directories; 321 numbered SQL migrations through active prefix 0336; 246 `.test.ts` files; 177 docs Markdown files including 30 full historical archive copies; 817 files across `src/` and `packages/`; 18 scripts; 3 GitHub workflows; 125 branches and 62 open PRs (61 Draft). Do not treat these counts as a 2026-12-09 tree count.
+- **Default branch warning:** `main` is a historical/incomplete baseline and is not the active integration target. Do not use it to overwrite or reset the integration line.
 - **Release boundary:** no production migration, deployment, commission activation/collection, funding, promotion, reserve release, settlement, payout, wallet transfer, FX write or publication is authorized.
 
 ---
 
-**Current index date:** 2026-12-07  
+**Current index date:** 2026-12-09  
 **Audited branch:** `integration/issue-202-218-architecture-20261203`  
-**Last audited source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`; subsequent integration-branch commits update existing audit documents only.
+**Last source/test SHA:** `8eaff44cc54d5ed32f6385b18622b692babd9b87`  
+**Current documentation SHA before this index update:** `f9e833bf845b85759ec50f6873071cc30f91b936`  
 **Repository:** `ismaileltahawy2/SWENETR`
 
 
