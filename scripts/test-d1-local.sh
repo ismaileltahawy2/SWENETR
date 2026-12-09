@@ -2210,7 +2210,7 @@ done
 # be consumed or support evidence after its five-attempt ceiling is exhausted.
 for TRIGGER in trg_guest_order_claim_challenge_state trg_guest_order_claim_evidence_insert_guard; do
   GUEST_CLAIM_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$GUEST_CLAIM_TRIGGER_CHECK"
+  printf '%s\n' "$GUEST_CLAIM_TRIGGER_CHECK"
   printf '%s' "$GUEST_CLAIM_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: guest claim guard $TRIGGER is missing" >&2
     exit 1
