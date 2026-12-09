@@ -239,6 +239,9 @@ test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor p
   expect(httpRpcHarness).toContain("const seller = Math.floor(commission / 2);");
   expect(httpRpcHarness).toContain("commission - buyer - seller !== commission % 2");
   expect(httpRpcHarness).not.toContain("Math.floor((commission + 1) / 2)");
+  expect(httpRpcHarness).toContain("25,12,12,1012,988");
+  expect(httpRpcHarness).not.toContain("25,13,12,1013,988");
+  expect(httpRpcHarness).toContain('readMigrationTrigger("migrations/0349_non_allocating_minor_payer_projections.sql", "trg_orders_fulfillment_requires_buyer_commission_snapshot")');
   expect(nonAllocatingProjectionMigration).toContain("NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(nonAllocatingProjectionMigration).toContain("NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(nonAllocatingProjectionMigration).toContain("whole-minor payer values are non-allocating projections");
