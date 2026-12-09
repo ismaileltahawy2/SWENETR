@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
-import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
+import { incrementRateLimit, requestIp } from "../server/request-security.server";
 
 type ContactType = "email" | "phone";
 
@@ -56,8 +56,8 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     const ip = requestIp();
     if (!ip) return requestAcknowledged();
     const db = requireDb();
-    const ipKey = await digestKey(`guest-claim-ip:${ip}`);
-    const accountKey = await digestKey(`guest-claim-account:${user.id}`);
+    const ipKey = await hmacHex(pepper, `guest-claim-rate:v1:ip:${ip}`);
+    const accountKey = await hmacHex(pepper, `guest-claim-rate:v1:account:${user.id}`);
     const [ipCount, accountCount] = await Promise.all([
       incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey),
     ]);
@@ -81,8 +81,8 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     if (!destination) return requestAcknowledged();
 
     const destinationDigest = await hmacHex(pepper, `guest-order-contact:v1:${data.contactType}:${destination}`);
-    const orderKey = await digestKey(`guest-claim-order:${order.id}`);
-    const destinationKey = await digestKey(`guest-claim-destination:${destinationDigest}`);
+    const orderKey = await hmacHex(pepper, `guest-claim-rate:v1:order:${order.id}`);
+    const destinationKey = await hmacHex(pepper, `guest-claim-rate:v1:destination:${destinationDigest}`);
     const [orderCount, destinationCount] = await Promise.all([
       incrementRateLimit(db, orderKey), incrementRateLimit(db, destinationKey),
     ]);
@@ -145,9 +145,9 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
     if (!ip) return unavailable();
 
     const db = requireDb();
-    const ipKey = await digestKey(`guest-claim-verify-ip:${ip}`);
-    const accountKey = await digestKey(`guest-claim-verify-account:${user.id}`);
-    const orderKey = await digestKey(`guest-claim-verify-order:${data.orderId}`);
+    const ipKey = await hmacHex(pepper, `guest-claim-rate:v1:verify-ip:${ip}`);
+    const accountKey = await hmacHex(pepper, `guest-claim-rate:v1:verify-account:${user.id}`);
+    const orderKey = await hmacHex(pepper, `guest-claim-rate:v1:verify-order:${data.orderId}`);
     const [ipCount, accountCount, orderCount] = await Promise.all([
       incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey), incrementRateLimit(db, orderKey),
     ]);
@@ -165,7 +165,7 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       || challenge.merchant_id === user.id || challenge.consumed_at !== null || challenge.attempts >= 5
       || challenge.expires_at <= new Date().toISOString().replace("T", " ").slice(0, 19)) return unavailable();
 
-    const destinationKey = await digestKey(`guest-claim-verify-destination:${challenge.contact_digest}`);
+    const destinationKey = await hmacHex(pepper, `guest-claim-rate:v1:verify-destination:${challenge.contact_digest}`);
     if (await incrementRateLimit(db, destinationKey) > 10) return unavailable();
 
     const rawDestination = challenge.contact_type === "email" ? challenge.customer_email : challenge.customer_phone;
