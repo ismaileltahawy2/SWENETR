@@ -1409,14 +1409,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const guardIndex=statements.length;
         statements.push(buildVaultFulfillmentGuard({db,eventId:guardEventId,orderId:order.id,merchantId:user.id,vaultId,payloadSha256}));
         let results;
-        try {
-          results = await db.batch(statements as never);
-        } catch (error) {
-          console.error(
-            "[order-fulfillment] pending-vault atomic batch failed",
-            error instanceof Error ? error.message : String(error),
-            "statementCount=" + statements.length,
-          );
+        try{results=await db.batch(statements as never);}
+        catch(error){
+          console.error("[order-fulfillment] pending-vault atomic batch failed",error instanceof Error ? error.message : String(error),"statementCount="+statements.length);
           return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};
         }
         if(!results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[fulfilledEventIndex]?.meta?.changes
