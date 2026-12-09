@@ -6,6 +6,7 @@ const claimSource = readFileSync("src/lib/api/guest-order-claim.functions.ts", "
 const bindingSource = readFileSync("src/lib/bindings.server.ts", "utf8");
 const exportSource = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
 const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence.sql", "utf8");
+const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
 
@@ -55,7 +56,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("UPDATE orders SET customer_user_id=?");
   });
 
-  test("migration retains append-only claim evidence and permits only NULL-to-customer identity transition", () => {
+  test("migration retains append-only evidence and restricts identity to a verified one-way claim", () => {
     expect(migrationSource).toContain("CREATE TABLE guest_order_claim_challenges");
     expect(migrationSource).toContain("CREATE TABLE guest_order_claim_evidence");
     expect(migrationSource).toContain("idx_guest_order_claim_one_active_per_order");
@@ -70,10 +71,11 @@ describe("guest order claim security contract", () => {
     expect(migrationSource).toContain("OLD.customer_user_id IS NULL");
     expect(migrationSource).toContain("u.role='customer'");
     expect(migrationSource).toContain("DROP TRIGGER IF EXISTS trg_order_customer_identity_immutable");
+    expect(exhaustionGuardSource).toContain("OLD.attempts<5");
+    expect(exhaustionGuardSource).toContain("AND c.attempts < 5");
   });
 
-
-  test("migration enforces a single active challenge and evidence-backed one-way claim", () => {
+  test("SQLite guards prevent exhausted challenges from being consumed or claimed", () => {
     const db = new Database(":memory:");
     db.exec("PRAGMA foreign_keys = ON");
     db.exec(`
@@ -87,8 +89,9 @@ describe("guest order claim security contract", () => {
       );
     `);
     db.exec(migrationSource);
+    db.exec(exhaustionGuardSource);
     db.query("INSERT INTO users (id,role) VALUES ('merchant-1','merchant'),('customer-1','customer'),('customer-2','customer')").run();
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000')").run();
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001')").run();
 
     const insertChallenge = db.query(`
       INSERT INTO guest_order_claim_challenges
@@ -118,7 +121,21 @@ describe("guest order claim security contract", () => {
     expect(() => db.query("UPDATE guest_order_claim_evidence SET contact_digest=? WHERE id='evidence-1'").run("c".repeat(64))).toThrow();
     expect(() => db.query("DELETE FROM guest_order_claim_evidence WHERE id='evidence-1'").run()).toThrow();
     expect(() => db.query("DELETE FROM guest_order_claim_challenges WHERE id='challenge-1'").run()).toThrow();
+
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-exhausted','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("d".repeat(64),"e".repeat(64));
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-exhausted'").run();
+    }
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-exhausted'").run()).toThrow();
+    expect(() => db.query(`
+      INSERT INTO guest_order_claim_evidence
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
+      VALUES ('evidence-exhausted','guest-order-2','challenge-exhausted','customer-1','email',?)
+    `).run("d".repeat(64))).toThrow();
+
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
+    expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
     db.close();
   });
 
