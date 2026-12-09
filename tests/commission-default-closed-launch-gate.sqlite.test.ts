@@ -170,6 +170,19 @@ test("default-closed gate permits ordinary commercial snapshots but no commissio
     expect(() => db.exec("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' WHERE id='off-1'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_basis_minor=100 WHERE id='off-1'")).toThrow();
     expect(() => db.exec("UPDATE orders SET commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_total_minor=3 WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET commission_payer_tahawy_rule_version='" + rule + "' WHERE id='off-1'")).toThrow();
+    expect(() => db.exec("UPDATE orders SET buyer_commission_tahawy='125000000' WHERE id='off-1'")).toThrow();
+    expect(db.query("SELECT commission_snapshot_required,commission_basis_minor,commission_policy_version,commission_total_minor,commission_payer_tahawy_rule_version,buyer_commission_tahawy FROM orders WHERE id='off-1'").get())
+      .toEqual({
+        commission_snapshot_required:0,
+        commission_basis_minor:null,
+        commission_policy_version:null,
+        commission_total_minor:null,
+        commission_payer_tahawy_rule_version:null,
+        buyer_commission_tahawy:null,
+      });
   } finally {
     db.close();
   }
