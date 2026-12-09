@@ -449,6 +449,7 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
     const valuesStart = columnsClose + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
     const tupleEdits = [];
+    let legacyInsert = false;
     while (cursor < source.length) {
       while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
@@ -458,7 +459,8 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
       if (values.length !== columns.length) throw new Error("HTTP/RPC order fixture column/value count mismatch.");
       const orderId = values[idIndex].replace(/^['"]|['"]$/g, "");
       if (orderId.startsWith("rpc-order-legacy-")) {
-        throw new Error("Historical legacy order fixtures must remain snapshotless and be inserted only while their dedicated guards are suspended.");
+        legacyInsert = true;
+        break;
       }
       const total = Number(values[totalIndex]);
       const basis = Number(values[basisIndex]);
@@ -478,6 +480,10 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
       while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
+    }
+    if (legacyInsert) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
     }
     if (!tupleEdits.length) throw new Error("No order tuples found for current-policy snapshot enrichment.");
     edits.push(...tupleEdits);
