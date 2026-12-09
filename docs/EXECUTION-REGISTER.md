@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `27c00dddf817ac7e6fd0a17a452f407ac452b7d1`. Latest documentation checkpoint before this register update: `13d01f3d0af650a9df6712b1826041fae09c2fa4`.
+- Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this register update: `4b767026bf4f3811950b517d35e1a55a766382ef`.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
@@ -15,6 +15,7 @@
 - Design-source updates: `docs/COMMISSION-LAUNCH-GATE.md` records the 0343/0344 activation boundary; `docs/COMMISSION-PENDING-VAULT-DESIGN-20261124.md` records 0341–0344 as forward-only hardening; `docs/ERROR-TRIAGE.md` and `docs/DAILY-PROGRESS-REPORT.md` now reflect the current source/test and skipped-verification state.
 - New focused SQLite regression files cover the 1–100 destination remainder cycle, exact and forged TAHAWY cancellation deltas, legacy cancellation compatibility, exact and forged gate activation, missing/unsupported versions, and maximum-safe gross arithmetic. The integrated default-closed gate fixture now applies the 0343/0344 guards after the existing 0339 split activation guards.
 - The D1 local smoke harness checks the effective 0341/0342/0343/0344 guard definitions and includes the new focused regression files. The harness has not been executed.
+- `tests/commission-launch-gate.test.ts` now asserts that order placement derives activation from `bindings().SWENETR_COMMISSION_LAUNCH_ENABLED`, treats the client flag only as a stale-page comparison, and that the storefront reads the protected gate through a `private, no-store` server endpoint before displaying preview.
 - The default-closed gate fixture now checks both boundaries when extracting migration 0316: start/end markers must exist in order, and the extracted section must contain the V5 insert guard as well as the exact payer insert and activation guards. This fixture uses `commission_basis_minor=0` for modern OFF orders; the separate 0332-only fixture does not claim to execute full migration replay.
 - HTTP/RPC stockout-route fixtures now cover guest and authenticated merchant attempts, both rejected before order/route-intent/inventory/journey mutation. The before/after state comparison includes route-hop and route-event counts in addition to inventory, order, route-intent and journey status. Normal guest checkout outside the stockout-route recovery flow remains distinct.
 - Static review reconfirms that V4 vertical and horizontal source pools remain independent: an absent horizontal entitlement goes only to horizontal Budget Surplus, a single verified vertical side may receive the whole vertical pool, both absent vertical sides go to vertical Budget Surplus, and unverified evidence remains held. Association remains a distinct merchant-incentive component, not a referral path or spendable TAHAWY wallet.
@@ -25,6 +26,7 @@
 - The 0316 trigger-section boundary hardening at `8757d6c12d7705792669adaf0e308816f239c1ff` produced Verify SWENETR run `48228057461` and DroidRunner run `48228057586`; both completed as **skipped**.
 - The authenticated-merchant spoofed-customer fixture at `154ff5d6fd132bfbd160d9f53de032bffd425a72` produced Verify SWENETR run `48228262933` and DroidRunner run `48228262935`; both completed as **skipped**.
 - The actual 0316 basis-default trigger fixture at `27c00dddf817ac7e6fd0a17a452f407ac452b7d1` produced DroidRunner run `48228664886` (**skipped**); no Verify SWENETR run or combined-status context was returned for that commit.
+- The protected launch-gate/storefront contract at `33e48665cf2e30dfaac1f4be60f2e5b640ff4024` produced Verify SWENETR run `48229185719` and DroidRunner run `48229185585`, both **skipped**. GitHub's combined status showed CircleCI **pending**, but `.circleci/config.yml` excludes this branch and the target job is unauditable; no passing verification is inferred.
 - GitHub displays a green `ci/circleci: verify` status context on these commits, but the checked-in `.circleci/config.yml` explicitly excludes `integration/issue-202-218-architecture-20261203` from its `build-and-test` workflow. The target job URL is not accessible for inspection. This status context is therefore unauditable against the active branch configuration and is **not counted as test evidence or acceptance**. The older CircleCI SHA `36171a...` also does not transfer.
 - The current source/test tree has authored corrections only; no automated test or D1 rehearsal is claimed as run. Keep the hold until source/fixture corrections are complete and the owner explicitly authorizes final verification.
 
