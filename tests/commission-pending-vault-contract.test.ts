@@ -251,6 +251,8 @@ test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor p
   expect(httpRpcHarness).toContain("function addExactPayerSnapshotToCurrentOrderInserts");
   expect(httpRpcHarness).toContain("addExactPayerSnapshotToCurrentOrderInserts(normalizedArgs[commandIndex + 1])");
   expect(httpRpcHarness).toContain("CURRENT_FULFILLMENT_FIXTURE_IDS");
+  expect(httpRpcHarness).toContain('"rpc-stockout-sale-f-3"');
+  expect(httpRpcHarness).toContain('"rpc-stockout-sale-d-3"');
   expect(httpRpcHarness).toContain("idempotency_key: idempotencyKey");
   expect(httpRpcHarness).toContain("approvedCurrencySnapshots.set");
   expect(httpRpcHarness).toContain("commission-destination-v2-project50-association10-horizontal20-vertical20");
