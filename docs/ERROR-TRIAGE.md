@@ -1,12 +1,12 @@
 ## Current controlling triage checkpoint — 2026-12-09
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source/test SHA:** `c2c1e7d9f07cfe95492d6df8dc0ca49ec70865c8`  
-**Latest documentation checkpoint before this triage update:** `8202981814e7232c450fbeec68bf5d28d81a0654`  
+**Latest source/test SHA:** `8757d6c12d7705792669adaf0e308816f239c1ff`  
+**Latest documentation checkpoint before this triage update:** `a727ab693f3a9ee7f594b798ee508c338d69c3d1`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
 **Exact evidence**
-- GitHub Actions Verify SWENETR and DroidRunner invocations for commits `bae75ea...`, `6028954...`, `23d4a76...` and exact source/test SHA `c2c1e7d...` all completed as **skipped** because of the explicit no-tests hold. Skipped is not a pass.
+- GitHub Actions Verify SWENETR and DroidRunner invocations for commits `bae75ea...`, `6028954...`, `23d4a76...` and exact source/test SHA `c2c1e7d...` and `8757d6c...` all completed as **skipped** because of the explicit no-tests hold. Skipped is not a pass.
 - GitHub displays `ci/circleci: verify = success` on these commits, but the checked-in `.circleci/config.yml` explicitly ignores this integration branch in `build-and-test`, and the target job URL is inaccessible. Do not count the green context as completed verification without auditable exact-head job evidence.
 - No Bun suite, D1 clean/populated replay, rollback, backup/restore, Worker/HTTP-RPC scenario, production build or Android/DroidRunner exit-code-0 acceptance is claimed for this source/test checkpoint.
 - The verification jobs remain disabled until source and fixtures are complete and the owner explicitly authorizes final verification.
