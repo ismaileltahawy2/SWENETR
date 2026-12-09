@@ -12,6 +12,7 @@ const merchantApi = readFileSync(new URL("../src/lib/api/merchant-dashboard.func
 const customerUi = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const merchantUi = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
 const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
+const d1SmokeScript = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 test("partial cancellation schema is append-only, actor-bound, idempotent and pre-fulfillment only", () => {
   expect(migration).toContain("CREATE TABLE order_quantity_adjustments");
@@ -74,6 +75,11 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
   expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.cancelled_commission_minor/2 AS INTEGER)");
   expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(d1SmokeScript).toContain("trg_orders_idempotent_insert_requires_shared_snapshot");
+  expect(d1SmokeScript).toContain("trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_01");
+  expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_02");
+  expect(d1SmokeScript).toContain("legacy ceil payer projection remains");
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
