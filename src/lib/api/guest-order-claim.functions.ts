@@ -1,0 +1,183 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { bindings } from "../bindings.server";
+import { currentUser, requireDb } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
+
+type ContactType = "email" | "phone";
+
+function normalizeContact(type: ContactType, value: string): string | null {
+  if (type === "email") {
+    const normalized = value.trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) && normalized.length <= 254 ? normalized : null;
+  }
+  const normalized = value.trim().replace(/[\s().-]/g, "");
+  return /^\+?[0-9]{7,15}$/.test(normalized) ? normalized : null;
+}
+
+async function hmacHex(secret: string, value: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function constantTimeEqual(left: string, right: string): boolean {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let i = 0; i < left.length; i += 1) difference |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return difference === 0;
+}
+
+function randomClaimCode(): string {
+  // Rejection sampling avoids modulo bias for the eight-digit code space.
+  const ceiling = Math.floor(0x1_0000_0000 / 100_000_000) * 100_000_000;
+  const buffer = new Uint32Array(1);
+  do { crypto.getRandomValues(buffer); } while (buffer[0] >= ceiling);
+  return String(buffer[0] % 100_000_000).padStart(8, "0");
+}
+
+function unavailable() {
+  // Deliberately identical for unknown, already-claimed, and non-claimable orders.
+  return { ok: false as const, message: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا." };
+}
+
+export const requestGuestOrderClaim = createServerFn({ method: "POST" })
+  .validator(z.object({ orderId: z.string().trim().min(1).max(120), contactType: z.enum(["email", "phone"]) }))
+  .handler(async ({ data }) => {
+    const user = await currentUser();
+    if (!user || user.role !== "customer") return unavailable();
+
+    const env = bindings();
+    const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
+    const delivery = env.GUEST_ORDER_CLAIM_DELIVERY;
+    if (!pepper || pepper.length < 32 || !delivery) return unavailable();
+
+    const ip = requestIp();
+    if (!ip) return unavailable();
+    const db = requireDb();
+    const order = await db.prepare(
+      "SELECT id,merchant_id,customer_user_id,customer_email,customer_phone FROM orders WHERE id=?",
+    ).bind(data.orderId).first<{
+      id: string; merchant_id: string | null; customer_user_id: string | null;
+      customer_email: string | null; customer_phone: string;
+    }>();
+    if (!order || order.customer_user_id !== null || order.merchant_id === user.id) return unavailable();
+
+    const rawDestination = data.contactType === "email" ? order.customer_email : order.customer_phone;
+    const destination = rawDestination ? normalizeContact(data.contactType, rawDestination) : null;
+    if (!destination) return unavailable();
+
+    const destinationDigest = await hmacHex(pepper, `guest-order-contact:v1:${data.contactType}:${destination}`);
+    const ipKey = await digestKey(`guest-claim-ip:${ip}`);
+    const accountKey = await digestKey(`guest-claim-account:${user.id}`);
+    const orderKey = await digestKey(`guest-claim-order:${order.id}`);
+    const destinationKey = await digestKey(`guest-claim-destination:${destinationDigest}`);
+    const [ipCount, accountCount, orderCount, destinationCount] = await Promise.all([
+      incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey),
+      incrementRateLimit(db, orderKey), incrementRateLimit(db, destinationKey),
+    ]);
+    if (ipCount > 20 || accountCount > 5 || orderCount > 5 || destinationCount > 5) return unavailable();
+
+    const cooldown = await db.prepare(
+      "SELECT id FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
+    ).bind(order.id).first<{ id: string }>();
+    if (cooldown) return unavailable();
+
+    const challengeId = crypto.randomUUID();
+    const code = randomClaimCode();
+    const challengeDigest = await hmacHex(pepper, `guest-order-claim:v1:${order.id}:${challengeId}:${code}`);
+    await db.prepare(
+      "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
+    ).bind(challengeId, order.id, user.id, data.contactType, destinationDigest, challengeDigest).run();
+
+    let delivered = false;
+    try {
+      const response = await delivery.fetch(new Request("https://guest-order-claim-delivery.internal/send", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ purpose: "guest-order-claim", destinationType: data.contactType, destination, code, expiresInSeconds: 600 }),
+      }));
+      delivered = response.ok;
+    } catch {
+      delivered = false;
+    }
+    if (!delivered) {
+      await db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND consumed_at IS NULL")
+        .bind(challengeId).run();
+      return unavailable();
+    }
+    // The OTP and destination are never returned to the caller or written to logs.
+    return { ok: true as const, message: "إذا كانت بيانات الطلب قابلة للتحقق، فسيصل رمز لمرة واحدة إلى وسيلة الاتصال المسجلة." };
+  });
+
+export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
+  .validator(z.object({
+    orderId: z.string().trim().min(1).max(120),
+    challengeId: z.string().uuid(),
+    code: z.string().regex(/^[0-9]{8}$/),
+  }))
+  .handler(async ({ data }) => {
+    const user = await currentUser();
+    if (!user || user.role !== "customer") return unavailable();
+
+    const env = bindings();
+    const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
+    if (!pepper || pepper.length < 32) return unavailable();
+    const ip = requestIp();
+    if (!ip) return unavailable();
+
+    const db = requireDb();
+    const ipKey = await digestKey(`guest-claim-verify-ip:${ip}`);
+    const accountKey = await digestKey(`guest-claim-verify-account:${user.id}`);
+    const orderKey = await digestKey(`guest-claim-verify-order:${data.orderId}`);
+    const [ipCount, accountCount, orderCount] = await Promise.all([
+      incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey), incrementRateLimit(db, orderKey),
+    ]);
+    if (ipCount > 30 || accountCount > 10 || orderCount > 10) return unavailable();
+
+    const challenge = await db.prepare(
+      "SELECT c.id,c.order_id,c.requested_by_user_id,c.contact_type,c.contact_digest,c.challenge_digest,c.expires_at,c.attempts,c.consumed_at,o.customer_email,o.customer_phone,o.customer_user_id,o.merchant_id FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=?",
+    ).bind(data.challengeId, data.orderId).first<{
+      id: string; order_id: string; requested_by_user_id: string; contact_type: ContactType;
+      contact_digest: string; challenge_digest: string; expires_at: string; attempts: number;
+      consumed_at: string | null; customer_email: string | null; customer_phone: string;
+      customer_user_id: string | null; merchant_id: string | null;
+    }>();
+    if (!challenge || challenge.requested_by_user_id !== user.id || challenge.customer_user_id !== null
+      || challenge.merchant_id === user.id || challenge.consumed_at !== null || challenge.attempts >= 5
+      || challenge.expires_at <= new Date().toISOString().replace("T", " ").slice(0, 19)) return unavailable();
+
+    const rawDestination = challenge.contact_type === "email" ? challenge.customer_email : challenge.customer_phone;
+    const destination = rawDestination ? normalizeContact(challenge.contact_type, rawDestination) : null;
+    if (!destination) return unavailable();
+    const currentContactDigest = await hmacHex(pepper, `guest-order-contact:v1:${challenge.contact_type}:${destination}`);
+    if (!constantTimeEqual(currentContactDigest, challenge.contact_digest)) return unavailable();
+
+    const candidateDigest = await hmacHex(pepper, `guest-order-claim:v1:${challenge.order_id}:${challenge.id}:${data.code}`);
+    if (!constantTimeEqual(candidateDigest, challenge.challenge_digest)) {
+      await db.prepare(
+        "UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
+      ).bind(challenge.id).run();
+      return unavailable();
+    }
+
+    try {
+      const results = await db.batch([
+        db.prepare(
+          "UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND order_id=? AND requested_by_user_id=? AND consumed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
+        ).bind(challenge.id, challenge.order_id, user.id),
+        db.prepare(
+          "INSERT INTO guest_order_claim_evidence (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at) SELECT ?,c.order_id,c.id,?,c.contact_type,c.contact_digest,datetime('now') FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=? AND c.requested_by_user_id=? AND c.consumed_at IS NOT NULL AND c.expires_at>=datetime('now') AND o.customer_user_id IS NULL AND changes()=1",
+        ).bind(crypto.randomUUID(), user.id, challenge.id, challenge.order_id, user.id),
+        db.prepare(
+          "UPDATE orders SET customer_user_id=? WHERE id=? AND customer_user_id IS NULL AND EXISTS (SELECT 1 FROM guest_order_claim_evidence e WHERE e.order_id=orders.id AND e.challenge_id=?)",
+        ).bind(user.id, challenge.order_id, challenge.id),
+      ]);
+      const linked = Number(results[2]?.meta?.changes ?? 0) === 1;
+      return linked
+        ? { ok: true as const, message: "تم إثبات ملكية وسيلة الاتصال وربط الطلب بحسابك." }
+        : unavailable();
+    } catch {
+      return unavailable();
+    }
+  });
