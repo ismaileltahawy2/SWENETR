@@ -725,6 +725,25 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const postOrder = (data, options) => postServerFunction(placeOrderId, { ...data, commissionLaunchEnabled: true }, options);
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   const restockMerchantProductId = findRpcId("restockMerchantProduct");
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+    cwd: root,
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const logStream = [];
+  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
+  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
+  const startedAt = Date.now();
+  let ready = false;
+  while (Date.now() - startedAt < 45000) {
+    if (worker.exitCode !== null) break;
+    try {
+      const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
@@ -778,25 +797,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const correctionRequestId = findRpcId("requestMyBudgetSurplusCorrection");
   const correctionApprovalId = findRpcId("approveOwnerBudgetSurplusCorrection");
   const myCorrectionRequestsId = findRpcId("getMyBudgetSurplusCorrectionRequests");
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
-    cwd: root,
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const logStream = [];
-  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
-  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
-  const startedAt = Date.now();
-  let ready = false;
-  while (Date.now() - startedAt < 45000) {
-    if (worker.exitCode !== null) break;
-    try {
-      const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
-      if (response.status === 200) { ready = true; break; }
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
 
   // Malformed percent-encoding in an untrusted session cookie must fail closed
   // as an unauthenticated read, not throw and turn the account endpoint into HTTP 500.
