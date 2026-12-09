@@ -2285,7 +2285,7 @@ contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.attempts<5" || {
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, and 0347/0348 guest claim exhaustion plus 0350 expiry-state enforcement.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry and 0351 legacy partial-cancellation projection compatibility.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
