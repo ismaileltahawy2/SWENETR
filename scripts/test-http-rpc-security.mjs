@@ -468,8 +468,11 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
         throw new Error("HTTP/RPC current-policy fixture has an invalid total or commission basis: " + orderId);
       }
       const commission = Math.floor((basis * 250 + 5000) / 10000);
-      const buyer = Math.floor(commission / 2);
+      const buyer = Math.floor((commission + 1) / 2);
       const seller = Math.floor(commission / 2);
+      if (buyer + seller !== commission) {
+        throw new Error("HTTP/RPC fixture payer split does not conserve the commission total: " + orderId);
+      }
       tupleEdits.push({
         at: tupleClose,
         value: ",1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10'," +
