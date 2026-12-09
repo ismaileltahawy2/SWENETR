@@ -619,3 +619,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Extended the isolated real-Worker HTTP/RPC security harness to derive the generated IDs for `requestGuestOrderClaim` and `verifyGuestOrderClaim`, then exercise both without an authenticated session.
 - The harness requires issuance to return the generic acknowledgement without a `code` field and verification to return a normal fail-closed result, with neither request surfacing HTTP 5xx. It deliberately does not configure a delivery provider or OTP pepper and does not claim an authenticated delivery/claim scenario.
 - Harness source checkpoint: `217a7edb1dcaee0aa4222ac593e22af8c923e8d5`. No build or HTTP/RPC run was performed.
+
+
+### Guest-claim generated transport registration — 2026-12-09
+
+- Added `requestGuestOrderClaim` and `verifyGuestOrderClaim` to the generated server-function transport contract. After a future build, the script will require each endpoint's generated ID to exist in both the server bundle registration and client bundle reference.
+- This is build-contract coverage only; no build or transport verification was run.
+- Checkpoint: `7b8ffa36925d482dbeafe676d9f15aaddc58fa6a`.
