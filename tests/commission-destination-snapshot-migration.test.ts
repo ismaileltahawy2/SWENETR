@@ -13,6 +13,7 @@ import { buildPendingDestinationLedgerStatements } from "../src/lib/commerce/com
 const migration = readFileSync(join(import.meta.dir, "../migrations/0280_commission_destination_policy_snapshot.sql"), "utf8");
 const ledgerMigration = readFileSync(join(import.meta.dir, "../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql"), "utf8");
 const currencySnapshotMigration = readFileSync(join(import.meta.dir, "../migrations/0282_currency_definition_precision_snapshots.sql"), "utf8");
+const destinationPoolWeightsMigration = readFileSync(join(import.meta.dir, "../migrations/0340_enforce_commission_destination_pool_weights.sql"), "utf8");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function setup() {
@@ -38,6 +39,7 @@ function setup() {
   `);
   db.exec(migration);
   db.exec(ledgerMigration);
+  db.exec(destinationPoolWeightsMigration);
   // This focused legacy destination-ledger fixture predates migration 0282;
   // add only the columns needed to exercise the updated writer contract.
   db.exec(`
@@ -101,6 +103,32 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
   return { planSha256, evidenceSha256 };
 }
 
+
+test("migration 0340 rejects a conserved destination plan with policy-invalid component weights", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+      .run("misweighted-order","seller","customer","misweighted-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const valid = makeSurplusPlan();
+    const malformed = {
+      ...valid,
+      projectShareMinor: valid.projectShareMinor + 1,
+      associationPoolMinor: valid.associationPoolMinor - 1,
+      lines: valid.lines.map((line) => line.sourceComponent === "project"
+        ? { ...line, amountMinor: line.amountMinor + 1 }
+        : line.sourceComponent === "association"
+          ? { ...line, amountMinor: line.amountMinor - 1 }
+          : line),
+    };
+    expect(malformed.totalAccountedMinor).toBe(malformed.commissionMinor);
+    expect(malformed.lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(malformed.commissionMinor);
+    expect(() => insertApprovedVault(db,"misweighted-order","misweighted-vault",malformed))
+      .toThrow(/component pools do not match the approved 50\/10\/20\/20 policy/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
 
 test("migration 0282 binds pending destination currency precision to both the immutable order and vault snapshots", () => {
   const trigger = currencySnapshotMigration.split("CREATE TRIGGER trg_pending_destination_currency_precision_insert_guard")[1]?.split("CREATE TRIGGER")[0] ?? "";
