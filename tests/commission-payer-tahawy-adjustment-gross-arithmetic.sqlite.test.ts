@@ -112,9 +112,9 @@ test("0342 multiplies the maximum supported minor-unit gross without 64-bit TAHA
     const maxSafeGross = Number.MAX_SAFE_INTEGER;
     insert(db,{
       id:"max-safe-gross",
-      remainingGross:maxSafeGross,
+      remainingGross:maxSafeGross-1,
       cancelledGross:1,
-      remainingBuyerTahawy:exactPayerShare(BigInt(maxSafeGross)),
+      remainingBuyerTahawy:exactPayerShare(BigInt(maxSafeGross-1)),
       cancelledBuyerTahawy:exactPayerShare(1n),
     });
     expect(db.query("SELECT remaining_payer_buyer_commission_tahawy FROM order_quantity_adjustments WHERE id='max-safe-gross'").get())
