@@ -26,6 +26,14 @@ END;
 -- Here effect_id becomes available on approval rows, so upgrade the bounded
 -- exclusion guard without recreating the legacy oversized compound predicate.
 DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_insert_guard;
+-- Keep no-approval authorization fail-closed until migration 0334 installs
+-- the complete bounded authority proof. This prevents an intermediate
+-- migration state from accepting an unverified authorization row.
+CREATE TRIGGER trg_agent_no_approval_authorization_migration_hold
+BEFORE INSERT ON agent_effect_no_approval_authorizations
+BEGIN
+  SELECT RAISE(ABORT,'no-approval authorization is held until bounded authority guards are installed');
+END;
 DROP TRIGGER IF EXISTS trg_agent_no_approval_authorization_approval_exclusion_guard;
 CREATE TRIGGER trg_agent_no_approval_authorization_approval_exclusion_guard
 BEFORE INSERT ON agent_effect_no_approval_authorizations
