@@ -1861,8 +1861,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: "10000000-0000-4000-8000-000000000028",
   };
   const guestRoutedCheckoutKey = "10000000-0000-4000-8000-000000000078";
-  const guestRouteStockBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT stock FROM products WHERE id='rpc-product-stockout-receiver';"]);
+  const guestRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "');";
+  const guestRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
   const guestRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
     customerName: "Guest Routed Checkout Must Be Rejected",
@@ -1873,10 +1873,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Guest checkout was not rejected before stockout-route order creation: HTTP "
       + guestRoutedCheckout.response.status + " " + guestRoutedCheckout.body.slice(0, 900));
   }
-  const guestRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "');"]);
-  if (!guestRoutedCheckoutState.includes(guestRouteStockBefore.trim() + "|0|0|resolved")) {
-    throw new Error("Rejected guest routed checkout changed inventory, created an order/route intent, or consumed the journey: " + guestRoutedCheckoutState);
+  const guestRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
+  const guestRouteStateBeforeValue = guestRouteStateBefore.match(/\b\d+\|0\|0\|resolved\b/)?.[0];
+  if (!guestRouteStateBeforeValue || !guestRoutedCheckoutState.includes(guestRouteStateBeforeValue)) {
+    throw new Error("Rejected guest routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
+      + guestRouteStateBefore + " after=" + guestRoutedCheckoutState);
   }
 
   const routedCheckout = await postOrder(routedCheckoutPayload);
