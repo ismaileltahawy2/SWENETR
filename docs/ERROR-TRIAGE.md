@@ -584,5 +584,5 @@ The two refs do not merely differ by a few forward migrations. The integration t
 
 ### Updated divergent-tree diff inventory — 2026-12-09
 
-- Current integration compared with #237: 992 commits ahead / 146 behind, merge base `037b5e1563d286e5318ddf356fedf1b1dc6c9729`, 178 changed files total.
-- The compared diff includes 16 application source files, 27 test files, and 31 migration files. The source/test files have received focused static review; the competing migration trees remain intentionally separate because same-prefix files redefine common triggers.
+- Current integration compared with #237: 999 commits ahead / 146 behind, merge base `037b5e1563d286e5318ddf356fedf1b1dc6c9729`, 179 changed files total.
+- The compared diff includes 16 application source files, 27 test files, and 32 migration files. The source/test files have received focused static review; the competing migration trees remain intentionally separate because same-prefix files redefine common triggers.
