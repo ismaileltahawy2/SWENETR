@@ -103,6 +103,7 @@ describe("guest order claim security contract", () => {
     db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run();
     expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=0 WHERE id='challenge-1'").run()).toThrow();
     db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-1'").run();
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run()).toThrow();
     db.query(`
       INSERT INTO guest_order_claim_evidence
         (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
