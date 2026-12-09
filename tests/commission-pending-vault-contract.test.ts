@@ -243,6 +243,12 @@ test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor p
   expect(httpRpcHarness).toContain("25,12,12,1012,988");
   expect(httpRpcHarness).not.toContain("25,13,12,1013,988");
   expect(httpRpcHarness).toContain('readMigrationTrigger("migrations/0349_non_allocating_minor_payer_projections.sql", "trg_orders_fulfillment_requires_buyer_commission_snapshot")');
+  expect(httpRpcHarness).toContain("function addExactPayerSnapshotToCurrentOrderInserts");
+  expect(httpRpcHarness).toContain("commission-destination-v2-project50-association10-horizontal20-vertical20");
+  expect(httpRpcHarness).toContain("referral-distribution-v2-dual-vertical-independent-channels");
+  expect(httpRpcHarness).toContain("commission-payer-v3-equal-125bp-tahawy");
+  expect(httpRpcHarness).toContain("commission_payer_tahawy_snapshot_json");
+  expect(httpRpcHarness).toContain('createHash("sha256")');
   expect(nonAllocatingProjectionMigration).toContain("NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(nonAllocatingProjectionMigration).toContain("NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(nonAllocatingProjectionMigration).toContain("whole-minor payer values are non-allocating projections");
