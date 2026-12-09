@@ -58,6 +58,8 @@ describe("guest order claim security contract", () => {
     expect(migrationSource).toContain("idx_guest_order_claim_one_active_per_order");
     expect(migrationSource).toContain("trg_guest_order_claim_challenge_no_delete");
     expect(migrationSource).toContain("trg_guest_order_claim_evidence_no_update");
+    expect(migrationSource).toContain("c.consumed_at <= NEW.verified_at");
+    expect(migrationSource).toContain("NEW.verified_at <= datetime('now')");
     expect(migrationSource).toContain("trg_guest_order_claim_evidence_no_delete");
     expect(migrationSource).toContain("OLD.customer_user_id IS NULL");
     expect(migrationSource).toContain("u.role='customer'");
