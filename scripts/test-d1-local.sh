@@ -2055,6 +2055,8 @@ for REQUIRED_SQL in \
   'OLD.commission_snapshot_required=0' \
   'NEW.commission_snapshot_required=1' \
   'NEW.commission_basis_minor' \
+  'NEW.commission_payer_tahawy_rule_version' \
+  "NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-v3-equal-125bp-tahawy'" \
   'NEW.buyer_commission_tahawy' \
   'NEW.commission_total_tahawy' \
   '1250000+carry'; do
