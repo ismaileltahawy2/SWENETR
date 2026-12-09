@@ -41,19 +41,25 @@ function unavailable() {
   return { ok: false as const, message: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا." };
 }
 
+function requestAcknowledged() {
+  // Same response for unknown, ineligible, and eligible order IDs prevents enumeration.
+  // The conditional wording does not assert that a message was actually delivered.
+  return { ok: true as const, message: "إذا كان الطلب قابلاً للتحقق، فستصلك رسالة إلى وسيلة الاتصال المسجلة." };
+}
+
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120), contactType: z.enum(["email", "phone"]) }))
   .handler(async ({ data }) => {
     const user = await currentUser();
-    if (!user || user.role !== "customer") return unavailable();
+    if (!user || user.role !== "customer") return requestAcknowledged();
 
     const env = bindings();
     const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
     const delivery = env.GUEST_ORDER_CLAIM_DELIVERY;
-    if (!pepper || pepper.length < 32 || !delivery) return unavailable();
+    if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
 
     const ip = requestIp();
-    if (!ip) return unavailable();
+    if (!ip) return requestAcknowledged();
     const db = requireDb();
     const order = await db.prepare(
       "SELECT id,merchant_id,customer_user_id,customer_email,customer_phone FROM orders WHERE id=?",
@@ -61,11 +67,11 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       id: string; merchant_id: string | null; customer_user_id: string | null;
       customer_email: string | null; customer_phone: string;
     }>();
-    if (!order || order.customer_user_id !== null || order.merchant_id === user.id) return unavailable();
+    if (!order || order.customer_user_id !== null || order.merchant_id === user.id) return requestAcknowledged();
 
     const rawDestination = data.contactType === "email" ? order.customer_email : order.customer_phone;
     const destination = rawDestination ? normalizeContact(data.contactType, rawDestination) : null;
-    if (!destination) return unavailable();
+    if (!destination) return requestAcknowledged();
 
     const destinationDigest = await hmacHex(pepper, `guest-order-contact:v1:${data.contactType}:${destination}`);
     const ipKey = await digestKey(`guest-claim-ip:${ip}`);
@@ -76,12 +82,12 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       incrementRateLimit(db, ipKey), incrementRateLimit(db, accountKey),
       incrementRateLimit(db, orderKey), incrementRateLimit(db, destinationKey),
     ]);
-    if (ipCount > 20 || accountCount > 5 || orderCount > 5 || destinationCount > 5) return unavailable();
+    if (ipCount > 20 || accountCount > 5 || orderCount > 5 || destinationCount > 5) return requestAcknowledged();
 
     const cooldown = await db.prepare(
       "SELECT id FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
     ).bind(order.id).first<{ id: string }>();
-    if (cooldown) return unavailable();
+    if (cooldown) return requestAcknowledged();
 
     const challengeId = crypto.randomUUID();
     const code = randomClaimCode();
@@ -109,10 +115,10 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
     if (!delivered) {
       await db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND consumed_at IS NULL")
         .bind(challengeId).run();
-      return unavailable();
+      return requestAcknowledged();
     }
     // The OTP and destination are never returned to the caller or written to logs.
-    return { ok: true as const, message: "إذا كانت بيانات الطلب قابلة للتحقق، فسيصل رمز لمرة واحدة إلى وسيلة الاتصال المسجلة." };
+    return requestAcknowledged();
   });
 
 export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
