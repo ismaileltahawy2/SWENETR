@@ -4,6 +4,74 @@
 -- indivisible minor projection remainder is not assigned to either payer.
 -- Existing immutable v5 rows using the former ceil/floor projection are not rewritten.
 -- Historical v4 buyer-pays-full snapshots retain their original interpretation.
+-- Replace the earlier v5 insert and fulfillment guards as well. 0289 still
+-- required ceil/floor and exact payer-projection conservation, which conflicts
+-- with the approved non-allocating floor/floor projection for odd totals.
+DROP TRIGGER IF EXISTS trg_orders_buyer_commission_snapshot_insert_guard;
+CREATE TRIGGER trg_orders_buyer_commission_snapshot_insert_guard
+BEFORE INSERT ON orders
+WHEN (NEW.commission_snapshot_required=0 AND (
+ NEW.commission_policy_version IS NOT NULL OR NEW.commission_transaction_kind IS NOT NULL
+ OR NEW.commission_rate_rule_version IS NOT NULL OR NEW.commission_rate_basis_points IS NOT NULL
+ OR NEW.commission_payer_rule_version IS NOT NULL OR NEW.commission_payer IS NOT NULL
+ OR NEW.commission_split_rule_version IS NOT NULL OR NEW.commission_total_minor IS NOT NULL
+ OR NEW.buyer_commission_minor IS NOT NULL OR NEW.seller_commission_minor IS NOT NULL
+ OR NEW.buyer_payable_total_minor IS NOT NULL OR NEW.seller_net_minor IS NOT NULL))
+OR (NEW.commission_snapshot_required=1 AND (
+ NEW.commission_policy_version NOT IN ('commission-policy-v4-ordinary-250bp-buyer-pays','commission-policy-v5-ordinary-250bp-shared-payers')
+ OR NEW.commission_transaction_kind IS NOT 'ordinary_sale'
+ OR NEW.commission_rate_rule_version IS NOT 'commission-rate-v2-250bp'
+ OR NEW.commission_rate_basis_points IS NOT 250
+ OR typeof(NEW.commission_basis_minor)<>'integer' OR NEW.commission_basis_minor<=0
+ OR NEW.commission_basis_minor>9007199254740991 OR NEW.commission_basis_minor IS NOT NEW.total_minor
+ OR NEW.commission_total_minor IS NOT CAST((NEW.commission_basis_minor*250+5000)/10000 AS INTEGER)
+ OR NEW.currency IS NULL OR length(NEW.currency)<>3 OR NEW.currency GLOB '*[^A-Z]*'
+ OR NOT (
+  (NEW.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+   AND NEW.commission_payer_rule_version='commission-payer-v1-buyer-full-fee' AND NEW.commission_payer='buyer'
+   AND NEW.buyer_commission_minor=NEW.commission_total_minor AND NEW.seller_commission_minor=0
+   AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.commission_total_minor AND NEW.seller_net_minor=NEW.total_minor)
+  OR
+  (NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+   AND NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp' AND NEW.commission_payer='shared'
+   AND NEW.buyer_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
+   AND NEW.seller_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
+   AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.buyer_commission_minor
+   AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor))))
+BEGIN SELECT RAISE(ABORT,'new orders require complete immutable commission snapshot'); END;
+
+DROP TRIGGER IF EXISTS trg_orders_fulfillment_requires_buyer_commission_snapshot;
+CREATE TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status='fulfilled' AND (
+ NEW.commission_snapshot_required IS NOT 1
+ OR NEW.commission_transaction_kind IS NOT 'ordinary_sale'
+ OR NEW.commission_rate_rule_version IS NOT 'commission-rate-v2-250bp'
+ OR NEW.commission_rate_basis_points IS NOT 250
+ OR NEW.commission_split_rule_version IS NOT 'commission-split-v2-50-20-20-10'
+ OR typeof(NEW.unit_price_minor)<>'integer' OR NEW.unit_price_minor<=0
+ OR typeof(NEW.quantity)<>'integer' OR NEW.quantity NOT BETWEEN 1 AND 100
+ OR typeof(NEW.total_minor)<>'integer' OR NEW.total_minor IS NOT NEW.unit_price_minor*NEW.quantity
+ OR NEW.commission_basis_minor IS NOT NEW.total_minor
+ OR NEW.commission_total_minor IS NOT CAST((NEW.commission_basis_minor*250+5000)/10000 AS INTEGER)
+ OR NOT (
+  (NEW.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+   AND NEW.commission_payer_rule_version='commission-payer-v1-buyer-full-fee'
+   AND NEW.commission_payer='buyer' AND NEW.buyer_commission_minor=NEW.commission_total_minor
+   AND NEW.seller_commission_minor=0 AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.commission_total_minor
+   AND NEW.seller_net_minor=NEW.total_minor)
+  OR
+  (NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'
+   AND NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp'
+   AND NEW.commission_payer='shared'
+   AND NEW.buyer_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
+   AND NEW.seller_commission_minor=CAST(NEW.commission_total_minor/2 AS INTEGER)
+   AND NEW.buyer_payable_total_minor=NEW.total_minor+NEW.buyer_commission_minor
+   AND NEW.seller_net_minor=NEW.total_minor-NEW.seller_commission_minor)
+ )
+)
+BEGIN SELECT RAISE(ABORT,'fulfillment requires a complete immutable commission payer snapshot'); END;
+
 DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot;
 CREATE TRIGGER trg_orders_idempotent_insert_requires_shared_snapshot
 BEFORE INSERT ON orders
