@@ -1895,12 +1895,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const merchantRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
   const merchantRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
+    // Attempt to spoof the authenticated customer principal through request data.
+    // The server must derive customerUserId solely from the current session role.
+    customerUserId: "rpc-customer-a",
     customerName: "Merchant Routed Checkout Must Be Rejected",
     idempotencyKey: merchantRoutedCheckoutKey,
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (merchantRoutedCheckout.response.status >= 500
     || !(merchantRoutedCheckout.okValue?.t === 2 && merchantRoutedCheckout.okValue?.s === 3)) {
-    throw new Error("Merchant-role checkout was not rejected before stockout-route order creation: HTTP "
+    throw new Error("Merchant-role checkout with a spoofed customer principal was not rejected before stockout-route order creation: HTTP "
       + merchantRoutedCheckout.response.status + " " + merchantRoutedCheckout.body.slice(0, 900));
   }
   const merchantRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
