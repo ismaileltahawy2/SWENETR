@@ -230,6 +230,24 @@ test("partial cancellation floors each shared-payer minor projection without ass
   expect(historicalProjection.cancelledSellerCommissionMinor).toBe(6);
   expect(historicalProjection.remainingBuyerCommissionMinor + historicalProjection.cancelledBuyerCommissionMinor).toBe(13);
   expect(historicalProjection.remainingSellerCommissionMinor + historicalProjection.cancelledSellerCommissionMinor).toBe(12);
+
+  const historicalEvenOriginal = reviseBuyerPaidCommissionOrderSnapshot({
+    original: {
+      ...original,
+      commissionPayerTahawyRuleVersion: null,
+      commissionTotalMinor: 24,
+      buyerCommissionMinor: 12,
+      sellerCommissionMinor: 12,
+      buyerPayableTotalMinor: 1_012,
+      sellerNetMinor: 988,
+    },
+    remainingQuantity: 1,
+  });
+  expect(historicalEvenOriginal.remainingCommissionMinor).toBe(13);
+  expect(historicalEvenOriginal.remainingBuyerCommissionMinor).toBe(7);
+  expect(historicalEvenOriginal.remainingSellerCommissionMinor).toBe(6);
+  expect(historicalEvenOriginal.cancelledBuyerCommissionMinor).toBe(5);
+  expect(historicalEvenOriginal.cancelledSellerCommissionMinor).toBe(6);
 });
 
 test("preserves the historical v4 buyer-pays rule when deriving a partial order snapshot", () => {
