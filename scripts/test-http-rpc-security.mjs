@@ -101,6 +101,63 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
   return result;
 }
 
+function addVerifiedCustomerIdentityToOrderInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\\s+INTO\\s+orders\\s*\\(/ig;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const open = source.indexOf("(", match.index);
+    let depth = 0, quote = null, close = -1;
+    for (let i = open; i < source.length; i++) {
+      const ch = source[i];
+      if (quote) {
+        if (ch === quote && source[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) { close = i; break; }
+    }
+    if (close < 0) throw new Error("Could not parse stockout order fixture columns.");
+    const columns = source.slice(open + 1, close);
+    if (/customer_user_id/i.test(columns)) continue;
+    const valuesMatch = /^\\s*VALUES\\b/i.exec(source.slice(close + 1));
+    if (!valuesMatch) throw new Error("Stockout order fixture must use explicit VALUES rows.");
+    const valuesStart = close + 1 + valuesMatch[0].length;
+    let cursor = valuesStart;
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
+      for (let i = cursor; i < source.length; i++) {
+        const ch = source[i];
+        if (tupleQuote) {
+          if (ch === tupleQuote && source[i + 1] === tupleQuote) { i++; continue; }
+          if (ch === tupleQuote) tupleQuote = null;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === "`") { tupleQuote = ch; continue; }
+        if (ch === "(") tupleDepth++;
+        else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
+      }
+      if (tupleEnd < 0) throw new Error("Could not parse stockout order fixture values.");
+      edits.push({ at: tupleEnd, value: ",'rpc-customer-a'" });
+      cursor = tupleEnd + 1;
+      let next = cursor;
+      while (/\\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    edits.push({ at: close, value: ",customer_user_id" });
+    pattern.lastIndex = close + 1;
+  }
+  let result = source;
+  for (const edit of edits.sort((a,b)=>b.at-a.at)) result = result.slice(0,edit.at) + edit.value + result.slice(edit.at);
+  return result;
+}
+
 function runWrangler(args) {
   const normalizedArgs = [...args];
   const commandIndex = normalizedArgs.indexOf("--command");
@@ -716,7 +773,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 ('rpc-stockout-sale-f-2','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
 ('rpc-stockout-sale-f-3','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 3','01000000043','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
 `);
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
+  writeFileSync(stockoutSalesSeedPath, addVerifiedCustomerIdentityToOrderInserts(readFileSync(stockoutSalesSeedPath, "utf8")));\n  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
