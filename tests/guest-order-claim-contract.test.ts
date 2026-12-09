@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -58,6 +59,55 @@ describe("guest order claim security contract", () => {
     expect(migrationSource).toContain("OLD.customer_user_id IS NULL");
     expect(migrationSource).toContain("u.role='customer'");
     expect(migrationSource).toContain("DROP TRIGGER IF EXISTS trg_order_customer_identity_immutable");
+  });
+
+
+  test("migration enforces a single active challenge and evidence-backed one-way claim", () => {
+    const db = new Database(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,
+        merchant_id TEXT,
+        customer_user_id TEXT REFERENCES users(id),
+        customer_email TEXT,
+        customer_phone TEXT NOT NULL
+      );
+    `);
+    db.exec(migrationSource);
+    db.query("INSERT INTO users (id,role) VALUES ('merchant-1','merchant'),('customer-1','customer'),('customer-2','customer')").run();
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000')").run();
+
+    const insertChallenge = db.query(`
+      INSERT INTO guest_order_claim_challenges
+        (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after)
+      VALUES (?,'guest-order-1','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))
+    `);
+    insertChallenge.run("challenge-1","a".repeat(64),"b".repeat(64));
+    expect(() => insertChallenge.run("challenge-2","a".repeat(64),"c".repeat(64))).toThrow();
+    expect(() => db.query(`
+      INSERT INTO guest_order_claim_evidence
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
+      VALUES ('evidence-premature','guest-order-1','challenge-1','customer-1','email',?)
+    `).run("a".repeat(64))).toThrow();
+
+    db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-1'").run();
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=0 WHERE id='challenge-1'").run()).toThrow();
+    db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-1'").run();
+    db.query(`
+      INSERT INTO guest_order_claim_evidence
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
+      VALUES ('evidence-1','guest-order-1','challenge-1','customer-1','email',?)
+    `).run("a".repeat(64));
+
+    db.query("UPDATE orders SET customer_user_id='customer-1' WHERE id='guest-order-1'").run();
+    expect(() => db.query("UPDATE orders SET customer_user_id='customer-2' WHERE id='guest-order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE guest_order_claim_evidence SET contact_digest=? WHERE id='evidence-1'").run("c".repeat(64))).toThrow();
+    expect(() => db.query("DELETE FROM guest_order_claim_evidence WHERE id='evidence-1'").run()).toThrow();
+    expect(() => db.query("DELETE FROM guest_order_claim_challenges WHERE id='challenge-1'").run()).toThrow();
+    expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
+    db.close();
   });
 
   test("guest fulfillment remains blocked until the customer identity has been claimed", () => {
