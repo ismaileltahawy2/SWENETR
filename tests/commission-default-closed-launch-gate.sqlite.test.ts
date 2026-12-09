@@ -143,6 +143,43 @@ function exactTahawySnapshot() {
   });
 }
 
+test("0316 keeps the zero sentinel for modern idempotent orders and initializes legacy non-idempotent rows", () => {
+  const triggerStart = zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_order_commission_basis_default;");
+  const triggerEnd = zeroSentinelMigration.indexOf("DROP TRIGGER IF EXISTS trg_orders_require_exact_tahawy_payer_snapshot;");
+  if (triggerStart < 0 || triggerEnd <= triggerStart) {
+    throw new Error("Migration 0316 order-basis default trigger boundaries are missing or reversed");
+  }
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,
+        idempotency_key TEXT,
+        commission_snapshot_required INTEGER NOT NULL CHECK(commission_snapshot_required IN (0,1)),
+        commission_basis_minor INTEGER NOT NULL,
+        total_minor INTEGER NOT NULL
+      );
+    `);
+    db.exec(zeroSentinelMigration.slice(triggerStart,triggerEnd));
+
+    db.query(`
+      INSERT INTO orders (id,idempotency_key,commission_snapshot_required,commission_basis_minor,total_minor)
+      VALUES ('modern-off','modern-key',0,0,100)
+    `).run();
+    expect(db.query("SELECT commission_basis_minor,total_minor FROM orders WHERE id='modern-off'").get())
+      .toEqual({commission_basis_minor:0,total_minor:100});
+
+    db.query(`
+      INSERT INTO orders (id,idempotency_key,commission_snapshot_required,commission_basis_minor,total_minor)
+      VALUES ('legacy-off',NULL,0,0,200)
+    `).run();
+    expect(db.query("SELECT commission_basis_minor,total_minor FROM orders WHERE id='legacy-off'").get())
+      .toEqual({commission_basis_minor:200,total_minor:200});
+  } finally {
+    db.close();
+  }
+});
+
 test("0339 replaces the 97-clause activation validator with four bounded guards", () => {
   const db = database();
   try {
