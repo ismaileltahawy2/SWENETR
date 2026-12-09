@@ -8262,3 +8262,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [ ] Regression test not executed. D1 migration replay, HTTP/RPC, Worker, build, security and Android gates remain unaccepted. No workflow was intentionally re-enabled.
 - **Current checkpoints:** migration/source correction `dbc9c6f85597677a38219a83c65a3999b3342b86`; regression contract `f55b5865abde8d57a0664efc189395fe62bf5951`.
 - **Safety:** delivery provider and HMAC pepper remain unconfigured; no OTP is sent, no guest order can be claimed through a live provider, and guest fulfillment remains fail-closed. No merge, deployment or financial activation.
+
+
+### 2026-12-09 — D1 harness wiring for guest claim guards
+
+- [x] `scripts/test-d1-local.sh` now inspects the final migrated SQL bodies for the guest challenge-state and evidence-insert guards, requiring the attempt ceiling in both.
+- [x] Added `tests/guest-order-claim-contract.test.ts` to the focused D1-depth regression command.
+- [ ] Shell syntax and D1 execution are intentionally not run during the no-tests hold. The workflow remains explicitly disabled; this is not verification evidence.
+- **Harness checkpoint:** `cebc81abc946c21be93a632fa15b7194cfe3d6c1`.
