@@ -780,7 +780,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const placeOrderId = findRpcId("placeOrder");
   // This disposable integration worker explicitly tests the post-launch 250bp path.
   // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
-  const postOrder = (data, options) => postServerFunction(placeOrderId, { ...data, commissionLaunchEnabled: true }, options);
+  const postOrder = (data, options = {}) => postServerFunction(
+    placeOrderId,
+    { ...data, commissionLaunchEnabled: true },
+    {
+      ...(data.stockoutRouteId ? { cookie: "swenetr_session=rpc-session-customer-a" } : {}),
+      ...options,
+    },
+  );
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   const restockMerchantProductId = findRpcId("restockMerchantProduct");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
