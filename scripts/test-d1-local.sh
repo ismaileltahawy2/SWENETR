@@ -1988,6 +1988,7 @@ for TRIGGER in \
   trg_commission_ledger_capture_vault \
   trg_order_quantity_adjustment_exact_tahawy_payer_guard \
   trg_orders_exact_tahawy_payer_arithmetic \
+  trg_orders_exact_tahawy_activation_gross_arithmetic \
   trg_commission_pending_vault_exact_tahawy_arithmetic \
   trg_order_quantity_adjustment_exact_tahawy_arithmetic \
   trg_order_quantity_adjustment_exact_tahawy_conservation \
@@ -2047,6 +2048,20 @@ for SPEC in \
       exit 1
     }
   done
+done
+
+ACTIVATION_TAHAWY_GROSS_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_exact_tahawy_activation_gross_arithmetic';")"
+for REQUIRED_SQL in \
+  'OLD.commission_snapshot_required=0' \
+  'NEW.commission_snapshot_required=1' \
+  'NEW.commission_basis_minor' \
+  'NEW.buyer_commission_tahawy' \
+  'NEW.commission_total_tahawy' \
+  '1250000+carry'; do
+  contains_sql_fragment "$ACTIVATION_TAHAWY_GROSS_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: exact TAHAWY activation gross guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
 done
 
 ADJUSTMENT_TAHAWY_GROSS_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_quantity_adjustment_exact_tahawy_gross_arithmetic';")"
@@ -2202,6 +2217,7 @@ bun test \
   tests/buyer-paid-commission-order-snapshot-migration.test.ts \
   tests/commission-payer-tahawy-sqlite.test.ts \
   tests/commission-payer-tahawy-adjustment-gross-arithmetic.sqlite.test.ts \
+  tests/commission-payer-tahawy-activation-gross-arithmetic.sqlite.test.ts \
   tests/commission-destination-snapshot-migration.test.ts \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
