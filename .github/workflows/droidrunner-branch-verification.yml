@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   verify-on-android:
-    if: false # [NO-TESTS-HOLD] — re-enable only after all source corrections are complete
+    if: false # [NO-TESTS-HOLD] — do not re-enable until all corrections are complete and the user explicitly authorizes final verification
     name: Verify selected branch on Android ARM64
     runs-on: [self-hosted, android, arm64]
     timeout-minutes: 60
