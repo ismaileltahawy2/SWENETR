@@ -3,7 +3,7 @@ import { currentUser, requireDb } from "../server/identity-context.server";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; currency_definition_is_current?: number; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; cancelled_quantity: number; remaining_quantity: number; remaining_total_minor: number; remaining_total_commission_minor: number | null; remaining_seller_commission_minor: number | null; remaining_seller_net_minor: number | null; unit_price_minor: number; total_minor: string; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; commission_policy_version?: string | null; buyer_commission_minor?: number | null; seller_commission_minor?: number | null; buyer_payable_total_minor?: number | null; seller_net_minor?: number | null; commission_payer_tahawy_rule_version: string | null; remaining_total_commission_tahawy: string | null; remaining_buyer_commission_tahawy: string | null; remaining_seller_commission_tahawy: string | null; remaining_seller_net_tahawy?: string | null; referral_distribution_policy_version?: string; created_at: string };
-type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
+type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string; customer_email?: string | null };
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
@@ -45,7 +45,7 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
       FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50`).bind(user.id).all<MerchantDashboardOrderRow>(),
     db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN 1 ELSE 0 END) AS fulfilledOrders FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;fulfilledOrders:number|null}>()
   ]);
-  const projectedOrders = (orders.results ?? []).map(({ total_minor_text, ...order }) => {
+  const projectedOrders = (orders.results ?? []).map(({ total_minor_text, customer_email: _privateCustomerEmail, ...order }) => {
     const row = { ...order, total_minor: total_minor_text };
     if (row.commission_payer_tahawy_rule_version !== "commission-payer-v3-equal-125bp-tahawy"
       || row.remaining_total_commission_tahawy == null
