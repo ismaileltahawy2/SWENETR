@@ -1,9 +1,24 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { isCommissionLaunchEnabled } from "../src/lib/commerce/commission-launch-gate";
+
+const orderApi = readFileSync(
+  new URL("../src/lib/api/order.functions.ts", import.meta.url),
+  "utf8",
+);
 
 test("commission launch gate is closed unless the protected setting is exactly true", () => {
   for (const value of [undefined, null, "", "false", "TRUE", "True", "1", " true "]) {
     expect(isCommissionLaunchEnabled(value)).toBe(false);
   }
   expect(isCommissionLaunchEnabled("true")).toBe(true);
+});
+
+test("order placement derives commission activation from the protected Worker binding, never the client flag", () => {
+  expect(orderApi).toContain('import { bindings } from "../bindings.server"');
+  expect(orderApi).toContain('import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate"');
+  expect(orderApi).toContain('isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)');
+  expect(orderApi).toContain("if (data.commissionLaunchEnabled !== commissionLaunchEnabled)");
+  expect(orderApi).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(orderApi).not.toContain("const commissionLaunchEnabled = data.commissionLaunchEnabled");
 });
