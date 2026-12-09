@@ -304,7 +304,7 @@ test("explicitly enabled orders retain complete v5 and exact TAHAWY snapshots", 
         'on-1','order-key-on',1,100,100,100,1,'EGP',2,'egp-v1','merchant-1',
         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',
         250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
-        3,2,1,102,99,?,?,?,?,?,?,?
+        3,1,1,101,99,?,?,?,?,?,?,?
       )
     `).run(rule,"250000000","125000000","125000000","0",exactTahawySnapshot(),hash);
 
