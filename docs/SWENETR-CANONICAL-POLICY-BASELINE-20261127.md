@@ -120,6 +120,16 @@ Vertical and horizontal are independent mechanisms and independent source pools.
 - Update remaining quantity, inventory, commission effect and cancellation evidence atomically and idempotently. Cumulative cancellation cannot exceed the original quantity/amount; repeated or concurrent requests cannot apply the same delta twice.
 - Refunds, returns and reversals use append-only compensating evidence/ledger entries. Never delete or rewrite the original financial fact.
 
+## 11A. Guest checkout and later account linking — owner decision 2026-12-09
+
+- Guest checkout remains available; creating a guest order does not require the buyer to create an account first.
+- A guest order may be linked to a customer account later only after the account holder proves ownership of the phone number or email address recorded immutably on that exact order.
+- The proof must use a secure, one-time verification challenge delivered to the recorded contact method. The user must be authenticated as a customer account when requesting and completing the link. Merely knowing an order ID, entering a contact value, signing up with a matching name, or contacting the merchant is not proof of ownership.
+- The challenge is bound to one order, one customer account, one recorded contact type/digest and a short expiry; it is single-use, rate-limited and attempt-bounded. A consumed/expired/exhausted challenge cannot be reused or support another link.
+- Successful linking is a one-way `customer_user_id: NULL -> authenticated customer ID` transition backed by immutable append-only verification evidence. Existing customer identity cannot be replaced, and order price, quantity, contact snapshots, commission snapshots and financial evidence are not rewritten.
+- If the protected delivery provider or HMAC secret is unavailable, issuance/verification fails closed and no identity link is made. Do not reveal whether an order is eligible through public responses or logs.
+- This decision authorizes the guest checkout + verified later-linking path only. It does not authorize production OTP delivery, deployment, financial activation or any change to the immutable order/commission rules above.
+
 ## 12. Historical archive and compatibility
 
 The following are historical-only for new policy and architecture. Preserve them for audit, migration replay and interpretation of records carrying their original version; do not use them to derive new behavior:
