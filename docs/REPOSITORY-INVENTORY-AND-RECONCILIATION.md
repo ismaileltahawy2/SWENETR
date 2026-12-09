@@ -2,7 +2,7 @@
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/tree snapshot reviewed:** `67b94b286c17366fdf0e498ebb4cbde47ab8f145`  
+**Exact source/tree snapshot reviewed:** `4bd2d28d6398480010295b565a41d2b005a19f9c`  
 **Active integration review:** PR #238, Draft/open/unmerged at the start of this pass; base `fix/shared-commission-payer-split-20261124`.  
 **Review disposition:** repository-wide static review is still in progress against this exact tree. Nine explicit no-test job guards are active across all seven GitHub Actions workflows. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification may run until the static review is explicitly closed. Earlier workflow failures/skips remain evidence only and are not acceptance.
 
@@ -10,7 +10,7 @@
 
 ## Current review checkpoint — 2026-12-09
 
-- Exact tree HEAD: `67b94b286c17366fdf0e498ebb4cbde47ab8f145`; 1,778 recursive paths (1,640 files, 138 directories), non-truncated.
+- Exact tree HEAD: `4bd2d28d6398480010295b565a41d2b005a19f9c`; 1,779 recursive paths (1,641 files, 138 directories), non-truncated.
 - Current inventory: 334 active numbered SQL migrations through 0349; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
 - Nine no-test guards are active across the seven workflows. The last earlier source workflow failed at the adaptation contract due to a scanner false positive on a test that inspects the compatibility facade export surface; that scanner was corrected before the guard was reinstated. The Android ARM64 run failed during Bun package download (curl exit 56) before dependency installation, checks or tests. These are environment/harness observations, not product test results.
 - PR #238 remains Draft/open/unmerged; base is `fix/shared-commission-payer-split-20261124`. No D1, production, finance or deployment action is authorized.
@@ -20,8 +20,8 @@
 
 | Measure | 2026-12-09 observed value |
 |---|---:|
-| Recursive tree paths | 1,778 |
-| Files | 1,640 |
+| Recursive tree paths | 1,779 |
+| Files | 1,641 |
 | Directories | 138 |
 | Numbered active SQL migrations | 334 |
 | Migration directory entries | 335 (334 active numbered SQL files plus the archived 0300 artifact) |
