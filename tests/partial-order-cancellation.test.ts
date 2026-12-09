@@ -81,6 +81,9 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
   expect(legacyProjectionCompatibilityMigration).toContain("o.seller_commission_minor-NEW.remaining_seller_commission_minor");
   expect(legacyProjectionCompatibilityMigration).toContain("CAST((NEW.remaining_commission_minor+1)/2 AS INTEGER)");
   expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.remaining_commission_minor/2 AS INTEGER) END");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.adjustment_cancelled_commission_minor/2 AS INTEGER) END");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.cancelled_commission_minor/2 AS INTEGER) END");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.remaining_commission_minor/2 AS INTEGER) END");
   expect(d1SmokeScript).toContain("trg_orders_idempotent_insert_requires_shared_snapshot");
   expect(d1SmokeScript).toContain("trg_orders_validate_commission_snapshot_activation_guard_03");
   expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_01");
