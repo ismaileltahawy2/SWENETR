@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this register update: `dba51662f52f1e08e5689d1e7e8e67115d0f7a6e`.
+- Latest implementation/source-test checkpoint: `e1fda43d09c2a66f7ddac246d1dbc496364efe19`. Latest documentation/PR head: `1d7ebc4953ea4a193d082ef11f3044c0a6e3db6b`. The work-order reconciliation is documentation-only; it does not alter the implementation SHA or provide verification evidence.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
@@ -29,6 +29,11 @@
 - The protected launch-gate/storefront contract at `33e48665cf2e30dfaac1f4be60f2e5b640ff4024` produced Verify SWENETR run `48229185719` and DroidRunner run `48229185585`, both **skipped**. GitHub's combined status showed CircleCI **pending**, but `.circleci/config.yml` excludes this branch and the target job is unauditable; no passing verification is inferred.
 - GitHub displays a green `ci/circleci: verify` status context on these commits, but the checked-in `.circleci/config.yml` explicitly excludes `integration/issue-202-218-architecture-20261203` from its `build-and-test` workflow. The target job URL is not accessible for inspection. This status context is therefore unauditable against the active branch configuration and is **not counted as test evidence or acceptance**. The older CircleCI SHA `36171a...` also does not transfer.
 - The current source/test tree has authored corrections only; no automated test or D1 rehearsal is claimed as run. Keep the hold until source/fixture corrections are complete and the owner explicitly authorizes final verification.
+
+**P0 guest-order claim — owner decision resolved; implementation still blocked on provider integration**
+- Owner selected option 2: preserve guest checkout and allow later linking only after proof of ownership of the immutable phone or optional email captured on the order, through a one-time claim.
+- Source review confirms the current fulfillment handler rejects a NULL `customer_user_id` before commission activation, the customer history query scopes by authenticated session, and public stats return aggregate counts only. Merchant dashboard removes `customer_email` before returning order rows.
+- The source tree has no configured email/SMS delivery binding and no verified-contact state. Do not implement a fake provider or return/log OTPs. Continue provider-neutral claim architecture only where it can be implemented fail-closed; the provider delivery adapter remains an external configuration dependency.
 
 **Owner intervention required — guest-order identity and fulfillment lifecycle**
 - `placeOrder` derives `customer_user_id` from the authenticated customer session; a normal non-stockout checkout may proceed without that session and inserts the order with `customer_user_id=NULL`. Stockout-route checkout is separately rejected without a customer session.
