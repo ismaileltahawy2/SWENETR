@@ -421,6 +421,10 @@ function AccountPage() {
                   onClick={() => void verifyGuestClaim()}>
                   {guestClaimBusy ? t("جارٍ التحقق...", "Verifying...") : t("تحقق واربط الطلب", "Verify and link order")}
                 </button>
+                <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy}
+                  onClick={() => { setGuestClaimChallengeId(""); setGuestClaimCode(""); setGuestClaimMessage(""); }}>
+                  {t("إعادة بدء التحقق", "Start verification again")}
+                </button>
               </>
             )}
             {guestClaimMessage && <p className="sw-form-foot" role="status">{guestClaimMessage}</p>}
