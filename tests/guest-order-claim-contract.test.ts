@@ -124,6 +124,7 @@ describe("guest order claim security contract", () => {
   test("customer account exposes the guest claim request and verification flow without contact-value input", () => {
     expect(accountUiSource).toContain("requestGuestOrderClaim");
     expect(accountUiSource).toContain("verifyGuestOrderClaim");
+    expect(accountUiSource).toContain("The order was linked, but order history could not be refreshed.");
     expect(accountUiSource).toContain("guestClaimOrderId");
     expect(accountUiSource).toContain("guestClaimContactType");
     expect(accountUiSource).toContain("guestClaimChallengeId");
