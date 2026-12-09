@@ -41,6 +41,17 @@ function evidence() {
   };
 }
 
+test("does not assign an odd minor-unit commission projection remainder to either payer", () => {
+  const snapshot = snapshotCommissionOrderLine({
+    lineId: "line-odd-minor", merchantId: "merchant-1", listedUnitMinor: 20,
+    merchantDiscountUnitMinor: 0, quantity: 1, currency,
+  });
+  expect(snapshot.commissionMinor).toBe(1);
+  expect(snapshot.buyerCommissionMinor).toBe(0);
+  expect(snapshot.sellerCommissionMinor).toBe(0);
+  expect(snapshot.minorUnitProjectionRemainder).toBe(1);
+});
+
 test("creates a frozen per-line snapshot from merchant-discounted price only", () => {
   const result = line();
   expect(result).toMatchObject({
@@ -122,8 +133,8 @@ test("quantity reduction preserves the original snapshot and conserves cancelled
   expect(revision.remaining.quantity).toBe(3);
   expect(revision.remaining.grossSaleMinor + revision.cancelledGrossMinor).toBe(original.grossSaleMinor);
   expect(revision.remaining.commissionMinor + revision.cancelledCommissionMinor).toBe(original.commissionMinor);
-  expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor)
-    .toBe(revision.cancelledCommissionMinor);
+  expect(revision.cancelledBuyerCommissionMinor).toBe(Math.floor(revision.cancelledCommissionMinor / 2));
+  expect(revision.cancelledSellerCommissionMinor).toBe(Math.floor(revision.cancelledCommissionMinor / 2));
   expect(Object.isFrozen(revision)).toBe(true);
 });
 
@@ -193,8 +204,8 @@ test("quantity increases append a new immutable line and never rewrite the origi
   expect(revision.combinedQuantity).toBe(3);
   expect(revision.combinedGrossMinor).toBe(original.grossSaleMinor + revision.additional.grossSaleMinor);
   expect(revision.combinedCommissionMinor).toBe(original.commissionMinor + revision.additional.commissionMinor);
-  expect(revision.combinedBuyerCommissionMinor + revision.combinedSellerCommissionMinor)
-    .toBe(revision.combinedCommissionMinor);
+  expect(revision.combinedBuyerCommissionMinor).toBe(Math.floor(revision.combinedCommissionMinor / 2));
+  expect(revision.combinedSellerCommissionMinor).toBe(Math.floor(revision.combinedCommissionMinor / 2));
   expect(Object.isFrozen(revision)).toBe(true);
   expect(Object.isFrozen(revision.additional)).toBe(true);
   expect(() => appendCommissionLineForQuantityIncrease({
@@ -209,10 +220,8 @@ test("full pre-sale line cancellation releases all commission shares without mut
   expect(cancellation.cancelledQuantity).toBe(3);
   expect(cancellation.cancelledGrossMinor).toBe(original.grossSaleMinor);
   expect(cancellation.cancelledCommissionMinor).toBe(original.commissionMinor);
-  expect(cancellation.cancelledBuyerCommissionMinor).toBe(original.buyerCommissionMinor);
-  expect(cancellation.cancelledSellerCommissionMinor).toBe(original.sellerCommissionMinor);
-  expect(cancellation.cancelledBuyerCommissionMinor + cancellation.cancelledSellerCommissionMinor)
-    .toBe(cancellation.cancelledCommissionMinor);
+  expect(cancellation.cancelledBuyerCommissionMinor).toBe(Math.floor(cancellation.cancelledCommissionMinor / 2));
+  expect(cancellation.cancelledSellerCommissionMinor).toBe(Math.floor(cancellation.cancelledCommissionMinor / 2));
   expect(Object.isFrozen(cancellation)).toBe(true);
 });
 
