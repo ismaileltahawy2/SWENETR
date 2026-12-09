@@ -168,3 +168,15 @@ A source-only follow-up to the financial boundary review added forward-only data
 - Static source review confirms the V4 vertical and horizontal pools remain independent, absent horizontal value goes to Budget Surplus rather than vertical, and the exact TAHAWY pending-vault effective snapshot is reconstructed from the original payer snapshot plus append-only adjustment deltas.
 
 **Verification status at the source/test checkpoint:** latest source/test SHA is `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Test-source commits `bae75ea...`, `6028954...`, `23d4a76...`, `c2c1e7d...`, `8757d6c...` and `154ff5d...` each produced Verify SWENETR and DroidRunner invocations, all **skipped** by the no-tests hold. The latest Verify SWENETR run `48229185719` and DroidRunner run `48229185585` are **skipped**. CircleCI remains pending but is not audited because this branch is excluded by its config. The green `ci/circleci: verify` status context is not counted: the checked-in `.circleci/config.yml` excludes this integration branch from `build-and-test`, and the job URL is inaccessible for audit. No Bun suite, D1 replay/rollback/backup-restore, Worker/HTTP-RPC, production build or Android acceptance is claimed. PR #238 remains Draft/open/unmerged. No financial activation, collection, funded posting, reserve release, settlement, payout, deployment or publication is authorized.
+
+## Shared payer minor-unit projection versus exact TAHAWY liability — 2026-12-09
+
+The policy authority remains the exact equal 1.25% buyer / 1.25% seller TAHAWY snapshot. Currency-minor payer columns are compatibility/display projections and must not allocate an indivisible minor-unit remainder to either party. New v5 projections use floor/floor; the difference between the rounded total commission and the two projected payer fields is explicitly unassigned. It is not a transfer to the other payer and is not a TAHAWY Budget Surplus component. Historical immutable v5 ceil/floor rows remain readable without mutation; historical v4 buyer-pays rows retain their own rule.
+
+- Pricing source: src/lib/commerce/buyer-paid-commission-pricing.ts.
+- Unified line/quantity/full-cancellation projection: src/lib/commerce/commission-engine.ts.
+- Partial-cancellation writer: src/lib/api/order-partial-cancellation.functions.ts.
+- Forward-only effective database guards: migration 0349_non_allocating_minor_payer_projections.sql.
+- Exact payer authority remains in migrations 0296–0299 and 0342–0344, the commission-payer-tahawy module, pending-vault payer snapshot and TAHAWY memo ledger.
+- Contract fixtures include odd whole-minor totals and one-minor-unit commissions. They have not been executed. Consumer/read-model/payload parity review remains open before tests.
+
