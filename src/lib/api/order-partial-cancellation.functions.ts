@@ -288,10 +288,20 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     const adjustmentCancelledGrossMinor=previousRevision.remainingGrossMinor-revised.remainingGrossMinor;
     const adjustmentCancelledCommissionMinor=previousRevision.remainingCommissionMinor-revised.remainingCommissionMinor;
     const legacyBuyerPaidProjection=order.commission_policy_version==="commission-policy-v4-ordinary-250bp-buyer-pays";
+    const legacyAsymmetricSharedProjection=order.commission_policy_version==="commission-policy-v5-ordinary-250bp-shared-payers"
+      && (order.commission_total_minor??0)%2===1
+      && order.buyer_commission_minor===Math.ceil((order.commission_total_minor??0)/2)
+      && order.seller_commission_minor===Math.floor((order.commission_total_minor??0)/2);
     const adjustmentCancelledBuyerCommissionMinor=snapshotlessOrder?0:legacyBuyerPaidProjection
-      ? adjustmentCancelledCommissionMinor : Math.floor(adjustmentCancelledCommissionMinor/2);
+      ? adjustmentCancelledCommissionMinor
+      : legacyAsymmetricSharedProjection
+        ? previousRevision.remainingBuyerCommissionMinor-revised.remainingBuyerCommissionMinor
+        : Math.floor(adjustmentCancelledCommissionMinor/2);
     const adjustmentCancelledSellerCommissionMinor=snapshotlessOrder||legacyBuyerPaidProjection
-      ? 0 : Math.floor(adjustmentCancelledCommissionMinor/2);
+      ? 0
+      : legacyAsymmetricSharedProjection
+        ? previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor
+        : Math.floor(adjustmentCancelledCommissionMinor/2);
     const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
 
     try{
