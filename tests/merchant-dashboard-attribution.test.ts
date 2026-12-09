@@ -103,6 +103,11 @@ test("merchant order read model exposes exact remaining TAHAWY seller commission
   expect(api).toContain("remaining_seller_net_tahawy");
   expect(api).toContain("orders.commission_payer_tahawy_rule_version IS NULL");
   expect(api).toContain("BigInt(row.remaining_total_commission_tahawy)");
+  expect(api).toContain("row.buyer_commission_minor = null");
+  expect(api).toContain("row.seller_commission_minor = null");
+  expect(api).toContain("row.buyer_payable_total_minor = null");
+  expect(api).toContain("row.seller_net_minor = null");
+  expect(api).toContain("Never expose them beside authoritative exact TAHAWY payer values");
   expect(dashboard).toContain("formatTahawyCurrencyAmount");
   expect(dashboard).toContain("حصة البائع الدقيقة 1.25%");
 });
