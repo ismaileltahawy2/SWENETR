@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   local-migrations:
-    if: false # [NO-TESTS-HOLD] — re-enable only after all source corrections are complete
+    if: false # [NO-TESTS-HOLD] — do not re-enable until all corrections are complete and the user explicitly authorizes final verification
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
