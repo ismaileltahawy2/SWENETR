@@ -67,9 +67,16 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
     }
-    const commissionSnapshotFieldsAreEmpty = (order.commission_basis_minor === null || order.commission_basis_minor === 0)
+    // Match migration 0329/0338 exactly: accept only the complete legacy NULL
+    // provenance tuple or the explicit zero-sentinel + V1 provenance tuple.
+    // Mixed states must fail closed rather than being normalized implicitly.
+    const hasLegacySnapshotlessProvenance = order.commission_basis_minor === null
+      && order.referral_tree_rule_version === null
+      && order.referral_distribution_policy_version === null;
+    const hasCurrentSnapshotlessProvenance = order.commission_basis_minor === 0
       && order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1
-      && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1
+      && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1;
+    const commissionSnapshotFieldsAreEmpty = (hasLegacySnapshotlessProvenance || hasCurrentSnapshotlessProvenance)
       && order.commission_destination_policy_version === null && order.commission_policy_version === null && order.commission_transaction_kind === null
       && order.commission_rate_rule_version === null && order.commission_rate_basis_points === null
       && order.commission_payer_rule_version === null && order.commission_payer === null
