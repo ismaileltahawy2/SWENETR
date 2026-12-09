@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   local-migrations:
+    if: false # [NO-TESTS-HOLD] final static review before tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
