@@ -54,7 +54,7 @@ WHEN NEW.destination_plan_status IS 'snapshot_approved_pending'
     + CASE WHEN
       ((NEW.commission_total_minor*50)%100 >= (NEW.commission_total_minor*20)%100)
       + ((NEW.commission_total_minor*10)%100 >= (NEW.commission_total_minor*20)%100)
-      + 1
+      -- Vertical wins a tie over horizontal; rv>=rh already counts that priority.
       < NEW.commission_total_minor
         - ((NEW.commission_total_minor*50)/100)
         - ((NEW.commission_total_minor*10)/100)
