@@ -464,9 +464,7 @@ done
 # projections. Exact payer liability remains in the TAHAWY snapshot/ledger.
 for TRIGGER in \
   trg_orders_idempotent_insert_requires_shared_snapshot \
-  trg_orders_validate_commission_snapshot_activation_guard_03 \
-  trg_order_quantity_adjustment_commission_math_required_guard_01 \
-  trg_order_quantity_adjustment_commission_math_required_guard_02; do
+  trg_orders_validate_commission_snapshot_activation_guard_03; do
   EFFECTIVE_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$EFFECTIVE_PAYER_GUARD_SQL"
   printf '%s' "$EFFECTIVE_PAYER_GUARD_SQL" | grep -Fq "$TRIGGER" || {
@@ -478,6 +476,18 @@ for TRIGGER in \
     echo "D1 smoke check failed: legacy ceil payer projection remains in $TRIGGER" >&2
     exit 1
   fi
+done
+# Migration 0351 preserves the historical v5 ceil/floor projection only when
+# the immutable original snapshot proves that legacy shape. Current floor/floor
+# orders continue to use non-allocating deltas.
+for TRIGGER in \
+  trg_order_quantity_adjustment_commission_math_required_guard_01 \
+  trg_order_quantity_adjustment_commission_math_required_guard_02; do
+  LEGACY_COMPAT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  contains_sql_fragment "$LEGACY_COMPAT_GUARD_SQL" "o.commission_total_minor%2=1" || {
+    echo "D1 smoke check failed: historical v5 projection compatibility is missing from $TRIGGER" >&2
+    exit 1
+  }
 done
 INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
 ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
