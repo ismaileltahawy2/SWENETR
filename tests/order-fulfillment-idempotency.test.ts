@@ -40,7 +40,7 @@ function createMigratedDatabase() {
       1,1000,1000,1000,'EGP',2,?,'accepted',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988,?,?,?
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988,?,?,?
     )
   `).run(currencyDefinitionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
   return db;
