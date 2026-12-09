@@ -432,6 +432,8 @@ function addExactPayerSnapshotToCurrentOrderInserts(sql) {
           at: tupleClose,
           value: fieldsToAppend.map((name) => sqlText(expectedFields[name])).join(",").replace(/^/, fieldsToAppend.length ? "," : ""),
         });
+      } else if (fieldsToAppend.length) {
+        tupleEdits.push({ at: tupleClose, value: "," + fieldsToAppend.map(() => "NULL").join(",") });
       }
       cursor = tupleClose + 1;
       let next = cursor;
@@ -825,7 +827,7 @@ try {
   `]);
   const approvedCurrencyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'CURRENCY='||c.currency_code||'|'||d.minor_unit_precision||'|'||d.id||'=END' FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND d.approval_status='approved' AND c.currency_code IN ('EGP','USD');"]);
-  for (const match of approvedCurrencyOutput.matchAll(/CURRENCY=([A-Z]{3})\\|(\\d+)\\|([^|]+)=END/g)) {
+  for (const match of approvedCurrencyOutput.matchAll(/CURRENCY=([A-Z]{3})\|(\d+)\|([^|]+)=END/g)) {
     approvedCurrencySnapshots.set(match[1], { minorUnitPrecision: Number(match[2]), definitionVersionId: match[3] });
   }
   if (!approvedCurrencySnapshots.has("EGP") || !approvedCurrencySnapshots.has("USD")) {
