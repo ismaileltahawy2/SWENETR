@@ -505,6 +505,7 @@ function HomePage() {
           idempotencyKey,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
+          customerEmail: String(form.get("customerEmail") || ""),
           address: String(form.get("address") || ""),
           quantity: Number(form.get("quantity") || 1),
           referralCode: String(form.get("referralCode") || ""),
@@ -1075,6 +1076,18 @@ function HomePage() {
                   maxLength={30}
                   placeholder="01xxxxxxxxx"
                 />
+              </label>
+              <label>
+                {t("البريد الإلكتروني (اختياري)", "Email address (optional)")}
+                <input
+                  name="customerEmail"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  inputMode="email"
+                  placeholder="name@example.com"
+                />
+                <small>{t("يمكن استخدامه لاحقًا لإثبات ملكية الطلب وربطه بحسابك.", "It can be used later to verify order ownership and link it to your account.")}</small>
               </label>
               <label>
                 {t("عنوان التسليم", "Delivery address")}
