@@ -2,11 +2,19 @@
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/tree snapshot reviewed:** `bd3c3f95b637e5d4440097bf605db83663db2ab5`  
+**Exact source/tree snapshot reviewed:** `67b94b286c17366fdf0e498ebb4cbde47ab8f145`  
 **Active integration review:** PR #238, Draft/open/unmerged at the start of this pass; base `fix/shared-commission-payer-split-20261124`.  
-**Review disposition:** static review completed against this exact tree; metadata, toolchain and documentation corrections are included in the consolidated review commit. The final-verification workflows are re-enabled by that commit; their run results are separate evidence and must not be inferred from the trigger.
+**Review disposition:** repository-wide static review is still in progress against this exact tree. Nine explicit no-test job guards are active across all seven GitHub Actions workflows. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification may run until the static review is explicitly closed. Earlier workflow failures/skips remain evidence only and are not acceptance.
 
-> Counts below are Git tree facts as of the reviewed parent SHA, not runtime coverage or completion. Historical snapshots below are retained as dated provenance and are not current branch status.
+> Counts below are Git tree facts at the exact SHA above, not runtime coverage or completion. Historical snapshots below are retained as dated provenance and are not current branch status.
+
+## Current review checkpoint — 2026-12-09 16:xx UTC
+
+- Exact tree HEAD: `67b94b286c17366fdf0e498ebb4cbde47ab8f145`; 1,778 recursive paths (1,640 files, 138 directories), non-truncated.
+- Current inventory: 333 active numbered SQL migrations through 0348; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
+- Nine no-test guards are active across the seven workflows. The last earlier source workflow failed at the adaptation contract due to a scanner false positive on a test that inspects the compatibility facade export surface; that scanner was corrected before the guard was reinstated. The Android ARM64 run failed during Bun package download (curl exit 56) before dependency installation, checks or tests. These are environment/harness observations, not product test results.
+- PR #238 remains Draft/open/unmerged; base is `fix/shared-commission-payer-split-20261124`. No D1, production, finance or deployment action is authorized.
+- The static review is not closed. This document is a live inventory checkpoint, not a final audit certificate.
 
 ## Exact repository inventory
 
@@ -33,7 +41,7 @@
 - `tests/`: 250 `.test.ts` specifications plus the test helper and fixture entry points counted in the 252 directory files. The reviewed PR diff changes 95 `.test.ts` specifications and one helper. Their local source imports were statically resolved against the exact repository tree.
 - `packages/`: 427 files across the private workspace packages `fnf`, `fnf-react`, `quanta` and `app-landing`. These are vendored/pinned workspace source, not SWENETR-owned business-domain modules.
 - `scripts/`: 18 scripts. The PR diff changes six verification/adaptation scripts, including local D1, interruption rollback, backup/restore, HTTP/RPC and server-function transport.
-- `.github/workflows/`: seven workflow files. Nine explicit no-test job guards were removed only after this static pass was closed and the owner requested proceeding to verification. CircleCI remains configured to exclude this integration branch, so a green CircleCI status context is not accepted as this branch's test result.
+- `.github/workflows/`: seven workflow files. All seven contain nine explicit `[NO-TESTS-HOLD]` job guards in total. The guards are currently active and must remain active until the user authorizes the verification phase after the static audit. CircleCI is configured to exclude this integration branch, so a green CircleCI status context is not accepted as this branch's test result.
 
 ### PR #238 changed-path inventory
 
@@ -73,7 +81,7 @@ Static review covered all 333 active migration filenames, the repeated-prefix re
 
 ### Verification sequence
 
-The static audit did not run Bun tests, lint, TypeScript, build, D1, Worker, HTTP/RPC or Android commands. The nine no-test guards were then removed as the user explicitly requested moving to the verification phase after the final static pass. The new exact-head GitHub Actions and DroidRunner run statuses must be checked independently; pending, skipped, failed or unavailable jobs are not passes.
+The current static audit has not run Bun tests, lint, TypeScript, build, D1, Worker, HTTP/RPC or Android commands. The nine no-test guards remain active on this exact head. Earlier attempts on the preceding head are not evidence of acceptance; their failure/skip reasons are tracked separately. Do not remove the guards or launch verification until the user explicitly authorizes the next phase after this review closes.
 
 ---
 
