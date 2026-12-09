@@ -74,6 +74,8 @@ test("merchant dashboard exposes owner-only explicit restock with a stable retry
 
 test("stockout route authentication is enforced before idempotency replay", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
+  expect(api).toContain("const actor = await currentUser()");
+  expect(api).toContain('const customerUserId = actor?.role === "customer" ? actor.id : null');
   const routeAuthGate = api.indexOf("if (data.stockoutRouteId && !customerUserId)");
   const idempotencyLookup = api.indexOf("const prior = await db.prepare(");
   expect(routeAuthGate).toBeGreaterThanOrEqual(0);
