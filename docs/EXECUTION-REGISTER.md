@@ -8279,3 +8279,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - [x] Added a contract assertion for the conflict fallback.
 - [ ] Tests and D1 execution remain held; no runtime claim or delivery behavior is verified.
 - **Source:** `1cf600dd9cfd15e25fcb3218f07ac3ec2d9a7c85`; **contract:** `16e6d6e06d60f6d4ce15467ee0c9138ecaf07e32`.
+
+
+### 2026-12-09 — Guest-claim HTTP/RPC coverage
+
+- [x] Added real-Worker transport assertions for unauthenticated issuance and verification endpoints, deriving server-function IDs from the built bundle at runtime.
+- [x] Assertions require non-5xx fail-closed responses and ensure issuance does not expose a code field.
+- [ ] Build and HTTP/RPC harness remain unexecuted under the no-tests hold. Provider-backed authenticated issuance is not tested because the real delivery binding and pepper are not configured.
+- **Harness checkpoint:** `217a7edb1dcaee0aa4222ac593e22af8c923e8d5`.
