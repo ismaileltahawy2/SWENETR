@@ -2,7 +2,7 @@
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Latest source/test SHA:** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
-**Latest documentation checkpoint before this triage update:** `8a00c7d521c86d6d2ad6df0dbb946ce836d68f68`  
+**Latest documentation checkpoint before this triage update:** `dba51662f52f1e08e5689d1e7e8e67115d0f7a6e`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
 **Exact evidence**
