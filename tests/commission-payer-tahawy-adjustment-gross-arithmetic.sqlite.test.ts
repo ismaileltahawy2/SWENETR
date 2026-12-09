@@ -118,7 +118,7 @@ test("0342 multiplies the maximum supported minor-unit gross without 64-bit TAHA
       cancelledBuyerTahawy:exactPayerShare(1n),
     });
     expect(db.query("SELECT remaining_payer_buyer_commission_tahawy FROM order_quantity_adjustments WHERE id='max-safe-gross'").get())
-      .toEqual({remaining_payer_buyer_commission_tahawy:exactPayerShare(BigInt(maxSafeGross))});
+      .toEqual({remaining_payer_buyer_commission_tahawy:exactPayerShare(BigInt(maxSafeGross-1))});
   } finally {
     db.close();
   }
