@@ -42,6 +42,8 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("resend_after>datetime('now')");
     expect(claimSource).toContain("sameActiveFlow ? cooldown.id : undefined");
     expect(claimSource).toContain("SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL");
+    expect(claimSource).toContain("Concurrent issuers may race on the partial unique index");
+    expect(claimSource).toContain("return requestAcknowledged();");
     expect(claimSource).toContain("expiresInSeconds: 600");
   });
 
