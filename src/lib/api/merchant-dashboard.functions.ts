@@ -49,8 +49,8 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
     const row = { ...order, total_minor: total_minor_text };
     delete row.customer_email;
     if (row.commission_payer_tahawy_rule_version === "commission-payer-v3-equal-125bp-tahawy") {
-      // Integer-minor payer fields are lossy compatibility projections. Never
-      // expose them beside authoritative exact TAHAWY payer values.
+      // Integer-minor payer fields are lossy compatibility projections.
+      // Never expose them beside authoritative exact TAHAWY payer values.
       row.buyer_commission_minor = null;
       row.seller_commission_minor = null;
       row.buyer_payable_total_minor = null;
