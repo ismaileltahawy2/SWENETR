@@ -85,6 +85,7 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
     "placeOrder",
     "recordMyTahawyAggregationChoice",
     "registerAccount",
+    "requestGuestOrderClaim",
     "requestMyBudgetSurplusCorrection",
     "requestMyTahawyAggregationCompensation",
     "restockMerchantProduct",
