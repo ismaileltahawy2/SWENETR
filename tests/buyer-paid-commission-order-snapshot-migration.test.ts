@@ -297,6 +297,31 @@ test("new odd-fee v5 orders keep the whole-minor payer remainder unassigned", ()
   }
 });
 
+test("0349 preserves immutable pre-existing v5 ceil/floor snapshots without rewriting them", () => {
+  const db = createDatabase(348);
+  try {
+    const historical = {
+      ...SNAPSHOT,
+      commission_total_minor: 25,
+      buyer_commission_minor: 13,
+      seller_commission_minor: 12,
+      buyer_payable_total_minor: 1_013,
+      seller_net_minor: 988,
+    };
+    insertOrder(db, "buyer-fee-historical-v5-odd", historical, "EGP", true, 500, 2);
+    const before = db.query(
+      "SELECT commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id='buyer-fee-historical-v5-odd'",
+    ).get();
+    const migration = readFileSync(join(new URL("../migrations/", import.meta.url).pathname, "0349_non_allocating_minor_payer_projections.sql"), "utf8");
+    applyTestMigration(db, "0349_non_allocating_minor_payer_projections.sql", migration);
+    expect(db.query(
+      "SELECT commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id='buyer-fee-historical-v5-odd'",
+    ).get()).toEqual(before);
+  } finally {
+    db.close();
+  }
+});
+
 test("database rejects partial or policy-invalid shared commission snapshots", () => {
   const invalid: Array<[string, Record<string, unknown>, string?]> = [
     ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "shared" }],
