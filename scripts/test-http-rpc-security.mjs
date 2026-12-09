@@ -2474,24 +2474,21 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] injected journey-start and checkout-event failures rolled back partial D1 writes; concurrent downstream appends produced one successor and no fork.");
 
-  const invalidStockoutRoutePayload = {
-    productId: "rpc-product-checkout",
-    stockoutRouteId: "rpc-missing-stockout-route",
-    customerName: "Invalid Stockout Route Customer",
-    phone: "01000000000",
-    address: "Local integration test",
-    quantity: 1,
-    referralCode: "",
-    idempotencyKey: "10000000-0000-4000-8000-000000000023",
-  };
-  const invalidStockoutRoute = await postOrder(invalidStockoutRoutePayload);
-  if (invalidStockoutRoute.response.status >= 500 || !(invalidStockoutRoute.okValue?.t === 2 && invalidStockoutRoute.okValue?.s === 3)) {
-    throw new Error("Checkout accepted a nonexistent stockout route: HTTP " + invalidStockoutRoute.response.status + " " + invalidStockoutRoute.body.slice(0, 800));
+  const invalidStockoutRouteKey = "10000000-0000-4000-8000-000000000023";
+  const invalidStockoutRoute = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: "rpc-missing-stockout-route",
+    terminalRouteId: "rpc-missing-stockout-route",
+    idempotencyKey: invalidStockoutRouteKey,
+  });
+  if (invalidStockoutRoute.response.status >= 500
+    || !(invalidStockoutRoute.okValue?.t === 2 && invalidStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Journey start accepted a nonexistent stockout route: HTTP "
+      + invalidStockoutRoute.response.status + " " + invalidStockoutRoute.body.slice(0, 800));
   }
   const invalidStockoutRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-checkout') AS state FROM products WHERE id='rpc-product-checkout';"]);
-  if (!invalidStockoutRouteState.includes("0|1|1")) throw new Error("Rejected stockout route changed existing checkout state or inventory unexpectedly: " + invalidStockoutRouteState);
-  console.log("[http-rpc-security] nonexistent stockout route was rejected before any additional order or stock mutation.");
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + invalidStockoutRouteKey + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-checkout');"]);
+  if (!invalidStockoutRouteState.includes("0|0|1|1")) throw new Error("Rejected nonexistent route created a journey or changed existing checkout state: " + invalidStockoutRouteState);
+  console.log("[http-rpc-security] nonexistent stockout route was rejected before journey, order, event, or stock mutation.");
 
   const invalidProductCases = [
     { productId: "rpc-product-paused", key: "10000000-0000-4000-8000-000000000004", label: "paused product" },
@@ -3033,9 +3030,26 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] verified vertical referral beneficiary was materialized as a held reward with immediate-child identity; transaction component was separately conserved to Budget Surplus.");
 
+  const routedSettlementJourneyKey = "10000000-0000-4000-8000-000000000079";
+  const routedSettlementJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: routedSettlementJourneyKey,
+  });
+  if (routedSettlementJourneyStart.response.status >= 500
+    || !(routedSettlementJourneyStart.okValue?.t === 2 && routedSettlementJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the routed-settlement journey: "
+      + routedSettlementJourneyStart.body.slice(0, 900));
+  }
+  const routedSettlementJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + routedSettlementJourneyKey + "';"]);
+  const routedSettlementJourneyId = routedSettlementJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!routedSettlementJourneyId) throw new Error("Could not recover the routed-settlement journey ID: " + routedSettlementJourneyOutput);
+
   const routedSettlementCheckout = await postOrder({
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
+    journeyId: routedSettlementJourneyId,
     customerName: "Routed Referral Settlement Customer",
     phone: "01000000040",
     address: "Local routed settlement test",
