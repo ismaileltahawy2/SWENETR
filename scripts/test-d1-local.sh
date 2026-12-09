@@ -460,6 +460,42 @@ for TRIGGER in \
   }
 done
 
+# Migration 0349 makes the new shared-payer minor fields non-allocating
+# projections. Exact payer liability remains in the TAHAWY snapshot/ledger.
+for TRIGGER in \
+  trg_orders_idempotent_insert_requires_shared_snapshot \
+  trg_orders_validate_commission_snapshot_activation_guard_03 \
+  trg_order_quantity_adjustment_commission_math_required_guard_01 \
+  trg_order_quantity_adjustment_commission_math_required_guard_02; do
+  EFFECTIVE_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EFFECTIVE_PAYER_GUARD_SQL"
+  printf '%s' "$EFFECTIVE_PAYER_GUARD_SQL" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: migration 0349 effective payer projection guard $TRIGGER is missing" >&2
+    exit 1
+  }
+  if printf '%s' "$EFFECTIVE_PAYER_GUARD_SQL" | grep -Fq '(NEW.commission_total_minor+1)/2' ||
+     printf '%s' "$EFFECTIVE_PAYER_GUARD_SQL" | grep -Fq '(NEW.remaining_commission_minor+1)/2'; then
+    echo "D1 smoke check failed: legacy ceil payer projection remains in $TRIGGER" >&2
+    exit 1
+  fi
+done
+INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
+ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
+for GUARD_SQL in "$INSERT_PAYER_GUARD_SQL" "$ACTIVATION_PAYER_GUARD_SQL"; do
+  contains_sql_fragment "$GUARD_SQL" "NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)" || {
+    echo "D1 smoke check failed: new shared-payer buyer minor projection is not floor/floor" >&2
+    exit 1
+  }
+  contains_sql_fragment "$GUARD_SQL" "NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)" || {
+    echo "D1 smoke check failed: new shared-payer seller minor projection is not floor/floor" >&2
+    exit 1
+  }
+  if printf '%s' "$GUARD_SQL" | grep -Fq 'buyer_commission_minor+NEW.seller_commission_minor IS NOT NEW.commission_total_minor'; then
+    echo "D1 smoke check failed: minor projection guard still allocates the whole-minor remainder" >&2
+    exit 1
+  fi
+done
+
 OLD_ACTIVATION_GUARD="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
 if printf '%s' "$OLD_ACTIVATION_GUARD" | grep -Fq 'PRESENT'; then
   echo "D1 smoke check failed: monolithic commission snapshot activation trigger remains installed" >&2
