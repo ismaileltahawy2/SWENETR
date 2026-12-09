@@ -31,12 +31,13 @@ for (const sourcePath of collectSourceFiles(join(root, "src"))) {
   }
 }
 
-const legacyFacadeReference = /commerce\.functions(?:\.[cm]?[jt]sx?)?/;
+// Detect executable imports/requires, not string literals used by tests to
+// inspect the compatibility facade's own export surface.
 for (const directory of ["tests", "scripts", "packages"]) {
   for (const sourcePath of collectSourceFiles(join(root, directory))) {
     if (sourcePath === join(root, "scripts/check-adaptation.mjs")) continue;
-    if (legacyFacadeReference.test(readFileSync(sourcePath, "utf8"))) {
-      failures.push("Test or script still depends on the legacy commerce facade: " + sourcePath.slice(root.length + 1));
+    if (legacyFacadeImport.test(readFileSync(sourcePath, "utf8"))) {
+      failures.push("Test or script still imports the legacy commerce facade: " + sourcePath.slice(root.length + 1));
     }
   }
 }
