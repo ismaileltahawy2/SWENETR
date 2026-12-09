@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest inspected exact source/tree checkpoint: `c8ca7b160d1fb03b89ee75eac73f68a63c8886b9`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories.
+- Latest inspected exact source/tree checkpoint: `6e352b76443c426301931fc6887c0125d7f126b5`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories.
 - This is a static-review checkpoint, not a test/build/production acceptance certificate. The full repository-wide review remains open; do not treat prior checkpoints as a complete audit of the current tree.
 
 **Current repository inventory**
