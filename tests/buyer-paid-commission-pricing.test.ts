@@ -247,10 +247,10 @@ test("partial cancellation floors each shared-payer minor projection without ass
     },
     remainingQuantity: 1,
   });
-  expect(historicalEvenOriginal.remainingCommissionMinor).toBe(13);
-  expect(historicalEvenOriginal.remainingBuyerCommissionMinor).toBe(7);
+  expect(historicalEvenOriginal.remainingCommissionMinor).toBe(12);
+  expect(historicalEvenOriginal.remainingBuyerCommissionMinor).toBe(6);
   expect(historicalEvenOriginal.remainingSellerCommissionMinor).toBe(6);
-  expect(historicalEvenOriginal.cancelledBuyerCommissionMinor).toBe(5);
+  expect(historicalEvenOriginal.cancelledBuyerCommissionMinor).toBe(6);
   expect(historicalEvenOriginal.cancelledSellerCommissionMinor).toBe(6);
 });
 
