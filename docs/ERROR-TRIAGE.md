@@ -1,8 +1,8 @@
 ## Current controlling triage checkpoint — 2026-12-09
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source/test SHA:** `27c00dddf817ac7e6fd0a17a452f407ac452b7d1`  
-**Latest documentation checkpoint before this triage update:** `13d01f3d0af650a9df6712b1826041fae09c2fa4`  
+**Latest source/test SHA:** `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`  
+**Latest documentation checkpoint before this triage update:** `4b767026bf4f3811950b517d35e1a55a766382ef`  
 **PR #238:** open / Draft / unmerged. PR #202 and #218 remain preserved open Draft histories.
 
 **Exact evidence**
@@ -30,7 +30,7 @@
 5. Agent control-plane approvals, task/lease/effect lifecycle, independent verification, secret quarantine and cancellation finalization.
 6. Currency registry precision and display-only FX boundaries.
 
-**Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies the 0316 zero-sentinel order guards and then composes 0339 with 0343/0344. Its 0332-only basis fixture is explicitly scoped as a single-trigger test, not full migration replay. HTTP/RPC guest and merchant rejection fixtures now compare route-hop/event counts as well as inventory/order/intent/journey state; the merchant case also attempts a spoofed customer principal and must still be rejected based on the server session role. A separate focused fixture runs migration 0316's actual AFTER INSERT basis-default trigger to assert modern zero-sentinel retention and legacy non-idempotent gross initialization. These changes are CODED / NOT TESTED.
+**Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies the 0316 zero-sentinel order guards and then composes 0339 with 0343/0344. Its 0332-only basis fixture is explicitly scoped as a single-trigger test, not full migration replay. HTTP/RPC guest and merchant rejection fixtures now compare route-hop/event counts as well as inventory/order/intent/journey state; the merchant case also attempts a spoofed customer principal and must still be rejected based on the server session role. A separate focused fixture runs migration 0316's actual AFTER INSERT basis-default trigger to assert modern zero-sentinel retention and legacy non-idempotent gross initialization. Order placement and storefront preview are now also source-contract checked against the protected Worker binding and uncached status read. These changes are CODED / NOT TESTED.
 
 No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
 
