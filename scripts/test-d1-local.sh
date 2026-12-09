@@ -360,6 +360,12 @@ for TRIGGER in \
   }
 done
 
+HORIZONTAL_POOL_WEIGHT_SQL="${DESTINATION_POOL_WEIGHTS_SQL#*horizontalPoolMinor}"
+contains_sql_fragment "$HORIZONTAL_POOL_WEIGHT_SQL" '+ 1' || {
+  echo "D1 smoke check failed: horizontal pool guard does not count the equal vertical remainder as its higher-priority tie competitor" >&2
+  exit 1
+}
+
 DESTINATION_ORDER_POLICY_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_destination_policy_version_immutable';")"
 contains_sql_fragment "$DESTINATION_ORDER_POLICY_GUARD_SQL" 'OLD.commission_destination_policy_version IS NOT NEW.commission_destination_policy_version' || {
   echo "D1 smoke check failed: order destination policy version immutability guard is missing" >&2
