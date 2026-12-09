@@ -612,3 +612,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - The challenge-consume/insert batch is now caught and returns the same generic acknowledgement used for other non-eligible issuance cases. It does not expose the order, challenge conflict, or database error; the winning issuance remains the only active challenge.
 - Added a focused source-contract assertion for the concurrent-issuer fallback. No tests or D1 execution were run.
 - Source correction: `1cf600dd9cfd15e25fcb3218f07ac3ec2d9a7c85`; regression contract: `16e6d6e06d60f6d4ce15467ee0c9138ecaf07e32`.
+
+
+### Guest-claim HTTP/RPC transport coverage — 2026-12-09
+
+- Extended the isolated real-Worker HTTP/RPC security harness to derive the generated IDs for `requestGuestOrderClaim` and `verifyGuestOrderClaim`, then exercise both without an authenticated session.
+- The harness requires issuance to return the generic acknowledgement without a `code` field and verification to return a normal fail-closed result, with neither request surfacing HTTP 5xx. It deliberately does not configure a delivery provider or OTP pepper and does not claim an authenticated delivery/claim scenario.
+- Harness source checkpoint: `217a7edb1dcaee0aa4222ac593e22af8c923e8d5`. No build or HTTP/RPC run was performed.
