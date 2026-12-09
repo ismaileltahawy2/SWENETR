@@ -484,7 +484,7 @@ for TRIGGER in \
   trg_order_quantity_adjustment_commission_math_required_guard_01 \
   trg_order_quantity_adjustment_commission_math_required_guard_02; do
   LEGACY_COMPAT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  contains_sql_fragment "$LEGACY_COMPAT_GUARD_SQL" "o.commission_total_minor%2=1" || {
+  contains_sql_fragment "$LEGACY_COMPAT_GUARD_SQL" "o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND o.commission_payer_tahawy_rule_version IS NULL" || {
     echo "D1 smoke check failed: historical v5 projection compatibility is missing from $TRIGGER" >&2
     exit 1
   }
