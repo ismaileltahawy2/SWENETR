@@ -1897,12 +1897,29 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const routedCheckoutRetryEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
   if (!routedCheckoutRetryEvidence.includes("1|1|4")) throw new Error("Routed checkout retry duplicated its order/route intent or reserved stock twice: " + routedCheckoutRetryEvidence);
+  const secondRoutedJourneyKey = "10000000-0000-4000-8000-000000000081";
+  const secondRoutedJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: secondRoutedJourneyKey,
+  });
+  if (secondRoutedJourneyStart.response.status >= 500
+    || !(secondRoutedJourneyStart.okValue?.t === 2 && secondRoutedJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the independent second-customer journey: "
+      + secondRoutedJourneyStart.body.slice(0, 900));
+  }
+  const secondRoutedJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + secondRoutedJourneyKey + "';"]);
+  const secondRoutedJourneyId = secondRoutedJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!secondRoutedJourneyId) throw new Error("Could not recover the independent second-customer journey ID: " + secondRoutedJourneyOutput);
+
   const secondRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
+    journeyId: secondRoutedJourneyId,
     customerName: "Second Customer Reusing Same Route",
     phone: "01000000029",
     idempotencyKey: "10000000-0000-4000-8000-000000000029",
-  });
+  }, { cookie: "swenetr_session=rpc-session-settlement-customer" });
   if (secondRoutedCheckout.response.status >= 500 || !(secondRoutedCheckout.okValue?.t === 2 && secondRoutedCheckout.okValue?.s === 2)) {
     throw new Error("A second customer could not reuse the same eligible route edge: HTTP " + secondRoutedCheckout.response.status + " " + secondRoutedCheckout.body.slice(0, 800));
   }
@@ -1922,8 +1939,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // restoration and journey transition together; after removing the injected
   // failure, the same order must still be cancellable exactly once.
   const failureJourneyKey = "10000000-0000-4000-8000-000000000052";
+  const failureJourneyStartKey = "10000000-0000-4000-8000-000000000082";
+  const failureJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: failureJourneyStartKey,
+  });
+  if (failureJourneyStart.response.status >= 500
+    || !(failureJourneyStart.okValue?.t === 2 && failureJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the isolated journey-cancellation fixture: "
+      + failureJourneyStart.body.slice(0, 900));
+  }
+  const failureJourneyStartOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + failureJourneyStartKey + "';"]);
+  const failureJourneyId = failureJourneyStartOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!failureJourneyId) throw new Error("Could not recover the isolated journey-cancellation ID: " + failureJourneyStartOutput);
   const failureJourneyCheckout = await postOrder({
     ...routedCheckoutPayload,
+    journeyId: failureJourneyId,
     customerName: "Journey Cancellation Failure Customer",
     phone: "01000000052",
     idempotencyKey: failureJourneyKey,
