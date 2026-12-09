@@ -8,7 +8,7 @@
 
 > Counts below are Git tree facts at the exact SHA above, not runtime coverage or completion. Historical snapshots below are retained as dated provenance and are not current branch status.
 
-## Current review checkpoint — 2026-12-09 16:xx UTC
+## Current review checkpoint — 2026-12-09
 
 - Exact tree HEAD: `67b94b286c17366fdf0e498ebb4cbde47ab8f145`; 1,778 recursive paths (1,640 files, 138 directories), non-truncated.
 - Current inventory: 333 active numbered SQL migrations through 0348; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
