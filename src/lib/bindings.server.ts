@@ -37,6 +37,10 @@ type AppEnv = {
   SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED?: string;
   // Explicit owner-controlled opt-in for buyer-paid commission preview and order snapshots.
   SWENETR_COMMISSION_LAUNCH_ENABLED?: string;
+  // Secret HMAC pepper for guest-order claim digests; never exposed to client code.
+  SWENETR_GUEST_ORDER_CLAIM_PEPPER?: string;
+  // Internal Worker service binding that dispatches OTPs through a separately configured provider.
+  GUEST_ORDER_CLAIM_DELIVERY?: { fetch(request: Request): Promise<Response> };
 };
 
 export function bindings(): AppEnv {
