@@ -37,6 +37,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("guest-claim-rate:v1:destination:");
     expect(claimSource).toContain("guest-claim-rate:v1:verify-destination:");
     expect(claimSource).not.toContain("digestKey(");
+    expect(claimSource.indexOf("const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER") < claimSource.indexOf("const ipKey = await hmacHex(pepper")).toBe(true);
     expect(claimSource).toContain("resend_after>datetime('now')");
     expect(claimSource).toContain("sameActiveFlow ? cooldown.id : undefined");
     expect(claimSource).toContain("SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL");
