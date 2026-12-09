@@ -463,9 +463,98 @@ function readMigrationTrigger(migrationPath, triggerName) {
   const marker = "CREATE TRIGGER " + triggerName;
   const start = migration.indexOf(marker);
   if (start < 0) throw new Error("Missing authoritative trigger definition: " + triggerName);
-  const end = migration.indexOf("\nEND;", start);
-  if (end < 0) throw new Error("Unterminated authoritative trigger definition: " + triggerName);
-  return migration.slice(start, end + "\nEND;".length);
+
+  // SQLite trigger terminators may be written as a standalone END; or inline
+  // after BEGIN SELECT ...; END;. Ignore quoted text/comments and CASE...END
+  // expressions so the extracted source always includes the complete trigger.
+  let bodyStart = -1;
+  for (let i = start + marker.length; i < migration.length;) {
+    if (migration.startsWith("--", i)) {
+      const newline = migration.indexOf("\n", i + 2);
+      i = newline < 0 ? migration.length : newline + 1;
+      continue;
+    }
+    if (migration.startsWith("/*", i)) {
+      const close = migration.indexOf("*/", i + 2);
+      if (close < 0) throw new Error("Unterminated SQL comment before trigger body: " + triggerName);
+      i = close + 2;
+      continue;
+    }
+    const ch = migration[i];
+    if (ch === "'" || ch === '"' || ch === "`" || ch === "[") {
+      const closeChar = ch === "[" ? "]" : ch;
+      i++;
+      while (i < migration.length) {
+        if (migration[i] === closeChar) {
+          if (migration[i + 1] === closeChar && closeChar !== "]") { i += 2; continue; }
+          i++;
+          break;
+        }
+        if (ch === "'" && migration[i] === "\\") i++;
+        i++;
+      }
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      const tokenStart = i++;
+      while (i < migration.length && /[A-Za-z0-9_]/.test(migration[i])) i++;
+      if (migration.slice(tokenStart, i).toUpperCase() === "BEGIN") {
+        bodyStart = i;
+        break;
+      }
+      continue;
+    }
+    i++;
+  }
+  if (bodyStart < 0) throw new Error("Missing BEGIN for authoritative trigger: " + triggerName);
+
+  let caseDepth = 0;
+  for (let i = bodyStart; i < migration.length;) {
+    if (migration.startsWith("--", i)) {
+      const newline = migration.indexOf("\n", i + 2);
+      i = newline < 0 ? migration.length : newline + 1;
+      continue;
+    }
+    if (migration.startsWith("/*", i)) {
+      const close = migration.indexOf("*/", i + 2);
+      if (close < 0) throw new Error("Unterminated SQL comment in trigger: " + triggerName);
+      i = close + 2;
+      continue;
+    }
+    const ch = migration[i];
+    if (ch === "'" || ch === '"' || ch === "`" || ch === "[") {
+      const closeChar = ch === "[" ? "]" : ch;
+      i++;
+      while (i < migration.length) {
+        if (migration[i] === closeChar) {
+          if (migration[i + 1] === closeChar && closeChar !== "]") { i += 2; continue; }
+          i++;
+          break;
+        }
+        if (ch === "'" && migration[i] === "\\") i++;
+        i++;
+      }
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      const tokenStart = i++;
+      while (i < migration.length && /[A-Za-z0-9_]/.test(migration[i])) i++;
+      const token = migration.slice(tokenStart, i).toUpperCase();
+      if (token === "CASE") caseDepth++;
+      else if (token === "END") {
+        if (caseDepth > 0) {
+          caseDepth--;
+          continue;
+        }
+        let terminator = i;
+        while (/\\s/.test(migration[terminator] ?? "")) terminator++;
+        if (migration[terminator] === ";") return migration.slice(start, terminator + 1);
+      }
+      continue;
+    }
+    i++;
+  }
+  throw new Error("Unterminated authoritative trigger definition: " + triggerName);
 }
 
 function runWrangler(args) {
