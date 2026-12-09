@@ -218,9 +218,15 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const originalPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, original.quantity);
   const remainingPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, input.remainingQuantity);
   const buyerPaid = original.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION;
+  const legacyAsymmetricSharedProjection = !buyerPaid
+    && original.commissionTotalMinor! % 2 === 1
+    && original.buyerCommissionMinor === Math.ceil(original.commissionTotalMinor! / 2)
+    && original.sellerCommissionMinor === Math.floor(original.commissionTotalMinor! / 2);
   const remainingBuyerCommissionMinor = buyerPaid
     ? remainingPrice.commissionMinor
-    : remainingPrice.buyerCommissionMinor;
+    : legacyAsymmetricSharedProjection
+      ? Math.ceil(remainingPrice.commissionMinor / 2)
+      : remainingPrice.buyerCommissionMinor;
   const remainingSellerCommissionMinor = buyerPaid
     ? 0
     : remainingPrice.sellerCommissionMinor;
@@ -232,10 +238,14 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const cancelledCommissionMinor = original.commissionTotalMinor! - remainingPrice.commissionMinor;
   const cancelledBuyerCommissionMinor = buyerPaid
     ? cancelledCommissionMinor
-    : Math.floor(cancelledCommissionMinor / 2);
+    : legacyAsymmetricSharedProjection
+      ? original.buyerCommissionMinor! - remainingBuyerCommissionMinor
+      : Math.floor(cancelledCommissionMinor / 2);
   const cancelledSellerCommissionMinor = buyerPaid
     ? 0
-    : Math.floor(cancelledCommissionMinor / 2);
+    : legacyAsymmetricSharedProjection
+      ? original.sellerCommissionMinor! - remainingSellerCommissionMinor
+      : Math.floor(cancelledCommissionMinor / 2);
 
   const values = [
     remainingBuyerPayableTotalMinor,
@@ -252,12 +262,19 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
       || remainingBuyerCommissionMinor + cancelledBuyerCommissionMinor !== original.buyerCommissionMinor
       || remainingSellerCommissionMinor + cancelledSellerCommissionMinor !== original.sellerCommissionMinor
     ))
-    || (!buyerPaid && (
-      remainingBuyerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
-      || remainingSellerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
-      || cancelledBuyerCommissionMinor !== Math.floor(cancelledCommissionMinor / 2)
-      || cancelledSellerCommissionMinor !== Math.floor(cancelledCommissionMinor / 2)
-    ))
+    || (!buyerPaid && (legacyAsymmetricSharedProjection
+      ? (
+        remainingBuyerCommissionMinor !== Math.ceil(remainingPrice.commissionMinor / 2)
+        || remainingSellerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
+        || cancelledBuyerCommissionMinor + remainingBuyerCommissionMinor !== original.buyerCommissionMinor
+        || cancelledSellerCommissionMinor + remainingSellerCommissionMinor !== original.sellerCommissionMinor
+      )
+      : (
+        remainingBuyerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
+        || remainingSellerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
+        || cancelledBuyerCommissionMinor !== Math.floor(cancelledCommissionMinor / 2)
+        || cancelledSellerCommissionMinor !== Math.floor(cancelledCommissionMinor / 2)
+      )))
     || remainingPrice.grossSaleMinor + cancelledGrossMinor !== original.commissionBasisMinor
     || remainingPrice.commissionMinor + cancelledCommissionMinor !== original.commissionTotalMinor) {
     throw new Error("partial-cancellation commission revision does not conserve the immutable order snapshot");
