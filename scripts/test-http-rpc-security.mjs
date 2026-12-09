@@ -773,7 +773,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 ('rpc-stockout-sale-f-2','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
 ('rpc-stockout-sale-f-3','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 3','01000000043','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
 `);
-  writeFileSync(stockoutSalesSeedPath, addVerifiedCustomerIdentityToOrderInserts(readFileSync(stockoutSalesSeedPath, "utf8")));
+  const stockoutSalesSeed = addVerifiedCustomerIdentityToOrderInserts(readFileSync(stockoutSalesSeedPath, "utf8"));
+  const stockoutOrderInsertCount = [...stockoutSalesSeed.matchAll(/INSERT\\s+INTO\\s+orders\\s*\\(/ig)].length;
+  const stockoutCustomerColumnCount = [...stockoutSalesSeed.matchAll(/customer_user_id/ig)].length;
+  const stockoutVerifiedCustomerValueCount = [...stockoutSalesSeed.matchAll(/'rpc-customer-a'/g)].length;
+  if (stockoutOrderInsertCount !== 4 || stockoutCustomerColumnCount !== stockoutOrderInsertCount
+    || stockoutVerifiedCustomerValueCount !== 13) {
+    throw new Error("Stockout history fixtures must bind all 13 seeded orders across all 4 INSERT statements to the verified customer account; refusing to run HTTP/RPC tests with incomplete identity fixtures.");
+  }
+  writeFileSync(stockoutSalesSeedPath, stockoutSalesSeed);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
   const id = findRpcId("updateOrderStatus");
