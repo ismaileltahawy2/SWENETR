@@ -338,7 +338,7 @@ if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
     !fulfillmentHandler.includes("commission_rate_basis_points") ||
     !fulfillmentHandler.includes("commission_split_rule_version") ||
     !buyerCommissionPricing.includes("export function hasValidBuyerPaidCommissionOrderSnapshot") ||
-    !buyerCommissionPricing.includes("snapshot.commissionPayer === \"shared\"") ||
+    !buyerCommissionPricing.includes("snapshot.commissionPayer !== \"shared\"") ||
     !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === expected.sellerCommissionMinor") ||
     !buyerCommissionPricingTests.includes("accepts a complete new shared-payer order snapshot") ||
     !buyerCommissionPricingTests.includes("continues accepting immutable v4 orders")) {
