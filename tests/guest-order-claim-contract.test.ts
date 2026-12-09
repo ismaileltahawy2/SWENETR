@@ -49,6 +49,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("resend_after>datetime('now')");
     expect(claimSource).toContain("sameActiveFlow ? cooldown.id : undefined");
     expect(claimSource).toContain("SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND resend_after<=datetime('now')");
+    expect(claimSource).toContain("The consume-old/insert-new batch");
     expect(claimSource).toContain("Concurrent issuers may race on the partial unique index");
     expect(claimSource).toContain("leave the winner active and let the partial unique index reject the losing insert");
     expect(claimSource).toContain("return requestAcknowledged();");
@@ -112,7 +113,12 @@ describe("guest order claim security contract", () => {
       VALUES (?,'guest-order-1','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))
     `);
     insertChallenge.run("challenge-1","a".repeat(64),"b".repeat(64));
+    // A concurrent issuer must not consume the just-created winner before its
+    // resend cooldown expires; the unique active-challenge index rejects the loser.
+    db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE order_id='guest-order-1' AND consumed_at IS NULL AND resend_after<=datetime('now')").run();
+    expect(db.query("SELECT consumed_at FROM guest_order_claim_challenges WHERE id='challenge-1'").get()).toEqual({ consumed_at: null });
     expect(() => insertChallenge.run("challenge-2","a".repeat(64),"c".repeat(64))).toThrow();
+    expect(db.query("SELECT id,consumed_at FROM guest_order_claim_challenges WHERE order_id='guest-order-1'").get()).toEqual({ id: "challenge-1", consumed_at: null });
     expect(() => db.query(`
       INSERT INTO guest_order_claim_evidence
         (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
