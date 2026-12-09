@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `c2c1e7d9f07cfe95492d6df8dc0ca49ec70865c8`. Latest documentation checkpoint before this register update: `cdb524b1a2ce60a4e8ef72073b6e01be74a41e86`.
+- Latest source/test checkpoint: `8757d6c12d7705792669adaf0e308816f239c1ff`. Latest documentation checkpoint before this register update: `19ce2cd233238bd22a41e6c33bf52557aaa1e976`.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
@@ -15,12 +15,14 @@
 - Design-source updates: `docs/COMMISSION-LAUNCH-GATE.md` records the 0343/0344 activation boundary; `docs/COMMISSION-PENDING-VAULT-DESIGN-20261124.md` records 0341–0344 as forward-only hardening; `docs/ERROR-TRIAGE.md` and `docs/DAILY-PROGRESS-REPORT.md` now reflect the current source/test and skipped-verification state.
 - New focused SQLite regression files cover the 1–100 destination remainder cycle, exact and forged TAHAWY cancellation deltas, legacy cancellation compatibility, exact and forged gate activation, missing/unsupported versions, and maximum-safe gross arithmetic. The integrated default-closed gate fixture now applies the 0343/0344 guards after the existing 0339 split activation guards.
 - The D1 local smoke harness checks the effective 0341/0342/0343/0344 guard definitions and includes the new focused regression files. The harness has not been executed.
-- HTTP/RPC stockout-route fixtures now cover guest and authenticated merchant attempts, both rejected before order/route-intent/inventory/journey mutation. The before/after state comparison now includes route-hop and route-event counts in addition to inventory, order, route-intent and journey status. Normal guest checkout outside the stockout-route recovery flow remains distinct.
+- The default-closed gate fixture now checks both boundaries when extracting migration 0316: start/end markers must exist in order, and the extracted section must contain the V5 insert guard as well as the exact payer insert and activation guards. This fixture uses `commission_basis_minor=0` for modern OFF orders; the separate 0332-only fixture does not claim to execute full migration replay.
+- HTTP/RPC stockout-route fixtures now cover guest and authenticated merchant attempts, both rejected before order/route-intent/inventory/journey mutation. The before/after state comparison includes route-hop and route-event counts in addition to inventory, order, route-intent and journey status. Normal guest checkout outside the stockout-route recovery flow remains distinct.
 - Static review reconfirms that V4 vertical and horizontal source pools remain independent: an absent horizontal entitlement goes only to horizontal Budget Surplus, a single verified vertical side may receive the whole vertical pool, both absent vertical sides go to vertical Budget Surplus, and unverified evidence remains held. Association remains a distinct merchant-incentive component, not a referral path or spendable TAHAWY wallet.
 
 **Verification status — do not infer acceptance**
 - The no-tests hold remains active: all nine GitHub Actions verification jobs across seven workflow files are guarded by `if: false`. No Bun tests, D1 replay, interrupted rollback, backup/restore, Worker, server transport, currency, HTTP/RPC security, production build or Android/DroidRunner test has been executed for the current source/test checkpoint.
 - Test-source commits `bae75ea792260ac64ad7ae1597d830ea413549a6`, `60289542f49ef513a073be16e67dc617b111addd`, `23d4a760fae5503bef128bcd70ea518094ec5620`, and `c2c1e7d9f07cfe95492d6df8dc0ca49ec70865c8` each produced Verify SWENETR and DroidRunner invocations; all eight invocations completed as **skipped**. Skipped is not a pass.
+- The 0316 trigger-section boundary hardening at `8757d6c12d7705792669adaf0e308816f239c1ff` produced Verify SWENETR run `48228057461` and DroidRunner run `48228057586`; both completed as **skipped**.
 - GitHub displays a green `ci/circleci: verify` status context on these commits, but the checked-in `.circleci/config.yml` explicitly excludes `integration/issue-202-218-architecture-20261203` from its `build-and-test` workflow. The target job URL is not accessible for inspection. This status context is therefore unauditable against the active branch configuration and is **not counted as test evidence or acceptance**. The older CircleCI SHA `36171a...` also does not transfer.
 - The current source/test tree has authored corrections only; no automated test or D1 rehearsal is claimed as run. Keep the hold until source/fixture corrections are complete and the owner explicitly authorizes final verification.
 
