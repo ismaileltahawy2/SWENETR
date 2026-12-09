@@ -14,7 +14,8 @@ CREATE TABLE guest_order_claim_challenges (
   consumed_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (consumed_at IS NULL OR consumed_at >= created_at),
-  CHECK (resend_after <= expires_at)
+  CHECK (expires_at > created_at),
+  CHECK (resend_after > created_at AND resend_after <= expires_at)
 );
 
 CREATE INDEX idx_guest_order_claim_challenge_order
