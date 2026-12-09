@@ -408,7 +408,7 @@ function AccountPage() {
               <option value="phone">{t("رقم الهاتف", "Phone number")}</option>
               <option value="email">{t("البريد الإلكتروني", "Email address")}</option>
             </select>
-            <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy || !loaded}
+            <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy || !loaded || Boolean(guestClaimChallengeId)}
               onClick={() => void requestGuestClaim()}>
               {guestClaimBusy ? t("جارٍ إرسال الطلب...", "Submitting...") : t("طلب رمز تحقق", "Request verification code")}
             </button>
