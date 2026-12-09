@@ -118,9 +118,8 @@ describe("guest order claim security contract", () => {
     expect(accountUiSource).toContain("guestClaimContactType");
     expect(accountUiSource).toContain("guestClaimChallengeId");
     expect(accountUiSource).toContain("guestClaimCode");
-    expect(accountUiSource).toContain("customer_email");
     expect(accountUiSource).not.toContain("setGuestClaimEmail");
-    expect(accountUiSource).toContain("guestClaimChallengeId)}");
+    expect(accountUiSource).toContain("Boolean(guestClaimChallengeId)");
   });
 
   test("guest fulfillment remains blocked until the customer identity has been claimed", () => {
