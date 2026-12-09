@@ -3,7 +3,7 @@
 **Active review line**
 - Repository: `ismaileltahawy2/SWENETR`.
 - Existing integration branch: `integration/issue-202-218-architecture-20261203`.
-- Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this register update: `4b767026bf4f3811950b517d35e1a55a766382ef`.
+- Latest source/test checkpoint: `33e48665cf2e30dfaac1f4be60f2e5b640ff4024`. Latest documentation checkpoint before this register update: `8a00c7d521c86d6d2ad6df0dbb946ce836d68f68`.
 - PR #238 remains Draft/open/unmerged. PR #202 and #218 remain preserved as separate Draft/open histories. No new branch was created; no merge/rebase/retarget/cherry-pick was performed.
 
 **Forward-only source corrections**
@@ -29,6 +29,14 @@
 - The protected launch-gate/storefront contract at `33e48665cf2e30dfaac1f4be60f2e5b640ff4024` produced Verify SWENETR run `48229185719` and DroidRunner run `48229185585`, both **skipped**. GitHub's combined status showed CircleCI **pending**, but `.circleci/config.yml` excludes this branch and the target job is unauditable; no passing verification is inferred.
 - GitHub displays a green `ci/circleci: verify` status context on these commits, but the checked-in `.circleci/config.yml` explicitly excludes `integration/issue-202-218-architecture-20261203` from its `build-and-test` workflow. The target job URL is not accessible for inspection. This status context is therefore unauditable against the active branch configuration and is **not counted as test evidence or acceptance**. The older CircleCI SHA `36171a...` also does not transfer.
 - The current source/test tree has authored corrections only; no automated test or D1 rehearsal is claimed as run. Keep the hold until source/fixture corrections are complete and the owner explicitly authorizes final verification.
+
+**Owner intervention required — guest-order identity and fulfillment lifecycle**
+- `placeOrder` derives `customer_user_id` from the authenticated customer session; a normal non-stockout checkout may proceed without that session and inserts the order with `customer_user_id=NULL`. Stockout-route checkout is separately rejected without a customer session.
+- Migration `0070_order_customer_account_link.sql` adds the nullable customer account reference, validates a non-null customer on INSERT, and makes `customer_user_id` immutable on UPDATE. Migration `0317_order_customer_identity_immutable_after_rebuild.sql` restores that immutability after an orders-table rebuild.
+- `updateOrderStatus` rejects fulfillment whenever `customer_user_id` is NULL, before checking whether commission activation is needed or whether the protected gate is open. This applies to guest orders created while the commission gate is OFF and to guest orders created while it is ON.
+- `registerAccount` and `loginAccount` create accounts/sessions but do not attach existing guest orders. The customer order read model filters by `o.customer_user_id = actor.id`, so those guest orders are also absent from the authenticated customer's order history.
+- Result: a normal guest order can be created and accepted, but cannot be fulfilled and cannot be claimed by a later account through any current API. Bypassing the immutable identity trigger would weaken an attribution/security invariant; no such bypass was introduced.
+- **No implementation change was made. Owner decision required:** (A) turn off guest checkout and require a customer account before order creation; (B) retain guest checkout and approve a secure, verified, one-time order-claim protocol with explicit proof of contact ownership and a narrowly scoped immutable-identity migration; or (C) explicitly approve fulfillment for guest buyers without buyer-side ancestry and define how the vertical pool is treated for that case. Option C is a financial-policy decision, not a technical default. Do not alter checkout, customer identity immutability, or referral allocation until the owner chooses.
 
 **Financial, data and release boundary**
 - Preserve the approved 2.50% total payer split (buyer 1.25% / seller 1.25%) separately from the 50/10/20/20 destination split. TAHAWY values remain exact decimal text/BigInt and are not converted through SQLite floating-point or integer monetary totals.
