@@ -1264,3 +1264,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract for verified-IP handling, the exact ceiling, and limiter-before-count ordering.
 - Source commit: `5d1a98f19cc22eae9bd74e0aa493cd81e2bf0e3e`; contract commit: `89cc7b8274425f8b9f7ee35765e1315bc0116e8f`.
 - Static edits only. No production counters were read and no tests were executed.
+
+## Agent control-plane authenticated request ceilings — 2026-12-10
+
+- Static review found 27 authenticated agent control-plane handlers sharing two central session-authentication helpers but no common request ceiling. Several endpoints perform multi-query owner-console reads, review inbox/detail reads, credential operations, or grant/approval mutations.
+- Added fail-closed verified-IP throttling centrally after session identity is confirmed: configured owner 60 requests/15 minutes; authenticated human reviewer 120 requests/15 minutes. Each bucket is keyed by actor ID plus client IP. This protects all handlers using the respective central helper without duplicating per-endpoint gates.
+- Authorization and tenant/resource-grant checks remain in their existing handlers and services. No agent, capability, grant, credential, approval, or workload state was changed.
+- Added source contract coverage for both helper boundaries, verified-IP requirement, separate key scopes, exact ceilings, and authentication-before-limiter ordering.
+- Source commit: `2ea58474237279469187293afb96f679c1a5cc49`; contract commit: `5151ce48a036f00376d743d6d09885ae1b9d8ce6`.
+- Static edits only. No tests or runtime operations were executed.
