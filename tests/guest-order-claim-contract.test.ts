@@ -45,8 +45,9 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("guest-order-claim:v1:");
     expect(claimSource).toContain("constantTimeEqual");
     expect(claimSource).toContain("requestAcknowledged(requestToken)");
+    expect(claimSource).not.toContain("requestToken: string = crypto.randomUUID()");
     expect(claimSource).toContain("requestToken: z.string().uuid()");
-    expect(claimSource).toContain("function requestAcknowledged(requestToken: string = crypto.randomUUID())");
+    expect(claimSource).toContain("function requestAcknowledged(requestToken?: string)");
     expect(claimSource).toContain("    requestToken,\n    messageAr:");
     expect(claimSource).toContain("guest-order-claim-token:v1:");
     expect(claimSource).not.toContain("console.log");
@@ -415,6 +416,7 @@ describe("guest order claim security contract", () => {
     expect(accountUiSource).toContain("guestClaimOrderId");
     expect(accountUiSource).toContain("guestClaimContactType");
     expect(accountUiSource).toContain("guestClaimRequestToken");
+    expect(accountUiSource).toContain("setGuestClaimRequestToken(result.requestToken ?? \"\")");
     expect(accountUiSource).toContain("guestClaimCode");
     expect(accountUiSource).not.toContain("setGuestClaimEmail");
     expect(accountUiSource).toContain("Boolean(guestClaimRequestToken)");
