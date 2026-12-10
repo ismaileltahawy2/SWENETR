@@ -1386,3 +1386,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - `requestAgentMissionCancellation` consumed eight D1 snapshot reads after checking only each `success` flag. It did not require the exact eight-result batch or an array for every read, and its final request insert checked `meta.changes` without checking `success`. An incomplete read envelope could therefore be folded into a cancellation evidence digest, or an unsuccessful insert envelope could be reported as requested.
 - The request path now requires exactly eight successful read envelopes with result arrays before deriving the snapshot, and requires a successful one-row insert before returning `requested`.
 - Added a source contract for both boundaries. Tests and database operations were not run.
+
+
+## Destination-pool largest-remainder rank correction — 2026-12-10
+
+- Static arithmetic review of migrations `0340` and `0341` found that the project remainder was compared to the vertical/horizontal remainder in the wrong direction in the vertical and horizontal allocation expressions. This could reject valid planner output or accept a non-matching destination split for some minor-unit remainder classes.
+- Added forward-only migration `0360_correct_destination_pool_remainder_rank.sql` to replace the final vault insert guard with the approved deterministic rank order: project, association, vertical, horizontal. The project and association comparisons retain their strict/non-strict priority semantics; vertical now counts project and association remainders that are greater than or equal to its own; horizontal additionally yields the equal vertical remainder.
+- Updated `commission-destination-snapshot-migration.test.ts` to apply migration 0360 after the historical guards and retain the exhaustive 1–100 minor-unit comparison against the application planner, plus the malformed conserved-plan rejection case.
+- Static reasoning only. No tests, migration replay, D1 operation, or deployment was run. Existing verification holds remain in place.
