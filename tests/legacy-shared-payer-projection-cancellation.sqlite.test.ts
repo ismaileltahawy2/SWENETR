@@ -12,6 +12,9 @@ type OrderCase = {
   payerRuleVersion: string | null;
   originalBuyer: number;
   originalSeller: number;
+  unitPrice?: number;
+  quantity?: number;
+  commissionTotal?: number;
 };
 
 type AdjustmentCase = {
@@ -68,11 +71,13 @@ function addOrder(db: Database, value: OrderCase) {
       id,commission_snapshot_required,unit_price_minor,quantity,
       commission_policy_version,commission_payer_tahawy_rule_version,
       commission_total_minor,buyer_commission_minor,seller_commission_minor
-    ) VALUES (?,1,500,2,'commission-policy-v5-ordinary-250bp-shared-payers',?,?,?,?)
+    ) VALUES (?,1,?,?, 'commission-policy-v5-ordinary-250bp-shared-payers',?,?,?,?)
   `).run(
     value.id,
+    value.unitPrice ?? 500,
+    value.quantity ?? 2,
     value.payerRuleVersion,
-    25,
+    value.commissionTotal ?? 25,
     value.originalBuyer,
     value.originalSeller,
   );
@@ -182,7 +187,7 @@ test("0351 rejects historical ceil/floor projections on current exact-TAHAWY v5 
 test("0351 reconciles sequential legacy partial cancellations as incremental and cumulative payer deltas", () => {
   const db = setup();
   try {
-    addOrder(db, { id: "legacy-sequential", payerRuleVersion: null, originalBuyer: 19, originalSeller: 19 });
+    addOrder(db, { id: "legacy-sequential", payerRuleVersion: null, originalBuyer: 19, originalSeller: 19, quantity: 3, commissionTotal: 38 });
     // Original: 3 × 500 = 1,500; fee 38; legacy ceil/floor = 19/19.
     // First cancellation leaves 1,000 gross and fee 25 (13/12).
     addAdjustment(db, "legacy-sequential", {
@@ -227,6 +232,8 @@ test("0351 reconciles sequential current floor/floor cancellations without alloc
       payerRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
       originalBuyer: 19,
       originalSeller: 19,
+      quantity: 3,
+      commissionTotal: 38,
     });
     addAdjustment(db, "current-sequential", {
       acceptedQuantity: 1,
