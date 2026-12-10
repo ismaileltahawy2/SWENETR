@@ -6,6 +6,10 @@ const api = readFileSync(
   join(import.meta.dir, "../src/lib/api/agent-control-plane.functions.ts"),
   "utf8",
 );
+const responseCache = readFileSync(
+  join(import.meta.dir, "../src/lib/server/response-cache.server.ts"),
+  "utf8",
+);
 const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
 const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
@@ -33,8 +37,36 @@ describe("agent control-plane API boundary", () => {
       expect(start).toBeGreaterThanOrEqual(0);
       expect(handler).toContain("setPrivateNoStore()");
     }
-    expect(api).toContain('setResponseHeader("Cache-Control", "private, no-store")');
-    expect(api).toContain('setResponseHeader("Pragma", "no-cache")');
+    expect(responseCache).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(responseCache).toContain('setResponseHeader("Pragma", "no-cache")');
+  });
+
+  test("all owner and reviewer agent mutations are private and non-cacheable", () => {
+    const endpoints = [
+      "createAgentDraft",
+      "createCapabilityDraft",
+      "changeAgentLifecycle",
+      "changeCapabilityStatus",
+      "issueAgentCapabilityGrant",
+      "revokeAgentCapabilityGrant",
+      "decideOwnerAgentEffectApproval",
+      "revokeOwnerAgentEffectApproval",
+      "grantAgentHumanReviewer",
+      "revokeAgentHumanReviewerGrant",
+      "decideHumanAgentEffectApproval",
+      "markMyAgentReviewNotificationRead",
+      "revokeAgentWorkloadCredential",
+      "revokeAgentVerifierCredential",
+      "provisionAgentVerifierCredential",
+      "retryAgentVerifierSecretQuarantineCleanup",
+    ];
+    for (const endpoint of endpoints) {
+      const start = api.indexOf("export const " + endpoint);
+      const next = api.indexOf("\\nexport const ", start + 1);
+      const handler = api.slice(start, next < 0 ? api.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(handler).toContain("setPrivateNoStore()");
+    }
   });
 
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
@@ -82,10 +114,10 @@ describe("agent control-plane API boundary", () => {
     const start = api.indexOf("export const provisionAgentVerifierCredential");
     const handler = api.slice(start);
     expect(start).toBeGreaterThanOrEqual(0);
-    expect(api).toContain('import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server"');
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
-    expect(handler).toContain('setResponseHeader("Pragma", "no-cache")');
-    expect(handler.indexOf('setResponseHeader("Cache-Control", "private, no-store")')).toBeLessThan(handler.indexOf("await provisionVerifierCredential("));
+    expect(api).toContain('import { getRequestHeader } from "@tanstack/react-start/server"');
+    expect(api).toContain('import { setPrivateNoStore } from "../server/response-cache.server"');
+    expect(handler).toContain("setPrivateNoStore()");
+    expect(handler.indexOf("setPrivateNoStore()")).toBeLessThan(handler.indexOf("await provisionVerifierCredential("));
     expect(handler).toContain("requireSameOriginRequest()");
     expect(handler).toContain("await requireConfiguredOwner()");
     expect(handler.indexOf("requireSameOriginRequest()")).toBeLessThan(handler.indexOf("await requireConfiguredOwner()"));
@@ -304,7 +336,7 @@ describe("agent control-plane API boundary", () => {
     expect(handler).toContain("readAgentEnvelopeRetiringRootKeyIds(env)");
     expect(handler).toContain("configuredIdSet.has(id)");
     expect(handler).toContain("inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds)");
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).toContain("setPrivateNoStore()");
     expect(handler).toContain("allEligibleForRetirement");
     expect(handler).toContain('"read_only_inspection"');
     expect(handler).not.toMatch(/DELETE FROM|UPDATE .*root_key|rewrapBatch|retireRootKey/i);
