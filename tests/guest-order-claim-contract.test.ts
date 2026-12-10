@@ -12,6 +12,7 @@ const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry
 const supersessionGuardSource = readFileSync("migrations/0354_guest_order_claim_supersession_state.sql", "utf8");
 const deliveryFailureGuardSource = readFileSync("migrations/0355_guest_order_claim_delivery_failure_state.sql", "utf8");
 const requestTokenGuardSource = readFileSync("migrations/0356_guest_order_claim_opaque_request_tokens.sql", "utf8");
+const deliveryConfirmationGuardSource = readFileSync("migrations/0357_guest_order_claim_delivery_confirmation.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
@@ -64,6 +65,10 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("return requestAcknowledged();");
     expect(claimSource).toContain("expiresInSeconds: 600");
     expect(requestHandlerSource).toContain("SET delivery_failed_at=datetime('now')");
+    expect(requestHandlerSource).toContain("SET delivery_confirmed_at=datetime('now')");
+    expect(requestHandlerSource).toContain("WHERE changes()=1 AND EXISTS");
+    expect(requestHandlerSource).toContain("!cooldown.delivery_confirmed_at");
+    expect(requestHandlerSource.indexOf("const response = await delivery.fetch") < requestHandlerSource.indexOf("SET delivery_confirmed_at=datetime('now')")).toBe(true);
     expect(requestHandlerSource).not.toContain("SET consumed_at=datetime('now')");
     expect(requestHandlerSource).toContain("delivery_failed_at IS NULL");
   });
@@ -123,6 +128,10 @@ describe("guest order claim security contract", () => {
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_update");
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_delete");
     expect(requestTokenGuardSource).toContain("c.delivery_failed_at IS NULL");
+    expect(deliveryConfirmationGuardSource).toContain("ADD COLUMN delivery_confirmed_at TEXT");
+    expect(deliveryConfirmationGuardSource).toContain("c.delivery_confirmed_at IS NOT NULL");
+    expect(deliveryConfirmationGuardSource).toContain("NEW.delivery_confirmed_at>=OLD.created_at");
+    expect(deliveryConfirmationGuardSource).toContain("NEW.delivery_confirmed_at<=datetime('now')");
     expect(claimSource).toContain("messageAr:");
     expect(claimSource).toContain("messageEn:");
     expect(claimSource).toContain("Contact ownership was verified and the order was linked to your account.");
@@ -287,6 +296,10 @@ describe("guest order claim security contract", () => {
     // 0356 replaces the externally visible primary-key handle with fresh,
     // append-only per-request tokens that never reveal stable challenge IDs.
     db.exec(requestTokenGuardSource);
+    db.exec(deliveryConfirmationGuardSource);
+    db.query("UPDATE guest_order_claim_challenges SET delivery_confirmed_at=datetime('now') WHERE id='challenge-after-delivery-failure'").run();
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-undelivered','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("c".repeat(64),"d".repeat(64));
     const insertToken = db.query("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)");
     insertToken.run("a".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1");
     insertToken.run("b".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1");
@@ -303,6 +316,7 @@ describe("guest order claim security contract", () => {
     expect(() => insertToken.run("c".repeat(64), "guest-order-3", "challenge-after-expiry", "customer-1")).toThrow();
     expect(() => insertToken.run("d".repeat(64), "guest-order-3", "challenge-superseded-active", "customer-1")).toThrow();
     expect(() => insertToken.run("e".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-2")).toThrow();
+    expect(() => insertToken.run("f".repeat(64), "guest-order-2", "challenge-undelivered", "customer-1")).toThrow();
     expect(() => insertToken.run("G".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1")).toThrow();
     expect(() => db.query("UPDATE guest_order_claim_challenge_tokens SET token_digest=? WHERE token_digest=?").run("e".repeat(64), "a".repeat(64))).toThrow();
     expect(() => db.query("DELETE FROM guest_order_claim_challenge_tokens WHERE token_digest=?").run("a".repeat(64))).toThrow();
