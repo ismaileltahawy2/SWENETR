@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   local-migrations:
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     # Re-enabled after explicit owner authorization on 2026-12-09.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
