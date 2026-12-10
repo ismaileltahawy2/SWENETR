@@ -1,3 +1,11 @@
+## Migration 0353 legacy payer-injection case isolation — 2026-12-10
+
+**Source checkpoint:** `0acfdaf7d27449399d1e68c5828ff6c4e9672315`.
+
+- Tightened the legacy no-TAHAWY negative case so its minor-unit projections remain valid under the historical pre-TAHAWY v5 ceil/floor rules while its supplied v3 TAHAWY fields are internally coherent for the same gross.
+- This makes the expected rejection target the existing parent-version absence branch, rather than allowing the ordinary legacy commission arithmetic guards to reject the row first.
+- No tests were executed.
+
 ## Migration 0353 pre-existing child-reference preservation test — 2026-12-10
 
 **Source checkpoint:** `1dd3f15ca3854c13c194778f6af37b011fe9f98d`.
