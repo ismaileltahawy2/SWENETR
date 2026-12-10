@@ -1423,3 +1423,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Compared the complete effective trigger body in migration 0360 with migration 0341 after normalizing whitespace and SQL comments: the bodies are identical. Migration 0360 therefore reasserts the existing guard; it does not alter the vertical/horizontal remainder expressions relative to 0341.
 - Independently compared the four SQL remainder-rank expressions with the planner's largest-remainder ordering (project, Association, vertical, horizontal) for commission values 1 through 10,000. No arithmetic mismatch was found in that range. This is an offline arithmetic cross-check, not SQLite/D1 execution or a test pass.
 - Do not describe 0360 as a proven behavioral correction to 0341. Keep the migration history immutable; classify 0360 as a redundant forward reassertion unless a distinct defect is demonstrated.
+
+## CircleCI branch-filter claim reconciliation — 2026-12-10
+
+- Re-inspected the complete checked-in `.circleci/config.yml` on the integration branch. It contains no branch filter or explicit exclusion for `integration/issue-202-218-architecture-20261203`; the workflow defines a manual `verify` approval job and makes `verify-execution` depend on that approval.
+- Therefore the earlier statement that the checked-in config explicitly ignores this integration branch is unsupported by the current file and must not be used as evidence. Repository configuration alone also cannot establish whether external CircleCI project-level settings filter branches.
+- The exact-head GitHub Actions push run for documentation checkpoint `383575011132d16cf49d1cb0f24e28ba75e036d7` completed as `skipped`. The nine explicit no-test guards remain active across seven GitHub workflows. No test, build, D1, Worker, HTTP/RPC, or Android verification was executed.
+- Verification remains unaccepted. Do not infer a CircleCI pass from a green status context without the exact workflow/job execution evidence and its approval path.
