@@ -6,6 +6,11 @@ import { incrementRateLimit, requestIp } from "../server/request-security.server
 
 type ContactType = "email" | "phone";
 
+// Deliberately disabled until the internal provider's versioned delivery
+// receipt contract is implemented and reviewed. HTTP 2xx alone is not proof
+// that an OTP reached the destination.
+const GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false;
+
 function normalizeContact(type: ContactType, value: string): string | null {
   if (type === "email") {
     const normalized = value.trim().toLowerCase();
@@ -67,7 +72,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       const env = bindings();
       const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
       const delivery = env.GUEST_ORDER_CLAIM_DELIVERY;
-      if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
+      if (!GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY || !pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
 
       const ip = requestIp();
       if (!ip) return requestAcknowledged();
