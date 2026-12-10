@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
@@ -24,6 +24,7 @@ export const listMyNotifications = createServerFn({ method: "GET" }).handler(asy
 export const markMyNotificationRead = createServerFn({ method: "POST" })
   .validator(z.object({ notificationId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
     const result = await requireDb().prepare(
