@@ -124,6 +124,24 @@ test("audit rejects values leaking across currency-minor and TAHAWY projection d
     .toContain("tahawy_units:v4_line_contains_cross_domain_amount");
 });
 
+test("audit rejects foreign unit-domain values on canonical source rows", () => {
+  const currencyLeak = fixture();
+  currencyLeak.currencyDestinationLines = [{
+    ...currencyLeak.currencyDestinationLines[0],
+    amount_tahawy: "100",
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(currencyLeak).reasons)
+    .toContain("currency_minor:source_line_missing_or_ambiguous:v4-cash-1");
+
+  const tahawyLeak = fixture();
+  tahawyLeak.tahawySourceLines = [{
+    ...tahawyLeak.tahawySourceLines[0],
+    amount_minor: "9000000000",
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(tahawyLeak).reasons)
+    .toContain("tahawy_units:source_line_missing_or_ambiguous:v4-tahawy-1");
+});
+
 test("audit rejects missing, duplicate, extra, cross-order, and mismatched canonical sources", () => {
   const missing = fixture();
   missing.currencyDestinationLines = [];
