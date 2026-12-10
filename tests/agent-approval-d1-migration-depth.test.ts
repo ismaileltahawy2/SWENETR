@@ -65,12 +65,12 @@ describe("D1-safe exact-effect approval migration bridge", () => {
   test("0359 requires full-lifetime coverage from every approval authority", () => {
     const sql = migration("0359_agent_approval_full_lifetime_authority_guards.sql");
     const guards = [
-      ["trg_agent_approval_lease_lifetime_guard", "l.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
-      ["trg_agent_approval_dispatch_lifetime_guard", "d.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
-      ["trg_agent_approval_workload_lifetime_guard", "w.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
-      ["trg_agent_approval_capability_grant_lifetime_guard", "g.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
-      ["trg_agent_approval_policy_lifetime_guard", "p.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
-      ["trg_agent_approval_task_deadline_lifetime_guard", "t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+      ["trg_agent_approval_lease_lifetime_guard", "l.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
+      ["trg_agent_approval_dispatch_lifetime_guard", "d.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
+      ["trg_agent_approval_workload_lifetime_guard", "w.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
+      ["trg_agent_approval_capability_grant_lifetime_guard", "g.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
+      ["trg_agent_approval_policy_lifetime_guard", "p.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
+      ["trg_agent_approval_task_deadline_lifetime_guard", "t.deadline_epoch_seconds>=e.expires_at_epoch_seconds"],
     ] as const;
     for (const [name, predicate] of guards) {
       const start = sql.indexOf("CREATE TRIGGER " + name);
