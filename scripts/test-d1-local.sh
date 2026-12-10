@@ -2554,6 +2554,14 @@ contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.requested_by_user
   echo "D1 smoke check failed: opaque token is not bound to its requesting customer" >&2
   exit 1
 }
+contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.expires_at>datetime('now')" || {
+  echo "D1 smoke check failed: opaque token can be issued for an expired challenge" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.attempts<5" || {
+  echo "D1 smoke check failed: opaque token can be issued for an exhausted challenge" >&2
+  exit 1
+}
 
 # Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, and 0356 opaque request tokens.
 echo "Running focused D1-depth migration regression tests..."
