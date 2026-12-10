@@ -83,3 +83,19 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'approval authority must cover the complete effect lifetime');
 END;
+
+-- Human approval also depends on a tenant reviewer grant, which must outlive the effect.
+
+CREATE TRIGGER trg_agent_approval_reviewer_grant_lifetime_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='human'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_effect_intents e
+    JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=NEW.reviewer_grant_id
+    WHERE e.effect_id=NEW.effect_id
+      AND reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval authority must cover the complete effect lifetime');
+END;
