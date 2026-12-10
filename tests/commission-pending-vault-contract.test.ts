@@ -261,7 +261,7 @@ test("0352 rebuild permits only a zero-or-one unallocated minor projection remai
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_ledger_capture_exact_tahawy_payers");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_update");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_delete");
-  expect((nonAllocatingVaultRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(29);
+  expect((nonAllocatingVaultRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(30);
 });
 
 test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor projections", () => {
@@ -312,9 +312,12 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
     );
   db.exec(`
     CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE currency_definition_versions (
+      id TEXT PRIMARY KEY, currency_code TEXT, minor_unit_precision INTEGER, approval_status TEXT
+    );
     CREATE TABLE orders (
       id TEXT PRIMARY KEY, merchant_id TEXT, status TEXT, commission_snapshot_required INTEGER,
-      currency TEXT, commission_basis_minor INTEGER, commission_total_minor INTEGER,
+      currency TEXT, currency_minor_unit_precision INTEGER, currency_definition_version_id TEXT, commission_basis_minor INTEGER, commission_total_minor INTEGER,
       buyer_commission_minor INTEGER, seller_commission_minor INTEGER,
       buyer_payable_total_minor INTEGER, seller_net_minor INTEGER,
       commission_policy_version TEXT, commission_rate_rule_version TEXT,
@@ -343,9 +346,10 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
     );
   `);
   db.query("INSERT INTO users(id) VALUES ('merchant-1')").run();
+  db.query("INSERT INTO currency_definition_versions(id,currency_code,minor_unit_precision,approval_status) VALUES ('egp-v1','EGP',2,'approved')").run();
   db.query(`
     INSERT INTO orders (
-      id,merchant_id,status,commission_snapshot_required,currency,commission_basis_minor,
+      id,merchant_id,status,commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id,commission_basis_minor,
       commission_total_minor,buyer_commission_minor,seller_commission_minor,
       buyer_payable_total_minor,seller_net_minor,commission_policy_version,
       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
@@ -353,17 +357,17 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
       customer_user_id,unit_price_minor,quantity,commission_transaction_kind,
       referral_tree_rule_version,commission_destination_policy_version
     ) VALUES
-      ('order-legacy','merchant-1','accepted',1,'EGP',1000,25,13,12,1013,988,
+      ('order-legacy','merchant-1','accepted',1,'EGP',2,'egp-v1',1000,25,13,12,1013,988,
        'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
        'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
        'product-1',NULL,'customer-1',1000,1,'ordinary_sale',
        'registration-tree-v1-child-double-parent',NULL),
-      ('order-floor','merchant-1','accepted',1,'EGP',1000,25,12,12,1012,988,
+      ('order-floor','merchant-1','accepted',1,'EGP',2,'egp-v1',1000,25,12,12,1012,988,
        'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
        'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
        'product-2',NULL,'customer-2',1000,1,'ordinary_sale',
        'registration-tree-v1-child-double-parent',NULL),
-      ('order-invalid','merchant-1','accepted',1,'EGP',1000,25,12,11,1012,989,
+      ('order-invalid','merchant-1','accepted',1,'EGP',2,'egp-v1',1000,25,12,11,1012,989,
        'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
        'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
        'product-3',NULL,'customer-3',1000,1,'ordinary_sale',
@@ -396,7 +400,7 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
 
   // Isolate the table CHECK from the application-level insert triggers: this test
   // proves the storage invariant, while the D1 smoke separately requires all
-  // 29 production triggers to survive the rebuild.
+  // 30 production triggers to survive the rebuild.
   const triggers = db.query("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{name:string}>;
   for (const trigger of triggers) {
     db.exec("DROP TRIGGER \"" + trigger.name.replace(/"/g, '""') + "\"");
