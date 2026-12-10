@@ -1296,6 +1296,8 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Kept the guards separate to avoid recreating the D1 SQLite expression-depth problem that motivated the 0326–0328 split. The migration is additive and does not rewrite historical migrations or approval records.
 - Extended the migration-depth contract to require all six exact-effect guards and reject trigger replacement in this migration. The owner API now applies matching full-lifetime checks before writing its approval record.
 - Added an isolated SQLite behavior contract that proves the six guards accept a fully covered approval, reject each early-expiring authority independently, and preserve valid unbounded-policy/absent-deadline cases. This contract has not been executed.
+
+- A follow-up schema/fixture cross-check caught and corrected an important boundary mistake in the first draft of 0359: comparing credentials with NEW.expires_at_epoch_seconds would only cover the approval-record window, which may be shorter than the effect. All six triggers now compare against the exact joined effect row's e.expires_at_epoch_seconds. The SQLite fixture deliberately gives the approval a shorter expiry than the effect so it cannot mask this distinction.
 - Static edits only. Migration application, SQLite/D1 execution, and tests have not been run.
 
 ## No-approval authorization race replay bypassed live-authority revalidation — 2026-12-10
