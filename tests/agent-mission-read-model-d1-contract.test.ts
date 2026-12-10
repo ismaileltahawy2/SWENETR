@@ -38,6 +38,16 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(source).toContain("if (rows.length !== expectedTaskKeys.length) return null;");
     expect(source).not.toContain("Object.fromEntries(rows.results.map");
   });
+  test("aggregate synchronization refuses an incomplete write batch without an audit result", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [] },
+      { success: true, results: [] },
+    ]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(1);
+  });
+
   test("aggregate synchronization refuses an unconfirmed task read before any write", async () => {
     const fixture = makeDatabase([{ success: false, results: [] }]);
     expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
