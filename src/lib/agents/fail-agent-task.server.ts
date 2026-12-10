@@ -179,7 +179,8 @@ export async function failAgentTask(
     ).bind(eventId,input.taskId,row.task_status,input.agentId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now),
   ]);
-  if (batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
+  if (!Array.isArray(batch) || batch.length !== 3 ||
+      batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
