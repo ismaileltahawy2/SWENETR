@@ -6,6 +6,24 @@ export type PublicUser = { id: string; full_name: string; email: string; role: U
 
 const COOKIE = "swenetr_session";
 
+/** Reject cross-origin browser POSTs before session-backed state changes. */
+export function requireSameOriginRequest() {
+  const origin = getRequestHeader("origin");
+  const host = getRequestHeader("host");
+  if (!origin || !host) throw new Error("Same-origin request is required.");
+  let originHost: string;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error("Unsupported request origin.");
+    }
+    originHost = parsed.host.toLowerCase();
+  } catch {
+    throw new Error("Same-origin request is required.");
+  }
+  if (originHost !== host.toLowerCase()) throw new Error("Same-origin request is required.");
+}
+
 export function cookieValue() {
   const cookie = getRequestHeader("cookie") ?? "";
   const part = cookie.split(";").map((v) => v.trim()).find((v) => v.startsWith(`${COOKIE}=`));
