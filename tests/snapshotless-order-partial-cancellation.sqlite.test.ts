@@ -220,11 +220,11 @@ test("0353 table rebuild preserves child foreign keys and makes adjustment histo
   const db = database();
   try {
     const foreignKeys = db.query("PRAGMA foreign_key_list(order_events)").all() as Array<{ table: string; from: string; to: string }>;
-    expect(foreignKeys).toContainEqual({
-      table: "order_quantity_adjustments",
-      from: "quantity_adjustment_id",
-      to: "id",
-    });
+    expect(foreignKeys.some((foreignKey) =>
+      foreignKey.table === "order_quantity_adjustments"
+      && foreignKey.from === "quantity_adjustment_id"
+      && foreignKey.to === "id",
+    )).toBe(true);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 
     db.query(`
