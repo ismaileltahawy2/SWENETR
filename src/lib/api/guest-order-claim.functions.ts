@@ -236,8 +236,10 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
 
       try {
         // D1 batch is sequential and transactional: changes()=1 in statement two
-        // binds evidence insertion to this exact successful one-time consume. Keep
-        // the three statements ordered; a failure rolls the entire batch back.
+        // binds evidence insertion to this exact successful one-time consume.
+        // Statement four is a rollback sentinel: if the exact evidence-backed
+        // identity link did not persist, its NULL order_id violates order_events
+        // constraints and rolls back consumption and evidence as one unit.
         const results = await db.batch([
           db.prepare(
             "UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND order_id=? AND requested_by_user_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
@@ -248,6 +250,9 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
           db.prepare(
             "UPDATE orders SET customer_user_id=? WHERE id=? AND customer_user_id IS NULL AND EXISTS (SELECT 1 FROM guest_order_claim_evidence e WHERE e.order_id=orders.id AND e.challenge_id=?)",
           ).bind(user.id, challenge.order_id, challenge.id),
+          db.prepare(
+            "INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'guest_claim_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN guest_order_claim_evidence e ON e.order_id=o.id AND e.challenge_id=? AND e.customer_user_id=? WHERE o.id=? AND o.customer_user_id=?)",
+          ).bind(crypto.randomUUID(), user.id, challenge.id, user.id, challenge.order_id, user.id),
         ]);
         const linked = Number(results[2]?.meta?.changes ?? 0) === 1;
         return linked
