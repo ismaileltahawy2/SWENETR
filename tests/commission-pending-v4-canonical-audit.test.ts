@@ -106,6 +106,24 @@ test("V4 currency-minor and TAHAWY projections reconcile one-to-one with canonic
   expect(result.settlementOrPayoutPerformed).toBe(false);
 });
 
+test("audit rejects values leaking across currency-minor and TAHAWY projection domains", () => {
+  const currencyLeak = fixture();
+  currencyLeak.currencyV4Lines = [{
+    ...currencyLeak.currencyV4Lines[0],
+    amount_tahawy: "9000000000",
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(currencyLeak).reasons)
+    .toContain("currency_minor:v4_line_contains_cross_domain_amount");
+
+  const tahawyLeak = fixture();
+  tahawyLeak.tahawyV4Lines = [{
+    ...tahawyLeak.tahawyV4Lines[0],
+    amount_minor: "100",
+  }];
+  expect(auditPendingReferralV4CanonicalProjection(tahawyLeak).reasons)
+    .toContain("tahawy_units:v4_line_contains_cross_domain_amount");
+});
+
 test("audit rejects missing, duplicate, extra, cross-order, and mismatched canonical sources", () => {
   const missing = fixture();
   missing.currencyDestinationLines = [];
