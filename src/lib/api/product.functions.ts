@@ -15,7 +15,7 @@ const uuid = () => crypto.randomUUID();
 
 /** Public, cache-disabled read of the protected commission launch switch. */
 export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handler(async () => {
-  setResponseHeader("Cache-Control", "private, no-store");
+  setPrivateNoStore();
   return { enabled: isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED) };
 });
 
@@ -47,7 +47,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   // Customer-specific price output must never be shared by a browser or edge
   // cache. One direct CBE fetch serves all eligible EGP products in this request;
   // the observation stays in memory and is discarded after the response.
-  setResponseHeader("Cache-Control", "private, no-store");
+  setPrivateNoStore();
   try {
     const observation = await fetchCbeOfficialRates({ fetcher: fetch });
     return {
