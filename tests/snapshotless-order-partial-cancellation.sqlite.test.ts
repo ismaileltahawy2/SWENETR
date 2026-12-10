@@ -60,7 +60,16 @@ function database() {
       remaining_payer_buyer_commission_tahawy TEXT,remaining_payer_seller_commission_tahawy TEXT,
       adjustment_cancelled_payer_commission_total_tahawy TEXT,adjustment_cancelled_payer_buyer_commission_tahawy TEXT,
       adjustment_cancelled_payer_seller_commission_tahawy TEXT,cancelled_payer_commission_total_tahawy TEXT,
-      cancelled_payer_buyer_commission_tahawy TEXT,cancelled_payer_seller_commission_tahawy TEXT
+      cancelled_payer_buyer_commission_tahawy TEXT,cancelled_payer_seller_commission_tahawy TEXT,
+      reason TEXT NOT NULL DEFAULT 'customer_request',
+      idempotency_key TEXT NOT NULL DEFAULT 'legacy-idempotency',
+      original_snapshot_sha256 TEXT NOT NULL DEFAULT 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      adjustment_snapshot_sha256 TEXT NOT NULL DEFAULT 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      created_at TEXT NOT NULL DEFAULT(datetime('now'))
+    );
+    CREATE TABLE order_events (
+      id TEXT PRIMARY KEY,
+      quantity_adjustment_id TEXT REFERENCES order_quantity_adjustments(id)
     );
   `);
   db.exec(migration);
