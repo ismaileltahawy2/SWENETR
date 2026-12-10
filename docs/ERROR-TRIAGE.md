@@ -1332,3 +1332,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review found that `readAgentMissionProgress` and `syncAgentMissionAggregate` both consumed D1 `.all()` results with `results ?? []` and did not inspect the D1 success flag. In the write path, an unconfirmed task/dependency read could be converted into an incomplete progress snapshot and potentially drive a parent mission status update from incomplete source facts.
 - Both read models now require `success === true` and an array result for both task and dependency reads. The progress reader returns `conflict`; the aggregate synchronizer returns `conflict` before any compare-and-set write.
 - Added focused contracts for task-read and dependency-read failure in both services, including an assertion that aggregate synchronization performs no write after an unconfirmed read. Tests were not executed.
+
+## Agent control-plane mutations returned success without confirming all batch writes — 2026-12-10
+
+- Static review of owner draft creation and lifecycle/grant mutations found that some handlers awaited D1 batches but did not verify the returned result count, per-statement success flags, or matching audit-row changes. Draft creation could return `ok: true` without confirmed insert/audit persistence; lifecycle and grant mutations could misreport an unconfirmed batch as an ordinary no-op or success.
+- Added a shared result validator for the six affected handlers. Draft and grant creation now require both the state row and audit row to be confirmed; conditional lifecycle/revocation batches require the audit change count to match the state transition count. Unconfirmed batches now fail rather than returning a success-shaped response.
+- Added a source contract requiring each affected handler to use the result validator. Static edits only; no D1 writes or tests were run.
