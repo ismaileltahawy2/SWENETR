@@ -664,8 +664,8 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     }
     const db=requireDb();
     const existingApproval=await db.prepare(
-      "SELECT a.id,a.approver_user_id,a.idempotency_key,a.evidence_snapshot_sha256,c.claim_entry_id FROM tahawy_aggregation_compensation_approvals a JOIN tahawy_aggregation_compensation_cases c ON c.id=a.case_id WHERE a.case_id=? LIMIT 1"
-    ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string;claim_entry_id:string}>();
+      "SELECT a.id,a.approver_user_id,a.idempotency_key,a.evidence_snapshot_sha256,c.claim_entry_id,c.amount_minor FROM tahawy_aggregation_compensation_approvals a JOIN tahawy_aggregation_compensation_cases c ON c.id=a.case_id WHERE a.case_id=? LIMIT 1"
+    ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string;claim_entry_id:string;amount_minor:number}>();
     if (existingApproval) {
       const completed=await db.prepare(
         "SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
@@ -677,14 +677,16 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(data.caseId).all<{id:string}>();
-        if (returns.success !== true || !Array.isArray(returns.results)) {
-          return {ok:false as const,message:"تعذر تأكيد قراءة قيود الإرجاع السابقة؛ لم نعرض إعادة العملية كنجاح."};
+        if (returns.success !== true || !Array.isArray(returns.results)
+          || returns.results.length !== (existingApproval.amount_minor > 0 ? 2 : 1)) {
+          return {ok:false as const,message:"تعذر تأكيد اكتمال قيود الإرجاع السابقة؛ لم نعرض إعادة العملية كنجاح."};
         }
         const reversal=await db.prepare(
           "SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1"
         ).bind(existingApproval.claim_entry_id).first<{id:string}>();
+        if (!reversal) return {ok:false as const,message:"قيد عكس الاستحقاق غير مكتمل؛ يلزم تدقيق السجل."};
         return {ok:true as const,repeated:true as const,caseId:data.caseId,
-          reversalEntryId:reversal?.id??null,returnEntryIds:(returns.results).map(row=>row.id),
+          reversalEntryId:reversal.id,returnEntryIds:(returns.results).map(row=>row.id),
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
       return {ok:false as const,message:"تم اعتماد هذا الطلب مسبقًا أو أن مفتاح التكرار لا يطابق العملية الأصلية."};
@@ -764,7 +766,12 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         evidenceSnapshotSha256:c.evidence_snapshot_sha256,approvalReason:data.approvalReason,
       }),"tahawy-compensation-case-completed:"+c.id));
     try {
-      await db.batch(statements);
+      const results = await db.batch(statements);
+      if (!Array.isArray(results) || results.length !== statements.length
+        || results.some(result => result.success !== true)
+        || results.some(result => Number(result.meta?.changes ?? 0) !== 1)) {
+        throw new Error("TAHAWY compensation approval batch was not fully confirmed");
+      }
       return {ok:true as const,repeated:false as const,caseId:c.id,reversalEntryId:reversalId,
         returnEntryIds:[...(cashReturnId?[cashReturnId]:[]),tahawyReturnId],
         financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const,budgetSurplusChanged:false as const}};
@@ -781,13 +788,15 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(c.id).all<{id:string}>();
-        if (returns.success !== true || !Array.isArray(returns.results)) {
-          return {ok:false as const,message:"تعذر تأكيد قراءة قيود الإرجاع بعد الاسترداد المتزامن؛ لم نعرض إعادة العملية كنجاح."};
+        if (returns.success !== true || !Array.isArray(returns.results)
+          || returns.results.length !== (source.amountMinor > 0 ? 2 : 1)) {
+          return {ok:false as const,message:"تعذر تأكيد اكتمال قيود الإرجاع بعد الاسترداد المتزامن؛ لم نعرض إعادة العملية كنجاح."};
         }
         const reversal=await db.prepare(
           "SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1"
         ).bind(c.claim_entry_id).first<{id:string}>();
-        return {ok:true as const,repeated:true as const,caseId:c.id,reversalEntryId:reversal?.id??null,
+        if (!reversal) return {ok:false as const,message:"قيد عكس الاستحقاق غير مكتمل؛ يلزم تدقيق السجل."};
+        return {ok:true as const,repeated:true as const,caseId:c.id,reversalEntryId:reversal.id,
           returnEntryIds:(returns.results).map(row=>row.id),
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
