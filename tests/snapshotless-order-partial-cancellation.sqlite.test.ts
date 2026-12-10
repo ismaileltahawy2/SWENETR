@@ -365,7 +365,7 @@ test("snapshotless gate-closed orders accept append-only partial cancellations w
   }
 });
 
-test("0329 and 0338 accept only the exact current zero sentinel and reject malformed snapshotless states", () => {
+test("0329, 0338, and 0353 accept only the exact current zero sentinel and reject malformed snapshotless states", () => {
   const db = database();
   try {
     db.query(`
