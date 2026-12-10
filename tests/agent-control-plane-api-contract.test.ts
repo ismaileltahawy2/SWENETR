@@ -487,8 +487,11 @@ test("no-approval idempotent race recovery rechecks live authority before return
   expect(recovery).toContain("raced.status===\"authorized\"");
 });
 
-test("authorized effect reads fail closed after an approval revocation event", () => {
+test("authorized effect reads fail closed after approval or reviewer-grant revocation", () => {
   expect(authorizedEffectRead).toContain("approval_revoked: number");
   expect(authorizedEffectRead).toContain("revoked.event_type='revoked'");
   expect(authorizedEffectRead).toContain("row.approval_revoked !== 0");
+  expect(authorizedEffectRead).toContain("reviewer_revoked: number");
+  expect(authorizedEffectRead).toContain("revoked.grant_id=reviewer.grant_id AND revoked.event_type='revoked'");
+  expect(authorizedEffectRead).toContain("row.reviewer_revoked !== 0");
 });
