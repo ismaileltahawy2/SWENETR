@@ -81,9 +81,13 @@ export async function readAgentTaskReviewInbox(
      LIMIT ?`,
   ).bind(reviewer.userId, reviewer.userId, now, now, limit).all<Omit<AgentTaskReviewInboxItem, "age_seconds">>();
 
+  if (result.success !== true || !Array.isArray(result.results)) {
+    throw new Error("Agent task review inbox read was not confirmed by D1.");
+  }
+
   return {
     status: "available",
-    items: (result.results ?? []).map((item) => ({
+    items: result.results.map((item) => ({
       ...item,
       age_seconds: Math.max(0, now - item.updated_at_epoch_seconds),
     })),
