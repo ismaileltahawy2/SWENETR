@@ -1,3 +1,11 @@
+## Migration 0353 child audit-trail preservation extension — 2026-12-10
+
+**Source checkpoint:** `d2c8f272bad49542f39b1c3bd58522e057083d98`.
+
+- Added the two production append-only `order_events` triggers from migration 0135 to the isolated fixture. Post-rebuild assertions now reject both event updates and deletes, in addition to duplicate adjustment events and cross-order event references.
+- Added a static migration-copy contract: the 52 destination columns and 52 SELECT expressions must match positionally, preventing silent loss or permutation of adjustment history during the table rebuild.
+- The complete 0353 source contract now checks the exact 19-trigger inventory, trigger-body clauses, seven snapshotless guard groups, original-order gross consistency, and copy-list alignment. These checks have not been executed as tests.
+
 ## Migration 0353 order-event dependent objects coverage — 2026-12-10
 
 **Source checkpoint:** `3bc2466218c07fddbb0d5b42f6df272b003ffaac`.
@@ -27,7 +35,7 @@
 **Source checkpoint:** `b1191237c827a740d0af2c5baa25d7d71289cd62`.
 
 - Static reconciliation found the test helper omitted the mandatory `sequence_number` column from its insert even though it populated the sequence value in the fixture object. Added the column and bound value in the same position; the helper now supplies all 49 non-default columns in the rebuilt table, with `created_at` intentionally using its migration default.
-- Corrected the dependent-FK fixture to model the production `order_events` table, including `order_id`, `event_type`, `note`, `actor_user_id`, `created_at`, the order index, the unique partial `quantity_adjustment_id` index, its foreign key, and the immutable-adjustment event trigger from migration 0295.
+- Corrected the dependent-FK fixture to model the production `order_events` table, including `order_id`, `event_type`, `note`, `actor_user_id`, `created_at`, the order index, the unique partial `quantity_adjustment_id` index, its foreign key, the immutable-adjustment event trigger from migration 0295, and the append-only update/delete triggers from migration 0135.
 - Reconciled all 50 rebuilt-table columns against the fixture insert, all trigger `NEW.*` references against the rebuilt table, all `o.*` references against the order fixture, and all 19 trigger names against the static contract inventory. The 7 snapshotless guard assertion groups and all 23 literal trigger assertions match the migration source.
 - These are static source checks only. No test, migration replay, or runtime verification was run.
 
