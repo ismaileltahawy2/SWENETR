@@ -77,6 +77,21 @@ function database() {
       quantity_adjustment_id TEXT REFERENCES order_quantity_adjustments(id)
     );
     CREATE INDEX idx_order_events_order ON order_events(order_id, created_at);
+    CREATE UNIQUE INDEX idx_order_events_quantity_adjustment
+      ON order_events(quantity_adjustment_id) WHERE quantity_adjustment_id IS NOT NULL;
+    CREATE TRIGGER trg_order_event_quantity_adjustment_guard
+    BEFORE INSERT ON order_events
+    WHEN NEW.quantity_adjustment_id IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM order_quantity_adjustments a
+       WHERE a.id=NEW.quantity_adjustment_id
+         AND a.order_id=NEW.order_id
+         AND a.actor_user_id=NEW.actor_user_id
+         AND NEW.event_type='partially_cancelled'
+     )
+    BEGIN
+      SELECT RAISE(ABORT,'partial-cancellation event must match its immutable adjustment');
+    END;
   `);
   db.exec(migration);
   db.exec(exactStateMigration);
@@ -283,9 +298,16 @@ test("0353 table rebuild preserves a dependent child foreign key and makes adjus
     insertAdjustment(db,{id:"fk-adjustment",orderId:"fk-order",sequence:1,remaining:2,
       originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
       adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
-    db.query("INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id) VALUES ('fk-event','fk-order','quantity_adjustment','c1','fk-adjustment')").run();
+    db.query("INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id) VALUES ('fk-event','fk-order','partially_cancelled','c1','fk-adjustment')").run();
     expect(db.query("SELECT quantity_adjustment_id FROM order_events WHERE id='fk-event'").get())
       .toEqual({quantity_adjustment_id:"fk-adjustment"});
+    expect(() => db.query("INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id) VALUES ('fk-duplicate','fk-order','partially_cancelled','c1','fk-adjustment')").run()).toThrow();
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('fk-other-order','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+    `).run();
+    expect(() => db.query("INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id) VALUES ('fk-mismatch','fk-other-order','partially_cancelled','c1','fk-adjustment')").run()).toThrow();
     expect(() => db.query("UPDATE order_quantity_adjustments SET reason='rewritten' WHERE id='fk-adjustment'").run()).toThrow();
     expect(() => db.query("DELETE FROM order_quantity_adjustments WHERE id='fk-adjustment'").run()).toThrow();
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
