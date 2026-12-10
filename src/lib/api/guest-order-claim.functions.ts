@@ -50,6 +50,15 @@ function unavailable() {
   };
 }
 
+function deliveryContractUnavailable() {
+  // Do not expose a fake request token or invite OTP entry while dispatch is disabled.
+  return {
+    ok: false as const,
+    messageAr: "التحقق من طلبات الضيوف غير متاح حاليًا. حاول لاحقًا.",
+    messageEn: "Guest-order verification is temporarily unavailable. Try again later.",
+  };
+}
+
 function requestAcknowledged(requestToken: string = crypto.randomUUID()) {
   // A fresh opaque token is returned for every request; the internal challenge ID
   // is never exposed, so stable IDs cannot reveal whether an order is claimable.
@@ -72,7 +81,8 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       const env = bindings();
       const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER;
       const delivery = env.GUEST_ORDER_CLAIM_DELIVERY;
-      if (!GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY || !pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
+      if (!GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY) return deliveryContractUnavailable();
+      if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged();
 
       const ip = requestIp();
       if (!ip) return requestAcknowledged();
