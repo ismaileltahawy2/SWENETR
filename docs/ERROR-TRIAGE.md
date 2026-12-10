@@ -1319,6 +1319,7 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a focused behavior contract for both failed-read rejection and confirmed-empty success. No scheduled recovery or test execution was performed.
 - Applied the same confirmed-read requirement to tenant-scoped `recoverExpiredMissionWork` for both dispatch and lease candidate queries. Its contract now covers failure at either selection stage; no recovery loop starts on an unconfirmed selection.
 - Applied the same boundary to `dispatchReadyMissionTasks`: failed or malformed task/dependency reads now abort scheduling instead of deriving an incomplete dependency graph and reporting a misleading schedule result. The shared contract covers both read failures.
+- A projection mismatch in the same coordinator also omitted `tenant_id` from the outer candidate SELECT even though `tenantsExamined` counted that field. The SELECT now returns the tenant ID, and a source contract prevents the summary from silently collapsing a multi-tenant pass to one undefined tenant.
 
 ## Agent control-plane reads masked D1 failures as empty lists — 2026-12-10
 
