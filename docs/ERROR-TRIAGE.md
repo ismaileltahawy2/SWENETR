@@ -1146,3 +1146,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added contract assertions for exact bucket names and ceilings, verified-IP requirements, and replay-before-throttle ordering. The compensation approval path remains owner-only and still validates the immutable source snapshot before the atomic compensation batch.
 - Source commit: `1f69cc2035881d915d01c927881c503f88943d4f`; compensation contract commit: `0e79a412ada1b033c451469f3a1b0ec38b8ff97a`; aggregation-choice contract commit: `439448a6f8ce1889bacc242069401c9b69fcc1da`.
 - Static edit only. No TAHAWY aggregation, compensation request, approval, reversal, cash return, tests, or runtime verification were executed.
+
+## Owner referral settlement API abuse controls — 2026-12-10
+
+- Static review identified four same-origin owner-only POST endpoints performing settlement preparation, legacy entitlement materialization, settlement reconciliation, or evidence preview without a dedicated request ceiling.
+- Added one shared fail-closed verified-IP limiter helper with independent owner+IP buckets: 10/15 minutes for V3 preparation and V2 materialization, and 30/15 minutes for read-only audit and evidence preview. Each endpoint checks owner authorization before invoking the helper; the helper refuses requests without a verified client IP and hashes the bucket key.
+- Added source contracts for all four endpoint scopes, ceilings, verified-IP behavior, and limiter placement before the corresponding evidence/settlement work. Existing settlement policy guards and payout-disabled boundaries remain unchanged.
+- Source commit: `2c2f7b2af9ef919f1295104a64e8b69fa4c32c1f`; contract commit: `c177f6157f6f5fa779b17d422095eafc4572fae6`.
+- Static edit only. No settlement preparation/materialization, reserve release, payouts, tests, or runtime verification were executed.
