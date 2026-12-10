@@ -140,7 +140,14 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
     LIMIT 50`,
   ).bind(actor.id).all<CustomerOrderRow>();
 
-  return { ok: true as const, orders: (result.results ?? []).map(projectCustomerOrderPayerFields) };
+  if (result.success !== true || !Array.isArray(result.results)) {
+    return {
+      ok: false as const,
+      message: "تعذر تأكيد قراءة سجل الطلبات؛ لن نعرض تعذر القراءة كسجل فارغ.",
+      orders: [] as CustomerOrderRow[],
+    };
+  }
+  return { ok: true as const, orders: result.results.map(projectCustomerOrderPayerFields) };
 });
 
 
@@ -261,6 +268,10 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
       LIMIT 20`,
     ).bind(order.id).all<CustomerOrderEvent>();
 
+    if (eventResult.success !== true || !Array.isArray(eventResult.results)) {
+      return { ok: false as const, message: "تعذر تأكيد قراءة سجل أحداث الطلب؛ أوقفنا عرض التفاصيل بدلاً من إظهار سجل ناقص." };
+    }
+
     const projectedOrder = projectCustomerOrderPayerFields(order);
     return {
       ok: true as const,
@@ -292,6 +303,6 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         remaining_buyer_payable_total_tahawy: projectedOrder.remaining_buyer_payable_total_tahawy,
         remaining_seller_net_tahawy: projectedOrder.remaining_seller_net_tahawy,
       },
-      events: eventResult.results ?? [],
+      events: eventResult.results,
     };
   });
