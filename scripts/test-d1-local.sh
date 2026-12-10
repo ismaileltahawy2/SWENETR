@@ -640,6 +640,18 @@ done
 
 # 0353 replaces the legacy exact-sum table CHECKs with bounded non-allocating
 # projection remainders; exact gross, commission, and TAHAWY invariants remain guarded.
+PARTIAL_ADJUSTMENT_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('order_quantity_adjustments');")"
+printf '%s\n' "$PARTIAL_ADJUSTMENT_COLUMN_COUNT"
+printf '%s' "$PARTIAL_ADJUSTMENT_COLUMN_COUNT" | grep -Fq '52' || {
+  echo "D1 smoke check failed: rebuilt order_quantity_adjustments does not contain all 52 columns" >&2
+  exit 1
+}
+PARTIAL_ADJUSTMENT_PAYER_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('order_quantity_adjustments') WHERE name IN ('payer_rule_version','original_payer_commission_total_tahawy','original_payer_buyer_commission_tahawy','original_payer_seller_commission_tahawy','previous_remaining_payer_commission_total_tahawy','previous_remaining_payer_buyer_commission_tahawy','previous_remaining_payer_seller_commission_tahawy','remaining_payer_commission_total_tahawy','remaining_payer_buyer_commission_tahawy','remaining_payer_seller_commission_tahawy','adjustment_cancelled_payer_commission_total_tahawy','adjustment_cancelled_payer_buyer_commission_tahawy','adjustment_cancelled_payer_seller_commission_tahawy','cancelled_payer_commission_total_tahawy','cancelled_payer_buyer_commission_tahawy','cancelled_payer_seller_commission_tahawy');")"
+printf '%s\n' "$PARTIAL_ADJUSTMENT_PAYER_COLUMN_COUNT"
+printf '%s' "$PARTIAL_ADJUSTMENT_PAYER_COLUMN_COUNT" | grep -Fq '16' || {
+  echo "D1 smoke check failed: rebuilt order_quantity_adjustments is missing one or more TAHAWY evidence columns" >&2
+  exit 1
+}
 PARTIAL_ADJUSTMENT_TABLE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='order_quantity_adjustments';")"
 for REQUIRED_SQL in \
   "original_commission_minor-original_buyer_commission_minor-original_seller_commission_minor BETWEEN 0 AND 1" \
