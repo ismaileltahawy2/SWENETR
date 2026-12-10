@@ -1357,3 +1357,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review found that `authorizeAgentCapability` awaited policy-decision/audit batches but ignored the returned D1 result envelopes. Its two early denial-audit writes also ignored `.run()` success/change metadata. A nominally returned authorization decision could therefore be detached from confirmed durable policy/audit evidence if D1 returned an unsuccessful result without throwing.
 - The main decision path now requires exactly two successful writes with one changed row each before returning allow/deny. Both early denial paths require one confirmed audit insert. Any unconfirmed write fails closed by throwing to the caller.
 - Added source contracts for both early denial writes and the paired decision/audit batch. Tests and D1 operations were not run.
+
+## Agent effect preparation accepted an incomplete D1 batch envelope — 2026-12-10
+
+- `prepareAgentEffect` checked success flags and the two mandatory effect/audit insert change counts, but did not require the batch result array to contain all three submitted statements. A truncated envelope could be mistaken for a complete preparation while the reviewer-notification statement had no confirmed result.
+- The preparation boundary now requires exactly three successful result envelopes and exactly one changed row for the effect and audit inserts. The notification insert remains optional by design but its statement result must be present and successful.
+- Added a source contract for the complete batch shape and mandatory writes. No tests or database operations were run.
