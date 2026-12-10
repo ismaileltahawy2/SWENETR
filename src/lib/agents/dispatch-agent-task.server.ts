@@ -240,7 +240,8 @@ export async function dispatchAgentTask(
       ).bind(dispatchEventId,row.task_id,principal.workloadId,dispatchHash,dispatchDetails,
         input.idempotencyKey+":dispatch-event",now,row.task_id,dispatchId),
     ]);
-    if (batch.some(result => result.success !== true) ||
+    if (!Array.isArray(batch) || batch.length !== 5 ||
+        batch.some(result => result.success !== true) ||
         batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
     }
