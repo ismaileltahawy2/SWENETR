@@ -45,7 +45,7 @@ test("migration 0353 installs the complete, unique 19-trigger guard set", () => 
 
 test("migration 0353 copies every adjustment column in identical source and destination order", () => {
   const copy = migration.match(
-    /INSERT INTO order_quantity_adjustments_rebuild \\(([\\s\\S]*?)\\)\\s*SELECT([\\s\\S]*?)\\nFROM order_quantity_adjustments;/,
+    /INSERT INTO order_quantity_adjustments_rebuild \(([\s\S]*?)\)\s*SELECT([\s\S]*?)\nFROM order_quantity_adjustments;/,
   );
   expect(copy).not.toBeNull();
   const destination = copy![1]!.split(",").map((column) => column.trim());
