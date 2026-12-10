@@ -3,6 +3,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestHex } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
@@ -10,6 +11,7 @@ import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-
 const uuid = () => crypto.randomUUID();
 
 export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const actor = await currentUser();
   if (!actor) {
     return { ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." };
@@ -486,7 +488,7 @@ async function loadTahawyV3CompensationSource(
 export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ method: "GET" })
   .validator(z.object({ limit:z.number().int().min(1).max(100).default(50) }))
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control","private, no-store");
+    setPrivateNoStore();
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
