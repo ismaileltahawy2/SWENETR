@@ -51,3 +51,13 @@ test("TAHAWY compensation request requires confirmed reads, both writes, and ope
   expect(tahawy).toContain("Number(results[0]?.meta?.changes ?? 0) !== 1");
   expect(tahawy).toContain("Number(results[1]?.meta?.changes ?? 0) !== 1");
 });
+
+test("TAHAWY compensation approval confirms reversal and every expected return write", () => {
+  expect(tahawy).toContain("TAHAWY compensation approval batch was not fully confirmed");
+  expect(tahawy).toContain("results.length !== statements.length");
+  expect(tahawy).toContain("results.some(result => result.success !== true)");
+  expect(tahawy).toContain("results.some(result => Number(result.meta?.changes ?? 0) !== 1)");
+  expect(tahawy).toContain("existingApproval.amount_minor > 0 ? 2 : 1");
+  expect(tahawy).toContain("source.amountMinor > 0 ? 2 : 1");
+  expect(tahawy).toContain("if (!reversal)");
+});
