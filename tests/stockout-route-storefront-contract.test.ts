@@ -102,3 +102,23 @@ test("stockout referral creation is merchant-and-IP rate limited without blockin
   expect(branch).toContain("requireSameOriginRequest()");
   expect(branch).toContain('actor.role !== "merchant"');
 });
+
+
+test("stockout journey start and hop retries reconcile before consuming rate-limit capacity", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const startStockoutRouteJourney");
+  const append = api.indexOf("export const appendStockoutRouteJourneyHop", start);
+  const candidates = api.indexOf("export const listStockoutReferralCandidates", append);
+  const startBranch = api.slice(start, append);
+  const appendBranch = api.slice(append, candidates);
+  const startReplay = startBranch.indexOf("if (existing)");
+  const startLimiter = startBranch.indexOf('digestKey("stockout-journey-start:" + ip)');
+  const appendReplay = appendBranch.indexOf("if (replay)");
+  const appendLimiter = appendBranch.indexOf('digestKey("stockout-journey-hop:" + actor.id + ":" + ip)');
+  expect(startReplay).toBeGreaterThanOrEqual(0);
+  expect(startLimiter).toBeGreaterThan(startReplay);
+  expect(appendReplay).toBeGreaterThanOrEqual(0);
+  expect(appendLimiter).toBeGreaterThan(appendReplay);
+  expect(startBranch).toContain("incrementRateLimit(db, rateKey) > 30");
+  expect(appendBranch).toContain("incrementRateLimit(db, rateKey) > 30");
+});
