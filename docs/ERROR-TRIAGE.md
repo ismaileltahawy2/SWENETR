@@ -1281,3 +1281,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Replaced the literal escape characters with an actual source newline, preserving the selected columns and all authorization/evidence predicates.
 - Added a source contract that rejects the escaped sequence and requires the valid SQL line boundary.
 - Static edits only. No verifier action, effect finalization, database operation, or test execution was performed.
+
+## Owner agent-effect approval expiry-coverage gap — 2026-12-10
+
+- Static comparison of the owner and tenant-human approval handlers found that the human path required the lease, dispatch, workload identity, workload grant, and (when bounded) policy decision to remain valid through the effect's full expiry, while the owner path checked only that those authorities were valid at the instant of approval.
+- An owner could therefore create an approval record for an effect whose execution authority expired before the effect itself. This produced a misleading approved/authorized state that could not satisfy the same full-lifetime authorization boundary used by the human path.
+- Added the same full-effect-lifetime coverage checks to owner approval while retaining the existing current-time, active-state, task-deadline, and requester-separation checks. No authority was widened; invalid short-lived scopes are now rejected before an approval record is written.
+- Added a source contract requiring each of the five authority-expiry checks. Static edits only; no tests, approvals, or effect executions were performed.
