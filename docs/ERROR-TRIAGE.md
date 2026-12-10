@@ -2,10 +2,10 @@
 
 **Source checkpoint:** `c9ec66353ba10e0cce892cf8b1e0ac4cd9471cec`.
 
-- Static endpoint inventory found 16 POST mutations in `src/lib/api/agent-control-plane.functions.ts`. Only four previously called `requireSameOriginRequest()`; the other 12 relied on the authenticated session alone. Because the session cookie is SameSite=Lax, ordinary cross-site POSTs are constrained, but same-site sibling origins can still be a CSRF boundary. Owner-only authorization does not replace origin validation.
-- Added the existing strict Origin/Host validator to all 16 POST handlers, including draft creation, lifecycle changes, capability/reviewer grant issuance and revocation, owner/human approvals, notification acknowledgement, and credential operations. The validator rejects missing Origin/Host, unsupported schemes, and host mismatch.
-- Extended `tests/agent-control-plane-api-contract.test.ts` to enumerate every POST mutation and require both same-origin validation and private no-store response handling.
-- Static source review confirms 16/16 mutations have exactly one same-origin guard and private no-store handling. This is not runtime verification.
+- Static endpoint inventory found a wider gap than the initial agent-only review: browser-callable POST server functions across the API modules lacked a consistent Origin/Host check. SameSite=Lax constrains ordinary cross-site POSTs, but same-site sibling origins remain a CSRF boundary. Session authentication and owner/role authorization do not replace origin validation.
+- Centralized strict Origin/Host validation in `src/lib/server/identity-context.server.ts` and applied it to every exported API POST server function: account registration/login/logout, order placement/acceptance/fulfillment/cancellation, guest-order claim, inventory and product writes, notification acknowledgement, owner finance controls, referral settlement, route operations, TAHAWY operations, and agent-control operations. Missing Origin/Host, non-HTTP(S) schemes, and host mismatch fail closed.
+- Added `tests/server-function-same-origin-contract.test.ts`, which scans all API function modules and requires every POST handler to invoke the shared validator; retained the more detailed agent-control-plane contract test.
+- Static source review across 16 API modules confirms 48/48 POST handlers have exactly one same-origin guard. This is not runtime verification.
 - No tests, build, Worker, D1, HTTP/RPC, or device verification were executed. GitHub workflow runs on this checkpoint are skipped/held and are not passes.
 
 ---
