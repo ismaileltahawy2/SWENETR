@@ -1,4 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -24,6 +26,15 @@ function makeDatabase(reads: ReadResult[]) {
 }
 
 describe("mission read models require confirmed D1 source rows", () => {
+
+  test("mission creation replay requires confirmed task-id reads in both replay branches", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/create-agent-mission.server.ts"),
+      "utf8",
+    );
+    expect(source.split("rows.success !== true || !Array.isArray(rows.results)").length - 1).toBe(2);
+    expect(source).not.toContain("Object.fromEntries((rows.results ?? []).map");
+  });
   test("aggregate synchronization refuses an unconfirmed task read before any write", async () => {
     const fixture = makeDatabase([{ success: false, results: [] }]);
     expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
