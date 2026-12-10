@@ -6,7 +6,7 @@ import { setPrivateNoStore } from "../server/response-cache.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
 
-import { digestHex } from "../server/request-security.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy } from "../commerce/commission-tahawy";
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
@@ -26,6 +26,19 @@ import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { toVerifiedRoleAncestry } from "../commerce/referral-role-ancestry";
 import { resolveHorizontalReferralEligibilityEvidence } from "../commerce/horizontal-referral-eligibility-evidence";
+
+
+async function allowOwnerReferralRequest(
+  db: ReturnType<typeof requireDb>,
+  actorId: string,
+  scope: string,
+  limit: number,
+): Promise<boolean> {
+  const ip = requestIp();
+  if (!ip) return false;
+  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+  return (await incrementRateLimit(db, rateKey)) <= limit;
+}
 
 const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250bp-shared-payers";
 
@@ -56,6 +69,9 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
       return { ok: false as const, message: "إعداد خطة إحالة V3 متاح لصاحب المشروع فقط." };
     }
     const db = requireDb();
+    if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-v3-prepare", 10)) {
+      return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد تجهيز تسويات الإحالة مؤقتًا."};
+    }
     const policyGuard = await guardLegacyReferralSettlementPolicy(db,data.orderId);
     if (!policyGuard.ok) return policyGuard;
     const pendingVaults = await db.prepare(
@@ -660,6 +676,9 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     return { ok:false as const, message:"إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-v2-materialize", 10)) {
+    return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد إنشاء مستحقات الإحالة مؤقتًا."};
+  }
   const policyGuard = await guardLegacyReferralSettlementPolicy(db,data.orderId);
   if (!policyGuard.ok) return policyGuard;
   const pendingVaults = await db.prepare(
@@ -753,6 +772,9 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
       return { ok:false as const, message:"مراجعة تسوية الإحالات متاحة لصاحب المشروع فقط." };
     }
     const db = requireDb();
+    if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-settlement-audit", 30)) {
+      return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد مراجعة تسويات الإحالة مؤقتًا."};
+    }
     const header = await db.prepare(
       "SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
     ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string}>();
@@ -879,7 +901,11 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
     return { ok: false as const, message: "معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط." };
   }
-  const result = await loadReferralSettlementPreviewEvidence(requireDb(), data.orderId);
+  const db = requireDb();
+  if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-evidence-preview", 30)) {
+    return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد معاينة أدلة الإحالة مؤقتًا."};
+  }
+  const result = await loadReferralSettlementPreviewEvidence(db, data.orderId);
   if (!result.ok) return result;
   return {
     ok: true as const,
