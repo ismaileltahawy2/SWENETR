@@ -2596,6 +2596,14 @@ contains_sql_fragment "$GUEST_CLAIM_SOURCE" "const GUEST_ORDER_CLAIM_DELIVERY_CO
   echo "D1 smoke check failed: guest OTP delivery was enabled without a reviewed provider receipt contract" >&2
   exit 1
 }
+contains_sql_fragment "$GUEST_CLAIM_SOURCE" "function requestAcknowledged(requestToken?: string)" || {
+  echo "D1 smoke check failed: generic guest claim acknowledgements can still mint fake request tokens" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_SOURCE" "...(requestToken ? { requestToken } : {})" || {
+  echo "D1 smoke check failed: guest claim request tokens are not conditional on a persisted challenge" >&2
+  exit 1
+}
 contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
   echo "D1 smoke check failed: guest claim verification has no transactional identity-link rollback sentinel" >&2
   exit 1
