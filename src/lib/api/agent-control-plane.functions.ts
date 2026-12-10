@@ -181,6 +181,7 @@ export const createAgentDraft = createServerFn({ method: "POST" })
   .validator(agentDraftInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const agentId = "agent:" + uuid();
@@ -216,6 +217,7 @@ export const createCapabilityDraft = createServerFn({ method: "POST" })
   .validator(capabilityDraftInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const capabilityId = "capability:" + uuid();
@@ -289,6 +291,7 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
   .validator(agentLifecycleInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const update = db.prepare(
@@ -321,6 +324,7 @@ export const changeCapabilityStatus = createServerFn({ method: "POST" })
   .validator(capabilityLifecycleInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const update = db.prepare(
@@ -368,6 +372,7 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
   .validator(capabilityGrantInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -418,6 +423,7 @@ export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
   .validator(revokeGrantInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -456,6 +462,7 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalDecisionInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -580,6 +587,7 @@ export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalRevocationInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -662,6 +670,7 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
   .validator(humanReviewerGrantInput)
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now()/1000);
@@ -754,6 +763,7 @@ export const revokeAgentHumanReviewerGrant = createServerFn({method:"POST"})
   .validator(revokeHumanReviewerGrantInput)
   .handler(async ({data})=>{
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId=await requireConfiguredOwner();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -803,6 +813,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
   .validator(humanEffectApprovalInput)
   .handler(async ({data})=>{
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -1172,6 +1183,7 @@ export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
   .validator(markAgentReviewNotificationReadInput)
   .handler(async ({data})=>{
     setPrivateNoStore();
+    requireSameOriginRequest();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const now=Math.floor(Date.now()/1000);
     const result=await requireDatabase().prepare(
@@ -1296,6 +1308,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
     requireSameOriginRequest();
     // The one-time bearer must never be retained by browser, proxy or edge caches.
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
