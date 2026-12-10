@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { bindings } from "../bindings.server";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
@@ -61,6 +61,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 
 
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), currency: z.string().regex(/^[A-Z]{3}$/).default("EGP"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const db = requireDb();
@@ -101,6 +102,7 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
   price: z.number().positive().max(100000000),
   currency: z.string().regex(/^[A-Z]{3}$/),
 })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const user = await currentUser();
   if (!user || user.role !== "merchant") {
     return { ok: false as const, message: "إعادة تسعير المنتج متاحة لصاحب المنتج من حساب التاجر فقط." };
@@ -132,6 +134,7 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
 });
 
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
@@ -152,6 +155,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   status: z.enum(["verified","held","rejected"]),
   note: z.string().trim().min(5).max(500),
 })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const actor = await currentUser();
   const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
   if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
@@ -237,6 +241,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   approvalReason: z.string().trim().min(10).max(500),
   confirmationPhrase: z.literal("اعتماد جميع عملات ISO 4217"),
 })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !ownerId || actor.id !== ownerId) {
