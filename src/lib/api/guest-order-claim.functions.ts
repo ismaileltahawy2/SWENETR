@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { incrementRateLimit, requestIp } from "../server/request-security.server";
 
 type ContactType = "email" | "phone";
