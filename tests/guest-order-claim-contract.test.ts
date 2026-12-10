@@ -48,7 +48,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource).not.toContain("requestToken: string = crypto.randomUUID()");
     expect(claimSource).toContain("requestToken: z.string().uuid()");
     expect(claimSource).toContain("function requestAcknowledged(requestToken?: string)");
-    expect(claimSource).toContain("    requestToken,\n    messageAr:");
+    expect(claimSource).toContain("...(requestToken ? { requestToken } : {})");
     expect(claimSource).toContain("guest-order-claim-token:v1:");
     expect(claimSource).not.toContain("console.log");
     expect(claimSource).not.toContain("return { ok: true as const, code");
