@@ -86,8 +86,7 @@ workflows:
   # required "verify" context pending instead of reporting a false green by
   # excluding the branch from the workflow.
   integration-review-hold:
-    when:
-      equal: [integration/issue-202-218-architecture-20261203, << pipeline.git.branch >>]
+    when: pipeline.git.branch == "integration/issue-202-218-architecture-20261203"
     jobs:
       - review-hold:
           type: approval
@@ -96,8 +95,6 @@ workflows:
             - review-hold
 
   build-and-test:
-    when:
-      not:
-        equal: [integration/issue-202-218-architecture-20261203, << pipeline.git.branch >>]
+    when: pipeline.git.branch != "integration/issue-202-218-architecture-20261203"
     jobs:
       - verify
