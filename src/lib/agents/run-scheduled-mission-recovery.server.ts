@@ -59,6 +59,9 @@ export async function runScheduledMissionRecovery(
      ORDER BY expires_at,task_id,kind
      LIMIT ?`,
   ).bind(now,now,maxRecoveries).all<ExpiredWorkCandidate>();
+  if (candidates.success !== true || !Array.isArray(candidates.results)) {
+    throw new Error("Scheduled mission recovery candidate selection was not confirmed by D1.");
+  }
 
   const summary: ScheduledMissionRecoverySummary = {
     examined:(candidates.results??[]).length,
