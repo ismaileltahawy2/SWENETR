@@ -1446,3 +1446,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - TAHAWY compensation approval now validates the complete dynamic batch (five statements without a cash return, six when the cash return applies); every statement must succeed and change exactly one row. Both ordinary replay and concurrent-recovery paths now require the reversal row and the exact expected return-entry count, rather than returning success with a missing reversal or incomplete return set.
 - Extended `tests/order-mutation-d1-batch-envelope-contract.test.ts` for the fulfillment activation/main batch and TAHAWY approval/replay boundaries.
 - Current branch checkpoint before this documentation update: `61423263eacc79ef335578639360a4b863857954`. Static source/contract changes only. No tests, D1, Worker, HTTP/RPC, build, or Android verification was run; the nine explicit no-test guards remain active.
+
+## Budget Surplus owner-approval batch confirmation — 2026-12-10
+
+- Extended the D1 result-envelope audit to the owner approval path. The four-statement atomic batch must now return exactly four successful result envelopes, each with exactly one changed row: approval, approved event, source-bound reversal entry, and reversed event.
+- A malformed, incomplete, failed, or zero-change result no longer reaches the success response. The existing post-error recovery query still requires the approver-bound approval, terminal event, and exact source/allocation/component/currency/amount match before it can report a replay.
+- Added a source-contract assertion for the exact four-result approval envelope and all-success/all-one-change checks.
+- Static source and test-contract edits only; no tests, D1 execution, migrations, build, Worker, HTTP/RPC, or Android verification was run.
