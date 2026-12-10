@@ -1162,3 +1162,4 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting same-origin validation, owner authorization, exact bucket/ceiling, and limiter placement before source lookup.
 - Source commit: `10efc82a4b06a15c7c006e386b1c53b77488ddf1`; contract commit: `c9f47e3ad73e8ede2fe7393a053bf76b4b0b3f00`.
 - Static edit only. No preview creation, financial posting, tests, or runtime verification were executed.
+- Contract cleanup: removed an unused local handler binding from the referral-settlement throttle test to keep the source contract compatible with strict unused-local TypeScript checks. Test-only correction commit: `520b530d5f2d0c8e8374b4d15db3da89e2a616ed`.
