@@ -360,6 +360,13 @@ describe("guest order claim security contract", () => {
     expect(db.query("SELECT superseded_at,delivery_confirmed_at FROM guest_order_claim_challenges WHERE id='challenge-undelivered'").get())
       .toMatchObject({ superseded_at: expect.any(String), delivery_confirmed_at: expect.any(String) });
 
+    // A post-0357 challenge without a provider confirmation or legacy token
+    // must not gain verification rights through the compatibility exception.
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-unconfirmed-no-token','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("4".repeat(64),"5".repeat(64));
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-unconfirmed-no-token'").run()).toThrow();
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-unconfirmed-no-token'").run()).toThrow();
+
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
     db.close();
