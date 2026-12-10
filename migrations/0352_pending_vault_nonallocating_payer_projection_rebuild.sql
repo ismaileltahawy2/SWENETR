@@ -432,45 +432,6 @@ BEGIN
   SELECT RAISE(ABORT,'pending vault must preserve the exact immutable TAHAWY payer snapshot from its order');
 END;
 
-CREATE TRIGGER trg_commission_ledger_capture_exact_tahawy_payers
-AFTER INSERT ON commission_pending_vault
-WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'
-BEGIN
-  INSERT INTO commission_ledger_entries (
-    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
-    unit_domain,amount_tahawy,direction,commission_policy_version,destination_policy_version,
-    source_sha256,idempotency_key,created_at
-  ) VALUES (
-    'commission-hold-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':commission-total-tahawy',
-    NEW.order_id,'commission_hold','commission_pending','commission_total',NEW.state,
-    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_commission_total_tahawy,
-    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
-    NEW.effective_payer_snapshot_sha256,'commission-ledger:hold-tahawy:'||NEW.id,NEW.created_at
-  );
-  INSERT INTO commission_ledger_entries (
-    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
-    unit_domain,amount_tahawy,direction,commission_policy_version,destination_policy_version,
-    source_sha256,idempotency_key,created_at
-  ) VALUES (
-    'commission-buyer-payer-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':buyer-payer-tahawy',
-    NEW.order_id,'entitlement','buyer_commission','buyer_payer',NEW.state,
-    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_buyer_commission_tahawy,
-    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
-    NEW.effective_payer_snapshot_sha256,'commission-ledger:buyer-payer-tahawy:'||NEW.id,NEW.created_at
-  );
-  INSERT INTO commission_ledger_entries (
-    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
-    unit_domain,amount_tahawy,direction,commission_policy_version,destination_policy_version,
-    source_sha256,idempotency_key,created_at
-  ) VALUES (
-    'commission-seller-payer-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':seller-payer-tahawy',
-    NEW.order_id,'entitlement','seller_commission','seller_payer',NEW.state,
-    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_seller_commission_tahawy,
-    'memo',NEW.commission_policy_version,NEW.destination_policy_version,
-    NEW.effective_payer_snapshot_sha256,'commission-ledger:seller-payer-tahawy:'||NEW.id,NEW.created_at
-  );
-END;
-
 CREATE TRIGGER trg_commission_ledger_capture_vault
 AFTER INSERT ON commission_pending_vault
 BEGIN
@@ -507,6 +468,51 @@ BEGIN
     'memo',NEW.commission_policy_version,NEW.destination_policy_version,
     'commission-ledger:seller-payer:'||NEW.id,NEW.created_at
   WHERE NEW.payer_commission_tahawy_rule_version IS NULL;
+END;
+
+CREATE TRIGGER trg_commission_ledger_capture_exact_tahawy_payers
+AFTER INSERT ON commission_pending_vault
+WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'
+BEGIN
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
+    unit_domain,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+    source_currency_definition_version_id,source_amount_minor,direction,commission_policy_version,
+    destination_policy_version,source_sha256,idempotency_key,created_at
+  ) VALUES (
+    'commission-hold-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':commission-total-tahawy',
+    NEW.order_id,'commission_hold','commission_pending','commission_total',NEW.state,
+    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_commission_total_tahawy,
+    NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+    CAST(NEW.gross_minor AS TEXT),'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    NEW.effective_payer_snapshot_sha256,'commission-ledger:hold-tahawy:'||NEW.id,NEW.created_at
+  );
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
+    unit_domain,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+    source_currency_definition_version_id,source_amount_minor,direction,commission_policy_version,
+    destination_policy_version,source_sha256,idempotency_key,created_at
+  ) VALUES (
+    'commission-buyer-payer-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':buyer-payer-tahawy',
+    NEW.order_id,'entitlement','buyer_commission','buyer_payer',NEW.state,
+    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_buyer_commission_tahawy,
+    NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+    CAST(NEW.gross_minor AS TEXT),'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    NEW.effective_payer_snapshot_sha256,'commission-ledger:buyer-payer-tahawy:'||NEW.id,NEW.created_at
+  );
+  INSERT INTO commission_ledger_entries (
+    id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,reason,
+    unit_domain,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+    source_currency_definition_version_id,source_amount_minor,direction,commission_policy_version,
+    destination_policy_version,source_sha256,idempotency_key,created_at
+  ) VALUES (
+    'commission-seller-payer-tahawy:'||NEW.id,'commission_pending_vault',NEW.id||':seller-payer-tahawy',
+    NEW.order_id,'entitlement','seller_commission','seller_payer',NEW.state,
+    'exact_equal_125bp_tahawy_payer_snapshot','tahawy_units',NEW.effective_payer_seller_commission_tahawy,
+    NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+    CAST(NEW.gross_minor AS TEXT),'memo',NEW.commission_policy_version,NEW.destination_policy_version,
+    NEW.effective_payer_snapshot_sha256,'commission-ledger:seller-payer-tahawy:'||NEW.id,NEW.created_at
+  );
 END;
 
 CREATE TRIGGER trg_commission_pending_vault_exact_tahawy_arithmetic
@@ -774,6 +780,21 @@ WHEN NEW.destination_plan_status IS 'snapshot_approved_pending'
 BEGIN
  SELECT RAISE(ABORT,'pending vault destination component pools do not match the approved 50/10/20/20 policy');
 END;
+
+CREATE TRIGGER trg_pending_vault_currency_precision_insert_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o JOIN currency_definition_versions d
+  ON d.id=o.currency_definition_version_id
+ WHERE o.id=NEW.order_id AND o.currency=NEW.currency
+  AND o.currency_minor_unit_precision=d.minor_unit_precision
+  AND NEW.currency=o.currency
+  AND NEW.currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND NEW.currency_definition_version_id=o.currency_definition_version_id
+  AND json_extract(NEW.payload_json,'$.snapshot.currencyMinorUnitPrecision')=o.currency_minor_unit_precision
+  AND json_extract(NEW.payload_json,'$.snapshot.currencyDefinitionVersionId')=o.currency_definition_version_id
+)
+BEGIN SELECT RAISE(ABORT,'pending commission vault must preserve the order currency precision snapshot'); END;
 
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
 BEFORE UPDATE OF destination_policy_version,destination_plan_sha256,destination_plan_status ON commission_pending_vault
