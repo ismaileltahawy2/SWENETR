@@ -488,7 +488,7 @@ test("fulfillment commits the allocation, audit transition, vault and final guar
   expect(handler.slice(batchStart, batchEnd)).toContain("!results[0]?.meta?.changes");
   expect(handler.slice(batchStart, batchEnd)).toContain("!results[fulfilledEventIndex]?.meta?.changes");
   expect(handler.slice(batchStart, batchEnd)).toContain("!results[guardIndex]?.meta?.changes");
-  expect(handler.slice(batchStart, batchEnd)).toContain("catch{return {ok:false");
+  expect(handler.slice(batchStart, batchEnd)).toMatch(/catch\s*\(\s*error\s*\)\s*\{[\s\S]*?return\s+\{ok:false/);
   expect(handler.slice(batchStart, batchEnd)).not.toContain("DELETE FROM commission_allocations");
   expect(handler).toContain("buildVaultFulfillmentGuard");
   expect(handler).toContain("commission_payer_tahawy_rule_version");
