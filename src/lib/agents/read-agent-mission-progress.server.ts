@@ -18,7 +18,7 @@ export interface VerifiedMissionReader {
 
 export type ReadAgentMissionProgressResult =
   | { readonly status: "ok"; readonly missionId: string; readonly storedStatus: string; readonly progress: MissionProgress }
-  | { readonly status: "not_found" | "not_authorized" | "invalid_request" };
+  | { readonly status: "not_found" | "not_authorized" | "invalid_request" | "conflict" };
 
 export async function readAgentMissionProgress(
   db: D1Database,
@@ -53,7 +53,8 @@ export async function readAgentMissionProgress(
     task_id:string; task_key:string; status:MissionTaskStatus;
     not_before_epoch_seconds:number; deadline_epoch_seconds:number|null;
   }>();
-  const taskRows = tasks.results ?? [];
+  if (tasks.success !== true || !Array.isArray(tasks.results)) return { status: "conflict" };
+  const taskRows = tasks.results;
   const dependencies = await db.prepare(
     `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
      FROM agent_task_dependencies edge
@@ -61,8 +62,9 @@ export async function readAgentMissionProgress(
      JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
      WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
   ).bind(missionId).all<{task_key:string;depends_on_task_key:string}>();
+  if (dependencies.success !== true || !Array.isArray(dependencies.results)) return { status: "conflict" };
   const dependencyMap = new Map<string,string[]>();
-  for (const edge of dependencies.results ?? []) {
+  for (const edge of dependencies.results) {
     const list = dependencyMap.get(edge.task_key) ?? [];
     list.push(edge.depends_on_task_key);
     dependencyMap.set(edge.task_key,list);
