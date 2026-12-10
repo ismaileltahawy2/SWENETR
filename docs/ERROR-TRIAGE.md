@@ -1409,3 +1409,17 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Delivery-confirmation batching now validates the complete two-statement envelope and both successful writes. Failed-delivery state and failed-code attempt increments also require confirmed one-row updates.
 - The final guest-order claim batch now requires exactly four successful envelopes, one changed row for challenge consumption, evidence insertion, and account linking, plus zero changes from the rollback sentinel before reporting success.
 - Added source-contract coverage for these D1 boundaries. The delivery integration remains deliberately disabled pending a reviewed provider receipt contract. Static review only; no tests, provider calls, or database operations were run.
+
+## Partial-cancellation D1 result-envelope confirmation — 2026-12-10
+
+- Static review found that `partiallyCancelOrder` awaited its six-statement atomic D1 batch but returned success without validating the returned result envelope. The rollback sentinels protect conditional row-count failures when SQLite executes the batch, but the handler still lacked an explicit check for a truncated result list, unsuccessful result envelope, or mismatched per-statement change count.
+- The handler now requires exactly six successful results in the expected order: adjustment insert = 1 change; adjustment sentinel = 0; stock restoration = 1; stock sentinel = 0; actor-bound event insert = 1; event sentinel = 0. Any mismatch enters the existing fail-closed/replay-reconciliation path before a success response.
+- Added a source contract for the exact result count, success flags, all six change counts, and confirmation-before-success ordering.
+- Source commit: `26e3c30ff3170e0201d3aa69ed0adc2a50e2d272`; contract commit: `aab6a10da1cd43dc199810a5e239a098a12482aa`.
+- Static source edit only. No tests, D1 batch, migration replay, Worker, HTTP/RPC, build, or Android verification was run.
+
+## Migration 0360 arithmetic reassertion classification — 2026-12-10
+
+- Compared the complete effective trigger body in migration 0360 with migration 0341 after normalizing whitespace and SQL comments: the bodies are identical. Migration 0360 therefore reasserts the existing guard; it does not alter the vertical/horizontal remainder expressions relative to 0341.
+- Independently compared the four SQL remainder-rank expressions with the planner's largest-remainder ordering (project, Association, vertical, horizontal) for commission values 1 through 10,000. No arithmetic mismatch was found in that range. This is an offline arithmetic cross-check, not SQLite/D1 execution or a test pass.
+- Do not describe 0360 as a proven behavioral correction to 0341. Keep the migration history immutable; classify 0360 as a redundant forward reassertion unless a distinct defect is demonstrated.
