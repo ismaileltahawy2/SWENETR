@@ -120,7 +120,8 @@ export async function createAgentMissionDraft(
     }
     const rows = await db.prepare("SELECT task_key,task_id FROM agent_tasks WHERE mission_id=? ORDER BY task_key")
       .bind(existing.mission_id).all<{task_key:string;task_id:string}>();
-    const taskIds = Object.fromEntries((rows.results ?? []).map(row => [row.task_key,row.task_id]));
+    if (rows.success !== true || !Array.isArray(rows.results)) return { status: "conflict" };
+    const taskIds = Object.fromEntries(rows.results.map(row => [row.task_key,row.task_id]));
     return { status: "already_exists", missionId: existing.mission_id, taskIds, planSha256 };
   }
 
@@ -219,9 +220,10 @@ export async function createAgentMissionDraft(
         raced.input_sha256 === missionInputSha256 && raced.plan_sha256 === planSha256) {
       const rows = await db.prepare("SELECT task_key,task_id FROM agent_tasks WHERE mission_id=? ORDER BY task_key")
         .bind(input.missionId).all<{task_key:string;task_id:string}>();
+      if (rows.success !== true || !Array.isArray(rows.results)) return { status: "conflict" };
       return {
         status: "already_exists", missionId: input.missionId,
-        taskIds: Object.fromEntries((rows.results ?? []).map(row => [row.task_key,row.task_id])),
+        taskIds: Object.fromEntries(rows.results.map(row => [row.task_key,row.task_id])),
         planSha256,
       };
     }
