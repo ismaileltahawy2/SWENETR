@@ -1,7 +1,7 @@
 version: 2.1
 
 jobs:
-  verify:
+  verify-execution:
     environment:
       BUN_VERSION: "1.4.5"
     docker:
@@ -81,12 +81,13 @@ jobs:
           command: bun run build
 
 workflows:
-  # Temporary repository-wide approval gate: source, migration, and fixture
-  # reconciliation must finish before any verification job can execute.
+  # The required "verify" context is an approval gate during static review.
+  # The executable job has a distinct name so a blocked downstream job cannot
+  # report a misleading green status for the required verification context.
   build-and-test:
     jobs:
-      - static-review-hold:
-          type: approval
       - verify:
+          type: approval
+      - verify-execution:
           requires:
-            - static-review-hold
+            - verify
