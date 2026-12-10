@@ -684,14 +684,20 @@ for TRIGGER in \
     exit 1
   }
 done
-for INDEX in idx_order_quantity_adjustments_order_created idx_order_quantity_adjustments_actor_created; do
+for INDEX in idx_order_quantity_adjustments_order_created idx_order_quantity_adjustments_actor_created idx_order_events_quantity_adjustment; do
   PARTIAL_ADJUSTMENT_INDEX_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
   printf '%s\n' "$PARTIAL_ADJUSTMENT_INDEX_CHECK"
   printf '%s' "$PARTIAL_ADJUSTMENT_INDEX_CHECK" | grep -Fq "$INDEX" || {
-    echo "D1 smoke check failed: 0353 adjustment index $INDEX is missing" >&2
+    echo "D1 smoke check failed: 0353 adjustment or event index $INDEX is missing" >&2
     exit 1
   }
 done
+PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_order_event_quantity_adjustment_guard';")"
+printf '%s\n' "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK"
+printf '%s' "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK" | grep -Fq 'trg_order_event_quantity_adjustment_guard' || {
+  echo "D1 smoke check failed: external order-event adjustment guard was not preserved by 0353" >&2
+  exit 1
+}
 
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
