@@ -15,10 +15,17 @@ type OrderCase = {
 };
 
 type AdjustmentCase = {
+  acceptedQuantity?: number;
+  remainingGross?: number;
+  remainingCommission?: number;
+  incrementalCancelledCommission?: number;
+  cumulativeCancelledCommission?: number;
   remainingBuyer: number;
   remainingSeller: number;
   incrementalCancelledBuyer: number;
   incrementalCancelledSeller: number;
+  cumulativeCancelledBuyer?: number;
+  cumulativeCancelledSeller?: number;
 };
 
 function setup() {
@@ -79,16 +86,21 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
       remaining_seller_commission_minor,adjustment_cancelled_buyer_commission_minor,
       adjustment_cancelled_seller_commission_minor,cancelled_commission_minor,
       cancelled_buyer_commission_minor,cancelled_seller_commission_minor
-    ) VALUES (?, ?, 1, 500, 13, 12, ?, ?, ?, ?, 12, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
-    `adjustment-${orderId}`,
+    `adjustment-${orderId}-${value.acceptedQuantity ?? 1}-${value.remainingGross ?? 500}`,
     orderId,
+    value.acceptedQuantity ?? 1,
+    value.remainingGross ?? 500,
+    value.remainingCommission ?? 13,
+    value.incrementalCancelledCommission ?? 12,
     value.remainingBuyer,
     value.remainingSeller,
     value.incrementalCancelledBuyer,
     value.incrementalCancelledSeller,
-    value.incrementalCancelledBuyer,
-    value.incrementalCancelledSeller,
+    value.cumulativeCancelledCommission ?? 12,
+    value.cumulativeCancelledBuyer ?? value.incrementalCancelledBuyer,
+    value.cumulativeCancelledSeller ?? value.incrementalCancelledSeller,
   );
 }
 
@@ -161,6 +173,88 @@ test("0351 rejects historical ceil/floor projections on current exact-TAHAWY v5 
       incrementalCancelledSeller: 6,
     })).toThrow(/partial cancellation requires/);
     expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0351 reconciles sequential legacy partial cancellations as incremental and cumulative payer deltas", () => {
+  const db = setup();
+  try {
+    addOrder(db, { id: "legacy-sequential", payerRuleVersion: null, originalBuyer: 19, originalSeller: 19 });
+    // Original: 3 × 500 = 1,500; fee 38; legacy ceil/floor = 19/19.
+    // First cancellation leaves 1,000 gross and fee 25 (13/12).
+    addAdjustment(db, "legacy-sequential", {
+      acceptedQuantity: 1,
+      remainingGross: 1000,
+      remainingCommission: 25,
+      incrementalCancelledCommission: 13,
+      cumulativeCancelledCommission: 13,
+      remainingBuyer: 13,
+      remainingSeller: 12,
+      incrementalCancelledBuyer: 6,
+      incrementalCancelledSeller: 7,
+      cumulativeCancelledBuyer: 6,
+      cumulativeCancelledSeller: 7,
+    });
+    // Second cancellation leaves 500 gross and fee 13 (7/6).
+    // Its incremental delta is 6/6, while cumulative cancellation is 12/13.
+    addAdjustment(db, "legacy-sequential", {
+      acceptedQuantity: 1,
+      remainingGross: 500,
+      remainingCommission: 13,
+      incrementalCancelledCommission: 12,
+      cumulativeCancelledCommission: 25,
+      remainingBuyer: 7,
+      remainingSeller: 6,
+      incrementalCancelledBuyer: 6,
+      incrementalCancelledSeller: 6,
+      cumulativeCancelledBuyer: 12,
+      cumulativeCancelledSeller: 13,
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({ count: 2 });
+  } finally {
+    db.close();
+  }
+});
+
+test("0351 reconciles sequential current floor/floor cancellations without allocating minor-unit remainder", () => {
+  const db = setup();
+  try {
+    addOrder(db, {
+      id: "current-sequential",
+      payerRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+      originalBuyer: 19,
+      originalSeller: 19,
+    });
+    addAdjustment(db, "current-sequential", {
+      acceptedQuantity: 1,
+      remainingGross: 1000,
+      remainingCommission: 25,
+      incrementalCancelledCommission: 13,
+      cumulativeCancelledCommission: 13,
+      remainingBuyer: 12,
+      remainingSeller: 12,
+      incrementalCancelledBuyer: 7,
+      incrementalCancelledSeller: 7,
+      cumulativeCancelledBuyer: 7,
+      cumulativeCancelledSeller: 7,
+    });
+    addAdjustment(db, "current-sequential", {
+      acceptedQuantity: 1,
+      remainingGross: 500,
+      remainingCommission: 13,
+      incrementalCancelledCommission: 12,
+      cumulativeCancelledCommission: 25,
+      remainingBuyer: 6,
+      remainingSeller: 6,
+      incrementalCancelledBuyer: 6,
+      incrementalCancelledSeller: 6,
+      cumulativeCancelledBuyer: 13,
+      cumulativeCancelledSeller: 13,
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({ count: 2 });
   } finally {
     db.close();
   }
