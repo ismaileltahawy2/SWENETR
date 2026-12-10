@@ -35,7 +35,7 @@ export async function runScheduledMissionRecovery(
 
   const now=Math.floor(Date.now()/1000);
   const candidates=await db.prepare(
-    `SELECT kind,task_id,target_id FROM (
+    `SELECT kind,task_id,target_id,tenant_id FROM (
        SELECT 'dispatch' AS kind,task.task_id AS task_id,
          dispatch.dispatch_id AS target_id,task.tenant_id AS tenant_id,
          dispatch.expires_at_epoch_seconds AS expires_at
