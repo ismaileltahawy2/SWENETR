@@ -3,12 +3,14 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
 import { auditPendingReferralV4CanonicalProjection } from "../commerce/commission-pending-v4-canonical-audit";
 
 export const getOwnerCommissionRateRestatementPreview = createServerFn({ method: "GET" }).validator(z.object({
   allocationId: z.string().trim().min(1).max(120),
-})).handler(async ({ data }) => {
+})).handler(async ({
+    setPrivateNoStore(); data }) => {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -59,7 +61,8 @@ import { summarizeCommissionRestatementRowsByCurrency } from "../commerce/commis
 export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ method: "GET" }).validator(z.object({
   offset: z.number().int().min(0).max(1_000_000).default(0),
   limit: z.number().int().min(1).max(250).default(100),
-})).handler(async ({ data }) => {
+})).handler(async ({
+    setPrivateNoStore(); data }) => {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -345,7 +348,8 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
     "commission_refunded","commission_payable",
   ]).optional(),
   limit: z.number().int().min(1).max(500).optional(),
-})).handler(async ({ data }) => {
+})).handler(async ({
+    setPrivateNoStore(); data }) => {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -392,7 +396,8 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
  */
 export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: "GET" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
-  .handler(async ({ data }) => {
+  .handler(async ({
+    setPrivateNoStore(); data }) => {
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
