@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { buildOrderFulfillmentAtomicStatementPlan } from "../src/lib/commerce/order-fulfillment-atomic-statement-plan";
 
@@ -129,4 +130,22 @@ test("inserts V2 evidence immediately after the transition without shifting its 
   expect((plan.statements[plan.statements.length - 2] as Prepared).sql).toBe("V2 ANCESTRY GUARD");
   expect((plan.statements[plan.statements.length - 1] as Prepared).sql)
     .toContain("'fulfillment_guard'");
+});
+
+test("merchant fulfillment API throttles expensive fulfillment attempts before loading order evidence", () => {
+  const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const handler = source.slice(start);
+  const auth = handler.indexOf('user.role !== "merchant"');
+  const fulfillmentGate = handler.indexOf('if (data.status === "fulfilled")');
+  const limiter = handler.indexOf('digestKey("merchant-order-fulfillment:" + user.id + ":" + ip)');
+  const orderEvidenceRead = handler.indexOf('let order = await db.prepare("SELECT id,product_id,merchant_id');
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requireSameOriginRequest()");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 20");
+  expect(auth).toBeGreaterThanOrEqual(0);
+  expect(fulfillmentGate).toBeGreaterThan(auth);
+  expect(limiter).toBeGreaterThan(fulfillmentGate);
+  expect(orderEvidenceRead).toBeGreaterThan(limiter);
 });
