@@ -1,3 +1,13 @@
+## Pre-verification static review checkpoint — 2026-12-10
+
+**Source checkpoint before this triage update:** `fa225697865fac663c9b967261864ac1cbd4c6f0`.
+
+- The shared mutation boundary now uses exact incoming-request origin comparison and signal precedence: Origin when present; otherwise same-origin Referer; otherwise only `Sec-Fetch-Site: same-origin`. A present malformed or mismatched Origin is never overridden by weaker headers. Rejections set HTTP 403 before throwing. All 50 exported POST server functions across 25 API modules were statically re-inventoried; both previously omitted endpoints are guarded before authentication, request-IP/rate-limit, bindings, or database work. The 15 route files contain only two server routes, both GET; no POST server route was found.
+- The HTTP/RPC harness sends Origin and Referer on ordinary POSTs; its cross-origin case and its no-Origin/no-Referer case remain negative fixtures. Pure contract coverage now includes Origin, Referer-only, Fetch-Metadata-only, scheme/port/host mismatch, malformed signals, and 403 status. All remain authored-only.
+- Exact TAHAWY payer validation is version-aware: current v3 rows require floor/floor minor projections; historical ceil/floor is confined to pre-TAHAWY snapshots; unknown versions fail closed. V4 referral reconciliation now rejects foreign-domain amounts on both projected lines and canonical source rows, while reading only the amount field for the declared unit domain.
+- Production `wrangler.jsonc` and `wrangler.cloudflare.jsonc` do not set the commission-launch or V3 opt-in flags. The explicit `true` values occur only in HTTP/RPC test configurations; those workflows remain held. Guest claim delivery remains disabled pending the provider-confirmed receipt contract.
+- On this checkpoint, the two push-triggered workflows (`Verify SWENETR source` and `DroidRunner branch verification`) concluded `skipped`; neither ran verification. PR #238 remains open, Draft, and unmerged. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC, or Android verification was executed.
+
 ## HTTP rejection status hardening — 2026-12-10
 
 **Source checkpoint before this triage update:** `a7e0eb611ae74217e8e85260600f457b5aec99b3`.
