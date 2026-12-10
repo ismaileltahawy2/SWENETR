@@ -376,3 +376,16 @@ Source-level integration audit on PR #169 head `c52557ad2c8bf6f941356a51c9cf7c48
 A follow-up static audit found that migration 0295's pending-vault insert guard checked the adjustment-ID array length and rejected IDs not belonging to the order, but did not independently reject a duplicate ID replacing another adjustment. The guard now requires every persisted adjustment to appear exactly once at the JSON array index matching its immutable `sequence_number - 1`. Combined with the existing array-length and membership checks, this binds the complete ordered adjustment set rather than merely a same-length subset with duplicates.
 
 The source-contract test `tests/partial-order-cancellation.test.ts` now asserts the sequence-index constraint. The migration and test source were reviewed after the edit. No test, SQL migration, D1/SQLite execution, typecheck, build, CI, or runtime validation was run. Migration 0295 remains unapplied; PR #169 remains open, Draft, and unmerged.
+
+
+## 2026-12-10 — Guest-order contact proof and terminal challenge lineage (0345–0356)
+
+The following forward-only migrations form one dependency chain; do not cherry-pick or apply only a subset:
+
+- `0345_immutable_order_contact_email.sql` adds the optional checkout email snapshot and prevents later mutation. `0346_immutable_order_contact_phone.sql` makes the recorded phone immutable. These are contact destinations only, not ownership verification.
+- `0347_guest_order_claim_evidence.sql` adds one-way guest-order claim challenges/evidence and binds successful proof to the authenticated customer. `0348_guest_order_claim_attempt_exhaustion_guard.sql` and `0350_guest_order_claim_expiry_state_guard.sql` bound attempts and consumption by expiry.
+- `0354_guest_order_claim_supersession_state.sql` adds a distinct cooldown-bound supersession state so expired/exhausted challenges can release the active slot without being falsely marked consumed. `0355_guest_order_claim_delivery_failure_state.sql` separately records provider delivery failure, excludes it from active challenges and evidence, and does not consume the OTP.
+- `0356_guest_order_claim_opaque_request_tokens.sql` adds append-only per-request opaque handles. Only the HMAC digest is persisted; it is bound to the exact order, challenge and requesting customer. The internal challenge ID is not a public verification handle.
+- `0349_non_allocating_minor_payer_projections.sql`, `0351_preserve_legacy_shared_payer_projection_cancellation.sql`, `0352_pending_vault_nonallocating_payer_projection_rebuild.sql`, and `0353_non_allocating_partial_cancellation_projection_constraints.sql` are the parallel financial-schema lineage: non-allocating floor/floor minor projections for current TAHAWY-backed snapshots, preserved legacy v4/v5 projections, and bounded table rebuilds retaining historical evidence and dependent guards.
+
+API/UI owners: `src/lib/api/guest-order-claim.functions.ts`, `src/routes/account.tsx`, and `src/lib/api/order.functions.ts`. Contract/smoke owners: `tests/guest-order-claim-contract.test.ts`, `tests/guest-order-contact-email-contract.test.ts`, `tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts`, and `scripts/test-d1-local.sh`. All listed test coverage is authored source until the approval hold is explicitly released and execution evidence is recorded.
