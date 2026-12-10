@@ -90,7 +90,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       if (orderCount > 5 || destinationCount > 5) return requestAcknowledged();
 
       const cooldown = await db.prepare(
-        "SELECT id,requested_by_user_id,contact_type FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
+        "SELECT id,requested_by_user_id,contact_type FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
       ).bind(order.id).first<{ id: string; requested_by_user_id: string; contact_type: ContactType }>();
       if (cooldown) {
         const sameActiveFlow = cooldown.requested_by_user_id === user.id && cooldown.contact_type === data.contactType;
@@ -105,7 +105,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
           // Supersede only after cooldown. Concurrent issuers that both passed lookup
           // leave the winner active and let the partial unique index reject the losing insert.
           // The catch returns a generic acknowledgement without exposing the conflict or order state.
-          db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND resend_after<=datetime('now')")
+          db.prepare("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND resend_after<=datetime('now')")
             .bind(order.id),
           db.prepare(
             "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
@@ -166,15 +166,15 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       if (ipCount > 30 || accountCount > 10 || orderCount > 10) return unavailable();
 
       const challenge = await db.prepare(
-        "SELECT c.id,c.order_id,c.requested_by_user_id,c.contact_type,c.contact_digest,c.challenge_digest,c.expires_at,c.attempts,c.consumed_at,o.customer_email,o.customer_phone,o.customer_user_id,o.merchant_id FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=?",
+        "SELECT c.id,c.order_id,c.requested_by_user_id,c.contact_type,c.contact_digest,c.challenge_digest,c.expires_at,c.attempts,c.consumed_at,c.superseded_at,o.customer_email,o.customer_phone,o.customer_user_id,o.merchant_id FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=?",
       ).bind(data.challengeId, data.orderId).first<{
         id: string; order_id: string; requested_by_user_id: string; contact_type: ContactType;
         contact_digest: string; challenge_digest: string; expires_at: string; attempts: number;
-        consumed_at: string | null; customer_email: string | null; customer_phone: string;
+        consumed_at: string | null; superseded_at: string | null; customer_email: string | null; customer_phone: string;
         customer_user_id: string | null; merchant_id: string | null;
       }>();
       if (!challenge || challenge.requested_by_user_id !== user.id || challenge.customer_user_id !== null
-        || challenge.merchant_id === user.id || challenge.consumed_at !== null || challenge.attempts >= 5
+        || challenge.merchant_id === user.id || challenge.consumed_at !== null || challenge.superseded_at !== null || challenge.attempts >= 5
         || challenge.expires_at <= new Date().toISOString().replace("T", " ").slice(0, 19)) return unavailable();
 
       const destinationKey = await hmacHex(pepper, `guest-claim-rate:v1:verify-destination:${challenge.contact_digest}`);
@@ -189,7 +189,7 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       const candidateDigest = await hmacHex(pepper, `guest-order-claim:v1:${challenge.order_id}:${challenge.id}:${data.code}`);
       if (!constantTimeEqual(candidateDigest, challenge.challenge_digest)) {
         await db.prepare(
-          "UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
+          "UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND expires_at>datetime('now') AND attempts<5",
         ).bind(challenge.id).run();
         return unavailable();
       }
@@ -200,10 +200,10 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
         // the three statements ordered; a failure rolls the entire batch back.
         const results = await db.batch([
           db.prepare(
-            "UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND order_id=? AND requested_by_user_id=? AND consumed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
+            "UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND order_id=? AND requested_by_user_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND expires_at>datetime('now') AND attempts<5",
           ).bind(challenge.id, challenge.order_id, user.id),
           db.prepare(
-            "INSERT INTO guest_order_claim_evidence (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at) SELECT ?,c.order_id,c.id,?,c.contact_type,c.contact_digest,datetime('now') FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=? AND c.requested_by_user_id=? AND c.consumed_at IS NOT NULL AND c.expires_at>=datetime('now') AND o.customer_user_id IS NULL AND changes()=1",
+            "INSERT INTO guest_order_claim_evidence (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at) SELECT ?,c.order_id,c.id,?,c.contact_type,c.contact_digest,datetime('now') FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=? AND c.requested_by_user_id=? AND c.consumed_at IS NOT NULL AND c.superseded_at IS NULL AND c.expires_at>=datetime('now') AND o.customer_user_id IS NULL AND changes()=1",
           ).bind(crypto.randomUUID(), user.id, challenge.id, challenge.order_id, user.id),
           db.prepare(
             "UPDATE orders SET customer_user_id=? WHERE id=? AND customer_user_id IS NULL AND EXISTS (SELECT 1 FROM guest_order_claim_evidence e WHERE e.order_id=orders.id AND e.challenge_id=?)",
