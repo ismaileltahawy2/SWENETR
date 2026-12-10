@@ -48,6 +48,7 @@ describe("read-only quarantined task review UI contract", () => {
     expect(reconciliationInvalidationMigration).toContain("AFTER UPDATE OF status,input_sha256,updated_at_epoch_seconds,policy_version ON agent_tasks");
     expect(reconciliationInvalidationMigration).toContain("SET status='blocked'");
     expect(resolutionServiceSource).toContain("AND status='blocked'");
+    expect(resolutionServiceSource).toContain("batch.length !== 5");
     expect(reviewResolutionMigration).toContain("NEW.status='resolved'");
   });
 
