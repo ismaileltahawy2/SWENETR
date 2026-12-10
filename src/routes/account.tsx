@@ -266,9 +266,9 @@ function AccountPage() {
       const result = await requestGuestOrderClaim({ data: { orderId, contactType: guestClaimContactType } });
       if (result.ok) {
         setGuestClaimChallengeId(result.challengeId);
-        setGuestClaimMessage(result.message);
+        setGuestClaimMessage(t(result.messageAr, result.messageEn));
       } else {
-        setGuestClaimMessage(result.message);
+        setGuestClaimMessage(t(result.messageAr, result.messageEn));
       }
     } catch {
       setGuestClaimMessage(t("تعذر استلام طلب التحقق. حاول لاحقًا.", "Could not submit the verification request. Try again later."));
@@ -288,7 +288,7 @@ function AccountPage() {
       const result = await verifyGuestOrderClaim({
         data: { orderId: guestClaimOrderId.trim(), challengeId: guestClaimChallengeId, code: guestClaimCode },
       });
-      setGuestClaimMessage(result.message);
+      setGuestClaimMessage(t(result.messageAr, result.messageEn));
       if (result.ok) {
         setGuestClaimChallengeId("");
         setGuestClaimCode("");
