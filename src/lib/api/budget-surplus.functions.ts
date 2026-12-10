@@ -435,7 +435,7 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
     const approvalId=uuid();
     const reversalId=uuid();
     try {
-      await db.batch([
+      const results = await db.batch([
         db.prepare(
           "INSERT INTO budget_surplus_correction_approvals (id,case_id,approver_user_id,approval_reason,idempotency_key) VALUES (?,?,?,?,?)",
         ).bind(approvalId,data.caseId,actor.id,data.approvalReason,data.idempotencyKey),
@@ -449,6 +449,11 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
           "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'reversed',?)",
         ).bind(uuid(),data.caseId,actor.id),
       ]);
+      if (!Array.isArray(results) || results.length !== 4
+        || results.some(result => result.success !== true)
+        || results.some(result => Number(result.meta?.changes ?? 0) !== 1)) {
+        throw new Error("Budget Surplus correction approval batch was not fully confirmed");
+      }
     } catch {
       const persisted = await db.prepare(
         "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=? LIMIT 1",
