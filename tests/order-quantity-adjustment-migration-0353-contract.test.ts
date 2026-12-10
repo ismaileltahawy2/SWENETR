@@ -97,6 +97,7 @@ test("migration 0353 enforces ordered quantity and remaining-gross arithmetic", 
   for (const clause of [
     "NEW.sequence_number=COALESCE",
     "NEW.original_quantity=o.quantity",
+    "o.total_minor=o.unit_price_minor*o.quantity",
     "NEW.accepted_quantity=NEW.requested_quantity",
     "NEW.remaining_quantity>0",
     "NEW.accepted_quantity<=o.quantity",
