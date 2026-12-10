@@ -1122,3 +1122,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Source commit: `e42430dc25b2c4e88d5ade618b932c9fc20f3803`; contract commit: `68b5dd0e89764b4b07138d398eef441c343a702a`.
 - Static edit only. No product creation, repricing, deletion, tests, HTTP/RPC checks, or runtime verification were executed.
 - Contract precision follow-up: bounded each product mutation assertion to its own handler by using the actual newline boundary between exported functions, preventing a later handler from satisfying an earlier handler's assertion. Contract correction commit: `fb257dd2593472ecfc31df53b5e46d8156a9fd51`.
+
+## Merchant order fulfillment API abuse control — 2026-12-10
+
+- Static review of `updateOrderStatus` found that fulfillment is substantially more expensive than a normal status transition: it loads immutable order, currency, referral, ancestry, association and route evidence, constructs pending commission/TAHAWY plans, and submits a multi-statement atomic batch. The endpoint had same-origin and merchant-role checks but no request throttle on the fulfillment path.
+- Added a fail-closed Cloudflare client-IP requirement and a 20-attempt/15-minute bucket keyed by merchant ID plus client IP. The guard applies only to `status="fulfilled"`; acceptance and cancellation retain their existing atomic transition/replay helpers. The throttle runs before loading the order and its fulfillment evidence.
+- Added a focused source contract asserting same-origin validation, merchant authorization, fulfillment-only scope, exact bucket/limit, and placement before the expensive order evidence read.
+- Source commit: `0439e560e4c214efe3051dd058f333f824a1795d`; contract commit: `7b9f1096f64f79c2823631af0ce6d3f878c6c3e8`.
+- Static edit only. No fulfillment, commission posting, tests, HTTP/RPC checks, or runtime verification were executed.
