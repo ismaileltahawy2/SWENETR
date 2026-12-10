@@ -247,6 +247,8 @@ test("vault fulfillment transition and terminal guard preserve historical v5 cei
 
 test("0352 rebuild permits only a zero-or-one unallocated minor projection remainder and preserves vault guards", () => {
   expect(nonAllocatingVaultRebuildMigration).toContain("CHECK(commission_total_minor-buyer_commission_minor-seller_commission_minor BETWEEN 0 AND 1)");
+  expect(nonAllocatingVaultRebuildMigration).toContain("currency_minor_unit_precision INTEGER CHECK(currency_minor_unit_precision IS NULL OR (typeof(currency_minor_unit_precision)='integer' AND currency_minor_unit_precision BETWEEN 0 AND 4))");
+  expect(nonAllocatingVaultRebuildMigration).toContain("currency_definition_version_id TEXT REFERENCES currency_definition_versions(id)");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA defer_foreign_keys = ON;");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA legacy_alter_table = ON;");
   expect(nonAllocatingVaultRebuildMigration).toContain("DROP TABLE commission_pending_vault;");
