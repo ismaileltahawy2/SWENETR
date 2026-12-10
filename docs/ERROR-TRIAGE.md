@@ -1071,3 +1071,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Audited the full migration 0352 table-swap boundary. The rebuild copies all 50 vault columns in identical source/destination order, permits only a 0–1 unassigned minor-unit projection remainder, and preserves historical ceil/floor rows and current floor/floor rows without rewriting them.
 - The migration detaches and reinstalls 21 external trigger dependencies around the vault table replacement; its final SQL creates 51 triggers in total (30 vault-table triggers and 21 external dependents), plus the replacement state index. The SQLite regression isolates and executes the table-swap core, checks the dependent child foreign key and post-swap `PRAGMA foreign_key_check`, and proves legacy/current/invalid projection behavior. The D1 harness checks the effective trigger graph and final database foreign-key integrity.
 - The migration's internal `PRAGMA foreign_key_check` is observational rather than aborting on returned rows; the final D1 smoke assertion and focused SQLite regression are the enforcing checks. No runtime execution was performed in this review.
+
+
+## Stockout referral creation abuse control — 2026-12-10
+
+- Static review of `route.functions.ts` found that journey start and hop append were rate-limited, but initial merchant referral creation had no request throttle despite creating two durable notifications and changing route/listing state.
+- Added a fail-closed Cloudflare client-IP requirement and a 10-attempt/15-minute limiter keyed by both authenticated merchant ID and client IP. The existing idempotency replay check deliberately remains before the limiter, so a retry can reconcile a committed referral after a lost response without consuming another creation attempt.
+- Added a focused storefront contract asserting merchant+IP keying, throttle placement after replay, and before origin lookup/route writes.
+- Source commit: `2eaadb8583cee922b3c3438a33eaa3efbd0fa0ed`; contract commit: `bf25d20f6f07b0883a896d17c51aa47a81833f08`.
+- Static edit only. No route tests, HTTP/RPC checks, or runtime behavior were executed.
