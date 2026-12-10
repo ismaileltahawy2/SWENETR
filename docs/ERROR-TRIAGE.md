@@ -1,3 +1,18 @@
+## Exact-payer read-model audit closure — 2026-12-10
+
+**Source checkpoint before this triage update:** `f1f4e4fb63bf06f60990dcd6e7e43926561d80a1`.
+
+- A deeper consumer pass found three unsafe projection edges missed by the earlier sweep: order creation/idempotency responses could fall back to minor projections when a non-null TAHAWY version was unsupported or its exact fields were incomplete; merchant dashboard masking applied only to the known v3 version; customer order history/detail could leave unvalidated TAHAWY values in the response and derived payables from conservation alone.
+- Extracted pure, testable projections:
+  - `order-payer-response.ts` validates exact v3 payer amounts against `splitCommissionPayersTahawy`, masks minor payer fields, and rejects missing, noncanonical, unversioned, or unsupported TAHAWY data.
+  - `merchant-order-payer-projection.ts` masks all minor payer projections for every non-null version, validates exact remaining TAHAWY amounts against remaining gross, and clears all payer fields on unsupported/incomplete/inconsistent data. Legacy minor projections survive only when the version is null and no TAHAWY values exist.
+  - `customer-order-payer-projection.ts` applies the same rules to both customer order history and detail, including exact recomputation of buyer payable and seller net.
+- Updated `order.functions.ts`, `merchant-dashboard.functions.ts`, and `customer-orders.functions.ts` to use those projections. Added focused tests for exact, legacy, unsupported-version, incomplete, inconsistent, and unversioned cases. Tests have not been run.
+- Reconciled the remaining read surfaces: account/dashboard display exact TAHAWY for v3 and have no minor fallback; storefront checkout displays the buyer fee separately from the merchant-listed price; the gate-off checkout state shows no commission preview or snapshot and says the existing order will be reactivated in place. The success response is an order confirmation, not a receipt; the current route tree contains no receipt route. Pending TAHAWY panel reads exact ledger amounts and source-currency basis without claim, conversion, or payout actions.
+- Rechecked ledger consumers: commission ledger and budget-surplus views keep `currency_minor` and `tahawy_units` separate; referral settlement read models preserve separate amount fields; the V4 canonical audit now rejects foreign-domain amounts on both source rows and projected rows. `commission_total_minor` remains a compatibility/distribution-pool total, not buyer/seller payer authority. New fulfillment uses independent V4 vertical/horizontal pools; the V3 sole-mechanism transfer writer is not used for new fulfillment.
+- **The source-level exact-payer read-model audit is closed at this checkpoint.** This does not close the full architecture review: the isolated 0353 SQLite contract does not execute every recreated trigger body, and full D1 replay/rollback/backup/restore remains a separate required verification path.
+- No tests, lint, typecheck, build, D1, Worker, HTTP/RPC, or Android verification was run. PR #238 remains open, Draft, and unmerged; skipped/held checks are not passes.
+
 ## Pre-verification static review checkpoint — 2026-12-10
 
 **Source checkpoint before this triage update:** `fa225697865fac663c9b967261864ac1cbd4c6f0`.
