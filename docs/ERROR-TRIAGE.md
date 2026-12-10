@@ -1138,3 +1138,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting same-origin validation, authentication, exact user+IP bucket/ceiling, and placement before the write.
 - Source commit: `c6b7cd269fa4063ce77f7148ea502aa6e45f5d7b`; contract commit: `00cc7f32b8c6847605d2891cf4b0e168d7708a3c`.
 - Static edit only. No notification state, tests, HTTP/RPC checks, or runtime verification were executed.
+
+## TAHAWY aggregation and compensation API abuse controls — 2026-12-10
+
+- Static review found three authenticated POST paths with material evidence/database work but no request throttle: recording a TAHAWY aggregation choice, opening a TAHAWY compensation review case, and owner approval of a compensation case.
+- Added fail-closed Cloudflare client-IP checks and independent 15-minute user+IP buckets: 20 aggregation-choice attempts, 10 compensation requests, and 10 owner compensation approvals. Existing idempotent choice/request/approval replay branches remain ahead of their corresponding limiter; only new source validation and write attempts consume capacity.
+- Added contract assertions for exact bucket names and ceilings, verified-IP requirements, and replay-before-throttle ordering. The compensation approval path remains owner-only and still validates the immutable source snapshot before the atomic compensation batch.
+- Source commit: `1f69cc2035881d915d01c927881c503f88943d4f`; compensation contract commit: `0e79a412ada1b033c451469f3a1b0ec38b8ff97a`; aggregation-choice contract commit: `439448a6f8ce1889bacc242069401c9b69fcc1da`.
+- Static edit only. No TAHAWY aggregation, compensation request, approval, reversal, cash return, tests, or runtime verification were executed.
