@@ -12,6 +12,31 @@ const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/
 const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
+  test("all owner and reviewer GET APIs are private and non-cacheable", () => {
+    const endpoints = [
+      "getAgentControlPlaneOverview",
+      "listHumanAgentApprovalQueue",
+      "readHumanAgentApprovalDetail",
+      "listAgentHumanReviewerGrants",
+      "listMyAgentReviewNotifications",
+      "getAgentRuntimeHealth",
+      "listMyAgentTaskReviewInbox",
+      "readMyAgentTaskReviewDetail",
+      "listAgentVerifierSecretQuarantine",
+      "inspectAgentEnvelopeRootKeyRetirementStatus",
+      "listConfiguredAgentEnvelopeRetiringRootKeyIds",
+    ];
+    for (const endpoint of endpoints) {
+      const start = api.indexOf("export const " + endpoint);
+      const next = api.indexOf("\\nexport const ", start + 1);
+      const handler = api.slice(start, next < 0 ? api.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(handler).toContain("setPrivateNoStore()");
+    }
+    expect(api).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(api).toContain('setResponseHeader("Pragma", "no-cache")');
+  });
+
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
     expect(api).toContain("bearerExpiresAtEpochSeconds: issued.bearerExpiresAtEpochSeconds");
     expect(page).toContain("setVerifierTokenExpiry(result.bearerExpiresAtEpochSeconds)");
