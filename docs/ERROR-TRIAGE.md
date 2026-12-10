@@ -1154,3 +1154,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added source contracts for all four endpoint scopes, ceilings, verified-IP behavior, and limiter placement before the corresponding evidence/settlement work. Existing settlement policy guards and payout-disabled boundaries remain unchanged.
 - Source commit: `2c2f7b2af9ef919f1295104a64e8b69fa4c32c1f`; contract commit: `c177f6157f6f5fa779b17d422095eafc4572fae6`.
 - Static edit only. No settlement preparation/materialization, reserve release, payouts, tests, or runtime verification were executed.
+
+## Historical commission restatement preview abuse control — 2026-12-10
+
+- Static review found the owner-only historical commission preview creation endpoint performed source-allocation lookup, legacy-policy validation, split recomputation, and reconciliation-batch preparation without a dedicated request ceiling.
+- Added a fail-closed Cloudflare client-IP requirement and a 10-attempt/15-minute owner+IP bucket after owner authorization and before the source-allocation lookup. The endpoint remains preview-only: no receivable, collection, beneficiary payable, settlement, or payout behavior was enabled.
+- Added a source contract asserting same-origin validation, owner authorization, exact bucket/ceiling, and limiter placement before source lookup.
+- Source commit: `10efc82a4b06a15c7c006e386b1c53b77488ddf1`; contract commit: `c9f47e3ad73e8ede2fe7393a053bf76b4b0b3f00`.
+- Static edit only. No preview creation, financial posting, tests, or runtime verification were executed.
