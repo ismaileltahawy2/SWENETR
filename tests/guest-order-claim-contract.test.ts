@@ -25,7 +25,10 @@ describe("guest order claim security contract", () => {
     expect(bindingSource).toContain("SWENETR_GUEST_ORDER_CLAIM_PEPPER?: string");
     expect(bindingSource).toContain("GUEST_ORDER_CLAIM_DELIVERY?: { fetch(request: Request): Promise<Response> }");
     expect(claimSource).toContain("const GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false");
-    expect(claimSource).toContain("if (!GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY || !pepper || pepper.length < 32 || !delivery) return requestAcknowledged()");
+    expect(claimSource).toContain("if (!GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY) return deliveryContractUnavailable()");
+    expect(claimSource).toContain("function deliveryContractUnavailable()");
+    expect(claimSource).toContain("Do not expose a fake request token or invite OTP entry while dispatch is disabled");
+    expect(claimSource).toContain("if (!pepper || pepper.length < 32 || !delivery) return requestAcknowledged()");
     expect(claimSource).toContain("HTTP 2xx alone is not proof");
     expect(claimSource).toContain("if (!pepper || pepper.length < 32) return unavailable()");
     expect(exportSource).toContain("requestGuestOrderClaim, verifyGuestOrderClaim");
