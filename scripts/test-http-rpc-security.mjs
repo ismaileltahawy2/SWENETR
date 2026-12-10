@@ -1323,7 +1323,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
-      throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800));
+      throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800) + "; Worker logs: " + logStream.join("").slice(-12000));
     }
   }
   const stockoutSaleEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' THEN 1 ELSE 0 END),0)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' AND canonical_product_id='rpc-canonical-stockout' AND merchant_id='rpc-merchant-a' THEN 1 ELSE 0 END),0) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3');"]);
