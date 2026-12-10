@@ -55,7 +55,7 @@ CREATE TABLE order_quantity_adjustments_rebuild (
   adjustment_cancelled_payer_seller_commission_tahawy TEXT,
   cancelled_payer_commission_total_tahawy TEXT,
   cancelled_payer_buyer_commission_tahawy TEXT,
-  cancelled_payer_commission_tahawy TEXT,
+  cancelled_payer_seller_commission_tahawy TEXT,
   UNIQUE(order_id,sequence_number),
   CHECK(requested_quantity=accepted_quantity),
   -- Minor-unit payer fields are projections, not the exact financial authority.
@@ -122,7 +122,7 @@ INSERT INTO order_quantity_adjustments_rebuild (
   adjustment_cancelled_payer_seller_commission_tahawy,
   cancelled_payer_commission_total_tahawy,
   cancelled_payer_buyer_commission_tahawy,
-  cancelled_payer_commission_tahawy
+  cancelled_payer_seller_commission_tahawy
 )
 SELECT
   id,
@@ -176,7 +176,7 @@ SELECT
   adjustment_cancelled_payer_seller_commission_tahawy,
   cancelled_payer_commission_total_tahawy,
   cancelled_payer_buyer_commission_tahawy,
-  cancelled_payer_commission_tahawy
+  cancelled_payer_seller_commission_tahawy
 FROM order_quantity_adjustments;
 
 -- Preserve child foreign keys (notably order_events.quantity_adjustment_id)
