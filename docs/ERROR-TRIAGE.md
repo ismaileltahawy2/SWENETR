@@ -1174,3 +1174,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract covering IP requirement, key scoping, ceilings, replay ordering, and gate placement. Corrected its helper-boundary assertion before any test execution.
 - Source commit: `455d2429790cd76d53051ab827d2ff68183f42b0`; initial contract: `ae116fdf61863a3e4d7c3fa2e0c97b4b75d89115`; contract boundary correction: `df6ba6eb2e02da31c6309b874014a5abaf874651`.
 - Static edits only. No correction was requested or approved, no ledger rows were changed, and no tests were executed.
+
+## Owner currency registry and canonical identity mutation ceilings — 2026-12-10
+
+- Static review found two high-authority mutation endpoints without dedicated request ceilings: canonical product identity review and the owner-triggered SIX ISO 4217 import/approval workflow. The latter performs a remote source fetch, parses the full registry, compares current state, and prepares a large D1 batch.
+- Added a shared fail-closed owner+verified-IP limiter. Canonical identity review is capped at 30 attempts/15 minutes; currency import/approval is capped at 2 attempts/15 minutes before the remote fetch.
+- Existing owner/admin authorization remains mandatory. Currency activation policy, source validation, approval phrase, append-only registry evidence, and batch semantics are unchanged.
+- Added source contracts for helper key scoping, ceilings, and limiter placement before identity lookup or remote fetch. Corrected the helper-boundary assertion before running tests.
+- Source commit: `88860a87af98e12ee3e4e0c5e0c8e133b421ee39`; contract: `9de52aed4677e260bf9a6a67240aaace0e197b7a`; contract boundary correction: `f0edcf0628c03f3586fb48ee7ab3f3d00371f3b4`.
+- Static edits only. No canonical identity was reviewed, no currency registry was imported or activated, and no tests were executed.
