@@ -122,3 +122,19 @@ test("stockout journey start and hop retries reconcile before consuming rate-lim
   expect(startBranch).toContain("incrementRateLimit(db, rateKey) > 30");
   expect(appendBranch).toContain("incrementRateLimit(db, rateKey) > 30");
 });
+
+test("stockout candidate enumeration is merchant-and-IP rate limited before expensive reads", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const listStockoutReferralCandidates");
+  const end = api.indexOf("export const listMyStockoutReferrals", start);
+  const branch = api.slice(start, end);
+  const auth = branch.indexOf('actor.role !== "merchant"');
+  const limiter = branch.indexOf('digestKey("stockout-candidate-list:" + actor.id + ":" + ip)');
+  const originRead = branch.indexOf("const origin = await db.prepare(");
+  expect(branch).toContain("requireSameOriginRequest()");
+  expect(branch).toContain("requestIp()");
+  expect(branch).toContain("incrementRateLimit(db, rateKey) > 60");
+  expect(auth).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(auth);
+  expect(originRead).toBeGreaterThan(limiter);
+});
