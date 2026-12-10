@@ -214,7 +214,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         adjustment_cancelled_payer_seller_commission_tahawy:string|null;cancelled_payer_commission_total_tahawy:string|null;
         cancelled_payer_buyer_commission_tahawy:string|null;cancelled_payer_seller_commission_tahawy:string|null;
       }>();
-      const quantityAdjustments = adjustmentResult.results ?? [];
+      if (adjustmentResult.success !== true || !Array.isArray(adjustmentResult.results)) {
+        return {ok:false as const,message:"تعذر تأكيد قراءة سجل تعديلات الكمية؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+      }
+      const quantityAdjustments = adjustmentResult.results;
       const cancelledQuantity = quantityAdjustments.reduce((sum,row)=>sum+row.accepted_quantity,0);
       if (!Number.isSafeInteger(cancelledQuantity) || cancelledQuantity < 0 || cancelledQuantity >= originalOrderQuantity
         || quantityAdjustments.some((row,index)=>row.remaining_quantity !== originalOrderQuantity
@@ -478,6 +481,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db.prepare("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE vault_id=? AND order_id=?")
               .bind(heldVault.id,order.id).first<{count:number}>(),
           ]);
+          const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
+          if (fulfillmentReadSets.some((result) => result.success !== true || !Array.isArray(result.results))) {
+            return {ok:false as const,message:"تعذر تأكيد قراءة أدلة العمولة وTAHAWY؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+          }
           let routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
             : routeEvidence?.intent_count===1 && routeEvidence.evidence_count===1 && routeEvidence.session_count===1 && routeEvidence.event_count===1;
@@ -527,7 +534,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                       original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;
                       canonical_product_id:string;manufacturing_year:string;route_status_snapshot:string}>(),
                 ]);
-                const persistedHops=exactHops.results ?? [];
+                if (exactHops.success !== true || !Array.isArray(exactHops.results)) {
+                  throw new Error("route hop evidence read was not confirmed");
+                }
+                const persistedHops=exactHops.results;
                 const expectedHopMaterial=(expectedHops ?? []).map((hop)=>[
                   hop.hopId,hop.journeyId,hop.predecessorHopId,hop.routeId,hop.hopIndex,
                   hop.originalProductId,hop.originalMerchantId,hop.receivingProductId,hop.receivingMerchantId,
@@ -627,7 +637,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
                 actual_eligibility_count:number;
               }>());
-            const v4Rows=commits.results ?? [];
+            if (commits.success !== true || !Array.isArray(commits.results)) {
+              throw new Error("V4 referral plan read was not confirmed");
+            }
+            const v4Rows=commits.results;
             const payload=JSON.parse(heldVault.payload_json) as {
               fulfillmentEvidence?:{
                 referralV4OrderEvidence?:unknown;
@@ -775,7 +788,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           } catch { tahawyCommitValid=false; }
           let v4TahawyCommitValid:boolean;
           try {
-            const rows=v4TahawyCommit.results ?? [];
+            if (v4TahawyCommit.success !== true || !Array.isArray(v4TahawyCommit.results)) {
+              throw new Error("V4 TAHAWY plan read was not confirmed");
+            }
+            const rows=v4TahawyCommit.results;
             const row=rows.length===1?rows[0]:null;
             const payload=JSON.parse(heldVault.payload_json) as {
               snapshot?:{tahawyComponents?:{referralTree?:string;transactionReferral?:string}};
@@ -784,7 +800,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             };
             const currencyRows=await db.prepare("SELECT evidence_json,evidence_sha256,source_fulfillment_evidence_sha256 FROM commission_pending_referral_v4_plans WHERE vault_id=? AND order_id=? LIMIT 2")
               .bind(heldVault.id,order.id).all<{evidence_json:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string}>();
-            const currencyRow=currencyRows.results?.length===1?currencyRows.results[0]:null;
+            if (currencyRows.success !== true || !Array.isArray(currencyRows.results)) {
+                throw new Error("V4 currency plan read was not confirmed");
+              }
+              const currencyRow=currencyRows.results.length===1?currencyRows.results[0]:null;
             const plan=row?JSON.parse(row.plan_json) as {
               policyVersion?:string;evidenceRuleVersion?:string;treeWeightingRuleVersion?:string;
               orderId?:string;snapshotCanonicalMaterial?:string;poolTransfers?:unknown[];
@@ -792,7 +811,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               lines?:Array<{mechanism:string;subpath:string|null;recipientId:string|null;disposition:string;
                 dispositionReason:string;amountTahawy:string;depthFromRoot:number|null}>;
             }:null;
-            const lines=v4TahawyLines.results ?? [];
+            if (v4TahawyLines.success !== true || !Array.isArray(v4TahawyLines.results)) {
+              throw new Error("V4 TAHAWY line read was not confirmed");
+            }
+            const lines=v4TahawyLines.results;
             const expectedLines=plan?.lines ?? [];
             const canonicalRows=lines.map(line=>({
               line_index:line.line_index,mechanism:line.mechanism,subpath:line.subpath,
@@ -811,7 +833,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
             const total=expectedLines.reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
             const canonicalTahawy=(value:unknown)=>typeof value==="string" && /^(0|[1-9][0-9]*)$/.test(value);
-            const surplusRows=v4TahawySurplus.results ?? [];
+            if (v4TahawySurplus.success !== true || !Array.isArray(v4TahawySurplus.results)) {
+              throw new Error("V4 TAHAWY surplus read was not confirmed");
+            }
+            const surplusRows=v4TahawySurplus.results;
             const expectedSurplus=expectedLines.map((line,index)=>({line,index}))
               .filter(item=>item.line.disposition==="budget_surplus")
               .map(({line,index})=>({
