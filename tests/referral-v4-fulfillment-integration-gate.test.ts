@@ -38,3 +38,14 @@ test("guest customer identity is not fabricated to satisfy V3 order evidence", (
   expect(fulfillment).toContain("if (!order.customer_user_id)");
   expect(fulfillment).toContain("guest order has no authenticated customer account");
 });
+
+test("fulfillment stops when quantity, referral, or TAHAWY evidence reads are unconfirmed", () => {
+  expect(fulfillment).toContain("adjustmentResult.success !== true || !Array.isArray(adjustmentResult.results)");
+  expect(fulfillment).toContain("fulfillmentReadSets.some((result) => result.success !== true || !Array.isArray(result.results))");
+  expect(fulfillment).toContain("exactHops.success !== true || !Array.isArray(exactHops.results)");
+  expect(fulfillment).toContain("commits.success !== true || !Array.isArray(commits.results)");
+  expect(fulfillment).toContain("v4TahawyCommit.success !== true || !Array.isArray(v4TahawyCommit.results)");
+  expect(fulfillment).toContain("currencyRows.success !== true || !Array.isArray(currencyRows.results)");
+  expect(fulfillment).toContain("v4TahawyLines.success !== true || !Array.isArray(v4TahawyLines.results)");
+  expect(fulfillment).toContain("v4TahawySurplus.success !== true || !Array.isArray(v4TahawySurplus.results)");
+});
