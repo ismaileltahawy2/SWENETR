@@ -67,7 +67,7 @@ function database() {
       adjustment_snapshot_sha256 TEXT NOT NULL DEFAULT 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
       created_at TEXT NOT NULL DEFAULT(datetime('now'))
     );
-    CREATE TABLE order_events (
+    CREATE TABLE test_adjustment_children (
       id TEXT PRIMARY KEY,
       quantity_adjustment_id TEXT REFERENCES order_quantity_adjustments(id)
     );
@@ -258,10 +258,10 @@ test("0351/0353 preserve legacy projections and enforce exact multi-sequence TAH
   }
 });
 
-test("0353 table rebuild preserves child foreign keys and makes adjustment history append-only", () => {
+test("0353 table rebuild preserves a dependent child foreign key and makes adjustment history append-only", () => {
   const db = database();
   try {
-    const foreignKeys = db.query("PRAGMA foreign_key_list(order_events)").all() as Array<{ table: string; from: string; to: string }>;
+    const foreignKeys = db.query("PRAGMA foreign_key_list(test_adjustment_children)").all() as Array<{ table: string; from: string; to: string }>;
     expect(foreignKeys.some((foreignKey) =>
       foreignKey.table === "order_quantity_adjustments"
       && foreignKey.from === "quantity_adjustment_id"
@@ -277,8 +277,8 @@ test("0353 table rebuild preserves child foreign keys and makes adjustment histo
     insertAdjustment(db,{id:"fk-adjustment",orderId:"fk-order",sequence:1,remaining:2,
       originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
       adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
-    db.query("INSERT INTO order_events(id,quantity_adjustment_id) VALUES ('fk-event','fk-adjustment')").run();
-    expect(db.query("SELECT quantity_adjustment_id FROM order_events WHERE id='fk-event'").get())
+    db.query("INSERT INTO test_adjustment_children(id,quantity_adjustment_id) VALUES ('fk-event','fk-adjustment')").run();
+    expect(db.query("SELECT quantity_adjustment_id FROM test_adjustment_children WHERE id='fk-event'").get())
       .toEqual({quantity_adjustment_id:"fk-adjustment"});
     expect(() => db.query("UPDATE order_quantity_adjustments SET reason='rewritten' WHERE id='fk-adjustment'").run()).toThrow();
     expect(() => db.query("DELETE FROM order_quantity_adjustments WHERE id='fk-adjustment'").run()).toThrow();
