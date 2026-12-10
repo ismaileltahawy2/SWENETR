@@ -100,11 +100,11 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       if (orderCount > 5 || destinationCount > 5) return requestAcknowledged();
 
       const cooldown = await db.prepare(
-        "SELECT id,requested_by_user_id,contact_type FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
-      ).bind(order.id).first<{ id: string; requested_by_user_id: string; contact_type: ContactType }>();
+        "SELECT id,requested_by_user_id,contact_type,delivery_confirmed_at FROM guest_order_claim_challenges WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND resend_after>datetime('now') ORDER BY created_at DESC LIMIT 1",
+      ).bind(order.id).first<{ id: string; requested_by_user_id: string; contact_type: ContactType; delivery_confirmed_at: string | null }>();
       if (cooldown) {
         const sameActiveFlow = cooldown.requested_by_user_id === user.id && cooldown.contact_type === data.contactType;
-        if (!sameActiveFlow) return requestAcknowledged();
+        if (!sameActiveFlow || !cooldown.delivery_confirmed_at) return requestAcknowledged();
         const requestToken = crypto.randomUUID();
         const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${order.id}:${requestToken}`);
         try {
@@ -132,9 +132,6 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
           db.prepare(
             "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
           ).bind(challengeId, order.id, user.id, data.contactType, destinationDigest, challengeDigest),
-          db.prepare(
-            "INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)",
-          ).bind(requestTokenDigest, order.id, challengeId, user.id),
         ]);
       } catch {
         return requestAcknowledged();
@@ -152,8 +149,24 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
         delivered = false;
       }
       if (!delivered) {
-        await db.prepare("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL")
+        await db.prepare("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND delivery_confirmed_at IS NULL")
           .bind(challengeId).run();
+        return requestAcknowledged();
+      }
+      // Persist provider confirmation and mint the opaque handle in one D1
+      // transaction. A failed provider call or failed confirmation write can
+      // never leave a usable request token for an undelivered challenge.
+      try {
+        const results = await db.batch([
+          db.prepare("UPDATE guest_order_claim_challenges SET delivery_confirmed_at=datetime('now') WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND delivery_confirmed_at IS NULL AND expires_at>datetime('now') AND attempts<5")
+            .bind(challengeId),
+          db.prepare("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) SELECT ?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM guest_order_claim_challenges WHERE id=? AND delivery_confirmed_at IS NOT NULL AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL)")
+            .bind(requestTokenDigest, order.id, challengeId, user.id, challengeId),
+        ]);
+        if (Number(results[0]?.meta?.changes ?? 0) !== 1 || Number(results[1]?.meta?.changes ?? 0) !== 1) {
+          return requestAcknowledged();
+        }
+      } catch {
         return requestAcknowledged();
       }
       // The OTP and destination are never returned to the caller or written to logs.
