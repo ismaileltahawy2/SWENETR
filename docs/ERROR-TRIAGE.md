@@ -1345,6 +1345,7 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - The reader now requires exactly four batch envelopes before destructuring, then validates each success flag and result array. Added a focused contract for both a missing per-query result array and a truncated three-envelope batch. No tests or D1 reads were executed.
 
 ## Mission-draft replay returned empty task IDs after an unconfirmed D1 read — 2026-12-10
+- A further replay-integrity check now requires the returned task IDs to contain exactly the task-key set from the validated proposal, with no duplicates or blank IDs. This prevents a successful but incomplete D1 result from masquerading as a complete mission replay.
 
 - Both the ordinary existing-mission replay and the concurrent-winner recovery path in `createAgentMissionDraft` consumed task-list query results with `results ?? []` without checking D1 success. A failed read could therefore be returned as `already_exists` with an empty task-ID map.
 - Both branches now require `success === true` and an array result before returning replay data; otherwise they return `conflict`. A source contract verifies both replay branches enforce the check. No tests were executed.
