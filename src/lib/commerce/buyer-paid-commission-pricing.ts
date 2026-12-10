@@ -4,6 +4,7 @@ import {
   COMMISSION_RATE_RULE_VERSION,
   FIXED_COMMISSION_RULE_VERSION,
 } from "./commission-allocation";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "./commission-payer-tahawy";
 
 export const BUYER_PAYS_COMMISSION_RULE_VERSION =
   "commission-payer-v1-buyer-full-fee" as const;
@@ -169,7 +170,15 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       && snapshot.sellerCommissionMinor === legacySellerProjection
       && snapshot.buyerPayableTotalMinor === expected.grossSaleMinor + legacyBuyerProjection
       && snapshot.sellerNetMinor === expected.grossSaleMinor - legacySellerProjection;
-    return isCurrentProjection || isLegacyProjection;
+    const payerSnapshotVersion = snapshot.commissionPayerTahawyRuleVersion ?? null;
+    if (payerSnapshotVersion !== null
+      && payerSnapshotVersion !== COMMISSION_PAYER_TAHAWY_RULE_VERSION) return false;
+    // Exact TAHAWY-backed v5 snapshots must use the current floor/floor
+    // compatibility projection. The historical ceil/floor exception is only
+    // valid for rows that predate the exact payer snapshot.
+    return payerSnapshotVersion === COMMISSION_PAYER_TAHAWY_RULE_VERSION
+      ? isCurrentProjection
+      : isCurrentProjection || isLegacyProjection;
   } catch {
     return false;
   }
@@ -222,7 +231,7 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const remainingPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, input.remainingQuantity);
   const buyerPaid = original.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION;
   const legacyAsymmetricSharedProjection = !buyerPaid
-    && original.commissionPayerTahawyRuleVersion === null;
+    && original.commissionPayerTahawyRuleVersion == null;
   const remainingBuyerCommissionMinor = buyerPaid
     ? remainingPrice.commissionMinor
     : legacyAsymmetricSharedProjection
