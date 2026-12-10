@@ -1,3 +1,11 @@
+## Migration 0353 pre-existing child-reference preservation test — 2026-12-10
+
+**Source checkpoint:** `1dd3f15ca3854c13c194778f6af37b011fe9f98d`.
+
+- Strengthened the migration fixture from a post-migration insert-only FK check to a true pre-existing-reference rebuild case. Before 0353 runs, the fixture now creates a valid snapshotless order, inserts its immutable quantity adjustment, and inserts the corresponding `order_events` row referencing that adjustment.
+- After the table drop/rebuild/rename, the contract verifies both pre-existing rows remain, the event still references the canonical adjustment ID, the child FK target remains correct, and `PRAGMA foreign_key_check` returns no violations. It also exercises the surviving event identity and append-only triggers.
+- This closes the gap between merely testing a newly inserted child reference and testing preservation of an already-populated dependent FK during the actual rebuild. No test was run.
+
 ## Migration 0353 snapshotless-state compatibility contract — 2026-12-10
 
 **Source checkpoint:** `122927599ced29fd2865a972f1217d101a13f1dd`.
