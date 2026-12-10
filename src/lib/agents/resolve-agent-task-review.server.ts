@@ -194,7 +194,8 @@ export async function resolveAgentTaskReview(
     // not an uncaught server exception; the winning transaction remains intact.
     return { status: "conflict" };
   }
-  if (batch.some(result=>result.success!==true) ||
+  if (!Array.isArray(batch) || batch.length!==3 ||
+      batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "conflict" };
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "resolved", reviewId, resolution: input.resolution, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
