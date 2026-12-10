@@ -1306,3 +1306,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - If the request lost the race and the authority window expired or was revoked before the recovery read, that branch could still report a live authorization even though the normal replay path would reject it.
 - The recovery branch now requires the same previously computed liveAuthority predicate before returning already_authorized. This keeps race recovery behavior aligned with ordinary idempotent replay and does not authorize or execute any new effect.
 - Added a source contract that checks the catch/recovery branch specifically. Static edits only; tests and D1 execution were not run.
+
+## Authorized effect read ignored approval revocation events — 2026-12-10
+
+- Static comparison of approval revocation, execution recovery, and the final payload-read gate found that recovery already treated an append-only agent_approval_events row with event_type='revoked' as invalidation, but readAuthorizedAgentEffect did not query that event stream. A revoked owner or human approval could therefore remain readable to a workload while the approval row still said approved and its expiry had not elapsed.
+- The read gate now projects an exact approval-id revocation EXISTS check and rejects non-none approval classes when the event is present. No-approval effects remain governed by their separate authorization record and are not affected by this condition.
+- Added a source contract covering the event lookup and fail-closed predicate. Static edits only; no tests or external effect execution were run.
