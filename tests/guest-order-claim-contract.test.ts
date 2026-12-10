@@ -80,6 +80,22 @@ describe("guest order claim security contract", () => {
     expect(requestHandlerSource).toContain("delivery_failed_at IS NULL");
   });
 
+  test("every OTP issuance and verification transition requires a complete confirmed D1 result", () => {
+    expect(requestHandlerSource).toContain("const tokenInsert = await db.prepare(");
+    expect(requestHandlerSource).toContain("tokenInsert.success !== true || (tokenInsert.meta?.changes ?? 0) !== 1");
+    expect(requestHandlerSource).toContain("const creationResults = await db.batch([");
+    expect(requestHandlerSource).toContain("!Array.isArray(creationResults) || creationResults.length !== 2");
+    expect(requestHandlerSource).toContain("creationResults.some(result => result.success !== true)");
+    expect(requestHandlerSource).toContain("(creationResults[1]?.meta?.changes ?? 0) !== 1");
+    expect(requestHandlerSource).toContain("results.length !== 2");
+    expect(requestHandlerSource).toContain("results.some(result => result.success !== true)");
+    expect(verificationHandlerSource).toContain("const attemptUpdate = await db.prepare(");
+    expect(verificationHandlerSource).toContain("attemptUpdate.success !== true || (attemptUpdate.meta?.changes ?? 0) !== 1");
+    expect(verificationHandlerSource).toContain("const batchConfirmed = Array.isArray(results) && results.length === 4");
+    expect(verificationHandlerSource).toContain("results.every(result => result.success === true)");
+    expect(verificationHandlerSource).toContain("Number(results[3]?.meta?.changes ?? 0) === 0");
+  });
+
   test("verification binds authenticated customer, immutable order contact and bounded one-time state", () => {
     expect(claimSource).toContain('user.role !== "customer"');
     expect(claimSource).toContain("requested_by_user_id");
