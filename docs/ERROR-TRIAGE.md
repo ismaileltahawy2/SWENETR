@@ -1121,3 +1121,4 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a contract test covering the three endpoints, exact bucket names/ceilings, same-origin validation, merchant authorization, and limiter placement before the relevant database operation.
 - Source commit: `e42430dc25b2c4e88d5ade618b932c9fc20f3803`; contract commit: `68b5dd0e89764b4b07138d398eef441c343a702a`.
 - Static edit only. No product creation, repricing, deletion, tests, HTTP/RPC checks, or runtime verification were executed.
+- Contract precision follow-up: bounded each product mutation assertion to its own handler by using the actual newline boundary between exported functions, preventing a later handler from satisfying an earlier handler's assertion. Contract correction commit: `fb257dd2593472ecfc31df53b5e46d8156a9fd51`.
