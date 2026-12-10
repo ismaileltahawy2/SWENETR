@@ -1324,5 +1324,5 @@ The two refs do not merely differ by a few forward migrations. The integration t
 ## Agent control-plane reads masked D1 failures as empty lists — 2026-12-10
 
 - Static review of the owner overview and agent review-list handlers found multiple D1 `.all()` calls that returned `results ?? []` without checking `success`. A failed query could therefore appear as an empty queue, empty grant list, empty quarantine list, or partially empty owner overview rather than a failed read.
-- Added success and result-array checks to the nine-query owner overview and to the human approval queue, reviewer grant list, review notification list, verifier quarantine list, and verifier quarantine identity lookup. Unconfirmed reads now fail closed instead of presenting incomplete state as authoritative.
-- Added a source contract that isolates each endpoint and requires both the D1 success flag and an array result. Static edits only; tests and database calls were not run.
+- Added success and result-array checks to the nine-query owner overview and to the human approval queue, reviewer grant list, review notification list, verifier quarantine list, verifier quarantine identity lookup, and tenant-scoped human task review inbox. Unconfirmed reads now fail closed instead of presenting incomplete state as authoritative.
+- Added source contracts that isolate the affected endpoints and require both the D1 success flag and an array result. Static edits only; tests and database calls were not run.
