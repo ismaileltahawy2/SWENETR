@@ -1,3 +1,12 @@
+## Same-origin architecture traceability count and signal correction — 2026-12-10
+
+**Source review checkpoint:** `3e7f2c80877c8dba8e8b0a03743bb77c08f553b7`.
+
+- Reconciled the policy-to-architecture traceability addendum with `tests/server-function-same-origin-contract.test.ts`: the contract enumerates 50 POST server functions, not the previously documented 48.
+- Corrected the security description to match `src/lib/server/identity-context.server.ts` and `src/lib/server/same-origin.server.ts`: Origin is checked against the actual Request URL; Referer is the fallback; Fetch Metadata is used only when both are absent. No Host-header comparison is performed.
+- The contract still requires the shared guard before sensitive work in every exported POST handler. This was a documentation reconciliation, not a runtime security acceptance.
+- No tests, build, lint, typecheck, migration replay, HTTP/RPC, Worker, provider, or device verification were run. Verification remains held; pending CI is not a pass.
+
 ## Partial-cancellation replay lookup fail-closed correction — 2026-12-10
 
 **Source checkpoint:** `bd676f74de9f116509d6b1c87b6a2a17c8713a66`.
