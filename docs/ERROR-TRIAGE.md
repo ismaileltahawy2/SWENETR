@@ -1,3 +1,14 @@
+## Partial-cancellation replay lookup fail-closed correction — 2026-12-10
+
+**Source checkpoint:** `bd676f74de9f116509d6b1c87b6a2a17c8713a66`.
+**Regression-contract checkpoint:** `28109b2ca41a911a766d3db7deb7ed994eff7ae9`.
+
+- Static review found that the initial idempotency lookup used `.catch(() => null)`. A lookup/database error was therefore indistinguishable from “no prior adjustment”, allowing the handler to proceed into order reads and attempt a new write without first establishing replay state.
+- Changed the initial lookup to fail closed with a generic response before order reads, stock restoration, adjustment insertion, or event insertion. The post-batch recovery lookup remains best-effort because the atomic write batch has already failed and the handler returns the generic failure if replay cannot be confirmed.
+- Added a source-contract assertion requiring the explicit fail-closed branch and prohibiting the swallowed initial lookup pattern.
+- This is a narrow source correction; it does not replace the unique idempotency constraint, immutable adjustment/event guards, or atomic D1 batch.
+- No tests, migration replay, lint, typecheck, build, HTTP/RPC, Worker, or Android verification were run. All verification remains held; skipped checks are not passes.
+
 ## Partial-cancellation replay evidence actor binding — 2026-12-10
 
 **Source checkpoint:** `e0d4eb94d2ff571917f03927caaa07343f2b42f0`.
