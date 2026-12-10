@@ -262,7 +262,23 @@ test("0351/0353 preserve legacy projections and enforce exact multi-sequence TAH
         cancelledTotal:"500000000",cancelledBuyer:"250000000",cancelledSeller:"250000000",
       },
     });
-    insertOrder("invalid-exact-order","commission-payer-v3-equal-125bp-tahawy");
+    insertOrder("legacy-no-tahawy-order",null);
+    expect(() => insertAdjustment(db,{
+      id:"legacy-injected-tahawy-adjustment",orderId:"legacy-no-tahawy-order",sequence:1,remaining:2,
+      originalCommission:8,originalBuyer:4,originalSeller:4,
+      remainingCommission:5,remainingBuyer:2,remainingSeller:2,
+      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:1,
+      cancelledCommission:3,cancelledBuyer:1,cancelledSeller:1,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",
+      payer:{
+        originalTotal:"750000000",originalBuyer:"375000000",originalSeller:"375000000",
+        previousTotal:"750000000",previousBuyer:"375000000",previousSeller:"375000000",
+        remainingTotal:"500000000",remainingBuyer:"250000000",remainingSeller:"250000000",
+        adjustmentTotal:"250000000",adjustmentBuyer:"125000000",adjustmentSeller:"125000000",
+        cancelledTotal:"250000000",cancelledBuyer:"125000000",cancelledSeller:"125000000",
+      },
+    })).toThrow();
+        insertOrder("invalid-exact-order","commission-payer-v3-equal-125bp-tahawy");
     expect(() => insertAdjustment(db,{
       id:"invalid-exact-adjustment",orderId:"invalid-exact-order",sequence:1,remaining:2,
       originalCommission:8,originalBuyer:4,originalSeller:4,
