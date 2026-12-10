@@ -1,3 +1,12 @@
+## Partial-cancellation replay evidence actor binding — 2026-12-10
+
+**Source checkpoint:** `e0d4eb94d2ff571917f03927caaa07343f2b42f0`.
+
+- Hardened the idempotent replay lookup so the `partially_cancelled` event must match the adjustment's `actor_user_id` as well as its adjustment ID, order ID, and event type. The database event trigger already enforces this on writes; the read path now independently requires the same identity proof before returning a successful replay.
+- Added a static source assertion for the actor-bound join.
+- Reconciled the API adjustment INSERT against the rebuilt migration table: 51 explicit columns, 51 placeholders, and 51 bound arguments; every non-default adjustment column is supplied, with `created_at` left to its database default.
+- No tests were run.
+
 ## Migration 0353 legacy payer-injection case isolation — 2026-12-10
 
 **Source checkpoint:** `0acfdaf7d27449399d1e68c5828ff6c4e9672315`.
