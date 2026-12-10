@@ -76,7 +76,7 @@ function database() {
     throw error;
   }
   db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
-  db.exec("INSERT INTO users(id,role) VALUES ('c1','customer')");
+  db.exec("INSERT INTO users(id,role) VALUES ('c1','customer'),('m1','merchant')");
   return db;
 }
 
@@ -211,6 +211,36 @@ test("0351 preserves pre-TAHAWY v5 projections and keeps TAHAWY-backed v5 floor/
       .toEqual({remaining_buyer_commission_minor:3,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:2});
     expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='current-v5-adjustment'").get())
       .toEqual({remaining_buyer_commission_minor:2,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:1});
+  } finally {
+    db.close();
+  }
+});
+
+test("0353 table rebuild preserves child foreign keys and makes adjustment history append-only", () => {
+  const db = database();
+  try {
+    const foreignKeys = db.query("PRAGMA foreign_key_list(order_events)").all() as Array<{ table: string; from: string; to: string }>;
+    expect(foreignKeys).toContainEqual({
+      table: "order_quantity_adjustments",
+      from: "quantity_adjustment_id",
+      to: "id",
+    });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+
+    db.query(`
+      INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+        commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES('fk-order','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+    `).run();
+    insertAdjustment(db,{id:"fk-adjustment",orderId:"fk-order",sequence:1,remaining:2,
+      originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+      adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0});
+    db.query("INSERT INTO order_events(id,quantity_adjustment_id) VALUES ('fk-event','fk-adjustment')").run();
+    expect(db.query("SELECT quantity_adjustment_id FROM order_events WHERE id='fk-event'").get())
+      .toEqual({quantity_adjustment_id:"fk-adjustment"});
+    expect(() => db.query("UPDATE order_quantity_adjustments SET reason='rewritten' WHERE id='fk-adjustment'").run()).toThrow();
+    expect(() => db.query("DELETE FROM order_quantity_adjustments WHERE id='fk-adjustment'").run()).toThrow();
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
   }
