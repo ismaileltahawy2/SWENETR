@@ -71,7 +71,8 @@ export async function recoverExpiredAgentDispatch(
          AND changes()=1`,
     ).bind(eventId,input.taskId,evidenceSha256,details,input.idempotencyKey,now,input.taskId,input.dispatchId),
   ]);
-  if (batch.some(result=>result.success!==true) ||
+  if (!Array.isArray(batch) || batch.length!==3 ||
+      batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "not_recoverable" };
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "expired", missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
