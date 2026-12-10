@@ -552,6 +552,49 @@ for TRIGGER in \
     exit 1
   }
 done
+
+# The rebuild also detaches and restores all external triggers that read the
+# pending vault; otherwise D1 can recompile the full order/journal trigger graph
+# while the canonical table is temporarily absent.
+for TRIGGER in \
+  trg_commission_allocations_block_pending_vault \
+  trg_stockout_route_vault_fulfilled_evidence_insert_guard \
+  trg_commission_pending_destination_line_insert_guard \
+  trg_commission_pending_destination_plan_commit_guard \
+  trg_order_events_require_destination_commit \
+  trg_pending_destination_currency_precision_insert_guard \
+  trg_pending_destination_commit_currency_snapshot_guard \
+  trg_pending_referral_v4_plan_insert_guard \
+  trg_pending_referral_v4_line_insert_guard \
+  trg_pending_referral_v4_commit_guard \
+  trg_stockout_route_chain_session_update_guard \
+  trg_commission_pending_tahawy_line_insert_guard \
+  trg_commission_ledger_capture_tahawy_line \
+  trg_commission_pending_tahawy_commit_guard \
+  trg_order_events_require_tahawy_commission_commit \
+  trg_pending_referral_v4_tahawy_plan_insert_guard \
+  trg_pending_referral_v4_tahawy_commit_guard \
+  trg_commission_ledger_capture_destination \
+  trg_commission_ledger_insert_requires_pending_source \
+  trg_fulfilled_order_requires_commission_allocation \
+  trg_fulfilled_order_requires_matching_buyer_paid_snapshot; do
+  EXTERNAL_VAULT_TRIGGER_STATE="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
+  printf '%s' "$EXTERNAL_VAULT_TRIGGER_STATE" | grep -Fq 'PRESENT' || {
+    echo "D1 smoke check failed: pending-vault rebuild lost external dependent trigger $TRIGGER" >&2
+    exit 1
+  }
+done
+# The latest exact payer journal trigger must retain source-currency provenance.
+EXACT_PAYER_CAPTURE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_capture_exact_tahawy_payers';")"
+contains_sql_fragment "$EXACT_PAYER_CAPTURE_SQL" "source_currency_minor_unit_precision" || {
+  echo "D1 smoke check failed: exact TAHAWY journal capture lost currency precision provenance" >&2
+  exit 1
+}
+PENDING_SOURCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_insert_requires_pending_source';")"
+contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "source_amount_minor" || {
+  echo "D1 smoke check failed: canonical journal pending-source guard lost source amount identity" >&2
+  exit 1
+}
 INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
 ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
 for GUARD_SQL in "$INSERT_PAYER_GUARD_SQL" "$ACTIVATION_PAYER_GUARD_SQL"; do
