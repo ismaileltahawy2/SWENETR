@@ -1,3 +1,12 @@
+## Private API response-cache boundary — 2026-12-10
+
+- Static review found authenticated customer/merchant/owner/reviewer GET handlers returning personal orders, merchant dashboards, notifications, TAHAWY/commission records, owner previews, and agent approval/task metadata without an explicit private no-store response policy.
+- Added shared `src/lib/server/response-cache.server.ts` and applied `setPrivateNoStore()` to those private GET handlers, including all 11 owner/reviewer reads in the agent control plane. Public aggregate/product/route endpoints retain their public-data behavior; public currency definitions retain their explicit short public cache.
+- Added `tests/private-api-cache-contract.test.ts` to assert the cache policy across these API boundaries. The agent control-plane contract also verifies all 11 protected GET handlers use the helper.
+- Authored coverage only; no tests, build, HTTP/RPC, D1, or hosted workflow was executed.
+
+---
+
 ## Migration filename/order audit — 2026-12-10
 
 - Static inventory found 343 migration files from `0001` through `0358`, with no duplicate full filenames. Eight numeric prefixes are reused by distinct full filenames: `0116`, `0117`, `0118`, `0119`, `0122`, `0123`, `0218`, and `0268`. There are also numeric gaps; neither gaps nor reused prefixes alone justify renumbering historical migrations.
