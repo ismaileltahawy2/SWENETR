@@ -2409,7 +2409,6 @@ bun test \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
-  tests/commission-pending-vault-contract.test.ts \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts
 
