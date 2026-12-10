@@ -2592,6 +2592,10 @@ contains_sql_fragment "$GUEST_CLAIM_DELIVERY_STATE_GUARD_SQL" "t.requested_by_us
   exit 1
 }
 GUEST_CLAIM_SOURCE="$(cat src/lib/api/guest-order-claim.functions.ts)"
+contains_sql_fragment "$GUEST_CLAIM_SOURCE" "const GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false" || {
+  echo "D1 smoke check failed: guest OTP delivery was enabled without a reviewed provider receipt contract" >&2
+  exit 1
+}
 contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
   echo "D1 smoke check failed: guest claim verification has no transactional identity-link rollback sentinel" >&2
   exit 1
