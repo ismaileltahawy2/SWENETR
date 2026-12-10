@@ -1,4 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
 import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
@@ -51,6 +53,15 @@ const dispatchInput = {
 };
 
 describe("scheduled mission recovery D1 read boundary", () => {
+  test("projects tenant_id from the candidate union used by tenantsExamined", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("SELECT kind,task_id,target_id,tenant_id FROM (");
+    expect(source).toContain("new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size");
+  });
+
   test("fails closed when D1 does not confirm candidate selection", async () => {
     await expect(runScheduledMissionRecovery(
       selectionDatabase({ success: false, results: [] }),
