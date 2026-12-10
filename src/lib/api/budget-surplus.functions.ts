@@ -5,6 +5,7 @@ import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { incrementRateLimit } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { calculateTahawyNetTotals } from "../commerce/budget-surplus-net";
 
 const uuid = () => crypto.randomUUID();
@@ -44,6 +45,7 @@ export const getOwnerLegacyOrderCommissionSnapshotGapPreview = createServerFn({ 
   offset: z.number().int().min(0).max(1_000_000).default(0),
   limit: z.number().int().min(1).max(250).default(100),
 })).handler(async ({ data }) => {
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -270,7 +272,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
+    setPrivateNoStore();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, code: "unauthenticated" as const, message: "سجّل الدخول لتقديم طلب تصحيح." };
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
