@@ -295,9 +295,14 @@ describe("guest order claim security contract", () => {
       .toEqual({ id: "challenge-after-delivery-failure" });
     expect(db.query("SELECT c.id FROM guest_order_claim_challenges c JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?").get("f".repeat(64), "guest-order-3", "customer-1"))
       .toBeNull();
+    expect(db.query("SELECT c.id FROM guest_order_claim_challenges c JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?").get("a".repeat(64), "guest-order-2", "customer-1"))
+      .toBeNull();
+    expect(db.query("SELECT c.id FROM guest_order_claim_challenges c JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?").get("a".repeat(64), "guest-order-3", "customer-2"))
+      .toBeNull();
     expect(() => insertToken.run("c".repeat(64), "guest-order-3", "challenge-after-expiry", "customer-1")).toThrow();
     expect(() => insertToken.run("d".repeat(64), "guest-order-3", "challenge-superseded-active", "customer-1")).toThrow();
     expect(() => insertToken.run("e".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-2")).toThrow();
+    expect(() => insertToken.run("G".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1")).toThrow();
     expect(() => db.query("UPDATE guest_order_claim_challenge_tokens SET token_digest=? WHERE token_digest=?").run("e".repeat(64), "a".repeat(64))).toThrow();
     expect(() => db.query("DELETE FROM guest_order_claim_challenge_tokens WHERE token_digest=?").run("a".repeat(64))).toThrow();
 
