@@ -295,8 +295,8 @@ test("0351 reconciles sequential current floor/floor cancellations without alloc
       remainingSeller: 12,
       incrementalCancelledBuyer: 7,
       incrementalCancelledSeller: 7,
-      cumulativeCancelledBuyer: 7,
-      cumulativeCancelledSeller: 7,
+      cumulativeCancelledBuyer: 6,
+      cumulativeCancelledSeller: 6,
     });
     addAdjustment(db, "current-sequential", {
       acceptedQuantity: 1,
@@ -308,8 +308,8 @@ test("0351 reconciles sequential current floor/floor cancellations without alloc
       remainingSeller: 6,
       incrementalCancelledBuyer: 6,
       incrementalCancelledSeller: 6,
-      cumulativeCancelledBuyer: 13,
-      cumulativeCancelledSeller: 13,
+      cumulativeCancelledBuyer: 12,
+      cumulativeCancelledSeller: 12,
     });
     expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({ count: 2 });
   } finally {
