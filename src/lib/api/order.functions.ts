@@ -5,6 +5,7 @@ import { bindings } from "../bindings.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
+import { orderPayerResponseFields } from "../commerce/order-payer-response";
 
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
@@ -16,54 +17,6 @@ type Product = { id: string; owner_id: string | null; title: string; description
 const uuid = () => crypto.randomUUID();
 
 
-type OrderPayerResponseSource = {
-  total_minor: number;
-  currency_minor_unit_precision: number;
-  buyer_commission_minor: number | null;
-  seller_commission_minor: number | null;
-  buyer_payable_total_minor: number | null;
-  commission_payer_tahawy_rule_version: string | null;
-  commission_total_tahawy: string | null;
-  buyer_commission_tahawy: string | null;
-  seller_commission_tahawy: string | null;
-};
-
-function orderPayerResponseFields(row: OrderPayerResponseSource) {
-  if (row.commission_payer_tahawy_rule_version === COMMISSION_PAYER_TAHAWY_RULE_VERSION
-    && row.commission_total_tahawy !== null
-    && row.buyer_commission_tahawy !== null
-    && row.seller_commission_tahawy !== null) {
-    const grossTahawy = BigInt(row.total_minor) * 100_000_000n;
-    const buyerShare = BigInt(row.buyer_commission_tahawy);
-    const sellerShare = BigInt(row.seller_commission_tahawy);
-    if (buyerShare !== sellerShare || buyerShare + sellerShare !== BigInt(row.commission_total_tahawy)
-      || sellerShare > grossTahawy) throw new Error("exact TAHAWY payer response failed conservation");
-    return {
-      currencyMinorUnitPrecision: row.currency_minor_unit_precision,
-      buyerCommissionMinor: null,
-      sellerCommissionMinor: null,
-      buyerPayableTotalMinor: null,
-      commissionPayerTahawyRuleVersion: row.commission_payer_tahawy_rule_version,
-      commissionTotalTahawy: row.commission_total_tahawy,
-      buyerCommissionTahawy: row.buyer_commission_tahawy,
-      sellerCommissionTahawy: row.seller_commission_tahawy,
-      buyerPayableTotalTahawy: (grossTahawy + buyerShare).toString(),
-      sellerNetTahawy: (grossTahawy - sellerShare).toString(),
-    };
-  }
-  return {
-    currencyMinorUnitPrecision: row.currency_minor_unit_precision,
-    buyerCommissionMinor: row.buyer_commission_minor,
-    sellerCommissionMinor: row.seller_commission_minor,
-    buyerPayableTotalMinor: row.buyer_payable_total_minor,
-    commissionPayerTahawyRuleVersion: null,
-    commissionTotalTahawy: null,
-    buyerCommissionTahawy: null,
-    sellerCommissionTahawy: null,
-    buyerPayableTotalTahawy: null,
-    sellerNetTahawy: null,
-  };
-}
 
 function hasNoCommissionOrderSnapshot(row: {
   commission_snapshot_required: number;
