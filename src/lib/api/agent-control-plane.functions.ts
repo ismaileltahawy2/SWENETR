@@ -204,7 +204,11 @@ export const createAgentDraft = createServerFn({ method: "POST" })
         data.idempotencyKey,
       ),
     ];
-    await db.batch(statements);
+    const changes = confirmedBatchChanges(await db.batch(statements),2,
+      "Agent draft creation and audit were not confirmed by D1.");
+    if (changes[0] !== 1 || changes[1] !== 1) {
+      throw new Error("Agent draft creation and audit were not committed together.");
+    }
     return { ok: true as const, agentId, lifecycleState: "draft" as const };
   });
 
@@ -239,7 +243,11 @@ export const createCapabilityDraft = createServerFn({ method: "POST" })
         data.idempotencyKey,
       ),
     ];
-    await db.batch(statements);
+    const changes = confirmedBatchChanges(await db.batch(statements),2,
+      "Capability draft creation and audit were not confirmed by D1.");
+    if (changes[0] !== 1 || changes[1] !== 1) {
+      throw new Error("Capability draft creation and audit were not committed together.");
+    }
     return { ok: true as const, capabilityId, status: "draft" as const };
   });
 
@@ -254,6 +262,23 @@ const capabilityLifecycleInput = z.object({
   status: z.enum(["active", "deprecated"]),
   idempotencyKey: z.string().trim().min(12).max(160),
 });
+
+function confirmedBatchChanges(
+  results: readonly { success?: boolean; meta?: { changes?: number } }[],
+  expectedLength: number,
+  failureMessage: string,
+): number[] {
+  if (!Array.isArray(results) || results.length !== expectedLength) {
+    throw new Error(failureMessage);
+  }
+  const changes = results.map(result => result.meta?.changes);
+  if (results.some((result,index) =>
+    result.success !== true ||
+    !Number.isSafeInteger(changes[index]) ||
+    (changes[index] as number) < 0
+  )) throw new Error(failureMessage);
+  return changes as number[];
+}
 
 async function conditionalAuditStatement(
   actorId: string,
@@ -310,8 +335,10 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
       { lifecycleState: data.lifecycleState },
       data.idempotencyKey,
     );
-    const results = await db.batch([update, audit]);
-    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
+      "Agent lifecycle update and audit were not confirmed by D1.");
+    if (changes[1] !== changes[0]) throw new Error("Agent lifecycle audit did not match its state transition.");
+    const changed = changes[0] === 1;
     return { ok: true as const, changed, lifecycleState: data.lifecycleState };
   });
 
@@ -334,8 +361,10 @@ export const changeCapabilityStatus = createServerFn({ method: "POST" })
       { status: data.status },
       data.idempotencyKey,
     );
-    const results = await db.batch([update, audit]);
-    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
+      "Capability lifecycle update and audit were not confirmed by D1.");
+    if (changes[1] !== changes[0]) throw new Error("Capability lifecycle audit did not match its state transition.");
+    const changed = changes[0] === 1;
     return { ok: true as const, changed, status: data.status };
   });
 
@@ -408,9 +437,11 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
       details,
       data.idempotencyKey,
     );
-    const results = await db.batch([insert, audit]);
-    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
-    if (!changed) throw new Error("Grant was not created; verify the exact active identity and capability scope.");
+    const changes = confirmedBatchChanges(await db.batch([insert,audit]),2,
+      "Capability grant creation and audit were not confirmed by D1.");
+    if (changes[0] !== 1 || changes[1] !== 1) {
+      throw new Error("Grant was not created; verify the exact active identity and capability scope.");
+    }
     return { ok: true as const, grantId, status: "active" as const };
   });
 
@@ -434,10 +465,12 @@ export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
       { revokedAtEpochSeconds: String(now) },
       data.idempotencyKey + ":audit",
     );
-    const results = await db.batch([update, audit]);
+    const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
+      "Capability grant revocation and audit were not confirmed by D1.");
+    if (changes[1] !== changes[0]) throw new Error("Capability grant revocation audit did not match its state transition.");
     return {
       ok: true as const,
-      changed: Number(results[0]?.meta?.changes ?? 0) === 1,
+      changed: changes[0] === 1,
       status: "revoked" as const,
     };
   });
