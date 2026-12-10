@@ -14,7 +14,7 @@ describe("customer display currency preference abuse boundary", () => {
     expect(block.indexOf("isCustomerDisplayCurrency(data.displayCurrency)")).toBeGreaterThan(block.indexOf("currentUser()"));
     expect(block.includes("const ip = requestIp()")).toBe(true);
     expect(block.includes("if (!ip)")).toBe(true);
-    expect(block.includes("customer-display-currency-preference:" + " + actor.id + " + ":" + " + ip")).toBe(true);
+    expect(block.includes('digestKey("customer-display-currency-preference:" + actor.id + ":" + ip)')).toBe(true);
     expect(block.includes("incrementRateLimit(db, rateKey)) > 60")).toBe(true);
     expect(block.indexOf("incrementRateLimit(db, rateKey)")).toBeLessThan(block.indexOf("UPDATE users SET customer_display_currency"));
     expect(block.includes("displayCurrency: data.displayCurrency")).toBe(true);
