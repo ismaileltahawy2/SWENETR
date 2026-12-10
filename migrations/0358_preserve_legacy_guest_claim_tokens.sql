@@ -86,29 +86,3 @@ BEGIN
   SELECT RAISE(ABORT,'guest claim challenge state requires one valid delivery, attempt, consume, supersession, or failure transition');
 END;
 
-DROP TRIGGER IF EXISTS trg_guest_order_claim_challenge_token_insert_guard;
-CREATE TRIGGER trg_guest_order_claim_challenge_token_insert_guard
-BEFORE INSERT ON guest_order_claim_challenge_tokens
-WHEN NOT EXISTS (
-  SELECT 1
-  FROM guest_order_claim_challenges c
-  JOIN orders o ON o.id=c.order_id
-  JOIN users u ON u.id=NEW.requested_by_user_id
-  WHERE c.id=NEW.challenge_id
-    AND c.order_id=NEW.order_id
-    AND c.requested_by_user_id=NEW.requested_by_user_id
-    AND c.consumed_at IS NULL
-    AND c.superseded_at IS NULL
-    AND c.delivery_failed_at IS NULL
-    AND c.delivery_confirmed_at IS NOT NULL
-    AND c.attempts<5
-    AND c.expires_at>datetime('now')
-    AND NEW.created_at>=c.delivery_confirmed_at
-    AND NEW.created_at<=datetime('now')
-    AND o.customer_user_id IS NULL
-    AND u.role='customer'
-    AND u.id IS NOT o.merchant_id
-)
-BEGIN
-  SELECT RAISE(ABORT,'guest claim request token requires a provider-confirmed active challenge');
-END;
