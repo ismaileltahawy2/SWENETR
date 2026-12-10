@@ -124,6 +124,7 @@ describe("guest order claim security contract", () => {
     expect(requestTokenGuardSource).toContain("c.delivery_failed_at IS NULL");
     expect(claimSource).toContain("messageAr:");
     expect(claimSource).toContain("messageEn:");
+    expect(claimSource).toContain("Contact ownership was verified and the order was linked to your account.");
     expect(accountUiSource).toContain("t(result.messageAr, result.messageEn)");
     expect(d1SmokeSource).toContain("guest_order_claim_challenge_tokens");
   });
