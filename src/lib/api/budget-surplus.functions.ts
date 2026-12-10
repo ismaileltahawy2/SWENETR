@@ -9,7 +9,7 @@ import { calculateTahawyNetTotals } from "../commerce/budget-surplus-net";
 
 const uuid = () => crypto.randomUUID();
 
-async function allowBudgetSurplusRequest(
+async function allowBudgetSurplusOperation(
   db: ReturnType<typeof requireDb>,
   actorId: string,
   scope: string,
@@ -63,6 +63,9 @@ export const getOwnerLegacyOrderCommissionSnapshotGapPreview = createServerFn({ 
     return { ok: false as const, message: "مراجعة الطلبات القديمة بلا لقطة عمولة متاحة لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  if (!await allowBudgetSurplusOperation(db, actor.id, "legacy-commission-snapshot-gap-preview", 30)) {
+    return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات فجوة لقطات العمولة مؤقتًا." };
+  }
   const count = await db.prepare(
     "SELECT COUNT(*) AS total_count FROM orders WHERE commission_snapshot_required=0"
   ).first<{ total_count: number }>();
@@ -156,6 +159,9 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     return { ok: false as const, message: "دفتر فائض الميزانية متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  if (!await allowBudgetSurplusOperation(db, actor.id, "owner-budget-surplus-ledger-read", 30)) {
+    return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات دفتر فائض الميزانية مؤقتًا." };
+  }
   const rows = await db.prepare(
     "SELECT id,allocation_id,bucket_key,CAST(amount_minor AS TEXT) AS amount_minor,currency,reason,idempotency_key,created_at FROM budget_surplus_entries ORDER BY created_at DESC,id DESC LIMIT 500"
   ).all<{
@@ -309,7 +315,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
       return { ok: true as const, replayed: true, caseId: prior.id, status: prior.status };
     }
 
-    if (!await allowBudgetSurplusRequest(db, actor.id, "budget-surplus-correction-request", 5)) return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد طلبات التصحيح المسموح بها مؤقتًا." };
+    if (!await allowBudgetSurplusOperation(db, actor.id, "budget-surplus-correction-request", 5)) return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد طلبات التصحيح المسموح بها مؤقتًا." };
 
     const source = await loadBudgetSurplusCorrectionSource(db, data.sourceKind, data.sourceEntryId);
     if (!source || !/^[1-9][0-9]*$/.test(source.amount_text) ||
@@ -379,7 +385,7 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
         : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد سابق دون اكتمال مطابق للقيد الأصلي؛ يلزم تدقيق السجل قبل أي إعادة محاولة." };
     }
 
-    if (!await allowBudgetSurplusRequest(db, actor.id, "budget-surplus-correction-approve", 10)) return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد محاولات الاعتماد المسموح بها مؤقتًا." };
+    if (!await allowBudgetSurplusOperation(db, actor.id, "budget-surplus-correction-approve", 10)) return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد محاولات الاعتماد المسموح بها مؤقتًا." };
 
     const correction = await db.prepare(
       "SELECT id,source_kind,source_entry_id,allocation_id,component_key,currency,source_amount_text,correction_amount_text,requester_user_id FROM budget_surplus_correction_cases WHERE id=? LIMIT 1",
