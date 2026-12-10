@@ -1,3 +1,11 @@
+## Migration filename/order audit — 2026-12-10
+
+- Static inventory found 343 migration files from `0001` through `0358`, with no duplicate full filenames. Eight numeric prefixes are reused by distinct full filenames: `0116`, `0117`, `0118`, `0119`, `0122`, `0123`, `0218`, and `0268`. There are also numeric gaps; neither gaps nor reused prefixes alone justify renumbering historical migrations.
+- The repository's D1 test harness orders migration filenames lexicographically. The duplicate-prefix groups were inspected for dependencies and trigger replacement: the `0118` stockout-notification definitions are deliberately normalized by `0119_scope_notification_audit_guards.sql`; the `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` deliberately replaces the oversized trigger with a fail-closed bridge until `0335` installs bounded guards. Other same-prefix files create distinct objects.
+- Ordered static trigger-name analysis across migrations `0345`–`0358`, accounting for triggers removed with rebuilt tables, found no live duplicate trigger definitions. This is a source-level audit only; no D1 migration replay or foreign-key check was executed.
+
+---
+
 
 
 **Workflow hold consistency:** removed stale comments claiming D1 and focused workflows had been re-enabled while their job-level `if: false` gates remained active. The gates remain intentionally closed; latest observed Actions runs are `skipped`, and CircleCI build-and-test remains on hold.
