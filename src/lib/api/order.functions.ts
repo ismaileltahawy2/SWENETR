@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { bindings } from "../bindings.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
@@ -167,6 +167,7 @@ async function hasValidCommissionPayerTahawyOrderSnapshot(
 }
 
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), commissionLaunchEnabled: z.boolean(), customerEmail: z.preprocess((value) => typeof value === "string" && value.trim() === "" ? undefined : value, z.string().trim().email().max(254).optional()), stockoutRouteId: z.string().trim().min(1).max(120).optional(), journeyId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const db = requireDb();
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
