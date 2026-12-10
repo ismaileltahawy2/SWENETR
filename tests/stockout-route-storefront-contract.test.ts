@@ -82,3 +82,23 @@ test("stockout route authentication is enforced before idempotency replay", () =
   expect(idempotencyLookup).toBeGreaterThanOrEqual(0);
   expect(routeAuthGate).toBeLessThan(idempotencyLookup);
 });
+
+
+test("stockout referral creation is merchant-and-IP rate limited without blocking idempotent replay", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const createStockoutReferral");
+  const end = api.indexOf("export const startStockoutRouteJourney", start);
+  const branch = api.slice(start, end);
+  const replay = branch.indexOf("if (existing)");
+  const limiter = branch.indexOf('digestKey("stockout-referral-create:" + actor.id + ":" + ip)');
+  const originRead = branch.indexOf("const origin = await db.prepare(");
+  const routeInsert = branch.indexOf("INSERT INTO stockout_referral_routes");
+  expect(branch).toContain("requestIp()");
+  expect(branch).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(originRead).toBeGreaterThan(limiter);
+  expect(routeInsert).toBeGreaterThan(limiter);
+  expect(branch).toContain("requireSameOriginRequest()");
+  expect(branch).toContain('actor.role !== "merchant"');
+});
