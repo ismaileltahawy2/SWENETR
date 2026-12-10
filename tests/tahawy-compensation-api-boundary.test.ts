@@ -157,3 +157,17 @@ test("TAHAWY compensation approval throttles new approvals after completed repla
   expect(limiter).toBeGreaterThan(replay);
   expect(caseRead).toBeGreaterThan(limiter);
 });
+
+test("TAHAWY aggregation choice throttles new source claims after idempotent replay", () => {
+  const start = aggregationChoiceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = aggregationChoiceSource.indexOf("type TahawyV3CompensationSource", start);
+  const handler = aggregationChoiceSource.slice(start, end);
+  const replay = handler.indexOf("if (existing)");
+  const limiter = handler.indexOf('digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip)');
+  const sourceRead = handler.indexOf("let source: Source | null");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 20");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(sourceRead).toBeGreaterThan(limiter);
+});
