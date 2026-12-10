@@ -17,6 +17,7 @@ const transitionWriter = readFileSync(new URL("../src/lib/commerce/order-vault-f
 const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-fulfillment-guard-writer.ts", import.meta.url), "utf8");
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 const nonAllocatingProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
+const nonAllocatingVaultRebuildMigration = readFileSync(new URL("../migrations/0352_pending_vault_nonallocating_payer_projection_rebuild.sql", import.meta.url), "utf8");
 
 test("D1 harness guard lists never escape whitespace into a phantom trigger name", () => {
   expect(d1Harness).not.toMatch(/\\[ \t]+[A-Za-z_]/);
@@ -234,10 +235,28 @@ test("held-component table rebuild does not rewrite and recompile the unrelated 
   expect(heldComponentRebuildMigration.slice(enable, disable)).toContain("RENAME TO commission_referral_held_components_v0252");
 });
 
-test("vault fulfillment transition matches v5 floor/floor projections and preserves historical v4 payer behavior", () => {
-  expect(transitionWriter).toContain("v.buyer_commission_minor=CASE WHEN orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN v.commission_total_minor ELSE CAST(v.commission_total_minor/2 AS INTEGER) END");
-  expect(transitionWriter).toContain("v.seller_commission_minor=CASE WHEN orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0 ELSE CAST(v.commission_total_minor/2 AS INTEGER) END");
-  expect(transitionWriter).not.toContain("v.commission_total_minor+1");
+test("vault fulfillment transition and terminal guard preserve historical v5 ceil/floor and current exact-TAHAWY floor/floor", () => {
+  expect(transitionWriter).toContain("orders.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND orders.commission_payer_tahawy_rule_version IS NULL THEN CAST((v.commission_total_minor+1)/2 AS INTEGER)");
+  expect(transitionWriter).toContain("ELSE CAST(v.commission_total_minor/2 AS INTEGER) END");
+  expect(transitionWriter).toContain("orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0");
+  expect(terminalGuard).toContain("o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND o.commission_payer_tahawy_rule_version IS NULL THEN CAST((v.commission_total_minor+1)/2 AS INTEGER)");
+  expect(terminalGuard).toContain("ELSE CAST(v.commission_total_minor/2 AS INTEGER) END");
+  expect(terminalGuard).toContain("o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN v.commission_total_minor");
+});
+
+test("0352 rebuild permits only a zero-or-one unallocated minor projection remainder and preserves vault guards", () => {
+  expect(nonAllocatingVaultRebuildMigration).toContain("CHECK(commission_total_minor-buyer_commission_minor-seller_commission_minor BETWEEN 0 AND 1)");
+  expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA defer_foreign_keys = ON;");
+  expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA legacy_alter_table = ON;");
+  expect(nonAllocatingVaultRebuildMigration).toContain("RENAME TO commission_pending_vault_v0351");
+  expect(nonAllocatingVaultRebuildMigration).toContain("DROP TABLE commission_pending_vault_v0351");
+  expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA foreign_key_check;");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_destination_component_routing_guard");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_ledger_capture_vault");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_ledger_capture_exact_tahawy_payers");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_update");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_delete");
 });
 
 test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor projections", () => {
