@@ -10,6 +10,7 @@ const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence
 const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
 const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry_state_guard.sql", "utf8");
 const supersessionGuardSource = readFileSync("migrations/0354_guest_order_claim_supersession_state.sql", "utf8");
+const deliveryFailureGuardSource = readFileSync("migrations/0355_guest_order_claim_delivery_failure_state.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
@@ -97,6 +98,13 @@ describe("guest order claim security contract", () => {
     expect(supersessionGuardSource).toContain("NEW.superseded_at>=OLD.resend_after");
     expect(supersessionGuardSource).toContain("NEW.superseded_at<=datetime('now')");
     expect(supersessionGuardSource).toContain("c.superseded_at IS NULL");
+    expect(deliveryFailureGuardSource).toContain("ADD COLUMN delivery_failed_at TEXT");
+    expect(deliveryFailureGuardSource).toContain("AND delivery_failed_at IS NULL");
+    expect(deliveryFailureGuardSource).toContain("NEW.delivery_failed_at<=datetime('now')");
+    expect(deliveryFailureGuardSource).toContain("c.delivery_failed_at IS NULL");
+    expect(claimSource).toContain("challenge.delivery_failed_at !== null");
+    expect(claimSource).toContain("SET delivery_failed_at=datetime('now')");
+    expect(d1SmokeSource).toContain("delivery_failed_at");
     expect(d1SmokeSource).toContain("OLD.expires_at>datetime('now')");
     expect(d1SmokeSource).toContain("superseded_at");
     expect(d1SmokeSource).toContain("NEW.consumed_at<OLD.expires_at");
@@ -236,6 +244,25 @@ describe("guest order claim security contract", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenges WHERE order_id='guest-order-2' AND consumed_at IS NULL AND superseded_at IS NULL").get())
       .toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenges WHERE order_id='guest-order-3' AND consumed_at IS NULL AND superseded_at IS NULL").get())
+      .toEqual({ count: 1 });
+
+    // A provider failure terminates the challenge without falsely recording a
+    // successful OTP consume, and immediately releases the active-order slot.
+    db.exec(deliveryFailureGuardSource);
+    db.query("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id='challenge-after-expiry'").run();
+    expect(db.query("SELECT consumed_at,superseded_at,delivery_failed_at FROM guest_order_claim_challenges WHERE id='challenge-after-expiry'").get())
+      .toMatchObject({ consumed_at: null, superseded_at: null, delivery_failed_at: expect.any(String) });
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET delivery_failed_at=NULL WHERE id='challenge-after-expiry'").run()).toThrow();
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-after-expiry'").run()).toThrow();
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-after-expiry'").run()).toThrow();
+    expect(() => db.query(`
+      INSERT INTO guest_order_claim_evidence
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
+      VALUES ('evidence-delivery-failed','guest-order-3','challenge-after-expiry','customer-1','email',?)
+    `).run("3".repeat(64))).toThrow();
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-after-delivery-failure','guest-order-3','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("7".repeat(64),"8".repeat(64));
+    expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenges WHERE order_id='guest-order-3' AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL").get())
       .toEqual({ count: 1 });
 
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
