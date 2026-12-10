@@ -1183,3 +1183,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added source contracts for helper key scoping, ceilings, and limiter placement before identity lookup or remote fetch. Corrected the helper-boundary assertion before running tests.
 - Source commit: `88860a87af98e12ee3e4e0c5e0c8e133b421ee39`; contract: `9de52aed4677e260bf9a6a67240aaace0e197b7a`; contract boundary correction: `f0edcf0628c03f3586fb48ee7ab3f3d00371f3b4`.
 - Static edits only. No canonical identity was reviewed, no currency registry was imported or activated, and no tests were executed.
+
+## Expensive owner Budget Surplus read ceilings — 2026-12-10
+
+- Extended the verified-IP actor-scoped limiter to the owner legacy commission-snapshot gap preview and the multi-query Budget Surplus ledger read. Both endpoints previously performed aggregate and paginated/canonical-ledger reads without their own request ceiling.
+- Both reads now require owner authorization, then a verified Cloudflare client IP, then a 30-attempt/15-minute actor+IP bucket before database aggregation begins.
+- Renamed the shared helper to `allowBudgetSurplusOperation` because it now protects both mutations and reads; existing correction request/approval ceilings and replay-before-limit ordering remain unchanged.
+- Added source contracts asserting owner authorization, exact scopes/ceilings, and limiter placement before the expensive read queries.
+- Source commit: `1a13257b9c2aaae29ad1d1e32b54bbbd6149bde9`; contract commit: `1259f957a94cb9a78a091031603844f3222bc544`.
+- Static edits only; no ledger or preview data changed and no tests were executed.
