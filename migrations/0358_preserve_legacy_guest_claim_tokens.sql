@@ -2,14 +2,6 @@
 -- Existing pre-migration tokens remain usable, but legacy challenges without
 -- this marker cannot mint additional cooldown tokens; they must age out and be
 -- superseded before a fresh delivery flow is issued.
-ALTER TABLE guest_order_claim_challenges
-  ADD COLUMN delivery_confirmed_at TEXT
-  CHECK (
-    delivery_confirmed_at IS NULL
-    OR delivery_confirmed_at >= created_at
-  );
-
-DROP TRIGGER IF EXISTS trg_guest_order_claim_challenge_state;
 DROP TRIGGER IF EXISTS trg_guest_order_claim_challenge_state;
 CREATE TRIGGER trg_guest_order_claim_challenge_state
 BEFORE UPDATE OF attempts,consumed_at,superseded_at,delivery_failed_at,delivery_confirmed_at
