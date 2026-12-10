@@ -33,7 +33,10 @@ describe("mission read models require confirmed D1 source rows", () => {
       "utf8",
     );
     expect(source.split("rows.success !== true || !Array.isArray(rows.results)").length - 1).toBe(2);
-    expect(source).not.toContain("Object.fromEntries((rows.results ?? []).map");
+    expect(source).toContain("function mapPersistedTaskIds(");
+    expect(source.split("mapPersistedTaskIds(rows.results, proposal.tasks.map(task => task.taskKey))").length - 1).toBe(2);
+    expect(source).toContain("if (rows.length !== expectedTaskKeys.length) return null;");
+    expect(source).not.toContain("Object.fromEntries(rows.results.map");
   });
   test("aggregate synchronization refuses an unconfirmed task read before any write", async () => {
     const fixture = makeDatabase([{ success: false, results: [] }]);
