@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
 
@@ -47,6 +48,7 @@ async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof require
 export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -649,6 +651,7 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
 export const materializeOwnerReferralEntitlements = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -740,6 +743,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
 export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -865,6 +869,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
 export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
