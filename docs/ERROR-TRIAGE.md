@@ -1224,3 +1224,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting same-origin validation, verified-IP behavior, exact actor+IP scope/ceiling, and replay-before-throttle-before-order-read ordering.
 - Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `b12d265a6c2f6debb5f34d0993e0ef0a245ddcc6`.
 - Static edits only. No order quantity, stock, commission snapshot, or cancellation ledger changed; no tests were executed.
+
+## Merchant acceptance and cancellation mutation ceilings — 2026-12-10
+
+- Static review of the merchant order-status endpoint found fulfillment already had a 20-attempt/15-minute verified-IP ceiling, while acceptance and cancellation delegated to atomic helpers without equivalent protection.
+- Added independent merchant+IP buckets for new acceptance and cancellation mutations, each capped at 30 attempts per 15 minutes. The checks live inside the atomic helpers after their actor-bound committed-event replay checks and before the new write batch. Thus a lost-response replay remains reconcilable without spending another attempt; missing IP or limiter failure blocks a new mutation.
+- Passed the request IP from the same-origin authenticated endpoint into both helpers and added contracts for replay-before-throttle-before-write ordering and endpoint wiring.
+- Helper commits: acceptance `6b928240fbc855e8865e818670403dbef7451310`, cancellation `af00abb55fd012364c18cc8dcca10ef3d6b24906`; endpoint commit: `a4b50655f84729b2394fd95b6668e43662bc7341`; contract commit: `e0bc34cc0d95148b096aa5b36e50433df4f0da2f`.
+- Static edits only. No order state, inventory, commission, or ledger rows changed; no tests were executed.
