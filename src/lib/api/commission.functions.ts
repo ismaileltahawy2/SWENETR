@@ -10,7 +10,7 @@ import { auditPendingReferralV4CanonicalProjection } from "../commerce/commissio
 export const getOwnerCommissionRateRestatementPreview = createServerFn({ method: "GET" }).validator(z.object({
   allocationId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
-    setPrivateNoStore();
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -62,7 +62,7 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
   offset: z.number().int().min(0).max(1_000_000).default(0),
   limit: z.number().int().min(1).max(250).default(100),
 })).handler(async ({ data }) => {
-    setPrivateNoStore();
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -349,7 +349,7 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
   ]).optional(),
   limit: z.number().int().min(1).max(500).optional(),
 })).handler(async ({ data }) => {
-    setPrivateNoStore();
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -397,7 +397,7 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
 export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: "GET" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    setPrivateNoStore();
+  setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
