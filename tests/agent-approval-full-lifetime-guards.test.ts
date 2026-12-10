@@ -46,10 +46,10 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
   return db;
 }
 
-function insertApproval(db: Database) {
+function insertApproval(db: Database, authorityClass: "owner" | "human" = "owner") {
   db.query(
-    "INSERT INTO agent_approval_records (approval_id,effect_id,expires_at_epoch_seconds,authority_class) VALUES ('approval-1','effect-1',500,'owner')",
-  ).run();
+    "INSERT INTO agent_approval_records (approval_id,effect_id,expires_at_epoch_seconds,authority_class) VALUES ('approval-1','effect-1',500,?)",
+  ).run(authorityClass);
 }
 
 describe("agent approval full-lifetime D1 guards", () => {
@@ -69,6 +69,11 @@ describe("agent approval full-lifetime D1 guards", () => {
     const db = fixture();
     expect(() => insertApproval(db)).not.toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 1 });
+  });
+
+  test("applies the same full-lifetime guards to tenant-human approvals", () => {
+    const db = fixture({ grant: 499 });
+    expect(() => insertApproval(db, "human")).toThrow();
   });
 
   test("rejects a lease that expires before the approval", () => {
