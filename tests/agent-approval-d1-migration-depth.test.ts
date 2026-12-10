@@ -62,6 +62,29 @@ describe("D1-safe exact-effect approval migration bridge", () => {
     expect(releaseBridge).toBeGreaterThan(humanTransition);
     expect(sql).toContain("WHERE effect_id=NEW.effect_id");
   });
+  test("0359 requires full-lifetime coverage from every approval authority", () => {
+    const sql = migration("0359_agent_approval_full_lifetime_authority_guards.sql");
+    const guards = [
+      ["trg_agent_approval_lease_lifetime_guard", "l.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+      ["trg_agent_approval_dispatch_lifetime_guard", "d.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+      ["trg_agent_approval_workload_lifetime_guard", "w.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+      ["trg_agent_approval_capability_grant_lifetime_guard", "g.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+      ["trg_agent_approval_policy_lifetime_guard", "p.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+      ["trg_agent_approval_task_deadline_lifetime_guard", "t.deadline_epoch_seconds>=NEW.expires_at_epoch_seconds"],
+    ] as const;
+    for (const [name, predicate] of guards) {
+      const start = sql.indexOf("CREATE TRIGGER " + name);
+      const next = sql.indexOf("CREATE TRIGGER ", start + 1);
+      const guard = sql.slice(start, next < 0 ? sql.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(guard).toContain("e.effect_id=NEW.effect_id");
+      expect(guard).toContain(predicate);
+      expect(guard).toContain("RAISE(ABORT");
+    }
+    expect([...sql.matchAll(/CREATE TRIGGER /g)]).toHaveLength(guards.length);
+    expect(sql).not.toContain("DROP TRIGGER");
+  });
+
   test("0334 replaces the pre-rebuild split and 0328 monolithic no-approval guards", () => {
     const sql = migration("0334_split_no_approval_authorization_insert_guards.sql");
     const boundedGuards = [
