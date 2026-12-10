@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { cookieValue, currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
 import { digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { prepareRegistrationReferral } from "../commerce/registration-referral-command";
 
 const registrationInput = z.object({
@@ -96,4 +97,7 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
   return { ok: true };
 });
 
-export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export const getAccount = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
+  return { user: await currentUser() };
+});
