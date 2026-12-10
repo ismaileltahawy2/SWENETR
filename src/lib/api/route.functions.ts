@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireDb } from "../server/identity-context.server";
+import { currentUser } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
@@ -827,6 +829,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
 /** Read only route records in which the signed-in merchant is an origin or recipient. */
 
 export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const actor = await currentUser();
   if (!actor || actor.role !== "merchant") {
     return { routes: [] as Array<{
