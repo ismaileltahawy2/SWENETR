@@ -539,6 +539,10 @@ for TRIGGER in \
   trg_commission_pending_vault_destination_snapshot_no_update \
   trg_commission_pending_vault_requires_tahawy_snapshot \
   trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot \
+  trg_commission_pending_vault_quantity_adjustment_snapshot_guard \
+  trg_commission_pending_vault_exact_tahawy_arithmetic \
+  trg_commission_pending_vault_destination_pool_weights_guard \
+  trg_pending_vault_currency_precision_insert_guard \
   trg_commission_ledger_capture_tahawy_hold \
   trg_commission_ledger_capture_exact_tahawy_payers \
   trg_commission_ledger_capture_vault; do
