@@ -104,6 +104,25 @@ test("accepts a complete new shared-payer order snapshot in its transaction curr
     buyerPayableTotalMinor: 1_013, sellerNetMinor: 988,
   };
   expect(hasValidBuyerPaidCommissionOrderSnapshot(historicalOddV5)).toBe(true);
+
+  const exactTahawyOddV5 = {
+    ...historicalOddV5,
+    commissionPayerTahawyRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+    buyerCommissionMinor: 12,
+    sellerCommissionMinor: 12,
+    buyerPayableTotalMinor: 1_012,
+    sellerNetMinor: 988,
+  };
+  expect(hasValidBuyerPaidCommissionOrderSnapshot(exactTahawyOddV5)).toBe(true);
+  expect(hasValidBuyerPaidCommissionOrderSnapshot({
+    ...exactTahawyOddV5,
+    buyerCommissionMinor: 13,
+    buyerPayableTotalMinor: 1_013,
+  })).toBe(false);
+  expect(hasValidBuyerPaidCommissionOrderSnapshot({
+    ...exactTahawyOddV5,
+    commissionPayerTahawyRuleVersion: "unsupported-payer-snapshot-version",
+  })).toBe(false);
   for (const [key, value] of [
     ["currency", "US"],
     ["commissionSnapshotRequired", 0],
