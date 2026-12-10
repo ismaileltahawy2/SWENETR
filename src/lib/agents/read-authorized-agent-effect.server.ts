@@ -81,14 +81,12 @@ interface AuthorizedEffectRow {
   policy_created_at: number;
   policy_expires_at: number | null;
   approval_decision: string | null;
-  approval_revoked: number;
   approval_effect_sha256: string | null;
   approval_policy_version: string | null;
   approval_authority_class: string | null;
   approval_expires_at: number | null;
   approval_reviewer_grant_id: string | null;
   reviewer_status: string | null;
-  reviewer_revoked: number;
   reviewer_expires_at: number | null;
   no_approval_authorization_id: string | null;
   no_approval_authorization_workload_id: string | null;
@@ -144,17 +142,12 @@ export async function readAuthorizedAgentEffect(
         c.status AS capability_status,c.approval_class AS capability_approval_class,
         p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,
         p.expires_at_epoch_seconds AS policy_expires_at,
-        approval.decision AS approval_decision,
-        EXISTS(SELECT 1 FROM agent_approval_events revoked
-          WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked,
-        approval.effect_sha256 AS approval_effect_sha256,
+        approval.decision AS approval_decision,approval.effect_sha256 AS approval_effect_sha256,
         approval.policy_version AS approval_policy_version,
         approval.authority_class AS approval_authority_class,
         approval.expires_at_epoch_seconds AS approval_expires_at,
         approval.reviewer_grant_id AS approval_reviewer_grant_id,
         reviewer.status AS reviewer_status,
-        EXISTS(SELECT 1 FROM agent_reviewer_grant_events revoked
-          WHERE revoked.grant_id=reviewer.grant_id AND revoked.event_type='revoked') AS reviewer_revoked,
         reviewer.expires_at_epoch_seconds AS reviewer_expires_at,
         no_approval.authorization_id AS no_approval_authorization_id,
         no_approval.workload_id AS no_approval_authorization_workload_id,
@@ -218,7 +211,7 @@ export async function readAuthorizedAgentEffect(
          row.no_approval_authorization_created_at > now ||
          row.no_approval_authorization_created_at < row.created_at_epoch_seconds)) ||
       (row.approval_class !== "none" &&
-        (row.approval_decision !== "approved" || row.approval_revoked !== 0 ||
+        (row.approval_decision !== "approved" ||
          row.approval_effect_sha256 !== row.effect_sha256 ||
          row.approval_policy_version !== row.policy_version ||
          row.approval_authority_class !== row.approval_class ||
@@ -229,7 +222,7 @@ export async function readAuthorizedAgentEffect(
 
   if (row.approval_class === "human") {
     if (!row.approval_reviewer_grant_id || row.reviewer_status !== "active" ||
-        row.reviewer_revoked !== 0 || row.reviewer_expires_at === null || row.reviewer_expires_at <= now ||
+        row.reviewer_expires_at === null || row.reviewer_expires_at <= now ||
         row.reviewer_expires_at < row.expires_at_epoch_seconds) {
       return { status: "not_authorized" };
     }
