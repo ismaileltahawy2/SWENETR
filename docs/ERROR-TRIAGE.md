@@ -69,7 +69,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `e249b56d632d4e5c64dc627e8a395ee9e917275f`..  
+**Latest source checkpoint reviewed:** `4028ac4e4631928fba13478e0cd1d3f344c1cae6`..  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. On current head `e249b56d632d4e5c64dc627e8a395ee9e917275f`, GitHub Actions run `48535286640` has its only `verify` job completed as **skipped** (workflow-level completion metadata is still pending); D1 and DroidRunner runs `48535277508`, `48535277390`, and `48535277707` are **skipped**. CircleCI `ci/circleci: build-and-test/verify` remains **pending / Needs Approval**; the separate `verify-execution` success context is not evidence that downstream tests ran.
