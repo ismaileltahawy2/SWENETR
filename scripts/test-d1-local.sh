@@ -2563,7 +2563,27 @@ contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.attempts<5" || {
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, and 0356 opaque request tokens.
+GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('guest_order_claim_challenges') WHERE name='delivery_confirmed_at';")"
+printf '%s\\n' "$GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT"
+printf '%s' "$GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT" | grep -Fq '1' || {
+  echo "D1 smoke check failed: guest claim provider-confirmed delivery state is missing" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.delivery_confirmed_at IS NOT NULL" || {
+  echo "D1 smoke check failed: opaque request token is not bound to provider-confirmed delivery" >&2
+  exit 1
+}
+GUEST_CLAIM_DELIVERY_STATE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_guest_order_claim_challenge_state';")"
+contains_sql_fragment "$GUEST_CLAIM_DELIVERY_STATE_GUARD_SQL" "NEW.delivery_confirmed_at>=OLD.created_at" || {
+  echo "D1 smoke check failed: provider delivery confirmation lacks a creation-time lower bound" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_DELIVERY_STATE_GUARD_SQL" "NEW.delivery_confirmed_at<=datetime('now')" || {
+  echo "D1 smoke check failed: provider delivery confirmation can be future-dated" >&2
+  exit 1
+}
+
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, and 0357 provider-confirmed delivery binding.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
