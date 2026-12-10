@@ -47,7 +47,7 @@ describe("private server-function response cache boundary", () => {
     ] as const;
     for (const [path, name] of endpoints) {
       const block = handlerBlock(source(path), name);
-      expect(block, path + ":" + name).toMatch(/setPrivateNoStore\(\)|Cache-Control.{0,40}private, no-store/);
+      expect(block).toMatch(/setPrivateNoStore\(\)|Cache-Control.{0,40}private, no-store/);
     }
   });
 
