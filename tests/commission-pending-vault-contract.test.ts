@@ -262,7 +262,33 @@ test("0352 rebuild permits only a zero-or-one unallocated minor projection remai
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_ledger_capture_exact_tahawy_payers");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_update");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_delete");
-  expect((nonAllocatingVaultRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(30);
+  for (const trigger of [
+    "trg_commission_allocations_block_pending_vault",
+    "trg_stockout_route_vault_fulfilled_evidence_insert_guard",
+    "trg_commission_pending_destination_line_insert_guard",
+    "trg_commission_pending_destination_plan_commit_guard",
+    "trg_order_events_require_destination_commit",
+    "trg_pending_destination_currency_precision_insert_guard",
+    "trg_pending_destination_commit_currency_snapshot_guard",
+    "trg_pending_referral_v4_plan_insert_guard",
+    "trg_pending_referral_v4_line_insert_guard",
+    "trg_pending_referral_v4_commit_guard",
+    "trg_stockout_route_chain_session_update_guard",
+    "trg_commission_pending_tahawy_line_insert_guard",
+    "trg_commission_ledger_capture_tahawy_line",
+    "trg_commission_pending_tahawy_commit_guard",
+    "trg_order_events_require_tahawy_commission_commit",
+    "trg_pending_referral_v4_tahawy_plan_insert_guard",
+    "trg_pending_referral_v4_tahawy_commit_guard",
+    "trg_commission_ledger_capture_destination",
+    "trg_commission_ledger_insert_requires_pending_source",
+    "trg_fulfilled_order_requires_commission_allocation",
+    "trg_fulfilled_order_requires_matching_buyer_paid_snapshot",
+  ]) {
+    expect(nonAllocatingVaultRebuildMigration).toContain(`DROP TRIGGER IF EXISTS ${trigger};`);
+    expect(nonAllocatingVaultRebuildMigration).toContain(`CREATE TRIGGER ${trigger}`);
+  }
+  expect((nonAllocatingVaultRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(51);
 });
 
 test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor projections", () => {
