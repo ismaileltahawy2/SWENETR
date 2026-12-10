@@ -1438,3 +1438,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - TAHAWY compensation requests now fail closed on an unsuccessful/malformed existing-case read, require both case and `opened` event writes to be confirmed, and require that same actor-bound opening event in normal and concurrent-recovery replay reads.
 - Added `tests/order-mutation-d1-batch-envelope-contract.test.ts` to lock the exact statement counts, success flags, required change counts, and replay-event evidence for these paths. The partial-cancellation contract separately covers its six-statement batch.
 - Current source/test checkpoint: branch head `1131ab9f7cb1d0bd8e22472ef1fa32ece3a8a1e6`. These are static source and contract edits only. No tests, D1 batches, migration replay, Worker, HTTP/RPC, build, or Android verification were run. The nine no-test guards remain active.
+
+## Fulfillment and TAHAWY reversal batch-envelope closure — 2026-12-10
+
+- Order fulfillment's gate-reopening activation batch now requires exactly two successful results and one confirmed row change from both the order snapshot update and its activation event.
+- The main fulfillment transaction now requires a complete result array matching the dynamically assembled statement count, with every result successful, before evaluating the existing mandatory fulfillment, route, horizontal-eligibility, V4, and vault-guard change counts.
+- TAHAWY compensation approval now validates the complete dynamic batch (five statements without a cash return, six when the cash return applies); every statement must succeed and change exactly one row. Both ordinary replay and concurrent-recovery paths now require the reversal row and the exact expected return-entry count, rather than returning success with a missing reversal or incomplete return set.
+- Extended `tests/order-mutation-d1-batch-envelope-contract.test.ts` for the fulfillment activation/main batch and TAHAWY approval/replay boundaries.
+- Current branch checkpoint before this documentation update: `61423263eacc79ef335578639360a4b863857954`. Static source/contract changes only. No tests, D1, Worker, HTTP/RPC, build, or Android verification was run; the nine explicit no-test guards remain active.
