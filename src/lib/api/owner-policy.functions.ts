@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
-import { incrementRateLimit } from "../server/request-security.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 
 const uuid = () => crypto.randomUUID();
@@ -33,7 +33,12 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
       return { ok: true as const, replayed: true, changed: true, enabled: prior.next_enabled === 1, version: prior.next_version };
     }
 
-    const attempts = await incrementRateLimit(db, "owner-policy:" + actor.id);
+    const ip = requestIp();
+    if (!ip) {
+      return { ok: false as const, code: "unavailable" as const, message: "تعذر التحقق من اتصالك بشكل آمن؛ لم يُعتمد أي تغيير." };
+    }
+    const rateKey = await digestKey("owner-policy:" + actor.id + ":" + ip);
+    const attempts = await incrementRateLimit(db, rateKey);
     if (attempts > 10) {
       return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد محاولات تعديل الإعداد. حاول لاحقًا." };
     }
