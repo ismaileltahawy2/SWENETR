@@ -167,6 +167,16 @@ test("migration 0353 requires every snapshotless legacy field to remain in its e
   }
 });
 
+test("migration 0353 preserves both approved snapshotless order states", () => {
+  const body = trigger("trg_order_quantity_adjustment_snapshotless_state_guard_01");
+  expect(body).toContain("o.commission_basis_minor IS NULL");
+  expect(body).toContain("o.referral_tree_rule_version IS NULL");
+  expect(body).toContain("o.referral_distribution_policy_version IS NULL");
+  expect(body).toContain("o.commission_basis_minor IS 0");
+  expect(body).toContain("o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'");
+  expect(body).toContain("o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'");
+});
+
 test("migration 0353 preserves 250bp commission arithmetic for enabled snapshots", () => {
   const first = trigger("trg_order_quantity_adjustment_commission_math_required_guard_01");
   const second = trigger("trg_order_quantity_adjustment_commission_math_required_guard_02");
