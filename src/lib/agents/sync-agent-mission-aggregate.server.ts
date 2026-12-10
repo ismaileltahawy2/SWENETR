@@ -149,7 +149,8 @@ export async function syncAgentMissionAggregate(
       ).bind(eventId,missionId,mission.status,nextStatus,snapshotHash,snapshot,idempotencyKey,now,
         missionId,tenantId,nextStatus),
     ]);
-    if(results.some(result=>result.success!==true) ||
+    if(!Array.isArray(results) || results.length!==2 ||
+       results.some(result=>result.success!==true) ||
        results.some(result=>(result.meta?.changes??0)!==1)) return {status:"conflict"};
   } catch {
     const current=await db.prepare(
