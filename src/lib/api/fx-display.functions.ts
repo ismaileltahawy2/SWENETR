@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { z } from "zod";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 
 export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).handler(async () => {
@@ -26,6 +26,7 @@ export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).
 export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
   .validator(z.object({ displayCurrency: z.string().length(3).nullable() }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     setPrivateNoStore();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
@@ -49,6 +50,7 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   orderId: z.string().trim().min(1).max(120),
   rateSnapshotId: z.string().trim().min(1).max(120),
 })).handler(async () => {
+    requireSameOriginRequest();
   return {
     ok: false as const,
     message: "تحويلات أسعار الصرف للتقارير المالية متوقفة؛ أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط.",
