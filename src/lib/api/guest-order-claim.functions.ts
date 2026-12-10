@@ -51,7 +51,7 @@ function requestAcknowledged(requestToken: string = crypto.randomUUID()) {
   // The conditional wording does not assert that a message was actually delivered.
   return {
     ok: true as const,
-    challengeId: requestToken,
+    requestToken,
     messageAr: "تم استلام طلب التحقق. إذا كان الطلب مؤهلًا، فسيصل رمز إلى وسيلة الاتصال المسجلة أو يمكنك استخدام الرمز الذي وصلك بالفعل.",
     messageEn: "Your verification request was received. If the order is eligible, a code will be sent to the recorded contact method, or you can use the code already received.",
   };
@@ -167,7 +167,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
 export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
   .validator(z.object({
     orderId: z.string().trim().min(1).max(120),
-    challengeId: z.string().uuid(),
+    requestToken: z.string().uuid(),
     code: z.string().regex(/^[0-9]{8}$/),
   }))
   .handler(async ({ data }) => {
@@ -190,7 +190,7 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       ]);
       if (ipCount > 30 || accountCount > 10 || orderCount > 10) return unavailable();
 
-      const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${data.orderId}:${data.challengeId}`);
+      const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${data.orderId}:${data.requestToken}`);
       const challenge = await db.prepare(
         "SELECT c.id,c.order_id,c.requested_by_user_id,c.contact_type,c.contact_digest,c.challenge_digest,c.expires_at,c.attempts,c.consumed_at,c.superseded_at,c.delivery_failed_at,o.customer_email,o.customer_phone,o.customer_user_id,o.merchant_id FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?",
       ).bind(requestTokenDigest, data.orderId, user.id).first<{
