@@ -1303,8 +1303,8 @@ The two refs do not merely differ by a few forward migrations. The integration t
 ## No-approval authorization race replay bypassed live-authority revalidation — 2026-12-10
 
 - Static review of authorize-no-approval-agent-effect.server.ts found that the normal idempotent replay path required liveAuthority, but the catch/recovery path after a concurrent insert returned already_authorized using matching persisted identifiers and effect.status alone.
-- If the request lost the race and the authority window expired or was revoked before the recovery read, that branch could still report a live authorization even though the normal replay path would reject it.
-- The recovery branch now requires the same previously computed liveAuthority predicate before returning already_authorized. This keeps race recovery behavior aligned with ordinary idempotent replay and does not authorize or execute any new effect.
+- The race-recovery branch previously compared persisted identifiers and effect.status but did not require the same liveAuthority predicate used by the ordinary existing-record replay branch. That allowed the two replay paths to produce different results when the initial authority snapshot was already invalid.
+- The recovery branch now requires the same previously computed liveAuthority predicate before returning already_authorized. This aligns both replay paths; the subsequent read/execution boundaries continue to perform their own live-authority checks. It does not authorize or execute any new effect.
 - Added a source contract that checks the catch/recovery branch specifically. Static edits only; tests and D1 execution were not run.
 
 ## Approval revocation read-path concern — disproved on 2026-12-10
