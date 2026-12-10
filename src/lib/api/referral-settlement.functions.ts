@@ -839,12 +839,16 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
           id:string;amount_minor:number;currency:string;reason:string;
         }>(),
     ]);
+    if ([reclassifications,heldComponents,treeRewards,transactionRewards,surplus]
+      .some((result) => result.success !== true || !Array.isArray(result.results))) {
+      return { ok:false as const, reason:"settlement_readback_unconfirmed" as const };
+    }
     if (!committedHeader || !reserve) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
-    const reclassificationRows = reclassifications.results ?? [];
-    const heldComponentRows = heldComponents.results ?? [];
-    const treeRows = treeRewards.results ?? [];
-    const transactionRows = transactionRewards.results ?? [];
-    const surplusRows = surplus.results ?? [];
+    const reclassificationRows = reclassifications.results;
+    const heldComponentRows = heldComponents.results;
+    const treeRows = treeRewards.results;
+    const transactionRows = transactionRewards.results;
+    const surplusRows = surplus.results;
     const expectedReferralShareMinor = preview.internal.source.referral_share_minor;
     const expectedReferralTreeShareMinor = preview.internal.source.referral_tree_share_minor;
     const expectedTransactionReferralShareMinor = preview.internal.source.transaction_referral_share_minor;
