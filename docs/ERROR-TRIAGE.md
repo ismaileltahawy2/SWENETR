@@ -1378,6 +1378,7 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review found several related persistence boundaries that checked only the first row's change count or only the success flags: verifier/workload credential provisioning could overlook an unconfirmed audit insert, lease heartbeat and reconciliation writers did not require the exact batch result count, cancellation quiescence reads did not validate all ten result arrays, and finalization checked changes without checking D1 success.
 - Credential provisioning now requires exactly two successful one-row writes before retaining the secret; otherwise its existing compensation/quarantine path runs. Heartbeat, quiescence persistence, task reconciliation persistence, and cancellation finalization now verify their complete write envelopes. The quiescence reader requires ten successful result arrays before interpreting its snapshot.
 - Added focused source contracts for these batch boundaries. Static edits only; no credential provisioning, cancellation, database operation, or test was executed.
+- The same incomplete-envelope pattern was also present in execution-outcome recovery, terminal task-review resolution, expired-dispatch recovery, and expired-lease recovery. Each now requires exactly three successful one-row D1 writes before reporting a transition. The batch contract suite now covers all four paths; no tests or recovery actions were run.
 
 ## Mission cancellation request accepted an incomplete snapshot batch — 2026-12-10
 
