@@ -318,7 +318,7 @@ test("0353 reinstalls all append-only and financial guards for the rebuilt adjus
   }
   expect((projectionRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(expected.length);
   expect(projectionRebuildMigration).toContain("BETWEEN 0 AND 1");
-  expect(projectionRebuildMigration).toContain("BETWEEN -1 AND 1");
+  expect(projectionRebuildMigration).toContain("adjustment_cancelled_commission_minor-adjustment_cancelled_buyer_commission_minor-adjustment_cancelled_seller_commission_minor BETWEEN 0 AND 1");
 });
 
 test("0351 preserves the historical ceil/floor projection for pre-TAHAWY v5 partial cancellation", () => {
