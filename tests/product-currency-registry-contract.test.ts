@@ -116,7 +116,7 @@ test("merchant product mutations require verified-IP throttles before database w
   ];
   for (const item of cases) {
     const start = api.indexOf("export const " + item.name);
-    const next = api.indexOf("\\nexport const ", start + 1);
+    const next = api.indexOf("\nexport const ", start + 1);
     const handler = api.slice(start, next < 0 ? api.length : next);
     const auth = handler.indexOf('user.role !== "merchant"');
     const limiter = handler.indexOf('digestKey("' + item.scope + ':" + user.id + ":" + ip)');
