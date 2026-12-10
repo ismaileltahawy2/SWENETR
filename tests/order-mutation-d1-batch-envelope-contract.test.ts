@@ -37,6 +37,7 @@ test("Budget Surplus request replay requires its actor-bound requested event", (
   expect(budgetSurplus).toContain("results.length !== 2");
   expect(budgetSurplus).toContain("re.event_type='requested'");
   expect(budgetSurplus).toContain("re.actor_user_id=c.requester_user_id");
+  expect((budgetSurplus.match(/re.event_type='requested'/g) ?? []).length).toBe(2);
   expect(budgetSurplus).toContain("Number(results[0]?.meta?.changes ?? 0) !== 1");
   expect(budgetSurplus).toContain("Number(results[1]?.meta?.changes ?? 0) !== 1");
 });
