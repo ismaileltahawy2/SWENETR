@@ -28,8 +28,6 @@ concurrency:
 
 jobs:
   verify:
-    # Explicit source-correction hold: never run tests until the owner re-enables verification.
-    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
