@@ -32,7 +32,7 @@ describe("agent control-plane API boundary", () => {
     ];
     for (const endpoint of endpoints) {
       const start = api.indexOf("export const " + endpoint);
-      const next = api.indexOf("\\nexport const ", start + 1);
+      const next = api.indexOf("\nexport const ", start + 1);
       const handler = api.slice(start, next < 0 ? api.length : next);
       expect(start).toBeGreaterThanOrEqual(0);
       expect(handler).toContain("setPrivateNoStore()");
@@ -62,7 +62,7 @@ describe("agent control-plane API boundary", () => {
     ];
     for (const endpoint of endpoints) {
       const start = api.indexOf("export const " + endpoint);
-      const next = api.indexOf("\\nexport const ", start + 1);
+      const next = api.indexOf("\nexport const ", start + 1);
       const handler = api.slice(start, next < 0 ? api.length : next);
       expect(start).toBeGreaterThanOrEqual(0);
       expect(handler).toContain("setPrivateNoStore()");
