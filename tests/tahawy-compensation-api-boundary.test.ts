@@ -133,3 +133,27 @@ test("Association rewards remain excluded from the TAHAWY aggregation API", () =
   expect(handler).not.toContain("LEFT JOIN association_pool_rewards");
   expect(handler).toContain("Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation");
 });
+
+test("TAHAWY compensation request throttles only new cases after idempotent replay", () => {
+  const handler = requestHandler();
+  const replay = handler.indexOf("if ((existing.results?.length ?? 0)>0)");
+  const limiter = handler.indexOf('digestKey("tahawy-compensation-request:" + actor.id + ":" + ip)');
+  const sourceLoad = handler.indexOf("loadTahawyV3CompensationSource(db,data.claimEntryId,actor.id)");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(sourceLoad).toBeGreaterThan(limiter);
+});
+
+test("TAHAWY compensation approval throttles new approvals after completed replay checks", () => {
+  const handler = approvalHandler();
+  const replay = handler.indexOf("if (existingApproval)");
+  const limiter = handler.indexOf('digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip)');
+  const caseRead = handler.indexOf("WHERE id=? LIMIT 1");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(caseRead).toBeGreaterThan(limiter);
+});
