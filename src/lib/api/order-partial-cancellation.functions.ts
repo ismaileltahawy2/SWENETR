@@ -320,7 +320,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
 
     try{
-      await db.batch([
+      const results = await db.batch([
         db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,sequence_number,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,adjustment_cancelled_gross_minor,adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,adjustment_cancelled_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256,payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,cancelled_payer_seller_commission_tahawy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
           .bind(adjustmentId,order.id,cancelledBefore===0?1:(await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>())?.next_sequence ?? 1,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,adjustmentCancelledGrossMinor,adjustmentCancelledCommissionMinor,adjustmentCancelledBuyerCommissionMinor,adjustmentCancelledSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256,
             payerAdjustmentFields.payerRuleVersion,payerAdjustmentFields.originalPayerCommissionTotalTahawy,
@@ -342,6 +342,16 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_event_guard','',? WHERE changes()<>1")
           .bind(crypto.randomUUID(),actor.id),
       ]);
+      if (!Array.isArray(results) || results.length !== 6
+        || results.some(result => result.success !== true)
+        || Number(results[0]?.meta?.changes ?? 0) !== 1
+        || Number(results[1]?.meta?.changes ?? 0) !== 0
+        || Number(results[2]?.meta?.changes ?? 0) !== 1
+        || Number(results[3]?.meta?.changes ?? 0) !== 0
+        || Number(results[4]?.meta?.changes ?? 0) !== 1
+        || Number(results[5]?.meta?.changes ?? 0) !== 0) {
+        throw new Error("partial cancellation D1 batch was not fully confirmed");
+      }
     }catch{
       const replay=await findCommittedReplay(db,data.idempotencyKey).catch(()=>null);
       if(replay && replay.order_id===data.orderId && replay.actor_user_id===actor.id
