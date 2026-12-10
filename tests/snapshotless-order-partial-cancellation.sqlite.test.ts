@@ -145,16 +145,43 @@ test("0338 replaces the monolithic partial-cancellation trigger with bounded ind
 test("0351 preserves pre-TAHAWY v5 projections and keeps TAHAWY-backed v5 floor/floor", () => {
   const db = database();
   try {
-    const insertOrder = (id: string, payerTahawyRuleVersion: string | null) => db.query(`
-      INSERT INTO orders (
-        id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
-        commission_snapshot_required,commission_basis_minor,currency,currency_minor_unit_precision,
-        currency_definition_version_id,commission_policy_version,commission_total_minor,
-        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
-        commission_payer_tahawy_rule_version
-      ) VALUES (?, 'p1','m1','c1','accepted',3,100,300,1,300,'EGP',2,'egp-v1',
-        'commission-policy-v5-ordinary-250bp-shared-payers',8,4,4,304,296,?)
-    `).run(id,payerTahawyRuleVersion);
+    const insertOrder = (id: string, payerTahawyRuleVersion: string | null) => {
+      const exactPayer = payerTahawyRuleVersion !== null;
+      const snapshot = exactPayer ? JSON.stringify({
+        version: "commission-payer-v3-equal-125bp-tahawy",
+        lineId: id,
+        merchantId: "m1",
+        currency: "EGP",
+        currencyMinorUnitPrecision: 2,
+        unitPriceMinor: "100",
+        quantity: "3",
+        grossMinor: "300",
+        commissionTahawy: "750000000",
+        buyerCommissionTahawy: "375000000",
+        sellerCommissionTahawy: "375000000",
+        budgetSurplusRemainderTahawy: "0",
+      }) : null;
+      db.query(`
+        INSERT INTO orders (
+          id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+          commission_snapshot_required,commission_basis_minor,currency,currency_minor_unit_precision,
+          currency_definition_version_id,commission_policy_version,commission_total_minor,
+          buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+          commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,
+          seller_commission_tahawy,budget_surplus_remainder_tahawy,
+          commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256
+        ) VALUES (?, 'p1','m1','c1','accepted',3,100,300,1,300,'EGP',2,'egp-v1',
+          'commission-policy-v5-ordinary-250bp-shared-payers',8,4,4,304,296,?,?,?,?,?,?,?)
+      `).run(
+        id,payerTahawyRuleVersion,
+        exactPayer ? "750000000" : null,
+        exactPayer ? "375000000" : null,
+        exactPayer ? "375000000" : null,
+        exactPayer ? "0" : null,
+        snapshot,
+        exactPayer ? "c".repeat(64) : null,
+      );
+    };
     insertOrder("legacy-v5-order",null);
     insertOrder("current-v5-order","commission-payer-v3-equal-125bp-tahawy");
 
@@ -171,6 +198,14 @@ test("0351 preserves pre-TAHAWY v5 projections and keeps TAHAWY-backed v5 floor/
       remainingCommission:5,remainingBuyer:2,remainingSeller:2,
       adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:1,
       cancelledCommission:3,cancelledBuyer:1,cancelledSeller:1,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",
+      payer:{
+        originalTotal:"750000000",originalBuyer:"375000000",originalSeller:"375000000",
+        previousTotal:"750000000",previousBuyer:"375000000",previousSeller:"375000000",
+        remainingTotal:"500000000",remainingBuyer:"250000000",remainingSeller:"250000000",
+        adjustmentTotal:"250000000",adjustmentBuyer:"125000000",adjustmentSeller:"125000000",
+        cancelledTotal:"250000000",cancelledBuyer:"125000000",cancelledSeller:"125000000",
+      },
     });
     expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='legacy-v5-adjustment'").get())
       .toEqual({remaining_buyer_commission_minor:3,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:2});
@@ -296,7 +331,7 @@ test("commission-enabled orders retain the exact v5 partial-cancellation arithme
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
       VALUES('on-order','p1','m1','c1','accepted',3,100,300,1,300,'EGP',2,'egp-v1',
         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,
-        'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',8,4,4,304,298)
+        'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',8,4,4,304,296)
     `).run();
     insertAdjustment(db,{id:"on-adjustment",orderId:"on-order",sequence:1,remaining:2,
       originalCommission:8,originalBuyer:4,originalSeller:4,remainingCommission:5,remainingBuyer:3,remainingSeller:2,
