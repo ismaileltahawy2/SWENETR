@@ -14,6 +14,7 @@ const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "ut
 const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
+const authorizedEffectRead = readFileSync(join(import.meta.dir, "../src/lib/agents/read-authorized-agent-effect.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("all owner and reviewer GET APIs are private and non-cacheable", () => {
@@ -484,4 +485,10 @@ test("no-approval idempotent race recovery rechecks live authority before return
   expect(catchStart).toBeGreaterThanOrEqual(0);
   expect(recovery).toContain("if (raced && liveAuthority &&");
   expect(recovery).toContain("raced.status===\"authorized\"");
+});
+
+test("authorized effect reads fail closed after an approval revocation event", () => {
+  expect(authorizedEffectRead).toContain("approval_revoked: number");
+  expect(authorizedEffectRead).toContain("revoked.event_type='revoked'");
+  expect(authorizedEffectRead).toContain("row.approval_revoked !== 0");
 });
