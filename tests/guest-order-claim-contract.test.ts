@@ -9,6 +9,7 @@ const exportSource = readFileSync("src/lib/api/" + commerceFacadePath, "utf8");
 const migrationSource = readFileSync("migrations/0347_guest_order_claim_evidence.sql", "utf8");
 const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_attempt_exhaustion_guard.sql", "utf8");
 const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry_state_guard.sql", "utf8");
+const supersessionGuardSource = readFileSync("migrations/0354_guest_order_claim_supersession_state.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
@@ -51,7 +52,7 @@ describe("guest order claim security contract", () => {
     expect(claimSource.indexOf("const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER") < claimSource.indexOf("const ipKey = await hmacHex(pepper")).toBe(true);
     expect(claimSource).toContain("resend_after>datetime('now')");
     expect(claimSource).toContain("sameActiveFlow ? cooldown.id : undefined");
-    expect(claimSource).toContain("SET consumed_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND resend_after<=datetime('now')");
+    expect(claimSource).toContain("SET superseded_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND resend_after<=datetime('now')");
     expect(claimSource).toContain("Concurrent issuers that both passed lookup");
     expect(claimSource).toContain("leave the winner active and let the partial unique index reject the losing insert");
     expect(claimSource).toContain("return requestAcknowledged();");
@@ -89,7 +90,13 @@ describe("guest order claim security contract", () => {
     expect(expiryGuardSource).toContain("OLD.expires_at>datetime('now')");
     expect(expiryGuardSource).toContain("NEW.consumed_at<OLD.expires_at");
     expect(expiryGuardSource).toContain("NEW.consumed_at<=datetime('now')");
+    expect(supersessionGuardSource).toContain("ADD COLUMN superseded_at TEXT");
+    expect(supersessionGuardSource).toContain("WHERE consumed_at IS NULL AND superseded_at IS NULL");
+    expect(supersessionGuardSource).toContain("NEW.superseded_at>=OLD.resend_after");
+    expect(supersessionGuardSource).toContain("NEW.superseded_at<=datetime('now')");
+    expect(supersessionGuardSource).toContain("c.superseded_at IS NULL");
     expect(d1SmokeSource).toContain("OLD.expires_at>datetime('now')");
+    expect(d1SmokeSource).toContain("superseded_at");
     expect(d1SmokeSource).toContain("NEW.consumed_at<OLD.expires_at");
     expect(d1SmokeSource).toContain("NEW.consumed_at<=datetime('now')");
   });
@@ -174,7 +181,7 @@ describe("guest order claim security contract", () => {
     `).run("d".repeat(64))).toThrow();
 
     // After 0348, an exhausted challenge cannot be consumed either.
-    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-exhausted-post-guard','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,created_at,expires_at,resend_after) VALUES ('challenge-exhausted-post-guard','guest-order-2','customer-1','email',?, ?,datetime('now','-2 minutes'),datetime('now','+10 minutes'),datetime('now','-1 minute'))")
       .run("f".repeat(64),"a".repeat(64));
     for (let attempt = 0; attempt < 5; attempt += 1) {
       db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-exhausted-post-guard'").run();
@@ -195,6 +202,31 @@ describe("guest order claim security contract", () => {
     expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-expired'").run()).toThrow();
     expect(db.query("SELECT attempts,consumed_at FROM guest_order_claim_challenges WHERE id='challenge-expired'").get())
       .toEqual({attempts:0,consumed_at:null});
+
+    // 0354 gives terminal supersession its own append-only state, so expired
+    // and exhausted challenges can release the unique active slot without
+    // falsely becoming consumed or becoming eligible for evidence.
+    db.exec(supersessionGuardSource);
+    db.query("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE id='challenge-exhausted-post-guard'").run();
+    db.query("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE id='challenge-expired'").run();
+    expect(db.query("SELECT consumed_at,superseded_at FROM guest_order_claim_challenges WHERE id='challenge-exhausted-post-guard'").get())
+      .toMatchObject({ consumed_at: null, superseded_at: expect.any(String) });
+    expect(db.query("SELECT consumed_at,superseded_at FROM guest_order_claim_challenges WHERE id='challenge-expired'").get())
+      .toMatchObject({ consumed_at: null, superseded_at: expect.any(String) });
+    expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-exhausted-post-guard'").run()).toThrow();
+    expect(() => db.query(`
+      INSERT INTO guest_order_claim_evidence
+        (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest)
+      VALUES ('evidence-superseded','guest-order-2','challenge-exhausted-post-guard','customer-1','email',?)
+    `).run("f".repeat(64))).toThrow();
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-after-exhaustion','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("1".repeat(64),"2".repeat(64));
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-after-expiry','guest-order-3','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("3".repeat(64),"4".repeat(64));
+    expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenges WHERE order_id='guest-order-2' AND consumed_at IS NULL AND superseded_at IS NULL").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenges WHERE order_id='guest-order-3' AND consumed_at IS NULL AND superseded_at IS NULL").get())
+      .toEqual({ count: 1 });
 
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
