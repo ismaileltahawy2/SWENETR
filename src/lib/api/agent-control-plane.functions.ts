@@ -508,13 +508,17 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
     if (effect.status !== "approval_pending" || effect.expires_at_epoch_seconds <= now ||
         effect.task_status !== "running" || effect.current_lease_id !== effect.effect_lease_id ||
         effect.lease_released !== null || effect.lease_expires <= now ||
+        effect.lease_expires < effect.expires_at_epoch_seconds ||
         (effect.deadline_epoch_seconds !== null && effect.deadline_epoch_seconds < effect.expires_at_epoch_seconds) ||
         effect.dispatch_status !== "claimed" || effect.dispatch_expires <= now ||
+        effect.dispatch_expires < effect.expires_at_epoch_seconds ||
         effect.workload_status !== "active" || effect.workload_expires <= now ||
+        effect.workload_expires < effect.expires_at_epoch_seconds ||
         effect.agent_status !== "active" || effect.grant_status !== "active" ||
-        effect.grant_expires <= now || effect.capability_status !== "active" ||
+        effect.grant_expires <= now || effect.grant_expires < effect.expires_at_epoch_seconds ||
+        effect.capability_status !== "active" ||
         effect.policy_decision !== "allow" ||
-        (effect.policy_expires !== null && effect.policy_expires <= now) ||
+        (effect.policy_expires !== null && (effect.policy_expires <= now || effect.policy_expires < effect.expires_at_epoch_seconds)) ||
         (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
       return { status: "rejected" as const };
     }
