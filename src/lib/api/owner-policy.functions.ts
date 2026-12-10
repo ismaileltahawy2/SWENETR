@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { incrementRateLimit } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 
@@ -15,6 +15,7 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
     confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع"),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
