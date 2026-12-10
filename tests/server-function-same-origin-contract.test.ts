@@ -64,30 +64,38 @@ describe("server-function same-origin boundary", () => {
 
   test("the shared validator uses the actual incoming request URL, not Host alone", () => {
     expect(identityContext).toContain('getRequestHeader("origin")');
+    expect(identityContext).toContain('getRequestHeader("referer")');
+    expect(identityContext).toContain('getRequestHeader("sec-fetch-site")');
     expect(identityContext).toContain("getRequest().url");
-    expect(identityContext).toContain("isSameOriginRequest(origin, requestUrl)");
+    expect(identityContext).toContain("isSameOriginRequest(origin, referer, secFetchSite, requestUrl)");
     expect(identityContext).not.toContain('getRequestHeader("host")');
   });
 
   test("accepts only the exact same HTTP origin", () => {
-    expect(isSameOriginRequest("https://shop.example", "https://shop.example/_serverFn/a")).toBe(true);
-    expect(isSameOriginRequest("http://localhost:5173", "http://localhost:5173/_serverFn/a")).toBe(true);
+    expect(isSameOriginRequest("https://shop.example", null, null, "https://shop.example/_serverFn/a")).toBe(true);
+    expect(isSameOriginRequest("http://localhost:5173", null, null, "http://localhost:5173/_serverFn/a")).toBe(true);
+    expect(isSameOriginRequest(null, "https://shop.example/account/orders", null, "https://shop.example/_serverFn/a")).toBe(true);
+    expect(isSameOriginRequest(null, null, "same-origin", "https://shop.example/_serverFn/a")).toBe(true);
   });
 
   test("rejects same-host scheme changes and port changes", () => {
-    expect(isSameOriginRequest("http://shop.example", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("https://shop.example", "http://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("https://shop.example:444", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("http://shop.example", null, null, "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("https://shop.example", null, null, "http://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("https://shop.example:444", null, null, "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest(null, "https://attacker.example/form", null, "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest(null, null, "same-site", "https://shop.example/_serverFn/a")).toBe(false);
   });
 
   test("rejects missing, opaque, malformed, credentialed, and non-origin header values", () => {
-    expect(isSameOriginRequest(null, "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("null", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("javascript://shop.example", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("https://user@shop.example", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("https://shop.example/path", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("https://other.example", "https://shop.example/_serverFn/a")).toBe(false);
-    expect(isSameOriginRequest("https://shop.example", "not-an-absolute-url")).toBe(false);
+    expect(isSameOriginRequest(null, null, null, "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("", null, "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("null", null, "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("javascript://shop.example", null, "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("https://user@shop.example", null, "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("https://shop.example/path", null, "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest("https://other.example", "https://shop.example/account", "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest(null, "not-an-absolute-url", "same-origin", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest(null, null, "cross-site", "https://shop.example/_serverFn/a")).toBe(false);
+    expect(isSameOriginRequest(null, null, "same-origin", "not-an-absolute-url")).toBe(false);
   });
 });
