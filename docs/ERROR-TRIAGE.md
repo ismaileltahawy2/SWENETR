@@ -1363,3 +1363,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - `prepareAgentEffect` checked success flags and the two mandatory effect/audit insert change counts, but did not require the batch result array to contain all three submitted statements. A truncated envelope could be mistaken for a complete preparation while the reviewer-notification statement had no confirmed result.
 - The preparation boundary now requires exactly three successful result envelopes and exactly one changed row for the effect and audit inserts. The notification insert remains optional by design but its statement result must be present and successful.
 - Added a source contract for the complete batch shape and mandatory writes. No tests or database operations were run.
+
+## Mission cancellation decision accepted incomplete D1 evidence batch — 2026-12-10
+
+- Static review found that decideAgentMissionCancellation checked the success flag of its eleven-query D1 batch but did not verify the batch contained all eleven result envelopes or that each envelope contained a results array. Later optional reads could silently substitute empty task/lease/effect evidence or dereference a missing result, undermining the request-time snapshot comparison.
+- The decision service now requires exactly eleven successful result envelopes with arrays before interpreting any cancellation evidence. Its final decision insert also requires D1 success plus exactly one changed row before returning decided.
+- Added a source contract for the full read envelope and final insert confirmation. Static edits only; no tests or database operations were run.
