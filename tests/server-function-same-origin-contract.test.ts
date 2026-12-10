@@ -67,6 +67,7 @@ describe("server-function same-origin boundary", () => {
     expect(identityContext).toContain('getRequestHeader("referer")');
     expect(identityContext).toContain('getRequestHeader("sec-fetch-site")');
     expect(identityContext).toContain("getRequest().url");
+    expect(identityContext).toContain("setResponseStatus(403, \"Forbidden\")");
     expect(identityContext).toContain("isSameOriginRequest(origin, referer, secFetchSite, requestUrl)");
     expect(identityContext).not.toContain('getRequestHeader("host")');
   });
