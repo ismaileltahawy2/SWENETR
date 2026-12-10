@@ -1,4 +1,9 @@
-import { getRequest, getRequestHeader, setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
+import {
+  getRequest,
+  getRequestHeader,
+  setResponseHeader,
+  setResponseStatus,
+} from "@tanstack/react-start/server";
 import { bindings } from "../bindings.server";
 import { isSameOriginRequest } from "./same-origin.server";
 
