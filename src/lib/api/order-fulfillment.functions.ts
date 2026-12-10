@@ -4,7 +4,7 @@ import { z } from "zod";
 import { digestHex } from "../server/request-security.server";
 import { bindings } from "../bindings.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
@@ -50,6 +50,7 @@ const uuid = () => crypto.randomUUID();
 
 
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const db = requireDb();
