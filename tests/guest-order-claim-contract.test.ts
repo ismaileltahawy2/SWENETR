@@ -11,6 +11,7 @@ const exhaustionGuardSource = readFileSync("migrations/0348_guest_order_claim_at
 const expiryGuardSource = readFileSync("migrations/0350_guest_order_claim_expiry_state_guard.sql", "utf8");
 const supersessionGuardSource = readFileSync("migrations/0354_guest_order_claim_supersession_state.sql", "utf8");
 const deliveryFailureGuardSource = readFileSync("migrations/0355_guest_order_claim_delivery_failure_state.sql", "utf8");
+const requestTokenGuardSource = readFileSync("migrations/0356_guest_order_claim_opaque_request_tokens.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
@@ -36,8 +37,9 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain('name: "HMAC"');
     expect(claimSource).toContain("guest-order-claim:v1:");
     expect(claimSource).toContain("constantTimeEqual");
-    expect(claimSource).toContain("requestAcknowledged(challengeId)");
-    expect(claimSource).toContain("challengeId, message:");
+    expect(claimSource).toContain("requestAcknowledged(requestToken)");
+    expect(claimSource).toContain("challengeId: requestToken");
+    expect(claimSource).toContain("guest-order-claim-token:v1:");
     expect(claimSource).not.toContain("console.log");
     expect(claimSource).not.toContain("return { ok: true as const, code");
     expect(claimSource).not.toContain("otp:");
@@ -52,8 +54,9 @@ describe("guest order claim security contract", () => {
     expect(claimSource).not.toContain("digestKey(");
     expect(claimSource.indexOf("const pepper = env.SWENETR_GUEST_ORDER_CLAIM_PEPPER") < claimSource.indexOf("const ipKey = await hmacHex(pepper")).toBe(true);
     expect(claimSource).toContain("resend_after>datetime('now')");
-    expect(claimSource).toContain("sameActiveFlow ? cooldown.id : undefined");
-    expect(claimSource).toContain("SET superseded_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND resend_after<=datetime('now')");
+    expect(claimSource).toContain("INSERT INTO guest_order_claim_challenge_tokens");
+    expect(claimSource).toContain("JOIN guest_order_claim_challenge_tokens t");
+    expect(claimSource).toContain("SET superseded_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND resend_after<=datetime('now')");
     expect(claimSource).toContain("Concurrent issuers that both passed lookup");
     expect(claimSource).toContain("leave the winner active and let the partial unique index reject the losing insert");
     expect(claimSource).toContain("return requestAcknowledged();");
@@ -112,6 +115,15 @@ describe("guest order claim security contract", () => {
     expect(d1SmokeSource).toContain("superseded_at");
     expect(d1SmokeSource).toContain("NEW.consumed_at<OLD.expires_at");
     expect(d1SmokeSource).toContain("NEW.consumed_at<=datetime('now')");
+    expect(requestTokenGuardSource).toContain("CREATE TABLE guest_order_claim_challenge_tokens");
+    expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_insert_guard");
+    expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_update");
+    expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_delete");
+    expect(requestTokenGuardSource).toContain("c.delivery_failed_at IS NULL");
+    expect(claimSource).toContain("messageAr:");
+    expect(claimSource).toContain("messageEn:");
+    expect(accountUiSource).toContain("t(result.messageAr, result.messageEn)");
+    expect(d1SmokeSource).toContain("guest_order_claim_challenge_tokens");
   });
 
   test("SQLite guards prevent exhausted challenges from being consumed or claimed", () => {
@@ -267,6 +279,19 @@ describe("guest order claim security contract", () => {
       .run("7".repeat(64),"8".repeat(64));
     expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenges WHERE order_id='guest-order-3' AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL").get())
       .toEqual({ count: 1 });
+
+    // 0356 replaces the externally visible primary-key handle with fresh,
+    // append-only per-request tokens that never reveal stable challenge IDs.
+    db.exec(requestTokenGuardSource);
+    const insertToken = db.query("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)");
+    insertToken.run("a".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1");
+    insertToken.run("b".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1");
+    expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenge_tokens WHERE challenge_id='challenge-after-delivery-failure'").get())
+      .toEqual({ count: 2 });
+    expect(() => insertToken.run("c".repeat(64), "guest-order-3", "challenge-after-expiry", "customer-1")).toThrow();
+    expect(() => insertToken.run("d".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-2")).toThrow();
+    expect(() => db.query("UPDATE guest_order_claim_challenge_tokens SET token_digest=? WHERE token_digest=?").run("e".repeat(64), "a".repeat(64))).toThrow();
+    expect(() => db.query("DELETE FROM guest_order_claim_challenge_tokens WHERE token_digest=?").run("a".repeat(64))).toThrow();
 
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
