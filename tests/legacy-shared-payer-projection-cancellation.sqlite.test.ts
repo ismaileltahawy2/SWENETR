@@ -137,11 +137,10 @@ function createLegacyDatabase() {
     INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id)
     VALUES ('historical-event','historical-order','partially_cancelled','customer-1','historical-adjustment')
   `).run();
-  const eventTrigger = originalSchemaMigration.match(
-    /CREATE TRIGGER trg_order_event_quantity_adjustment_guard[\\s\\S]*?END;/,
-  )?.[0];
-  if (!eventTrigger) throw new Error("0295 order-event adjustment guard was not found");
-  db.exec(eventTrigger);
+  const eventTriggerStart = originalSchemaMigration.indexOf("CREATE TRIGGER trg_order_event_quantity_adjustment_guard");
+  const eventTriggerEnd = originalSchemaMigration.indexOf("END;", eventTriggerStart);
+  if (eventTriggerStart < 0 || eventTriggerEnd < 0) throw new Error("0295 order-event adjustment guard was not found");
+  db.exec(originalSchemaMigration.slice(eventTriggerStart, eventTriggerEnd + 4));
   return db;
 }
 
