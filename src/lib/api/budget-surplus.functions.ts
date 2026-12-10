@@ -2,12 +2,24 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
-import { incrementRateLimit } from "../server/request-security.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { calculateTahawyNetTotals } from "../commerce/budget-surplus-net";
 
 const uuid = () => crypto.randomUUID();
+
+async function allowBudgetSurplusRequest(
+  db: ReturnType<typeof requireDb>,
+  actorId: string,
+  scope: string,
+  limit: number,
+): Promise<boolean> {
+  const ip = requestIp();
+  if (!ip) return false;
+  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+  return (await incrementRateLimit(db, rateKey)) <= limit;
+}
 
 type BudgetSurplusCorrectionSource = {
   id: string;
@@ -297,8 +309,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
       return { ok: true as const, replayed: true, caseId: prior.id, status: prior.status };
     }
 
-    const attempts = await incrementRateLimit(db, "budget-surplus-correction-request:" + actor.id);
-    if (attempts > 5) return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد طلبات التصحيح المسموح بها مؤقتًا." };
+    if (!await allowBudgetSurplusRequest(db, actor.id, "budget-surplus-correction-request", 5)) return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد طلبات التصحيح المسموح بها مؤقتًا." };
 
     const source = await loadBudgetSurplusCorrectionSource(db, data.sourceKind, data.sourceEntryId);
     if (!source || !/^[1-9][0-9]*$/.test(source.amount_text) ||
@@ -368,8 +379,7 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
         : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد سابق دون اكتمال مطابق للقيد الأصلي؛ يلزم تدقيق السجل قبل أي إعادة محاولة." };
     }
 
-    const attempts = await incrementRateLimit(db, "budget-surplus-correction-approve:" + actor.id);
-    if (attempts > 10) return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد محاولات الاعتماد المسموح بها مؤقتًا." };
+    if (!await allowBudgetSurplusRequest(db, actor.id, "budget-surplus-correction-approve", 10)) return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد محاولات الاعتماد المسموح بها مؤقتًا." };
 
     const correction = await db.prepare(
       "SELECT id,source_kind,source_entry_id,allocation_id,component_key,currency,source_amount_text,correction_amount_text,requester_user_id FROM budget_surplus_correction_cases WHERE id=? LIMIT 1",
