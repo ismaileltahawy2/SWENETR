@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { incrementRateLimit } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { setPrivateNoStore } from "../server/response-cache.server";
@@ -271,6 +271,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     setPrivateNoStore();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, code: "unauthenticated" as const, message: "سجّل الدخول لتقديم طلب تصحيح." };
@@ -344,6 +345,7 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
     confirmationPhrase: z.literal("اعتماد تصحيح فائض الميزانية"),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
