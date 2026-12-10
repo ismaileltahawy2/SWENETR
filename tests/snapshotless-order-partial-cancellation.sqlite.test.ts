@@ -151,7 +151,7 @@ test("0338 replaces the monolithic partial-cancellation trigger with bounded ind
   expect(new Set(created).size).toBe(created.length);
 });
 
-test("0351 preserves pre-TAHAWY v5 projections and keeps TAHAWY-backed v5 floor/floor", () => {
+test("0351/0353 preserve legacy projections and enforce exact multi-sequence TAHAWY payer arithmetic", () => {
   const db = database();
   try {
     const insertOrder = (id: string, payerTahawyRuleVersion: string | null) => {
@@ -216,6 +216,37 @@ test("0351 preserves pre-TAHAWY v5 projections and keeps TAHAWY-backed v5 floor/
         cancelledTotal:"250000000",cancelledBuyer:"125000000",cancelledSeller:"125000000",
       },
     });
+    insertAdjustment(db,{
+      id:"current-v5-adjustment-2",orderId:"current-v5-order",sequence:2,remaining:1,
+      originalCommission:8,originalBuyer:4,originalSeller:4,
+      remainingCommission:3,remainingBuyer:1,remainingSeller:1,
+      adjustmentCommission:2,adjustmentBuyer:1,adjustmentSeller:1,
+      cancelledCommission:5,cancelledBuyer:2,cancelledSeller:2,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",
+      payer:{
+        originalTotal:"750000000",originalBuyer:"375000000",originalSeller:"375000000",
+        previousTotal:"500000000",previousBuyer:"250000000",previousSeller:"250000000",
+        remainingTotal:"250000000",remainingBuyer:"125000000",remainingSeller:"125000000",
+        adjustmentTotal:"250000000",adjustmentBuyer:"125000000",adjustmentSeller:"125000000",
+        cancelledTotal:"500000000",cancelledBuyer:"250000000",cancelledSeller:"250000000",
+      },
+    });
+    insertOrder("invalid-exact-order","commission-payer-v3-equal-125bp-tahawy");
+    expect(() => insertAdjustment(db,{
+      id:"invalid-exact-adjustment",orderId:"invalid-exact-order",sequence:1,remaining:2,
+      originalCommission:8,originalBuyer:4,originalSeller:4,
+      remainingCommission:5,remainingBuyer:2,remainingSeller:2,
+      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:1,
+      cancelledCommission:3,cancelledBuyer:1,cancelledSeller:1,
+      payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",
+      payer:{
+        originalTotal:"750000000",originalBuyer:"375000000",originalSeller:"375000000",
+        previousTotal:"750000000",previousBuyer:"375000000",previousSeller:"375000000",
+        remainingTotal:"500000002",remainingBuyer:"250000001",remainingSeller:"250000001",
+        adjustmentTotal:"249999998",adjustmentBuyer:"124999999",adjustmentSeller:"124999999",
+        cancelledTotal:"249999998",cancelledBuyer:"124999999",cancelledSeller:"124999999",
+      },
+    })).toThrow();
     expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='legacy-v5-adjustment'").get())
       .toEqual({remaining_buyer_commission_minor:3,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:2});
     expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='current-v5-adjustment'").get())
