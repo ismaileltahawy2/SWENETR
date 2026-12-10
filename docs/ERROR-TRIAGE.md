@@ -1352,6 +1352,7 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - The mission creation transaction also now requires the D1 batch to return exactly one successful, single-row result for every submitted mission/task/dependency/event insert. A truncated or partially confirmed batch returns `conflict` rather than `created`; a source contract covers the result-count and per-statement checks. No tests or D1 writes were run.
 
 ## Agent capability authorization returned a decision without confirming D1 persistence — 2026-12-10
+- The independent verifier evidence insert now also checks `D1Result.success` in addition to requiring exactly one changed row; a source contract prevents a failed result envelope from being reported as `recorded`.
 
 - Static review found that `authorizeAgentCapability` awaited policy-decision/audit batches but ignored the returned D1 result envelopes. Its two early denial-audit writes also ignored `.run()` success/change metadata. A nominally returned authorization decision could therefore be detached from confirmed durable policy/audit evidence if D1 returned an unsuccessful result without throwing.
 - The main decision path now requires exactly two successful writes with one changed row each before returning allow/deny. Both early denial paths require one confirmed audit insert. Any unconfirmed write fails closed by throwing to the caller.
