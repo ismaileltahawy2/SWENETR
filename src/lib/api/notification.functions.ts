@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
@@ -27,7 +28,14 @@ export const markMyNotificationRead = createServerFn({ method: "POST" })
     requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
-    const result = await requireDb().prepare(
+    const db = requireDb();
+    const ip = requestIp();
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+    const rateKey = await digestKey("notification-read:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 120) {
+      return { ok: false as const, message: "تم تجاوز عدد تحديثات الإشعارات مؤقتًا. حاول بعد 15 دقيقة." };
+    }
+    const result = await db.prepare(
       "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
     ).bind(data.notificationId,actor.id).run();
     if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
