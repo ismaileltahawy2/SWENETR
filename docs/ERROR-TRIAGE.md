@@ -1,7 +1,7 @@
 ## Private API response-cache boundary — 2026-12-10
 
 - Static review found authenticated customer/merchant/owner/reviewer GET handlers returning personal orders, merchant dashboards, notifications, TAHAWY/commission records, owner previews, and agent approval/task metadata without an explicit private no-store response policy.
-- Added shared `src/lib/server/response-cache.server.ts` and applied `setPrivateNoStore()` to those private GET handlers, including all 11 owner/reviewer reads in the agent control plane. Public aggregate/product/route endpoints retain their public-data behavior; public currency definitions retain their explicit short public cache.
+- Added shared `src/lib/server/response-cache.server.ts` and applied `setPrivateNoStore()` to those private GET handlers, including all 11 owner/reviewer reads in the agent control plane. Public aggregate/product/route endpoints retain their public-data behavior; public currency definitions retain their explicit short public cache. The contract file covers customer/merchant inboxes, account identity, owner financial previews, and all agent control-plane reads.
 - Added `tests/private-api-cache-contract.test.ts` to assert the cache policy across these API boundaries. The agent control-plane contract also verifies all 11 protected GET handlers use the helper.
 - Authored coverage only; no tests, build, HTTP/RPC, D1, or hosted workflow was executed.
 
@@ -69,7 +69,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `7db9fe3f6370da2829839cfa94a71357453f3b69`.  
+**Latest source checkpoint reviewed:** `99fd090f6a8073fc329d612bd2db684223111d52`.  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. Exact PR run #6797 completed as **skipped**; no push workflow runs were returned for the resulting checkpoint and the combined status is empty.
