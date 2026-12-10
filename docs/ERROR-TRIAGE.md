@@ -1372,3 +1372,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review found that decideAgentMissionCancellation checked the success flag of its eleven-query D1 batch but did not verify the batch contained all eleven result envelopes or that each envelope contained a results array. Later optional reads could silently substitute empty task/lease/effect evidence or dereference a missing result, undermining the request-time snapshot comparison.
 - The decision service now requires exactly eleven successful result envelopes with arrays before interpreting any cancellation evidence. Its final decision insert also requires D1 success plus exactly one changed row before returning decided.
 - Added a source contract for the full read envelope and final insert confirmation. Static edits only; no tests or database operations were run.
+
+## Agent credential and cancellation batches accepted incomplete D1 envelopes — 2026-12-10
+
+- Static review found several related persistence boundaries that checked only the first row's change count or only the success flags: verifier/workload credential provisioning could overlook an unconfirmed audit insert, lease heartbeat and reconciliation writers did not require the exact batch result count, cancellation quiescence reads did not validate all ten result arrays, and finalization checked changes without checking D1 success.
+- Credential provisioning now requires exactly two successful one-row writes before retaining the secret; otherwise its existing compensation/quarantine path runs. Heartbeat, quiescence persistence, task reconciliation persistence, and cancellation finalization now verify their complete write envelopes. The quiescence reader requires ten successful result arrays before interpreting its snapshot.
+- Added focused source contracts for these batch boundaries. Static edits only; no credential provisioning, cancellation, database operation, or test was executed.
