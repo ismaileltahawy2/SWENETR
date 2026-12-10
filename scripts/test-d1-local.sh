@@ -694,6 +694,21 @@ for INDEX in idx_order_quantity_adjustments_order_created idx_order_quantity_adj
     exit 1
   }
 done
+ORDER_ADJUSTMENT_INDEX_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_order_quantity_adjustments_order_created';")"
+contains_sql_fragment "$ORDER_ADJUSTMENT_INDEX_SQL" "ON order_quantity_adjustments(order_id,created_at,id)" || {
+  echo "D1 smoke check failed: order/created adjustment index lost its id tie-breaker" >&2
+  exit 1
+}
+ACTOR_ADJUSTMENT_INDEX_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_order_quantity_adjustments_actor_created';")"
+contains_sql_fragment "$ACTOR_ADJUSTMENT_INDEX_SQL" "ON order_quantity_adjustments(actor_user_id,created_at)" || {
+  echo "D1 smoke check failed: actor/created adjustment index key changed" >&2
+  exit 1
+}
+EVENT_ADJUSTMENT_INDEX_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_order_events_quantity_adjustment';")"
+contains_sql_fragment "$EVENT_ADJUSTMENT_INDEX_SQL" "ON order_events(quantity_adjustment_id) WHERE quantity_adjustment_id IS NOT NULL" || {
+  echo "D1 smoke check failed: order-event adjustment index predicate changed" >&2
+  exit 1
+}
 PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_order_event_quantity_adjustment_guard';")"
 printf '%s\n' "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK"
 printf '%s' "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK" | grep -Fq 'trg_order_event_quantity_adjustment_guard' || {
