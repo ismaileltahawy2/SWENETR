@@ -1394,3 +1394,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added forward-only migration `0360_correct_destination_pool_remainder_rank.sql` to replace the final vault insert guard with the approved deterministic rank order: project, association, vertical, horizontal. The project and association comparisons retain their strict/non-strict priority semantics; vertical now counts project and association remainders that are greater than or equal to its own; horizontal additionally yields the equal vertical remainder.
 - Updated `commission-destination-snapshot-migration.test.ts` to apply migration 0360 after the historical guards and retain the exhaustive 1–100 minor-unit comparison against the application planner, plus the malformed conserved-plan rejection case.
 - Static reasoning only. No tests, migration replay, D1 operation, or deployment was run. Existing verification holds remain in place.
+
+
+## Verification workflow path filters excluded migrations and workflow changes — 2026-12-10
+
+- Static review found that `.github/workflows/verify.yml` ignored migration files and D1 test scripts on push, and ignored migration files, D1 scripts, and workflow definitions on pull requests. A migration-only change or a verification-workflow correction could therefore fail to schedule the source verification workflow after its deliberate hold is lifted.
+- Removed those path-ignore filters so migration, D1 harness, and workflow changes participate in normal verification triggering. The job-level `if: false` review hold remains unchanged; this correction does not start tests.
+- Static workflow edit only. No CI run was triggered or treated as verification.
