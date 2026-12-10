@@ -81,10 +81,23 @@ jobs:
           command: bun run build
 
 workflows:
-  build-and-test:
+  # The active integration branch is under an explicit human approval hold while
+  # source, migration, and fixture reconciliation is in progress. This keeps the
+  # required "verify" context pending instead of reporting a false green by
+  # excluding the branch from the workflow.
+  integration-review-hold:
+    when:
+      equal: [integration/issue-202-218-architecture-20261203, << pipeline.git.branch >>]
     jobs:
+      - review-hold:
+          type: approval
       - verify:
-          filters:
-            branches:
-              ignore:
-                - integration/issue-202-218-architecture-20261203
+          requires:
+            - review-hold
+
+  build-and-test:
+    when:
+      not:
+        equal: [integration/issue-202-218-architecture-20261203, << pipeline.git.branch >>]
+    jobs:
+      - verify
