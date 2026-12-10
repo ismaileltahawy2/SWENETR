@@ -1088,3 +1088,18 @@ test("Budget Surplus corrections require independent owner approval and exact li
   expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_entries");
   expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_tahawy_entries");
 });
+
+test("notification read mutation requires verified-IP throttling before the write", () => {
+  const source = readFileSync(new URL("../src/lib/api/notification.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const markMyNotificationRead");
+  const handler = source.slice(start);
+  const auth = handler.indexOf("if (!actor)");
+  const limiter = handler.indexOf('digestKey("notification-read:" + actor.id + ":" + ip)');
+  const write = handler.indexOf("const result = await db.prepare(");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requireSameOriginRequest()");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 120");
+  expect(limiter).toBeGreaterThan(auth);
+  expect(write).toBeGreaterThan(limiter);
+});
