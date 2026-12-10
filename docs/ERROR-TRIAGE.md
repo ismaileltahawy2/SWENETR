@@ -69,7 +69,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `c8800e237aced1901173a796f177bb2805968658`..  
+**Latest source checkpoint reviewed:** `d747faf92af38210e61743a2bec64ec47e7b0426`..  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. On current head `01f9086efdfcef6053254ffe3ca9da5915531bd1`, GitHub Actions run `48534855940` completed as **skipped**. CircleCI `ci/circleci: build-and-test/verify` remains **pending / Needs Approval**; the separate `verify-execution` success context is not evidence that downstream tests ran.
