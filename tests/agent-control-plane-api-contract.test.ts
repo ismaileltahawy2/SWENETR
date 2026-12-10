@@ -491,3 +491,26 @@ test("scheduled mission recovery fails closed when D1 candidate selection is unc
   expect(scheduledMissionRecovery).toContain("candidates.success !== true || !Array.isArray(candidates.results)");
   expect(scheduledMissionRecovery).toContain("throw new Error(\"Scheduled mission recovery candidate selection was not confirmed by D1.\")");
 });
+
+test("agent control-plane list and overview reads reject unconfirmed D1 results", () => {
+  const endpoints = [
+    "getAgentControlPlaneOverview",
+    "listHumanAgentApprovalQueue",
+    "listAgentHumanReviewerGrants",
+    "listMyAgentReviewNotifications",
+    "listAgentVerifierSecretQuarantine",
+    "retryAgentVerifierSecretQuarantineCleanup",
+  ];
+  for (const endpoint of endpoints) {
+    const start = api.indexOf("export const " + endpoint);
+    const next = api.indexOf("\\nexport const ", start + 1);
+    const handler = api.slice(start, next < 0 ? api.length : next);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("success !== true");
+    expect(handler).toContain("Array.isArray(");
+  }
+  const overviewStart = api.indexOf("export const getAgentControlPlaneOverview");
+  const overviewEnd = api.indexOf("\\nexport const ", overviewStart + 1);
+  const overview = api.slice(overviewStart, overviewEnd);
+  expect(overview).toContain("reads.some(result => result.success !== true || !Array.isArray(result.results))");
+});
