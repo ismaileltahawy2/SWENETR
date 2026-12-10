@@ -11,7 +11,6 @@ ALTER TABLE guest_order_claim_challenges
       AND superseded_at IS NULL
       AND delivery_failed_at IS NULL
       AND delivery_confirmed_at >= created_at
-      AND delivery_confirmed_at <= datetime('now')
     )
   );
 
