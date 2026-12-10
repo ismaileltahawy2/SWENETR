@@ -265,7 +265,7 @@ function AccountPage() {
     try {
       const result = await requestGuestOrderClaim({ data: { orderId, contactType: guestClaimContactType } });
       if (result.ok) {
-        setGuestClaimRequestToken(result.requestToken);
+        setGuestClaimRequestToken(result.requestToken ?? "");
         setGuestClaimMessage(t(result.messageAr, result.messageEn));
       } else {
         setGuestClaimMessage(t(result.messageAr, result.messageEn));
