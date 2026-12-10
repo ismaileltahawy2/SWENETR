@@ -162,12 +162,13 @@ SELECT id,
  effective_payer_snapshot_json,
  effective_payer_snapshot_sha256 FROM commission_pending_vault;
 
--- legacy_alter_table keeps all child foreign keys and external trigger SQL bound
--- to the canonical table name while the original object is swapped for its rebuild.
+-- Match the established 0133 rebuild pattern: with legacy_alter_table ON,
+-- DROP keeps every child FK target and external trigger reference at the canonical
+-- table name. Deferred checks cover the short DROP/RENAME window; the full D1 smoke
+-- and SQLite regression re-check all FKs after the replacement table is restored.
 PRAGMA legacy_alter_table = ON;
-ALTER TABLE commission_pending_vault RENAME TO commission_pending_vault_v0351;
+DROP TABLE commission_pending_vault;
 ALTER TABLE commission_pending_vault_rebuild RENAME TO commission_pending_vault;
-DROP TABLE commission_pending_vault_v0351;
 PRAGMA legacy_alter_table = OFF;
 CREATE INDEX idx_commission_pending_vault_state_created ON commission_pending_vault(state,created_at);
 PRAGMA foreign_key_check;
