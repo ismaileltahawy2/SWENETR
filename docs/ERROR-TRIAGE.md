@@ -1130,3 +1130,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a focused source contract asserting same-origin validation, merchant authorization, fulfillment-only scope, exact bucket/limit, and placement before the expensive order evidence read.
 - Source commit: `0439e560e4c214efe3051dd058f333f824a1795d`; contract commit: `7b9f1096f64f79c2823631af0ce6d3f878c6c3e8`.
 - Static edit only. No fulfillment, commission posting, tests, HTTP/RPC checks, or runtime verification were executed.
+
+## Notification read mutation abuse control — 2026-12-10
+
+- Static API inventory found `markMyNotificationRead` was a same-origin, authenticated, user-scoped POST mutation, but repeated requests with arbitrary notification IDs had no request throttle.
+- Added a fail-closed Cloudflare client-IP requirement and a 120-attempt/15-minute bucket keyed by user ID plus client IP. The guard runs after authentication and before the notification update. The read-only notification listing remains unchanged.
+- Added a source contract asserting same-origin validation, authentication, exact user+IP bucket/ceiling, and placement before the write.
+- Source commit: `c6b7cd269fa4063ce77f7148ea502aa6e45f5d7b`; contract commit: `00cc7f32b8c6847605d2891cf4b0e168d7708a3c`.
+- Static edit only. No notification state, tests, HTTP/RPC checks, or runtime verification were executed.
