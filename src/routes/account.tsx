@@ -115,7 +115,7 @@ function AccountPage() {
   const [email, setEmail] = useState("");
   const [guestClaimOrderId, setGuestClaimOrderId] = useState("");
   const [guestClaimContactType, setGuestClaimContactType] = useState<"email" | "phone">("phone");
-  const [guestClaimChallengeId, setGuestClaimChallengeId] = useState("");
+  const [guestClaimRequestToken, setGuestClaimChallengeId] = useState("");
   const [guestClaimCode, setGuestClaimCode] = useState("");
   const [guestClaimBusy, setGuestClaimBusy] = useState(false);
   const [guestClaimMessage, setGuestClaimMessage] = useState("");
@@ -278,7 +278,7 @@ function AccountPage() {
   }
 
   async function verifyGuestClaim() {
-    if (!guestClaimOrderId.trim() || !guestClaimChallengeId || !/^[0-9]{8}$/.test(guestClaimCode)) {
+    if (!guestClaimOrderId.trim() || !guestClaimRequestToken || !/^[0-9]{8}$/.test(guestClaimCode)) {
       setGuestClaimMessage(t("أدخل رمز التحقق المكوّن من 8 أرقام.", "Enter the eight-digit verification code."));
       return;
     }
@@ -286,7 +286,7 @@ function AccountPage() {
     setGuestClaimMessage("");
     try {
       const result = await verifyGuestOrderClaim({
-        data: { orderId: guestClaimOrderId.trim(), challengeId: guestClaimChallengeId, code: guestClaimCode },
+        data: { orderId: guestClaimOrderId.trim(), requestToken: guestClaimRequestToken, code: guestClaimCode },
       });
       setGuestClaimMessage(t(result.messageAr, result.messageEn));
       if (result.ok) {
@@ -413,11 +413,11 @@ function AccountPage() {
               <option value="phone">{t("رقم الهاتف", "Phone number")}</option>
               <option value="email">{t("البريد الإلكتروني", "Email address")}</option>
             </select>
-            <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy || !loaded || Boolean(guestClaimChallengeId)}
+            <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy || !loaded || Boolean(guestClaimRequestToken)}
               onClick={() => void requestGuestClaim()}>
               {guestClaimBusy ? t("جارٍ إرسال الطلب...", "Submitting...") : t("طلب رمز تحقق", "Request verification code")}
             </button>
-            {guestClaimChallengeId && (
+            {guestClaimRequestToken && (
               <>
                 <label htmlFor="guest-claim-code">{t("رمز التحقق (8 أرقام)", "Verification code (8 digits)")}</label>
                 <input id="guest-claim-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8}
