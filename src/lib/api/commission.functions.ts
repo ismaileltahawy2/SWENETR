@@ -73,6 +73,9 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
   const count = await db.prepare(
     "SELECT COUNT(*) AS total_count FROM commission_allocations WHERE commission_rate_rule_version='commission-rate-v1-100bp'"
   ).first<{ total_count: number }>();
+  if (!count || !Number.isSafeInteger(count.total_count) || count.total_count < 0) {
+    return { ok: false as const, message: "تعذر تأكيد عدد سجلات العمولة التاريخية؛ أُوقفت المعاينة بدلاً من عرض بيانات ناقصة." };
+  }
   const rows = await db.prepare(
     "SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status,EXISTS(SELECT 1 FROM commission_rate_restatement_previews p WHERE p.source_allocation_id=a.id AND p.target_rate_rule_version='commission-rate-v2-250bp') AS already_previewed FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.commission_rate_rule_version='commission-rate-v1-100bp' ORDER BY a.created_at ASC,a.id ASC LIMIT ? OFFSET ?"
   ).bind(data.limit, data.offset).all<{
@@ -87,6 +90,9 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
     order_status: string;
     already_previewed: number;
   }>();
+  if (rows.success !== true || !Array.isArray(rows.results)) {
+    return { ok: false as const, message: "تعذر تأكيد قراءة سجلات العمولة التاريخية؛ أُوقفت المعاينة بدلاً من اعتبارها فارغة." };
+  }
   const previewRows: Array<{
     allocationId: string;
     orderId: string;
@@ -105,7 +111,7 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
     reason: "order_not_fulfilled" | "allocation_not_finalized" | "source_snapshot_mismatch";
   }> = [];
   const eligibleCurrencyRows: Array<{ currency: string; precisionProvenance: "legacy_unknown" }> = [];
-  for (const row of rows.results ?? []) {
+  for (const row of rows.results) {
     if (row.order_status !== "fulfilled") {
       quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "order_not_fulfilled" });
       continue;
@@ -144,14 +150,14 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
       quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "source_snapshot_mismatch" });
     }
   }
-  const pageRows = rows.results ?? [];
+  const pageRows = rows.results;
   return {
     ok: true as const,
     page: {
       offset: data.offset,
       limit: data.limit,
       returned: pageRows.length,
-      totalHistoricalV1Allocations: count?.total_count ?? 0,
+      totalHistoricalV1Allocations: count.total_count,
       hasMore: pageRows.length === data.limit,
       nextOffset: pageRows.length === data.limit ? data.offset + pageRows.length : null,
     },
@@ -387,10 +393,13 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
     source_amount_minor:string|null;direction:string;commission_policy_version:string|null;
     destination_policy_version:string|null;source_sha256:string|null;idempotency_key:string;created_at:string;
   }>();
+  if (entries.success !== true || !Array.isArray(entries.results)) {
+    return { ok: false as const, message: "تعذر تأكيد قراءة دفتر العمولات؛ لا يمكن عرض قائمة ناقصة باعتبارها دفترًا كاملاً." };
+  }
   return {
     ok: true as const,
     sourceOfTruth: "commission_ledger_entries" as const,
-    entries: entries.results ?? [],
+    entries: entries.results,
     unitDomainsSeparated: true as const,
     fxApplied: false as const,
     settlementOrPayoutPerformed: false as const,
@@ -425,7 +434,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       destination_policy_version:string;currency:string;currency_minor_unit_precision:number;
       currency_definition_version_id:string;gross_minor:string;
     }>();
-    if (!Array.isArray(vaultRows.results) || vaultRows.results.length !== 1) {
+    if (vaultRows.success !== true || !Array.isArray(vaultRows.results) || vaultRows.results.length !== 1) {
       return { ok:false as const, reason:"commission_vault_missing_or_ambiguous" as const };
     }
     const vault = vaultRows.results[0];
@@ -557,9 +566,22 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
           idempotency_key:string;
         }>(),
     ]);
-    const destinationCommits = destinationCommitRows.results ?? [];
-    const currencyPlans = currencyPlanRows.results ?? [];
-    const tahawyPlans = tahawyPlanRows.results ?? [];
+    const readResults = [
+      destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
+      currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
+      nonReferralTahawyRows,journalRows,
+    ];
+    if (readResults.some((result) => result.success !== true || !Array.isArray(result.results))) {
+      return {
+        ok:false as const,
+        reason:"commission_audit_read_unconfirmed" as const,
+        readOnly:true as const,
+        settlementOrPayoutPerformed:false as const,
+      };
+    }
+    const destinationCommits = destinationCommitRows.results;
+    const currencyPlans = currencyPlanRows.results;
+    const tahawyPlans = tahawyPlanRows.results;
     if (destinationCommits.length !== 1 || currencyPlans.length !== 1 || tahawyPlans.length !== 1) {
       return {
         ok:false as const,
@@ -603,16 +625,16 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
         committedVerticalPool:tahawyPlan.committed_vertical_pool ?? "",
         committedHorizontalPool:tahawyPlan.committed_horizontal_pool ?? "",
       },
-      currencyV4Lines:currencyV4Rows.results ?? [],
-      currencyDestinationLines:currencyDestinationRows.results ?? [],
-      nonReferralCurrencySourceIds:(nonReferralCurrencyRows.results ?? []).map(row => row.id),
-      tahawyV4Lines:tahawyV4Rows.results ?? [],
-      tahawySourceLines:tahawySourceRows.results ?? [],
-      nonReferralTahawyJournalSourceIds:(nonReferralTahawyRows.results ?? []).flatMap(row => [
+      currencyV4Lines:currencyV4Rows.results,
+      currencyDestinationLines:currencyDestinationRows.results,
+      nonReferralCurrencySourceIds:nonReferralCurrencyRows.results.map(row => row.id),
+      tahawyV4Lines:tahawyV4Rows.results,
+      tahawySourceLines:tahawySourceRows.results,
+      nonReferralTahawyJournalSourceIds:nonReferralTahawyRows.results.flatMap(row => [
         vault.id + ":tahawy:line:" + row.id,
         row.id,
       ]),
-      journalEntries:journalRows.results ?? [],
+      journalEntries:journalRows.results,
     });
     return {
       ok:true as const,
