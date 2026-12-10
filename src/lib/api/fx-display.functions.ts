@@ -3,6 +3,7 @@ import { setPrivateNoStore } from "../server/response-cache.server";
 import { z } from "zod";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
@@ -37,6 +38,14 @@ export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
       return { ok: false as const, message: "عملة العرض غير مدعومة. اختر عملة من القائمة المعتمدة." };
     }
     const db = requireDb();
+    const ip = requestIp();
+    if (!ip) {
+      return { ok: false as const, message: "تعذر التحقق من اتصالك. حاول مرة أخرى." };
+    }
+    const rateKey = await digestKey("customer-display-currency-preference:" + actor.id + ":" + ip);
+    if ((await incrementRateLimit(db, rateKey)) > 60) {
+      return { ok: false as const, message: "تم تجاوز عدد تغييرات عملة العرض مؤقتًا. حاول لاحقًا." };
+    }
     const result = await db.prepare(
       "UPDATE users SET customer_display_currency=? WHERE id=? AND role='customer'",
     ).bind(data.displayCurrency, actor.id).run();
