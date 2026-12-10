@@ -71,6 +71,7 @@ describe("D1-safe exact-effect approval migration bridge", () => {
       ["trg_agent_approval_capability_grant_lifetime_guard", "g.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
       ["trg_agent_approval_policy_lifetime_guard", "p.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
       ["trg_agent_approval_task_deadline_lifetime_guard", "t.deadline_epoch_seconds>=e.expires_at_epoch_seconds"],
+      ["trg_agent_approval_reviewer_grant_lifetime_guard", "reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds"],
     ] as const;
     for (const [name, predicate] of guards) {
       const start = sql.indexOf("CREATE TRIGGER " + name);
