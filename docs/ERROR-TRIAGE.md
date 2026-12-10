@@ -1401,3 +1401,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review found that `.github/workflows/verify.yml` ignored migration files and D1 test scripts on push, and ignored migration files, D1 scripts, and workflow definitions on pull requests. A migration-only change or a verification-workflow correction could therefore fail to schedule the source verification workflow after its deliberate hold is lifted.
 - Removed those path-ignore filters so migration, D1 harness, and workflow changes participate in normal verification triggering. The job-level `if: false` review hold remains unchanged; this correction does not start tests.
 - Static workflow edit only. No CI run was triggered or treated as verification.
+
+## Guest order claim D1 write-envelope confirmation — 2026-12-10
+
+- Static review found that the initial challenge-creation batch ignored its returned D1 result envelopes, and the cooldown token insert returned a request token without checking the insert result. This could send an OTP after an unconfirmed challenge write or expose a handle that was not durably persisted.
+- Challenge creation now requires exactly two successful batch envelopes and one confirmed challenge insert before provider dispatch. Cooldown token issuance requires one confirmed insert before returning the opaque handle.
+- Delivery-confirmation batching now validates the complete two-statement envelope and both successful writes. Failed-delivery state and failed-code attempt increments also require confirmed one-row updates.
+- The final guest-order claim batch now requires exactly four successful envelopes, one changed row for challenge consumption, evidence insertion, and account linking, plus zero changes from the rollback sentinel before reporting success.
+- Added source-contract coverage for these D1 boundaries. The delivery integration remains deliberately disabled pending a reviewed provider receipt contract. Static review only; no tests, provider calls, or database operations were run.
