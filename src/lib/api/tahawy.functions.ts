@@ -3,7 +3,7 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
-import { digestHex } from "../server/request-security.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 
@@ -164,6 +164,13 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         routeChoice: existing.route_choice, amountTahawy: existing.amount_tahawy,
         sourceCurrency: existing.source_currency, sourceMinorDigits: existing.source_minor_digits,
         issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
+    }
+
+    const ip = requestIp();
+    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+    const rateKey = await digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 20) {
+      return {ok:false as const,message:"تم تجاوز عدد اختيارات تجميع TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
     }
 
     // Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation.
@@ -579,6 +586,12 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
       }
       return {ok:false as const,message:"يوجد طلب تعويض سابق لهذا الاستحقاق أو تعارض في مفتاح التكرار."};
     }
+    const ip = requestIp();
+    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+    const rateKey = await digestKey("tahawy-compensation-request:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 10) {
+      return {ok:false as const,message:"تم تجاوز عدد طلبات مراجعة TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
+    }
     const source=await loadTahawyV3CompensationSource(db,data.claimEntryId,actor.id);
     if (!source) return {ok:false as const,message:"الاختيار غير مؤهل للتعويض أو لم تعد بيانات مصدره مطابقة؛ لم يُجرَ أي تعديل مالي."};
     const caseId=uuid();
@@ -655,6 +668,12 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
       return {ok:false as const,message:"تم اعتماد هذا الطلب مسبقًا أو أن مفتاح التكرار لا يطابق العملية الأصلية."};
+    }
+    const ip = requestIp();
+    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+    const rateKey = await digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 10) {
+      return {ok:false as const,message:"تم تجاوز عدد محاولات اعتماد تعويض TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
     }
     const c=await db.prepare(
       "SELECT id,claim_entry_id,source_entitlement_type,source_entitlement_id,beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,amount_minor,amount_tahawy,source_currency,source_minor_digits,evidence_snapshot_json,evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_cases WHERE id=? LIMIT 1"
