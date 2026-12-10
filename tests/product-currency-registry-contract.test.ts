@@ -106,3 +106,27 @@ test("stockout route origin and receiving products must use the active currency 
   expect(handler).toContain("currency_current.registry_status='active'");
   expect(handler).toContain("currency_current.definition_version_id=p.currency_definition_version_id");
 });
+
+test("merchant product mutations require verified-IP throttles before database writes", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/product.functions.ts"), "utf8");
+  const cases = [
+    { name: "createProduct", scope: "merchant-product-create", limit: 20, firstRead: "const currencyDefinition = await db.prepare(" },
+    { name: "updateMerchantProductPrice", scope: "merchant-product-reprice", limit: 60, firstRead: "const definition = await db.prepare(" },
+    { name: "deleteMerchantProduct", scope: "merchant-product-delete", limit: 30, firstRead: 'const result = await db.prepare("UPDATE products' },
+  ];
+  for (const item of cases) {
+    const start = api.indexOf("export const " + item.name);
+    const next = api.indexOf("\\nexport const ", start + 1);
+    const handler = api.slice(start, next < 0 ? api.length : next);
+    const auth = handler.indexOf('user.role !== "merchant"');
+    const limiter = handler.indexOf('digestKey("' + item.scope + ':" + user.id + ":" + ip)');
+    const writeBoundary = handler.indexOf(item.firstRead);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("requireSameOriginRequest()");
+    expect(handler).toContain("requestIp()");
+    expect(handler).toContain("incrementRateLimit(db, rateKey) > " + item.limit);
+    expect(auth).toBeGreaterThanOrEqual(0);
+    expect(limiter).toBeGreaterThan(auth);
+    expect(writeBoundary).toBeGreaterThan(limiter);
+  }
+});
