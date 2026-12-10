@@ -97,9 +97,13 @@ describe("agent control-plane API boundary", () => {
       expect(handler).toContain("requireSameOriginRequest()");
       expect(handler).toContain("setPrivateNoStore()");
     }
-    expect(api).toContain('getRequestHeader("origin")');
-    expect(api).toContain('getRequestHeader("host")');
-    expect(api).toContain("originHost !== host.toLowerCase()");
+    const identityContext = readFileSync(
+      join(import.meta.dir, "../src/lib/server/identity-context.server.ts"),
+      "utf8",
+    );
+    expect(identityContext).toContain('getRequestHeader("origin")');
+    expect(identityContext).toContain('getRequestHeader("host")');
+    expect(identityContext).toContain("originHost !== host.toLowerCase()");
     expect(api).toContain("if (!origin || !host)");
   });
 
