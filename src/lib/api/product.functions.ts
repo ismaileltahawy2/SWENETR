@@ -8,6 +8,7 @@ import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
 import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-display-price";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 
 const uuid = () => crypto.randomUUID();
@@ -189,6 +190,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
 
 /** Owner-only status read for the active approved ISO 4217 currency registry. */
 export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !ownerId || actor.id !== ownerId) {
