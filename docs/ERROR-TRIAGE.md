@@ -1326,3 +1326,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review of the owner overview and agent review-list handlers found multiple D1 `.all()` calls that returned `results ?? []` without checking `success`. A failed query could therefore appear as an empty queue, empty grant list, empty quarantine list, or partially empty owner overview rather than a failed read.
 - Added success and result-array checks to the nine-query owner overview and to the human approval queue, reviewer grant list, review notification list, verifier quarantine list, verifier quarantine identity lookup, and tenant-scoped human task review inbox. Unconfirmed reads now fail closed instead of presenting incomplete state as authoritative.
 - Added source contracts that isolate the affected endpoints and require both the D1 success flag and an array result. Static edits only; tests and database calls were not run.
+
+## Mission progress and aggregate synchronization accepted unconfirmed task/dependency reads — 2026-12-10
+
+- Static review found that `readAgentMissionProgress` and `syncAgentMissionAggregate` both consumed D1 `.all()` results with `results ?? []` and did not inspect the D1 success flag. In the write path, an unconfirmed task/dependency read could be converted into an incomplete progress snapshot and potentially drive a parent mission status update from incomplete source facts.
+- Both read models now require `success === true` and an array result for both task and dependency reads. The progress reader returns `conflict`; the aggregate synchronizer returns `conflict` before any compare-and-set write.
+- Added focused contracts for task-read and dependency-read failure in both services, including an assertion that aggregate synchronization performs no write after an unconfirmed read. Tests were not executed.
