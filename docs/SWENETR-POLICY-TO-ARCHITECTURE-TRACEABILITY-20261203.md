@@ -186,5 +186,16 @@ The policy authority remains the exact equal 1.25% buyer / 1.25% seller TAHAWY s
 - `src/lib/commerce/buyer-paid-commission-pricing.ts` carries this marker into deterministic quantity revision; `src/lib/api/order-partial-cancellation.functions.ts` uses previous-minus-new minor projections only for the pre-TAHAWY legacy branch; `src/lib/api/order-fulfillment.functions.ts` reconstructs the same marker-bound revision before vaulting.
 - Migration `0351_preserve_legacy_shared_payer_projection_cancellation.sql` installs matching DB insert guards for incremental and cumulative quantity-adjustment minor projections. It does not mutate the original order snapshot or earlier adjustment rows.
 - Customer order history retains ceil/floor only when the exact TAHAWY payer-rule marker is NULL. TAHAWY-backed rows mask lossy payer minor values and display exact TAHAWY. Merchant dashboard masks original minor payer fields for TAHAWY-backed rows.
+
+## Partial-cancellation projection schema correction — 2026-12-10
+
+Static reconciliation found that migration 0295's original `order_quantity_adjustments` table CHECK constraints still required exact minor-unit payer sums and exact per-payer cancellation conservation. Those constraints contradicted the approved 0349/0351 floor/floor projection model for odd commission totals, even though the exact TAHAWY payer amounts remained conserved. The result was a database-level rejection of otherwise valid current v5 partial cancellations.
+
+- Forward-only migration `0353_non_allocating_partial_cancellation_projection_constraints.sql` rebuilds the adjustment table and changes only the minor-projection remainder bounds. Original, remaining, cumulative-cancelled and incremental-cancelled payer projections may leave at most one minor unit unallocated; no payer may receive an over-allocation. Gross and total commission remain exactly conserved.
+- Exact TAHAWY payer snapshots, sequential payer conservation, immutable original order snapshots, quantity/stock bounds, actor/order identity, append-only adjustment evidence and no-posted/no-vault guards remain in force.
+- The rebuild preserves all 52 columns, both adjustment indexes, all 19 adjustment-table triggers, and the external `order_events.quantity_adjustment_id` foreign key, index and append-only event guard.
+- `tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts` now covers the old-schema rejection, the 0353 rebuild, existing history/event/FK preservation, v4 buyer-paid compatibility, pre-TAHAWY v5 ceil/floor compatibility, current v5 floor/floor behavior, cross-generation rejection and sequential cancellation deltas. The D1 smoke harness checks the six projection bounds, 19 restored table triggers, three indexes and the external order-event guard.
+- This is static source and fixture reconciliation only. No Bun test, SQLite/D1 migration replay, Worker/HTTP/RPC run, typecheck, build or production migration has been executed. The integration verification workflows remain held; a CircleCI approval gate now keeps the required verification context pending rather than treating branch exclusion as success.
+
 - Static unit/source contracts and D1 smoke assertions were updated; none has been executed. No D1, Worker, transport, settlement or production acceptance is claimed.
 
