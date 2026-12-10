@@ -18,7 +18,7 @@
 - Repository-wide tree and code search found no implementation of `GUEST_ORDER_CLAIM_DELIVERY` and no `guest-order-claim-delivery.internal` service handler. `app.manifest.json` opts into D1 only; it does not declare a delivery service binding. This confirms the provider is not part of the checked-in application configuration, not that no external service exists outside this repository.
 - `src/lib/api/guest-order-claim.functions.ts` currently treats `response.ok` from the internal service binding as sufficient to persist `delivery_confirmed_at` and mint a request token. HTTP 2xx alone does not establish whether the provider delivered the OTP, accepted it for dispatch, or merely queued it.
 - Do not configure the binding, pepper, or feature in any deployed environment until the provider owner supplies a versioned contract that defines the exact success response, delivery/acceptance semantics, provider message identifier, idempotency behavior, retry behavior, and failure/timeout semantics. Then change the application to validate that exact response schema before recording confirmation.
-- Until that contract and implementation are reviewed, guest-order claim is additionally hard-disabled by `GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false`; even a manually injected binding and pepper cannot dispatch OTPs or mint request tokens; the disabled path returns a generic unavailable response so the account UI does not display a fake OTP input. The app manifest also does not declare the binding. No provider or OTP delivery is claimed. No tests, workflows, D1, build, or runtime verification were executed.
+- Until that contract and implementation are reviewed, guest-order claim is additionally hard-disabled by `GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false`; even a manually injected binding and pepper cannot dispatch OTPs or mint request tokens; the disabled path returns a generic unavailable response so the account UI does not display a fake OTP input. Generic acknowledgements now omit `requestToken` entirely; the account UI opens the OTP input only when a real token was persisted for a usable challenge. The app manifest also does not declare the binding. No provider or OTP delivery is claimed. No tests, workflows, D1, build, or runtime verification were executed.
 
 ---
 
@@ -52,7 +52,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `62e0042480ee0051d58b5914df3bbc060cecfc11`.  
+**Latest source checkpoint reviewed:** `7db9fe3f6370da2829839cfa94a71357453f3b69`.  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. Exact PR run #6797 completed as **skipped**; no push workflow runs were returned for the resulting checkpoint and the combined status is empty.
