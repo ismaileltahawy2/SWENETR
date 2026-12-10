@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
@@ -288,4 +289,134 @@ test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor p
   expect(nonAllocatingProjectionMigration).toContain("NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(nonAllocatingProjectionMigration).toContain("NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(nonAllocatingProjectionMigration).toContain("whole-minor payer values are non-allocating projections");
+});
+
+
+test("0352 preserves dependent foreign keys and allows only the non-allocating one-minor remainder", () => {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys=ON;");
+  const tableStart = nonAllocatingVaultRebuildMigration.indexOf("CREATE TABLE commission_pending_vault_rebuild (");
+  const tableEnd = nonAllocatingVaultRebuildMigration.indexOf("\n);", tableStart);
+  expect(tableStart).toBeGreaterThanOrEqual(0);
+  expect(tableEnd).toBeGreaterThan(tableStart);
+  const oldVaultTable = nonAllocatingVaultRebuildMigration
+    .slice(tableStart, tableEnd + 3)
+    .replace("commission_pending_vault_rebuild", "commission_pending_vault")
+    .replace(
+      "CHECK(commission_total_minor-buyer_commission_minor-seller_commission_minor BETWEEN 0 AND 1)",
+      "CHECK(buyer_commission_minor+seller_commission_minor=commission_total_minor)",
+    );
+  db.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY, merchant_id TEXT, status TEXT, commission_snapshot_required INTEGER,
+      currency TEXT, commission_basis_minor INTEGER, commission_total_minor INTEGER,
+      buyer_commission_minor INTEGER, seller_commission_minor INTEGER,
+      buyer_payable_total_minor INTEGER, seller_net_minor INTEGER,
+      commission_policy_version TEXT, commission_rate_rule_version TEXT,
+      commission_rate_basis_points INTEGER, commission_payer_rule_version TEXT,
+      commission_payer TEXT, commission_split_rule_version TEXT,
+      product_id TEXT, canonical_product_id TEXT, customer_user_id TEXT,
+      unit_price_minor INTEGER, quantity INTEGER, commission_transaction_kind TEXT,
+      referral_tree_rule_version TEXT, commission_destination_policy_version TEXT,
+      commission_total_tahawy TEXT, buyer_commission_tahawy TEXT, seller_commission_tahawy TEXT,
+      budget_surplus_remainder_tahawy TEXT, commission_payer_tahawy_snapshot_json TEXT,
+      commission_payer_tahawy_snapshot_sha256 TEXT
+    );
+    CREATE TABLE commission_allocations (order_id TEXT PRIMARY KEY);
+    CREATE TABLE commission_ledger_entries (
+      id TEXT PRIMARY KEY, source_table TEXT, source_id TEXT, order_id TEXT,
+      entry_kind TEXT, account_code TEXT, component TEXT, disposition TEXT, reason TEXT,
+      unit_domain TEXT, amount_tahawy TEXT, direction TEXT, commission_policy_version TEXT,
+      destination_policy_version TEXT, source_sha256 TEXT, idempotency_key TEXT UNIQUE,
+      created_at TEXT, currency TEXT, currency_minor_unit_precision INTEGER,
+      currency_definition_version_id TEXT, amount_minor INTEGER
+    );
+    ${oldVaultTable}
+    CREATE TABLE pending_vault_child (
+      id TEXT PRIMARY KEY, vault_id TEXT NOT NULL REFERENCES commission_pending_vault(id)
+    );
+  `);
+  db.query("INSERT INTO users(id) VALUES ('merchant-1')").run();
+  db.query(`
+    INSERT INTO orders (
+      id,merchant_id,status,commission_snapshot_required,currency,commission_basis_minor,
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      buyer_payable_total_minor,seller_net_minor,commission_policy_version,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,product_id,canonical_product_id,
+      customer_user_id,unit_price_minor,quantity,commission_transaction_kind,
+      referral_tree_rule_version,commission_destination_policy_version
+    ) VALUES
+      ('order-legacy','merchant-1','accepted',1,'EGP',1000,25,13,12,1013,988,
+       'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
+       'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
+       'product-1',NULL,'customer-1',1000,1,'ordinary_sale',
+       'registration-tree-v1-child-double-parent',NULL),
+      ('order-floor','merchant-1','accepted',1,'EGP',1000,25,12,12,1012,988,
+       'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
+       'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
+       'product-2',NULL,'customer-2',1000,1,'ordinary_sale',
+       'registration-tree-v1-child-double-parent',NULL),
+      ('order-invalid','merchant-1','accepted',1,'EGP',1000,25,12,11,1012,989,
+       'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
+       'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
+       'product-3',NULL,'customer-3',1000,1,'ordinary_sale',
+       'registration-tree-v1-child-double-parent',NULL)
+  `).run();
+  db.query(`
+    INSERT INTO commission_pending_vault (
+      id,order_id,merchant_id,currency,gross_minor,commission_total_minor,
+      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+      commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,
+      fulfillment_guard_event_id
+    ) VALUES (
+      'vault-legacy','order-legacy','merchant-1','EGP',1000,25,13,12,1013,988,
+      'commission-policy-v5-ordinary-250bp-shared-payers','commission-rate-v2-250bp',250,
+      'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
+      '${"a".repeat(64)}',1,'{"schemaVersion":1}','${"b".repeat(64)}','vault-event-legacy'
+    )
+  `).run();
+  db.query("INSERT INTO pending_vault_child(id,vault_id) VALUES ('child-1','vault-legacy')").run();
+
+  db.exec(nonAllocatingVaultRebuildMigration);
+
+  expect(db.query("SELECT buyer_commission_minor,seller_commission_minor,commission_total_minor FROM commission_pending_vault WHERE id='vault-legacy'").get())
+    .toEqual({buyer_commission_minor:13,seller_commission_minor:12,commission_total_minor:25});
+  expect(db.query("SELECT COUNT(*) AS count FROM pending_vault_child WHERE vault_id='vault-legacy'").get())
+    .toEqual({count:1});
+  expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+
+  // Isolate the table CHECK from the application-level insert triggers: this test
+  // proves the storage invariant, while the D1 smoke separately requires all
+  // 26 production triggers to survive the rebuild.
+  const triggers = db.query("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{name:string}>;
+  for (const trigger of triggers) {
+    db.exec("DROP TRIGGER \"" + trigger.name.replace(/"/g, '""') + "\"");
+  }
+  const insertProjection = db.prepare(`
+    INSERT INTO commission_pending_vault (
+      id,order_id,merchant_id,currency,gross_minor,commission_total_minor,
+      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
+      commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      snapshot_sha256,payload_schema_version,payload_json,payload_sha256,
+      fulfillment_guard_event_id
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  `);
+  insertProjection.run(
+    "vault-floor","order-floor","merchant-1","EGP",1000,25,12,12,1012,988,
+    "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
+    "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+    "c".repeat(64),1,'{"schemaVersion":1}',"d".repeat(64),"vault-event-floor",
+  );
+  expect(() => insertProjection.run(
+    "vault-invalid","order-invalid","merchant-1","EGP",1000,25,12,11,1012,989,
+    "commission-policy-v5-ordinary-250bp-shared-payers","commission-rate-v2-250bp",250,
+    "commission-payer-v2-shared-125bp","shared","commission-split-v2-50-20-20-10",
+    "e".repeat(64),1,'{"schemaVersion":1}',"f".repeat(64),"vault-event-invalid",
+  )).toThrow();
+  db.close();
 });
