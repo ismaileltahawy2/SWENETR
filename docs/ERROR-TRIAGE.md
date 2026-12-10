@@ -1256,3 +1256,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract for same-origin, owner authorization, actor+IP digest, ceiling, and replay-before-limiter-before-setting-read order.
 - Source commit: `1ff5790df220fc110e0cf78f545e95c3d303a4c8`; contract commit: `12cd96043902e18a84b040dfc7b977163ede1a14`.
 - Static edits only. No owner policy was changed and no tests were executed.
+
+## Public aggregate statistics read ceiling — 2026-12-10
+
+- The public statistics endpoint exposes only aggregate counters, but executes four table-wide COUNT queries without authentication. Added a fail-closed verified-IP bucket capped at 60 reads per 15 minutes before those counts.
+- The endpoint's response shape and aggregate-only data boundary are unchanged. Missing IP or exhausted capacity returns zeroed aggregate values rather than executing the queries.
+- Added a source contract for verified-IP handling, the exact ceiling, and limiter-before-count ordering.
+- Source commit: `5d1a98f19cc22eae9bd74e0aa493cd81e2bf0e3e`; contract commit: `89cc7b8274425f8b9f7ee35765e1315bc0116e8f`.
+- Static edits only. No production counters were read and no tests were executed.
