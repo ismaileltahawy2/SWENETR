@@ -504,6 +504,47 @@ for TRIGGER in \
     }
   fi
 done
+# Migration 0352: the pending vault permits only the 0-or-1 non-allocating
+# minor projection remainder; all dependent order, destination, TAHAWY and
+# canonical-ledger guards must survive the FK-safe table rebuild.
+PENDING_VAULT_TABLE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_pending_vault';")"
+contains_sql_fragment "$PENDING_VAULT_TABLE_SQL" "commission_total_minor-buyer_commission_minor-seller_commission_minor BETWEEN 0 AND 1" || {
+  echo "D1 smoke check failed: pending vault still rejects the non-allocating payer remainder" >&2
+  exit 1
+}
+for TRIGGER in \
+  trg_commission_pending_vault_insert_guard \
+  trg_commission_pending_vault_payload_identity_guard \
+  trg_commission_pending_vault_payload_pricing_guard \
+  trg_commission_pending_vault_payload_payer_guard \
+  trg_commission_pending_vault_payload_amounts_guard \
+  trg_commission_pending_vault_no_posted_allocation_guard \
+  trg_commission_pending_vault_no_replace \
+  trg_commission_pending_vault_no_update \
+  trg_commission_pending_vault_no_delete \
+  trg_commission_pending_vault_destination_snapshot_guard \
+  trg_commission_pending_vault_destination_plan_totals_guard \
+  trg_commission_pending_vault_destination_component_totals_guard \
+  trg_commission_pending_vault_destination_line_shape_guard \
+  trg_commission_pending_vault_destination_line_reason_guard \
+  trg_commission_pending_vault_destination_recipient_scope_guard \
+  trg_commission_pending_vault_destination_association_evidence_guard \
+  trg_commission_pending_vault_destination_vertical_merchant_evidence_guard \
+  trg_commission_pending_vault_destination_vertical_customer_evidence_guard \
+  trg_commission_pending_vault_destination_horizontal_evidence_guard \
+  trg_commission_pending_vault_destination_component_routing_guard \
+  trg_commission_pending_vault_destination_snapshot_no_update \
+  trg_commission_pending_vault_requires_tahawy_snapshot \
+  trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot \
+  trg_commission_ledger_capture_tahawy_hold \
+  trg_commission_ledger_capture_exact_tahawy_payers \
+  trg_commission_ledger_capture_vault; do
+  VAULT_TRIGGER_STATE="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER') THEN 'PRESENT' ELSE 'ABSENT' END AS result;")"
+  printf '%s' "$VAULT_TRIGGER_STATE" | grep -Fq 'PRESENT' || {
+    echo "D1 smoke check failed: pending-vault rebuild lost required guard $TRIGGER" >&2
+    exit 1
+  }
+done
 INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
 ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
 for GUARD_SQL in "$INSERT_PAYER_GUARD_SQL" "$ACTIVATION_PAYER_GUARD_SQL"; do
@@ -2300,7 +2341,7 @@ contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.attempts<5" || {
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry and 0351 legacy partial-cancellation projection compatibility.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2318,6 +2359,7 @@ bun test \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
+  tests/commission-pending-vault-contract.test.ts \
   tests/partial-order-cancellation.test.ts
 
 echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, and exact TAHAWY order/cancellation/activation arithmetic guards are installed."
