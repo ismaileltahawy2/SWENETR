@@ -71,3 +71,10 @@ test("order fulfillment validates complete activation and fulfillment D1 result 
   expect(fulfillment).toContain("results.length !== statements.length");
   expect(fulfillment).toContain("results.some(result => result.success !== true)");
 });
+
+test("Budget Surplus owner approval confirms all four reversal and audit writes", () => {
+  expect(budgetSurplus).toContain("Budget Surplus correction approval batch was not fully confirmed");
+  expect(budgetSurplus).toContain("results.length !== 4");
+  expect(budgetSurplus).toContain("results.some(result => result.success !== true)");
+  expect(budgetSurplus).toContain("results.some(result => Number(result.meta?.changes ?? 0) !== 1)");
+});
