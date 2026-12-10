@@ -21,7 +21,7 @@ type MerchantOrderPayerProjectionInput = {
 
 const CANONICAL_UNSIGNED = /^(0|[1-9][0-9]*)$/;
 
-export function projectMerchantOrderPayerFields<T extends MerchantOrderPayerProjectionInput>(row: T): T {
+export function projectMerchantOrderPayerFields<T extends MerchantOrderPayerProjectionInput>(row: T) {
   const maskMinorProjection = {
     buyer_commission_minor: null,
     seller_commission_minor: null,
