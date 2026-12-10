@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 
 export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).handler(async () => {
-  setResponseHeader("Cache-Control", "private, no-store");
+  setPrivateNoStore();
   const actor = await currentUser();
   if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
   if (actor.role !== "customer") {
@@ -26,7 +26,7 @@ export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).
 export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
   .validator(z.object({ displayCurrency: z.string().length(3).nullable() }))
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
+    setPrivateNoStore();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
     if (actor.role !== "customer") {
