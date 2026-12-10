@@ -715,6 +715,15 @@ printf '%s' "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_CHECK" | grep -Fq 'trg_order_even
   echo "D1 smoke check failed: external order-event adjustment guard was not preserved by 0353" >&2
   exit 1
 }
+PARTIAL_ADJUSTMENT_EVENT_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_event_quantity_adjustment_guard';")"
+contains_sql_fragment "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_SQL" "FROM order_quantity_adjustments a" || {
+  echo "D1 smoke check failed: external order-event guard no longer references the canonical adjustment table" >&2
+  exit 1
+}
+if contains_sql_fragment "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_SQL" "order_quantity_adjustments_rebuild"; then
+  echo "D1 smoke check failed: external order-event guard retained the temporary rebuild table name" >&2
+  exit 1
+}
 
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
