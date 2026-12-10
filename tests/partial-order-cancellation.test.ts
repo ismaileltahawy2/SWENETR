@@ -258,3 +258,24 @@ test("new partial-cancellation mutations require verified-IP throttling after id
   expect(handler).toContain("findCommittedReplay(db,data.idempotencyKey)");
   expect(handler).toContain("replayed:true");
 });
+
+test("partial cancellation requires all six atomic D1 result envelopes and exact write counts", () => {
+  const start = api.indexOf("export const partiallyCancelOrder");
+  const handler = api.slice(start);
+  const batch = handler.indexOf("const results = await db.batch([");
+  const confirmation = handler.indexOf("results.length !== 6", batch);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(batch).toBeGreaterThanOrEqual(0);
+  expect(confirmation).toBeGreaterThan(batch);
+  for (const clause of [
+    "results.some(result => result.success !== true)",
+    "Number(results[0]?.meta?.changes ?? 0) !== 1",
+    "Number(results[1]?.meta?.changes ?? 0) !== 0",
+    "Number(results[2]?.meta?.changes ?? 0) !== 1",
+    "Number(results[3]?.meta?.changes ?? 0) !== 0",
+    "Number(results[4]?.meta?.changes ?? 0) !== 1",
+    "Number(results[5]?.meta?.changes ?? 0) !== 0",
+    "partial cancellation D1 batch was not fully confirmed",
+  ]) expect(handler).toContain(clause);
+  expect(handler.indexOf("return {ok:true as const,replayed:false")).toBeGreaterThan(confirmation);
+});
