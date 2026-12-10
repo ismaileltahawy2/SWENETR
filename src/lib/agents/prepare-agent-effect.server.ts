@@ -241,8 +241,10 @@ export async function prepareAgentEffect(
            AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=reviewer.reviewer_user_id)`,
       ).bind(now,now,effectId),
     ]);
-    if (batch.some(result => result.success !== true) ||
-        !batch[0]?.meta?.changes || !batch[1]?.meta?.changes) return { status: "rejected" };
+    if (!Array.isArray(batch) || batch.length !== 3 ||
+        batch.some(result => result.success !== true) ||
+        (batch[0]?.meta?.changes ?? 0) !== 1 ||
+        (batch[1]?.meta?.changes ?? 0) !== 1) return { status: "rejected" };
   } catch {
     return { status: "conflict" };
   }
