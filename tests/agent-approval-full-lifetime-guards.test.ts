@@ -25,7 +25,7 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
       expires_at_epoch_seconds INTEGER, authority_class TEXT
     );
     CREATE TABLE agent_effect_intents (
-      effect_id TEXT PRIMARY KEY, lease_id TEXT, dispatch_id TEXT,
+      effect_id TEXT PRIMARY KEY, expires_at_epoch_seconds INTEGER, lease_id TEXT, dispatch_id TEXT,
       workload_id TEXT, grant_id TEXT, policy_decision_id TEXT, task_id TEXT
     );
     CREATE TABLE agent_task_leases (lease_id TEXT PRIMARY KEY, expires_at_epoch_seconds INTEGER);
@@ -36,7 +36,7 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
     CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, deadline_epoch_seconds INTEGER);
   `);
   db.exec(migration);
-  db.query("INSERT INTO agent_effect_intents VALUES ('effect-1','lease-1','dispatch-1','workload-1','grant-1','policy-1','task-1')").run();
+  db.query("INSERT INTO agent_effect_intents VALUES ('effect-1',500,'lease-1','dispatch-1','workload-1','grant-1','policy-1','task-1')").run();
   db.query("INSERT INTO agent_task_leases VALUES ('lease-1',?)").run(overrides.lease ?? 500);
   db.query("INSERT INTO agent_task_dispatches VALUES ('dispatch-1',?)").run(overrides.dispatch ?? 500);
   db.query("INSERT INTO agent_workload_identities VALUES ('workload-1',?)").run(overrides.workload ?? 500);
@@ -48,7 +48,7 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
 
 function insertApproval(db: Database, authorityClass: "owner" | "human" = "owner") {
   db.query(
-    "INSERT INTO agent_approval_records (approval_id,effect_id,expires_at_epoch_seconds,authority_class) VALUES ('approval-1','effect-1',500,?)",
+    "INSERT INTO agent_approval_records (approval_id,effect_id,expires_at_epoch_seconds,authority_class) VALUES ('approval-1','effect-1',300,?)",
   ).run(authorityClass);
 }
 
