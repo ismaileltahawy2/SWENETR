@@ -1403,8 +1403,7 @@ export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ meth
 /** Owner-only inventory of retiring key identifiers; returns no secret material. */
 export const listConfiguredAgentEnvelopeRetiringRootKeyIds = createServerFn({ method: "GET" })
   .handler(async () => {
-    setResponseHeader("Cache-Control", "private, no-store");
-    setResponseHeader("Pragma", "no-cache");
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const env = bindings();
     await createAgentVerifierSecretEnvelopeStore(requireDatabase(), env);
