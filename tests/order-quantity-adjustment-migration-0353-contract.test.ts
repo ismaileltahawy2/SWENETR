@@ -73,6 +73,27 @@ test("migration 0353 binds exact TAHAWY payer rows to the immutable order snapsh
     "NEW.remaining_payer_buyer_commission_tahawy IS NEW.remaining_payer_seller_commission_tahawy",
     "NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NEW.adjustment_cancelled_payer_seller_commission_tahawy",
   ]) expect(body).toContain(clause);
+
+  const absenceGuard = body.slice(body.lastIndexOf("OR ("));
+  expect(absenceGuard).toContain("commission_payer_tahawy_rule_version IS NULL");
+  for (const column of [
+    "payer_rule_version",
+    "original_payer_commission_total_tahawy",
+    "original_payer_buyer_commission_tahawy",
+    "original_payer_seller_commission_tahawy",
+    "previous_remaining_payer_commission_total_tahawy",
+    "previous_remaining_payer_buyer_commission_tahawy",
+    "previous_remaining_payer_seller_commission_tahawy",
+    "remaining_payer_commission_total_tahawy",
+    "remaining_payer_buyer_commission_tahawy",
+    "remaining_payer_seller_commission_tahawy",
+    "adjustment_cancelled_payer_commission_total_tahawy",
+    "adjustment_cancelled_payer_buyer_commission_tahawy",
+    "adjustment_cancelled_payer_seller_commission_tahawy",
+    "cancelled_payer_commission_total_tahawy",
+    "cancelled_payer_buyer_commission_tahawy",
+    "cancelled_payer_seller_commission_tahawy",
+  ]) expect(absenceGuard).toContain(`NEW.${column} IS NOT NULL`);
 });
 
 test("migration 0353 conserves exact payer balances across every cancellation sequence", () => {
