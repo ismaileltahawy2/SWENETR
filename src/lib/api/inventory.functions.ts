@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 /** Add inventory to a merchant-owned listing and explicitly close its stockout episode. */
 export const restockMerchantProduct = createServerFn({ method: "POST" })
@@ -27,6 +28,14 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         return { ok: false as const, message: "مفتاح العملية مستخدم لإعادة تخزين مختلفة؛ استخدم مفتاحًا جديدًا." };
       }
       return { ok: true as const, repeated: true as const, eventId: existing.id };
+    }
+
+    // Resolve committed retries before throttling; only new stock mutations consume capacity.
+    const ip = requestIp();
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+    const rateKey = await digestKey("merchant-restock:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 30) {
+      return { ok: false as const, message: "تم تجاوز عدد محاولات إضافة المخزون مؤقتًا. حاول بعد 15 دقيقة." };
     }
 
     const product = await db.prepare(
