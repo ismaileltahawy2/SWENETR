@@ -1295,4 +1295,5 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added forward-only migration `0359` with six small, independently correlated guards keyed by immutable `NEW.effect_id`. They require the lease, dispatch, workload identity, capability grant, bounded policy decision, and optional task deadline to cover the complete approval validity interval.
 - Kept the guards separate to avoid recreating the D1 SQLite expression-depth problem that motivated the 0326–0328 split. The migration is additive and does not rewrite historical migrations or approval records.
 - Extended the migration-depth contract to require all six exact-effect guards and reject trigger replacement in this migration. The owner API now applies matching full-lifetime checks before writing its approval record.
+- Added an isolated SQLite behavior contract that proves the six guards accept a fully covered approval, reject each early-expiring authority independently, and preserve valid unbounded-policy/absent-deadline cases. This contract has not been executed.
 - Static edits only. Migration application, SQLite/D1 execution, and tests have not been run.
