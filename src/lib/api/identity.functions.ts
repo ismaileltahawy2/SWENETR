@@ -20,6 +20,7 @@ function randomSalt() {
 }
 
 export const registerAccount = createServerFn({ method: "POST" }).validator(registrationInput).handler(async ({ data }) => {
+  setPrivateNoStore();
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
 
@@ -63,6 +64,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
 });
 
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+  setPrivateNoStore();
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const db = requireDb();
@@ -91,6 +93,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
 });
 
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
+  setPrivateNoStore();
   const token = cookieValue();
   if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
   setSessionCookie("", 0);
