@@ -47,6 +47,25 @@ test("V4 reconciliation fails closed on missing or ambiguous source commits and 
   expect(endpoint).toContain("v4_plan_or_source_commit_missing_or_ambiguous");
 });
 
+test("V4 reconciliation fails closed when any D1 source read is unconfirmed", () => {
+  expect(endpoint).toContain("vaultRows.success !== true");
+  expect(endpoint).toContain("readResults.some((result) => result.success !== true || !Array.isArray(result.results))");
+  expect(endpoint).toContain('reason:"commission_audit_read_unconfirmed" as const');
+  expect(endpoint).not.toContain("destinationCommitRows.results ?? []");
+  expect(endpoint).not.toContain("currencyV4Rows.results ?? []");
+  expect(endpoint).not.toContain("journalRows.results ?? []");
+});
+
+test("commission restatement and ledger list endpoints reject unconfirmed D1 reads", () => {
+  const restatement = api.slice(api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview"));
+  const ledger = api.slice(api.indexOf("export const getOwnerCommissionLedgerAudit"));
+  expect(restatement).toContain("rows.success !== true || !Array.isArray(rows.results)");
+  expect(restatement).toContain("!Number.isSafeInteger(count.total_count)");
+  expect(restatement).not.toContain("rows.results ?? []");
+  expect(ledger).toContain("entries.success !== true || !Array.isArray(entries.results)");
+  expect(ledger).not.toContain("entries.results ?? []");
+});
+
 test("owner dashboard exposes the read-only V4 reconciliation result and both unit-domain counts", () => {
   expect(dashboard).toContain("getOwnerPendingReferralV4CanonicalAudit");
   expect(dashboard).toContain("v4AuditOrderId");
