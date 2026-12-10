@@ -668,11 +668,14 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(data.caseId).all<{id:string}>();
+        if (returns.success !== true || !Array.isArray(returns.results)) {
+          return {ok:false as const,message:"تعذر تأكيد قراءة قيود الإرجاع السابقة؛ لم نعرض إعادة العملية كنجاح."};
+        }
         const reversal=await db.prepare(
           "SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1"
         ).bind(existingApproval.claim_entry_id).first<{id:string}>();
         return {ok:true as const,repeated:true as const,caseId:data.caseId,
-          reversalEntryId:reversal?.id??null,returnEntryIds:(returns.results??[]).map(row=>row.id),
+          reversalEntryId:reversal?.id??null,returnEntryIds:(returns.results).map(row=>row.id),
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
       return {ok:false as const,message:"تم اعتماد هذا الطلب مسبقًا أو أن مفتاح التكرار لا يطابق العملية الأصلية."};
@@ -769,11 +772,14 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(c.id).all<{id:string}>();
+        if (returns.success !== true || !Array.isArray(returns.results)) {
+          return {ok:false as const,message:"تعذر تأكيد قراءة قيود الإرجاع بعد الاسترداد المتزامن؛ لم نعرض إعادة العملية كنجاح."};
+        }
         const reversal=await db.prepare(
           "SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1"
         ).bind(c.claim_entry_id).first<{id:string}>();
         return {ok:true as const,repeated:true as const,caseId:c.id,reversalEntryId:reversal?.id??null,
-          returnEntryIds:(returns.results??[]).map(row=>row.id),
+          returnEntryIds:(returns.results).map(row=>row.id),
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
       return {ok:false as const,message:"تعذر تنفيذ التعويض؛ لم يُعتمد أي إرجاع جزئي، وتم الحفاظ على السجلات والحجوزات الأصلية."};
