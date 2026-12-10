@@ -1,3 +1,11 @@
+## Migration 0353 legacy TAHAWY-field absence coverage — 2026-12-10
+
+**Source checkpoint:** `adb67ef530f3ed9f99558208bd566e3cbbc89967`.
+
+- Full-trigger review confirmed the existing exact-payer guard has two complementary branches: current v3 orders require a complete matching TAHAWY snapshot; orders whose parent TAHAWY rule version is NULL reject every non-NULL TAHAWY adjustment field. The migration was already enforcing this; no SQL change was required.
+- Added static assertions for all 16 payer/version fields in the NULL-parent branch and an SQLite case that attempts to inject a mathematically coherent v3 payer snapshot onto a legacy pre-TAHAWY v5 order. The expected outcome is rejection by the existing parent-version guard.
+- These are authored assertions only. No test execution occurred.
+
 ## Migration 0353 child audit-trail preservation extension — 2026-12-10
 
 **Source checkpoint:** `d2c8f272bad49542f39b1c3bd58522e057083d98`.
