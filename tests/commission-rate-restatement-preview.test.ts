@@ -367,19 +367,21 @@ test("0134 failed preview component batch leaves no orphan header and permits a 
   }
 });
 
-test("owner historical commission preview creation requires verified-IP throttling before source lookup", () => {
+test("owner historical commission preview preserves idempotent replay before throttling new preview writes", () => {
   const source = readFileSync(new URL("../src/lib/api/commission.functions.ts", import.meta.url), "utf8");
   const start = source.indexOf("export const createOwnerCommissionRateRestatementPreview");
   const end = source.indexOf("export const getOwnerCommissionLedgerAudit", start);
   const handler = source.slice(start, end);
   const auth = handler.indexOf("canReadBudgetSurplus(actor.id, ownerId)");
+  const replay = handler.indexOf("if (existing)");
   const limiter = handler.indexOf('digestKey("owner-commission-restatement-preview:" + actor.id + ":" + ip)');
-  const sourceRead = handler.indexOf("SELECT a.id,a.order_id,a.currency,a.gross_minor");
+  const write = handler.indexOf("const previewId = uuid()");
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");
   expect(handler).toContain("incrementRateLimit(db, rateKey) > 10");
   expect(auth).toBeGreaterThanOrEqual(0);
-  expect(limiter).toBeGreaterThan(auth);
-  expect(sourceRead).toBeGreaterThan(limiter);
+  expect(replay).toBeGreaterThan(auth);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(write).toBeGreaterThan(limiter);
 });
