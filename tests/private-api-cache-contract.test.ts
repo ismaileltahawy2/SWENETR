@@ -14,7 +14,8 @@ function handlerBlock(api: string, name: string): string {
 describe("private server-function response cache boundary", () => {
   test("shared helper always emits private no-store and pragma headers", () => {
     const helper = source("src/lib/server/response-cache.server.ts");
-    expect(helper).toContain("setPrivateNoStore()");
+    expect(helper).toContain("export function setPrivateNoStore(): void");
+    expect(helper).toContain('setResponseHeader("Cache-Control", "private, no-store")');
     expect(helper).toContain('setResponseHeader("Pragma", "no-cache")');
   });
 
