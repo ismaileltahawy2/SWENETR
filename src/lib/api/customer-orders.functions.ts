@@ -3,6 +3,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { projectCustomerOrderPayerFields } from "../commerce/customer-order-payer-projection";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
+
+async function allowCustomerOrderRead(actorId: string, scope: string, limit: number): Promise<boolean> {
+  const ip = requestIp();
+  if (!ip) return false;
+  const db = requireDb();
+  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+  return (await incrementRateLimit(db, rateKey)) <= limit;
+}
 
 type CustomerOrderRow = {
   id: string;
@@ -55,6 +64,9 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
   }
 
   const db = requireDb();
+  if (!await allowCustomerOrderRead(actor.id, "customer-order-history-read", 60)) {
+    return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات الطلبات مؤقتًا.", orders: [] as CustomerOrderRow[] };
+  }
   const result = await db.prepare(
     `SELECT
       o.id,
@@ -158,6 +170,9 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
     }
 
     const db = requireDb();
+    if (!await allowCustomerOrderRead(actor.id, "customer-order-detail-read", 120)) {
+      return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات تفاصيل الطلب مؤقتًا." };
+    }
     const order = await db.prepare(
       `SELECT
         o.id,
