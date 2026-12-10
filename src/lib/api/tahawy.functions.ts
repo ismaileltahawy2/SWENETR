@@ -51,9 +51,14 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     source_amount_minor:string;created_at:string;
   }>();
 
+  if (rows.success !== true || !Array.isArray(rows.results)
+    || pendingCommission.success !== true || !Array.isArray(pendingCommission.results)) {
+    return { ok: false as const, message: "تعذر تأكيد قراءة سجل TAHAWY أو مستحقات العمولة؛ أوقفنا عرض الأرصدة بدلاً من إظهار بيانات ناقصة." };
+  }
+
   // Until FX-context-aware aggregation is implemented, never silently drop
   // persisted conversion provenance from the account's balance grouping.
-  if ((rows.results ?? []).some((row) =>
+  if (rows.results.some((row) =>
     row.source_fx_snapshot_id !== null
     || row.source_fx_rule_version !== null
     || row.source_fx_rate_source !== null
@@ -66,13 +71,13 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
   let currencyContexts;
   try {
     // Never add TAHAWY totals from different source currencies into one threshold.
-    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results ?? []);
+    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results);
   } catch {
     // Fail closed if stored ledger facts are malformed or net to an impossible balance.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
   const pendingByCurrency = new Map<string,{sourceCurrency:string;sourceMinorDigits:number;currencyDefinitionVersionId:string;amount:bigint}>();
-  for (const entry of pendingCommission.results ?? []) {
+  for (const entry of pendingCommission.results) {
     const key = [entry.source_currency,entry.source_currency_minor_unit_precision,entry.source_currency_definition_version_id].join("|");
     const group = pendingByCurrency.get(key) ?? {
       sourceCurrency:entry.source_currency,sourceMinorDigits:entry.source_currency_minor_unit_precision,
@@ -83,7 +88,7 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
   }
   return {
     ok: true as const,
-    pendingCommissionEntries: (pendingCommission.results ?? []).map((entry) => ({
+    pendingCommissionEntries: pendingCommission.results.map((entry) => ({
       ...entry,
       claimable: false as const,
       status: "pending_receipt_or_policy_review" as const,
@@ -511,6 +516,9 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
       source_mechanism_minor:string|null;source_mechanism_tahawy:string;reason_code:string;
       evidence_snapshot_json:string;evidence_snapshot_sha256:string;created_at:string;
     }>();
+    if (rows.success !== true || !Array.isArray(rows.results)) {
+      return {ok:false as const,message:"تعذر تأكيد قراءة حالات تعويض TAHAWY؛ أوقفنا قائمة المراجعة بدلاً من اعتبارها فارغة."};
+    }
     const cases: Array<{
       id:string;claimEntryId:string;sourceEntitlementType:string;sourceEntitlementId:string;
       beneficiaryUserId:string;sourceSettlementId:string;enrollmentId:string;reserveId:string|null;holdId:string;holdLineId:string;amountMinor:string;
@@ -518,7 +526,7 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
       sourceMechanismMinor:string|null;sourceMechanismTahawy:string;reasonCode:string;
       settlementPreparedByUserId:string|null;evidenceSnapshotSha256:string;createdAt:string;
     }> = [];
-    for (const row of rows.results??[]) {
+    for (const row of rows.results) {
       const current=await loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id);
       if (!current || current.snapshotJson!==row.evidence_snapshot_json
         || current.snapshotSha256!==row.evidence_snapshot_sha256
