@@ -252,6 +252,10 @@ test("0352 rebuild permits only a zero-or-one unallocated minor projection remai
   expect(nonAllocatingVaultRebuildMigration).toContain("RENAME TO commission_pending_vault_v0351");
   expect(nonAllocatingVaultRebuildMigration).toContain("DROP TABLE commission_pending_vault_v0351");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA foreign_key_check;");
+  expectedVaultGuards.includes("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_exact_tahawy_arithmetic");
+  expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_destination_pool_weights_guard");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_matches_exact_tahawy_payer_snapshot");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_destination_component_routing_guard");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_ledger_capture_vault");
@@ -324,6 +328,7 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
       commission_payer_tahawy_snapshot_sha256 TEXT
     );
     CREATE TABLE commission_allocations (order_id TEXT PRIMARY KEY);
+    CREATE TABLE order_quantity_adjustments (id TEXT PRIMARY KEY,order_id TEXT,accepted_quantity INTEGER,sequence_number INTEGER);
     CREATE TABLE commission_ledger_entries (
       id TEXT PRIMARY KEY, source_table TEXT, source_id TEXT, order_id TEXT,
       entry_kind TEXT, account_code TEXT, component TEXT, disposition TEXT, reason TEXT,
@@ -391,7 +396,7 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
 
   // Isolate the table CHECK from the application-level insert triggers: this test
   // proves the storage invariant, while the D1 smoke separately requires all
-  // 26 production triggers to survive the rebuild.
+  // 29 production triggers to survive the rebuild.
   const triggers = db.query("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{name:string}>;
   for (const trigger of triggers) {
     db.exec("DROP TRIGGER \"" + trigger.name.replace(/"/g, '""') + "\"");
