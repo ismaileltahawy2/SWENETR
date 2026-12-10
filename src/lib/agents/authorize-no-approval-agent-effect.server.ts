@@ -304,7 +304,7 @@ export async function authorizeNoApprovalAgentEffect(
        JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
        WHERE authorization.effect_id=? OR authorization.idempotency_key=? LIMIT 1`,
     ).bind(input.effectId,input.idempotencyKey).first<ExistingAuthorizationRow>();
-    if (raced && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
+    if (raced && liveAuthority && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
         raced.agent_id===principal.agentId && raced.lease_id===input.leaseId &&
         raced.lease_generation===input.leaseGeneration && raced.grant_id===row.grant_id &&
         raced.policy_decision_id===row.policy_decision_id && raced.effect_sha256===row.effect_sha256 &&
