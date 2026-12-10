@@ -126,7 +126,8 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
         await db.batch([
           // Supersede only after cooldown. Concurrent issuers that both passed lookup
           // leave the winner active and let the partial unique index reject the losing insert.
-          // The challenge and its opaque request token are inserted atomically.
+          // This batch creates the challenge; its opaque request token is minted only
+          // after the delivery provider acknowledges and D1 persists confirmation.
           db.prepare("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND resend_after<=datetime('now')")
             .bind(order.id),
           db.prepare(
