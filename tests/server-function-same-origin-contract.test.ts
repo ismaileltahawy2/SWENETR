@@ -33,7 +33,7 @@ describe("server-function same-origin boundary", () => {
       }
     }
 
-    expect(endpoints.length).toBe(48);
+    expect(endpoints.length).toBe(50);
     const sensitiveOperations = [
       "currentUser(",
       "requireDb(",
