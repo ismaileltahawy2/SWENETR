@@ -1,11 +1,11 @@
 ## Guest-claim delivery-confirmation state constraint repair — 2026-12-10
 
-**Latest source checkpoint:** `999e5a27c419e18ce7838e5e71c5c584e3d3cf83`.
+**Latest source checkpoint:** `c51592ed1d56dc0fc4a9bd7701e3585a617dbca0`.
 
 - Static review found a direct contradiction in migration 0357: the new `delivery_confirmed_at` column CHECK required `consumed_at`, `superseded_at`, and `delivery_failed_at` to remain NULL for the lifetime of a confirmed challenge, while the state trigger intentionally permits a confirmed challenge to be consumed or superseded. A valid OTP claim or cooldown replacement would therefore fail at the table CHECK boundary.
 - Corrected the 0357 column CHECK to enforce only the immutable timestamp lower bound (`delivery_confirmed_at >= created_at`). The state trigger remains responsible for legal transition combinations and enforces the upper time bound; terminal-state transitions preserve the confirmation timestamp.
 - Expanded `tests/guest-order-claim-contract.test.ts` with direct SQLite cases for confirmed-to-consumed and confirmed-to-superseded transitions, and scoped static assertions to the column CHECK expression rather than accidentally matching trigger predicates.
-- Corrected the fixture's active-challenge setup: the previous active challenge is now terminalized as delivery-failed before inserting the separate undelivered challenge, respecting the one-active-challenge-per-order unique index.
+- Corrected the fixture's active-challenge setup: the previous active challenge is now terminalized as delivery-failed before inserting the separate undelivered challenge, respecting the one-active-challenge-per-order unique index. The undelivered challenge fixture uses an explicit historical `created_at` and elapsed `resend_after` so its later supersession satisfies the real cooldown trigger without sleeping or weakening the guard.
 - No tests, D1 migrations, Worker/provider delivery, HTTP/RPC, build, or Android checks were run. GitHub Actions run `48527864486` completed as **skipped** with no execution steps; CircleCI `ci/circleci: build-and-test/verify` remains **pending / Needs Approval**. Neither state is a pass.
 - Continue the static review. Keep all verification held, PR #238 Draft/open/unmerged, delivery binding and pepper unconfigured, and guest fulfillment blocked until the complete acceptance gates pass.
 
