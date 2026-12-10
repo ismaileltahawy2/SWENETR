@@ -1106,7 +1106,7 @@ test("notification read mutation requires verified-IP throttling before the writ
 
 test("Budget Surplus correction request and approval throttles require verified IP and preserve replay", () => {
   const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
-  const helperStart = source.indexOf("async function allowBudgetSurplusRequest");
+  const helperStart = source.indexOf("async function allowBudgetSurplusOperation");
   const helperEnd = source.indexOf("\n}", helperStart);
   const helper = source.slice(helperStart, helperEnd);
   expect(helper).toContain("requestIp()");
@@ -1124,7 +1124,7 @@ test("Budget Surplus correction request and approval throttles require verified 
   expect(requestReplay).toBeGreaterThanOrEqual(0);
   expect(requestGate).toBeGreaterThan(requestReplay);
   expect(requestSource).toBeGreaterThan(requestGate);
-  expect(request).toContain("allowBudgetSurplusRequest(db, actor.id");
+  expect(request).toContain("allowBudgetSurplusOperation(db, actor.id");
   expect(request).toContain(", 5)");
 
   const approvalReplay = approval.indexOf("if (priorByKey)");
@@ -1133,6 +1133,27 @@ test("Budget Surplus correction request and approval throttles require verified 
   expect(approvalReplay).toBeGreaterThanOrEqual(0);
   expect(approvalGate).toBeGreaterThan(approvalReplay);
   expect(correctionRead).toBeGreaterThan(approvalGate);
-  expect(approval).toContain("allowBudgetSurplusRequest(db, actor.id");
+  expect(approval).toContain("allowBudgetSurplusOperation(db, actor.id");
   expect(approval).toContain(", 10)");
+});
+
+test("expensive owner Budget Surplus reads require verified-IP throttling after owner authorization", () => {
+  const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+  const gapStart = source.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
+  const myRequestsStart = source.indexOf("export const getMyBudgetSurplusCorrectionRequests", gapStart);
+  const gap = source.slice(gapStart, myRequestsStart);
+  const ledgerStart = source.indexOf("export const getOwnerBudgetSurplusLedger");
+  const ledger = source.slice(ledgerStart);
+  for (const [handler, scope, firstRead] of [
+    [gap, "legacy-commission-snapshot-gap-preview", "SELECT COUNT(*) AS total_count FROM orders"],
+    [ledger, "owner-budget-surplus-ledger-read", "SELECT id,allocation_id,bucket_key"],
+  ] as const) {
+    const auth = handler.indexOf("canReadBudgetSurplus(actor.id, ownerId)");
+    const gate = handler.indexOf('"' + scope + '"');
+    const read = handler.indexOf(firstRead);
+    expect(handler).toContain("allowBudgetSurplusOperation(db, actor.id");
+    expect(handler).toContain(", 30)");
+    expect(gate).toBeGreaterThan(auth);
+    expect(read).toBeGreaterThan(gate);
+  }
 });
