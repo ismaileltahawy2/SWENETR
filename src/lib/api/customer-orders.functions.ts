@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../commerce/commission-engine";
 
 type CustomerOrderRow = {
@@ -70,6 +71,7 @@ function withExactPayerPayables(row: CustomerOrderRow): CustomerOrderRow {
  * Contact and delivery details are deliberately omitted from this projection.
  */
 export const getMyOrders = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const actor = await currentUser();
   if (!actor || actor.role !== "customer") {
     return {
@@ -173,6 +175,7 @@ type CustomerOrderEvent = {
 export const getMyOrderDetails = createServerFn({ method: "GET" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actor = await currentUser();
     if (!actor || actor.role !== "customer") {
       return {
