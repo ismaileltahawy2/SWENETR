@@ -38,7 +38,8 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("guest-order-claim:v1:");
     expect(claimSource).toContain("constantTimeEqual");
     expect(claimSource).toContain("requestAcknowledged(requestToken)");
-    expect(claimSource).toContain("challengeId: requestToken");
+    expect(claimSource).toContain("requestToken: z.string().uuid()");
+    expect(claimSource).toContain("return { ok: true as const, requestToken,");
     expect(claimSource).toContain("guest-order-claim-token:v1:");
     expect(claimSource).not.toContain("console.log");
     expect(claimSource).not.toContain("return { ok: true as const, code");
@@ -305,10 +306,10 @@ describe("guest order claim security contract", () => {
     expect(accountUiSource).toContain("The order was linked, but order history could not be refreshed.");
     expect(accountUiSource).toContain("guestClaimOrderId");
     expect(accountUiSource).toContain("guestClaimContactType");
-    expect(accountUiSource).toContain("guestClaimChallengeId");
+    expect(accountUiSource).toContain("guestClaimRequestToken");
     expect(accountUiSource).toContain("guestClaimCode");
     expect(accountUiSource).not.toContain("setGuestClaimEmail");
-    expect(accountUiSource).toContain("Boolean(guestClaimChallengeId)");
+    expect(accountUiSource).toContain("Boolean(guestClaimRequestToken)");
   });
 
   test("guest fulfillment remains blocked until the customer identity has been claimed", () => {
