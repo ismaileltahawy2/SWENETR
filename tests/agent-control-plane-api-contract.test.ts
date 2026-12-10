@@ -93,7 +93,7 @@ describe("agent control-plane API boundary", () => {
       const next = api.indexOf("\\nexport const ", start + 1);
       const handler = api.slice(start, next < 0 ? api.length : next);
       expect(start).toBeGreaterThanOrEqual(0);
-      expect(handler).toContain('createServerFn({ method: "POST" })');
+      expect(handler).toMatch(/createServerFn\(\{\s*method:\s*"POST"\s*\}\)/);
       expect(handler).toContain("requireSameOriginRequest()");
       expect(handler).toContain("setPrivateNoStore()");
     }
