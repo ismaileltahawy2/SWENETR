@@ -143,3 +143,22 @@ test("customer order read models expose exact TAHAWY payer amounts and hide roun
   expect(account).toContain("commission_payer_tahawy_rule_version");
   expect(account).toContain("عمولة المشتري الدقيقة 1.25%");
 });
+
+test("customer order history and detail reads require independent verified-IP ceilings before database queries", () => {
+  const source = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+  const historyStart = source.indexOf("export const getMyOrders");
+  const detailStart = source.indexOf("export const getMyOrderDetails", historyStart);
+  const history = source.slice(historyStart, detailStart);
+  const detail = source.slice(detailStart);
+  expect(source).toContain("async function allowCustomerOrderRead");
+  expect(source).toContain("requestIp()");
+  expect(source).toContain("digestKey(scope + \":\" + actorId + \":\" + ip)");
+  expect(source).toContain("incrementRateLimit(db, rateKey)");
+  expect(history).toContain('"customer-order-history-read", 60');
+  expect(history).toContain("orders: [] as CustomerOrderRow[]");
+  expect(history.indexOf("allowCustomerOrderRead")).toBeLessThan(history.indexOf("const result = await db.prepare("));
+  expect(detail).toContain('"customer-order-detail-read", 120');
+  expect(detail.indexOf("allowCustomerOrderRead")).toBeLessThan(detail.indexOf("const order = await db.prepare("));
+  expect(history).toContain("WHERE o.customer_user_id = ?");
+  expect(detail).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
+});
