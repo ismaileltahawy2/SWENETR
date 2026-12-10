@@ -1,3 +1,15 @@
+## Guest-claim legacy token compatibility repair — 2026-12-10
+
+**Source repair:** migration `0358_preserve_legacy_guest_claim_tokens.sql`.
+
+- Static review found that 0357's state trigger contradicted its own compatibility comment: pre-0357 opaque request tokens remain in `guest_order_claim_challenge_tokens`, but legacy challenges have `delivery_confirmed_at IS NULL`; the 0357 attempt and consume branches required a non-NULL confirmation marker. Such a request could never complete verification.
+- Added forward-only migration 0358. The attempt and consume transitions now accept either a provider-confirmed challenge or an already-persisted token bound to the exact challenge, order and requesting customer. Existing expiry, attempt-count, terminal-state and timestamp checks remain in force.
+- New token insertion remains guarded by migration 0357 and still requires `delivery_confirmed_at IS NOT NULL`; migration 0358 does not weaken token issuance or alter historical rows.
+- Extended the SQLite contract fixture to create a token before applying 0357, then apply 0358 and cover attempt increment, one-time consumption, immutable evidence insertion and the one-way order identity link. D1 smoke now inspects the legacy-token exception predicate.
+- No test, D1, Worker/provider, HTTP/RPC, build or device execution was performed. The verification hold remains in place; skipped workflows are not passes.
+
+---
+
 ## Guest-claim delivery-confirmation state constraint repair — 2026-12-10
 
 **Latest source checkpoint:** `c51592ed1d56dc0fc4a9bd7701e3585a617dbca0`.
