@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
@@ -180,6 +180,7 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
 export const createAgentDraft = createServerFn({ method: "POST" })
   .validator(agentDraftInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const agentId = "agent:" + uuid();
@@ -214,6 +215,7 @@ export const createAgentDraft = createServerFn({ method: "POST" })
 export const createCapabilityDraft = createServerFn({ method: "POST" })
   .validator(capabilityDraftInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const capabilityId = "capability:" + uuid();
@@ -286,6 +288,7 @@ async function conditionalAuditStatement(
 export const changeAgentLifecycle = createServerFn({ method: "POST" })
   .validator(agentLifecycleInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const update = db.prepare(
@@ -317,6 +320,7 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
 export const changeCapabilityStatus = createServerFn({ method: "POST" })
   .validator(capabilityLifecycleInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const update = db.prepare(
@@ -363,6 +367,7 @@ const revokeGrantInput = z.object({
 export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
   .validator(capabilityGrantInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -412,6 +417,7 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
 export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
   .validator(revokeGrantInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -449,6 +455,7 @@ const effectApprovalDecisionInput = z.object({
 export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalDecisionInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -572,6 +579,7 @@ const effectApprovalRevocationInput = z.object({
 export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalRevocationInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -653,6 +661,7 @@ const humanReviewerGrantInput = z.object({
 export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
   .validator(humanReviewerGrantInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now()/1000);
@@ -1224,6 +1233,7 @@ const revokeWorkloadCredentialInput = z.object({
 export const revokeAgentWorkloadCredential = createServerFn({ method: "POST" })
   .validator(revokeWorkloadCredentialInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
@@ -1247,6 +1257,7 @@ const revokeVerifierCredentialInput = z.object({
 export const revokeAgentVerifierCredential = createServerFn({ method: "POST" })
   .validator(revokeVerifierCredentialInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
@@ -1281,8 +1292,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
   .handler(async ({ data }) => {
     requireSameOriginRequest();
     // The one-time bearer must never be retained by browser, proxy or edge caches.
-    setResponseHeader("Cache-Control", "private, no-store");
-    setResponseHeader("Pragma", "no-cache");
+    setPrivateNoStore();
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
@@ -1344,6 +1354,7 @@ const retryVerifierSecretCleanupInput = z.object({
 export const retryAgentVerifierSecretQuarantineCleanup = createServerFn({ method: "POST" })
   .validator(retryVerifierSecretCleanupInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
