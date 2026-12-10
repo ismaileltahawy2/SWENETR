@@ -1097,3 +1097,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Explicit restock updates the owner-controlled listing with an expected-stock predicate, then writes an immutable merchant restock event in the same batch. The event trigger closes the matching open merchant/canonical-product episode; the stock update, event insertion, and fail-closed sentinel prevent a partial restock from being reported as success.
 - Referral creation requires the open merchant-level episode, zero aggregate canonical stock, verified identity, at least three fulfilled canonical-product sales by the origin merchant, a distinct receiving merchant, and positive stock on the matching canonical product. The third notified attempt hides the origin listing; journey edges preserve the exact product/merchant/canonical identity handoff and are bounded to four hops.
 - No further source change was justified in this stockout/restock slice after the creation throttle and retry-order corrections. No SQLite migration tests, route tests, or runtime workflows were executed.
+
+## Stockout candidate enumeration abuse control — 2026-12-10
+
+- Static API inventory found that `listStockoutReferralCandidates` is a POST endpoint whose response is read-only, but each eligible request performs multiple ownership, canonical-stock, fulfillment-count, route-count, currency-registry, and candidate enumeration queries. Same-origin validation and merchant authorization were present, but repeated authenticated requests had no request throttle.
+- Added a fail-closed Cloudflare client-IP requirement and a 60-attempt/15-minute limiter keyed by authenticated merchant ID plus client IP. The limiter runs after merchant authorization and before the first origin/candidate database read. Requests without a verified edge IP return an empty candidate list and do not query the candidate data.
+- Added a source contract asserting same-origin validation, merchant authorization, merchant+IP keying, the 60-attempt ceiling, and limiter placement before expensive reads.
+- Source commit: `d006713a54e281febc4746275b937b178e5e99d3`; contract commit: `20469e3e4859ffab47fe9cba228f98d91c56915d`.
+- Static edit only. No tests, HTTP/RPC checks, or runtime behavior were executed.
