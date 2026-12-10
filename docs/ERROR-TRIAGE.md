@@ -1,4 +1,17 @@
-## Current controlling triage checkpoint — 2026-12-09
+## Current controlling triage checkpoint — 2026-12-10
+
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Exact review checkpoint before this record:** `c3939ef53ef502c5ad8ab49492e21fb59af74ad4`; workflow/harness-only corrections follow in the branch history.  
+**Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
+
+**Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. Exact PR run #6797 completed as **skipped**; no push workflow runs were returned for the resulting checkpoint and the combined status is empty. Skipped/empty status is not a pass. Do not launch Bun, D1, Worker, HTTP/RPC, build, or Android verification while this static review remains open.
+
+**Harness cleanup:** removed the duplicate invocation of `tests/commission-pending-vault-contract.test.ts` from `scripts/test-d1-local.sh`. No test, lint, typecheck, build, migration replay, Worker, HTTP/RPC, or Android command was executed.
+
+**Static review remains open:** the 0349–0352 payer-projection and pending-vault rebuild lineage is present, and migration 0352 statically drops 21 dependent triggers and recreates all 21 plus 30 additional vault guards (51 total). This count is lexical inventory only, not SQL execution or foreign-key acceptance. Continue reviewing the full migration body, trigger semantics, application/API boundaries, fixtures, and all workflow/harness contracts before authorizing any verification.
+
+---
+
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Latest inspected review baseline:** `cb2904a5f69d05e98d05d9dee3a4c07eae97c5c0`  
