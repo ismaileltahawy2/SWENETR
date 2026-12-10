@@ -1107,7 +1107,7 @@ test("notification read mutation requires verified-IP throttling before the writ
 test("Budget Surplus correction request and approval throttles require verified IP and preserve replay", () => {
   const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
   const helperStart = source.indexOf("async function allowBudgetSurplusRequest");
-  const helperEnd = source.indexOf("\\n}", helperStart);
+  const helperEnd = source.indexOf("\n}", helperStart);
   const helper = source.slice(helperStart, helperEnd);
   expect(helper).toContain("requestIp()");
   expect(helper).toContain("if (!ip) return false");
