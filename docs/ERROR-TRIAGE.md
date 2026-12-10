@@ -1089,3 +1089,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added contract assertions that both replay branches precede their respective limiter checks.
 - Source commit: `e52df5bac21e89c683d78014c5f570d24b8cea00`; contract commit: `6b3fea120d0155311ed8d69910a701d3462ad18d`.
 - Static change only; no route, HTTP/RPC, or runtime tests were run.
+
+
+## Stockout episode and explicit restock boundary review — 2026-12-10
+
+- Reconciled migration 0162 with `inventory.functions.ts`, `route.functions.ts`, and the storefront route contracts. Merchant-level episodes open only when aggregate stock across the merchant's canonical-product listings reaches zero for a verified identity; cancellation-restored reservations do not close an episode.
+- Explicit restock updates the owner-controlled listing with an expected-stock predicate, then writes an immutable merchant restock event in the same batch. The event trigger closes the matching open merchant/canonical-product episode; the stock update, event insertion, and fail-closed sentinel prevent a partial restock from being reported as success.
+- Referral creation requires the open merchant-level episode, zero aggregate canonical stock, verified identity, at least three fulfilled canonical-product sales by the origin merchant, a distinct receiving merchant, and positive stock on the matching canonical product. The third notified attempt hides the origin listing; journey edges preserve the exact product/merchant/canonical identity handoff and are bounded to four hops.
+- No further source change was justified in this stockout/restock slice after the creation throttle and retry-order corrections. No SQLite migration tests, route tests, or runtime workflows were executed.
