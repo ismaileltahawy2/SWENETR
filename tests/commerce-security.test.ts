@@ -1103,3 +1103,36 @@ test("notification read mutation requires verified-IP throttling before the writ
   expect(limiter).toBeGreaterThan(auth);
   expect(write).toBeGreaterThan(limiter);
 });
+
+test("Budget Surplus correction request and approval throttles require verified IP and preserve replay", () => {
+  const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+  const helperStart = source.indexOf("async function allowBudgetSurplusRequest");
+  const helperEnd = source.indexOf("\\n}", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  expect(helper).toContain("requestIp()");
+  expect(helper).toContain("if (!ip) return false");
+  expect(helper).toContain('digestKey(scope + ":" + actorId + ":" + ip)');
+  expect(helper).toContain("incrementRateLimit(db, rateKey)");
+
+  const requestStart = source.indexOf("export const requestMyBudgetSurplusCorrection");
+  const approvalStart = source.indexOf("export const approveOwnerBudgetSurplusCorrection", requestStart);
+  const request = source.slice(requestStart, approvalStart);
+  const approval = source.slice(approvalStart);
+  const requestReplay = request.indexOf("if (prior)");
+  const requestGate = request.indexOf('"budget-surplus-correction-request"');
+  const requestSource = request.indexOf("loadBudgetSurplusCorrectionSource(db, data.sourceKind");
+  expect(requestReplay).toBeGreaterThanOrEqual(0);
+  expect(requestGate).toBeGreaterThan(requestReplay);
+  expect(requestSource).toBeGreaterThan(requestGate);
+  expect(request).toContain("allowBudgetSurplusRequest(db, actor.id");
+  expect(request).toContain(", 5)");
+
+  const approvalReplay = approval.indexOf("if (priorByKey)");
+  const approvalGate = approval.indexOf('"budget-surplus-correction-approve"');
+  const correctionRead = approval.indexOf("FROM budget_surplus_correction_cases WHERE id=?");
+  expect(approvalReplay).toBeGreaterThanOrEqual(0);
+  expect(approvalGate).toBeGreaterThan(approvalReplay);
+  expect(correctionRead).toBeGreaterThan(approvalGate);
+  expect(approval).toContain("allowBudgetSurplusRequest(db, actor.id");
+  expect(approval).toContain(", 10)");
+});
