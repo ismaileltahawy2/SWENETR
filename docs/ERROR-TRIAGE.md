@@ -1216,3 +1216,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract covering helper IP/key behavior, independent scopes/ceilings, limiter-before-query ordering, and owner scoping.
 - Source commit: `2d1d404094f56427a3a4d8eedd45979c85439fdd`; contract commit: `663240dd888a42cdfd11cc276191aa8db26e230e`.
 - Static edits only. No order history was queried through the application and no tests were executed.
+
+## Partial order-cancellation mutation abuse control — 2026-12-10
+
+- Static review found `partiallyCancelOrder` already performed same-origin validation, customer/merchant authorization, and a fail-closed idempotency replay check, but new arbitrary idempotency keys could still reach the order/stock/commission evidence path without a request ceiling.
+- Added a verified Cloudflare client-IP requirement and a 20-attempt/15-minute bucket keyed by actor ID plus IP. The committed-replay branch remains before throttling; only new cancellation attempts consume capacity. The limiter runs before the order lookup and atomic quantity/stock/commission adjustment batch.
+- Added a source contract asserting same-origin validation, verified-IP behavior, exact actor+IP scope/ceiling, and replay-before-throttle-before-order-read ordering.
+- Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `b12d265a6c2f6debb5f34d0993e0ef0a245ddcc6`.
+- Static edits only. No order quantity, stock, commission snapshot, or cancellation ledger changed; no tests were executed.
