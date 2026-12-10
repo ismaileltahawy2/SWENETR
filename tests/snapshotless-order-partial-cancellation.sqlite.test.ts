@@ -251,6 +251,8 @@ test("0351/0353 preserve legacy projections and enforce exact multi-sequence TAH
       .toEqual({remaining_buyer_commission_minor:3,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:2});
     expect(db.query("SELECT remaining_buyer_commission_minor,remaining_seller_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor FROM order_quantity_adjustments WHERE id='current-v5-adjustment'").get())
       .toEqual({remaining_buyer_commission_minor:2,remaining_seller_commission_minor:2,cancelled_buyer_commission_minor:1,cancelled_seller_commission_minor:1});
+    expect(db.query("SELECT remaining_payer_commission_total_tahawy,cancelled_payer_commission_total_tahawy FROM order_quantity_adjustments WHERE id='current-v5-adjustment-2'").get())
+      .toEqual({remaining_payer_commission_total_tahawy:"250000000",cancelled_payer_commission_total_tahawy:"500000000"});
   } finally {
     db.close();
   }
