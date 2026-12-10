@@ -6,12 +6,7 @@ ALTER TABLE guest_order_claim_challenges
   ADD COLUMN delivery_confirmed_at TEXT
   CHECK (
     delivery_confirmed_at IS NULL
-    OR (
-      consumed_at IS NULL
-      AND superseded_at IS NULL
-      AND delivery_failed_at IS NULL
-      AND delivery_confirmed_at >= created_at
-    )
+    OR delivery_confirmed_at >= created_at
   );
 
 DROP TRIGGER IF EXISTS trg_guest_order_claim_challenge_state;
