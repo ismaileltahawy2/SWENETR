@@ -13,6 +13,7 @@ const supersessionGuardSource = readFileSync("migrations/0354_guest_order_claim_
 const deliveryFailureGuardSource = readFileSync("migrations/0355_guest_order_claim_delivery_failure_state.sql", "utf8");
 const requestTokenGuardSource = readFileSync("migrations/0356_guest_order_claim_opaque_request_tokens.sql", "utf8");
 const deliveryConfirmationGuardSource = readFileSync("migrations/0357_guest_order_claim_delivery_confirmation.sql", "utf8");
+const legacyTokenCompatibilityGuardSource = readFileSync("migrations/0358_preserve_legacy_guest_claim_tokens.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
@@ -129,6 +130,9 @@ describe("guest order claim security contract", () => {
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_delete");
     expect(requestTokenGuardSource).toContain("c.delivery_failed_at IS NULL");
     expect(deliveryConfirmationGuardSource).toContain("ADD COLUMN delivery_confirmed_at TEXT");
+    expect(legacyTokenCompatibilityGuardSource).toContain("DROP TRIGGER IF EXISTS trg_guest_order_claim_challenge_state");
+    expect(legacyTokenCompatibilityGuardSource).toContain("guest_order_claim_challenge_tokens t");
+    expect(legacyTokenCompatibilityGuardSource).toContain("OLD.delivery_confirmed_at IS NOT NULL OR EXISTS");
     const deliveryConfirmationColumnCheck = deliveryConfirmationGuardSource.slice(
       deliveryConfirmationGuardSource.indexOf("CHECK ("),
       deliveryConfirmationGuardSource.indexOf(");"),
@@ -166,7 +170,7 @@ describe("guest order claim security contract", () => {
     `);
     db.exec(migrationSource);
     db.query("INSERT INTO users (id,role) VALUES ('merchant-1','merchant'),('customer-1','customer'),('customer-2','customer')").run();
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001'),('guest-order-3','merchant-1',NULL,'expired@example.invalid','+201000000002')").run();
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001'),('guest-order-3','merchant-1',NULL,'expired@example.invalid','+201000000002'),('guest-order-4','merchant-1',NULL,'legacy@example.invalid','+201000000003')").run();
 
     const insertChallenge = db.query(`
       INSERT INTO guest_order_claim_challenges
@@ -304,7 +308,14 @@ describe("guest order claim security contract", () => {
     // 0356 replaces the externally visible primary-key handle with fresh,
     // append-only per-request tokens that never reveal stable challenge IDs.
     db.exec(requestTokenGuardSource);
+    // This challenge and opaque token predate 0357's delivery-confirmation marker.
+    // The forward compatibility guard must preserve this already-issued token.
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-legacy-token','guest-order-4','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("9".repeat(64),"8".repeat(64));
+    db.query("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)")
+      .run("7".repeat(64),"guest-order-4","challenge-legacy-token","customer-1");
     db.exec(deliveryConfirmationGuardSource);
+    db.exec(legacyTokenCompatibilityGuardSource);
     db.query("UPDATE guest_order_claim_challenges SET delivery_confirmed_at=datetime('now') WHERE id='challenge-after-delivery-failure'").run();
     // Release the existing active slot before constructing the undelivered challenge.
     db.query("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id='challenge-after-exhaustion'").run();
@@ -330,6 +341,14 @@ describe("guest order claim security contract", () => {
     expect(() => insertToken.run("G".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1")).toThrow();
     expect(() => db.query("UPDATE guest_order_claim_challenge_tokens SET token_digest=? WHERE token_digest=?").run("e".repeat(64), "a".repeat(64))).toThrow();
     expect(() => db.query("DELETE FROM guest_order_claim_challenge_tokens WHERE token_digest=?").run("a".repeat(64))).toThrow();
+
+    // A token issued before 0357 must still be able to complete verification.
+    db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-legacy-token'").run();
+    db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-legacy-token'").run();
+    db.query("INSERT INTO guest_order_claim_evidence (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at) VALUES ('evidence-legacy-token','guest-order-4','challenge-legacy-token','customer-1','email',?,datetime('now'))")
+      .run("9".repeat(64));
+    db.query("UPDATE orders SET customer_user_id='customer-1' WHERE id='guest-order-4'").run();
+    expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-4'").get()).toEqual({ customer_user_id: "customer-1" });
 
     // A confirmed challenge must remain consumable and supersedable. The table CHECK
     // must not contradict the state trigger's permitted terminal transitions.
