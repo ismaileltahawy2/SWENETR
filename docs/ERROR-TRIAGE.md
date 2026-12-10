@@ -1208,3 +1208,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting authentication, requester scoping, the row bound, exact rate scope/ceiling, and gate-before-query ordering.
 - Source commit: `da7a52f33c35dc405c0fcd3d2c5391f25ea12f83`; contract commit: `787d4079cd08fb4b45a51f33a51bc78dedd466b8`.
 - Static edits only. No correction records changed and no tests were executed.
+
+## Customer order history and detail read ceilings — 2026-12-10
+
+- Static review confirmed both customer order read models were authenticated, customer-role restricted, and owner-scoped. The history query is bounded to 50 orders, while detail reads combine a correlated order projection with a bounded lifecycle-event query; neither had an independent request ceiling.
+- Added a shared fail-closed verified-IP helper with independent customer+IP buckets: 60 history reads and 120 detail reads per 15-minute window. Both checks run after customer authorization and before their first database query. History remains capped at 50; detail and event visibility remain scoped to the authenticated customer.
+- Added a source contract covering helper IP/key behavior, independent scopes/ceilings, limiter-before-query ordering, and owner scoping.
+- Source commit: `2d1d404094f56427a3a4d8eedd45979c85439fdd`; contract commit: `663240dd888a42cdfd11cc276191aa8db26e230e`.
+- Static edits only. No order history was queried through the application and no tests were executed.
