@@ -1232,3 +1232,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Passed the request IP from the same-origin authenticated endpoint into both helpers and added contracts for replay-before-throttle-before-write ordering and endpoint wiring.
 - Helper commits: acceptance `6b928240fbc855e8865e818670403dbef7451310`, cancellation `af00abb55fd012364c18cc8dcca10ef3d6b24906`; endpoint commit: `a4b50655f84729b2394fd95b6668e43662bc7341`; contract commit: `e0bc34cc0d95148b096aa5b36e50433df4f0da2f`.
 - Static edits only. No order state, inventory, commission, or ledger rows changed; no tests were executed.
+
+## Merchant dashboard aggregate-read ceiling — 2026-12-10
+
+- Static API review found the merchant dashboard combines two bounded 50-row projections with correlated product/order subqueries and an unbounded aggregate count over the merchant's products/orders. It was authenticated and merchant-scoped but had no read ceiling.
+- Added a fail-closed Cloudflare client-IP check and a 60-attempt/15-minute merchant+IP bucket before the three-query dashboard batch. On missing IP or exhaustion, the endpoint returns its existing empty dashboard shape and performs no dashboard queries.
+- Added a source contract asserting merchant authorization, verified-IP throttling, exact ceiling, and gate-before-query-batch ordering.
+- Source commit: `1d1e822128ac78cac7905f63f427d7444acbb4ba`; contract commit: `f3c70b2359bc648b5c05f6a168b991dbd73225f4`.
+- Static edits only. No merchant dashboard data was changed and no tests were executed.
