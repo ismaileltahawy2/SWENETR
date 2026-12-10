@@ -2564,7 +2564,7 @@ contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.attempts<5" || {
 }
 
 GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('guest_order_claim_challenges') WHERE name='delivery_confirmed_at';")"
-printf '%s\\n' "$GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT"
+printf '%s\n' "$GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT"
 printf '%s' "$GUEST_CLAIM_DELIVERY_CONFIRMATION_COLUMN_COUNT" | grep -Fq '1' || {
   echo "D1 smoke check failed: guest claim provider-confirmed delivery state is missing" >&2
   exit 1
