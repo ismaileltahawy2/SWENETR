@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
@@ -173,6 +173,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب تاجر لإنشاء إحالة نفاد المخزون." };
@@ -392,6 +393,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const db = requireDb();
     const terminalRouteId = data.terminalRouteId ?? data.routeId;
     const ip = requestIp();
@@ -635,6 +637,7 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "إضافة مرحلة للمسار متاحة للتاجر الوسيط الموثق فقط." };
@@ -759,6 +762,7 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
 export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
