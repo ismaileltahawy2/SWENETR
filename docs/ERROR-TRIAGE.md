@@ -1379,6 +1379,7 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Credential provisioning now requires exactly two successful one-row writes before retaining the secret; otherwise its existing compensation/quarantine path runs. Heartbeat, quiescence persistence, task reconciliation persistence, and cancellation finalization now verify their complete write envelopes. The quiescence reader requires ten successful result arrays before interpreting its snapshot.
 - Added focused source contracts for these batch boundaries. Static edits only; no credential provisioning, cancellation, database operation, or test was executed.
 - The same incomplete-envelope pattern was also present in execution-outcome recovery, terminal task-review resolution, expired-dispatch recovery, and expired-lease recovery. Each now requires exactly three successful one-row D1 writes before reporting a transition. The batch contract suite now covers all four paths; no tests or recovery actions were run.
+- The same envelope check was added to the core task/effect transition batches: dispatch (5 writes), claim (4), start (2), verified commit (3), completion (4), and failure (3). Each transition now rejects a truncated result list before interpreting per-statement changes. The D1 batch contract suite covers all six counts; no execution or tests were run.
 
 ## Mission cancellation request accepted an incomplete snapshot batch — 2026-12-10
 
