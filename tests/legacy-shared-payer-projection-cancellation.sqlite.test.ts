@@ -109,6 +109,56 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
   );
 }
 
+test("0351 preserves immutable v4 buyer-paid cancellation snapshots", () => {
+  const db = setup();
+  try {
+    db.query(`
+      INSERT INTO orders (
+        id,commission_snapshot_required,unit_price_minor,quantity,
+        commission_policy_version,commission_payer_tahawy_rule_version,
+        commission_total_minor,buyer_commission_minor,seller_commission_minor
+      ) VALUES ('legacy-v4',1,500,2,'commission-policy-v4-ordinary-250bp-buyer-pays',NULL,25,25,0)
+    `).run();
+    db.query(`
+      INSERT INTO order_quantity_adjustments (
+        id,order_id,accepted_quantity,remaining_gross_minor,remaining_commission_minor,
+        adjustment_cancelled_commission_minor,remaining_buyer_commission_minor,
+        remaining_seller_commission_minor,adjustment_cancelled_buyer_commission_minor,
+        adjustment_cancelled_seller_commission_minor,cancelled_commission_minor,
+        cancelled_buyer_commission_minor,cancelled_seller_commission_minor
+      ) VALUES ('adjustment-legacy-v4','legacy-v4',1,500,13,12,13,0,12,0,12,12,0)
+    `).run();
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("0351 rejects a shared-payer split applied to an immutable v4 buyer-paid order", () => {
+  const db = setup();
+  try {
+    db.query(`
+      INSERT INTO orders (
+        id,commission_snapshot_required,unit_price_minor,quantity,
+        commission_policy_version,commission_payer_tahawy_rule_version,
+        commission_total_minor,buyer_commission_minor,seller_commission_minor
+      ) VALUES ('legacy-v4','commission_snapshot_required',500,2,'commission-policy-v4-ordinary-250bp-buyer-pays',NULL,25,25,0)
+    `.replace("'commission_snapshot_required',", "1,")).run();
+    expect(() => db.query(`
+      INSERT INTO order_quantity_adjustments (
+        id,order_id,accepted_quantity,remaining_gross_minor,remaining_commission_minor,
+        adjustment_cancelled_commission_minor,remaining_buyer_commission_minor,
+        remaining_seller_commission_minor,adjustment_cancelled_buyer_commission_minor,
+        adjustment_cancelled_seller_commission_minor,cancelled_commission_minor,
+        cancelled_buyer_commission_minor,cancelled_seller_commission_minor
+      ) VALUES ('adjustment-legacy-v4','legacy-v4',1,500,13,12,6,6,6,6,12,6,6)
+    `).run()).toThrow(/partial cancellation requires/);
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("0351 preserves the historical ceil/floor projection for pre-TAHAWY v5 partial cancellation", () => {
   const db = setup();
   try {
