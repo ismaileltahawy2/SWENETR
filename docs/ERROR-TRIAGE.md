@@ -1163,3 +1163,4 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Source commit: `10efc82a4b06a15c7c006e386b1c53b77488ddf1`; contract commit: `c9f47e3ad73e8ede2fe7393a053bf76b4b0b3f00`.
 - Static edit only. No preview creation, financial posting, tests, or runtime verification were executed.
 - Contract cleanup: removed an unused local handler binding from the referral-settlement throttle test to keep the source contract compatible with strict unused-local TypeScript checks. Test-only correction commit: `520b530d5f2d0c8e8374b4d15db3da89e2a616ed`.
+- Follow-up static inspection found a second occurrence of the same unused binding in the newly added referral throttle contract; removed it as well. Test-only correction commit: `05956d9841b6756ea2c565238772f5ce70921a67`.
