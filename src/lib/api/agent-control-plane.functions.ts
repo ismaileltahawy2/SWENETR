@@ -15,6 +15,7 @@ import { retryAgentVerifierSecretQuarantineCleanup as retryVerifierSecretCleanup
 import { inspectAgentEnvelopeRootKeyRetirement } from "../agents/inspect-agent-envelope-root-key-retirement.server";
 import { readAgentEnvelopeRetiringRootKeyIds } from "../agents/create-agent-workload-secret-envelope-store.server";
 import { requireSameOriginRequest } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -49,6 +50,10 @@ async function requireConfiguredOwner() {
     .bind(token, ownerId)
     .first<{ id: string }>();
   if (!row) throw new Error("Owner authentication is required.");
+  const ip = requestIp();
+  if (!ip) throw new Error("Verified client IP is required for agent control-plane access.");
+  const rateKey = await digestKey("agent-control-owner:" + row.id + ":" + ip);
+  if (await incrementRateLimit(requireDatabase(), rateKey) > 60) throw new Error("Agent control-plane owner request limit exceeded.");
   return row.id;
 }
 
@@ -63,6 +68,10 @@ async function requireAuthenticatedAgentReviewer() {
     .bind(token)
     .first<{ id: string }>();
   if (!row) throw new Error("Authenticated reviewer session is required.");
+  const ip = requestIp();
+  if (!ip) throw new Error("Verified client IP is required for agent review access.");
+  const rateKey = await digestKey("agent-control-reviewer:" + row.id + ":" + ip);
+  if (await incrementRateLimit(requireDatabase(), rateKey) > 120) throw new Error("Agent review request limit exceeded.");
   return row.id;
 }
 
