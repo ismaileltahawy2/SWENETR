@@ -1165,3 +1165,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Contract cleanup: removed an unused local handler binding from the referral-settlement throttle test to keep the source contract compatible with strict unused-local TypeScript checks. Test-only correction commit: `520b530d5f2d0c8e8374b4d15db3da89e2a616ed`.
 - Follow-up static inspection found a second occurrence of the same unused binding in the newly added referral throttle contract; removed it as well. Test-only correction commit: `05956d9841b6756ea2c565238772f5ce70921a67`.
 - Replay-order correction: moved the preview throttle after the existing balanced-preview replay branch, and tightened the contract to assert replay-before-throttle and throttle-before-new-batch ordering. Source correction commit: `994a5272ebd9677329046d64d9060d2a3a2ac7a9`; contract correction commit: `89a2da3d31a86829d529bf88340805ffba473147`.
+
+## Budget Surplus correction API request isolation — 2026-12-10
+
+- Static review found correction-request and owner-approval rate buckets were keyed only by actor ID. This allowed one noisy client to consume another client's shared per-account budget and did not fail closed when the edge client IP was unavailable.
+- Added a shared guard requiring the Cloudflare client IP and hashing an independent actor+IP key per action. Request ceiling remains 5/15 minutes; owner approval remains 10/15 minutes.
+- Existing idempotency replay by request/approval key remains before the limiter. New request source reads and new approval case reads occur only after the limiter.
+- Added a source contract covering IP requirement, key scoping, ceilings, replay ordering, and gate placement. Corrected its helper-boundary assertion before any test execution.
+- Source commit: `455d2429790cd76d53051ab827d2ff68183f42b0`; initial contract: `ae116fdf61863a3e4d7c3fa2e0c97b4b75d89115`; contract boundary correction: `df6ba6eb2e02da31c6309b874014a5abaf874651`.
+- Static edits only. No correction was requested or approved, no ledger rows were changed, and no tests were executed.
