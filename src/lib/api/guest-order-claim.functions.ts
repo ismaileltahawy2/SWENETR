@@ -45,7 +45,7 @@ function requestAcknowledged(requestToken: string = crypto.randomUUID()) {
   // A fresh opaque token is returned for every request; the internal challenge ID
   // is never exposed, so stable IDs cannot reveal whether an order is claimable.
   // The conditional wording does not assert that a message was actually delivered.
-  return { ok: true as const, challengeId: requestToken, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
+  return { ok: true as const, challengeId: requestToken, message: "تم استلام طلب التحقق. إذا كان الطلب مؤهلًا، فسيصل رمز إلى وسيلة الاتصال المسجلة أو يمكنك استخدام الرمز الذي وصلك بالفعل." };
 }
 
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
