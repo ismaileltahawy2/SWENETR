@@ -1,4 +1,5 @@
 import type { requireDb } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit } from "../server/request-security.server";
 
 type Database = ReturnType<typeof requireDb>;
 
@@ -19,9 +20,18 @@ export async function acceptMerchantOrderAtomically(
   orderId: string,
   merchantId: string,
   eventNote: string,
+  clientIp: string | null,
 ): Promise<boolean | null> {
   try {
     if (await hasCommittedAcceptance(db, orderId, merchantId)) return true;
+  } catch {
+    return null;
+  }
+
+  if (!clientIp) return null;
+  try {
+    const rateKey = await digestKey("merchant-order-acceptance:" + merchantId + ":" + clientIp);
+    if (await incrementRateLimit(db, rateKey) > 30) return null;
   } catch {
     return null;
   }
