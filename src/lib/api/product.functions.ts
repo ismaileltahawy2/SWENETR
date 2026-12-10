@@ -10,6 +10,7 @@ import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
 import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-display-price";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 const uuid = () => crypto.randomUUID();
 
@@ -65,6 +66,12 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const db = requireDb();
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+  const rateKey = await digestKey("merchant-product-create:" + user.id + ":" + ip);
+  if (await incrementRateLimit(db, rateKey) > 20) {
+    return { ok: false as const, message: "تم تجاوز عدد عمليات إدارة المنتجات مؤقتًا. حاول بعد 15 دقيقة." };
+  }
   const currencyDefinition = await db.prepare("SELECT d.id,d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'").bind(data.currency).first<{id:string;minor_unit_precision:number}>();
   if (!currencyDefinition || !Number.isInteger(currencyDefinition.minor_unit_precision) || currencyDefinition.minor_unit_precision < 0 || currencyDefinition.minor_unit_precision > 4) {
     return { ok: false as const, message: "العملة المختارة غير معتمدة أو لا يتوفر لها تعريف دقة موثوق؛ لم يتم إنشاء المنتج." };
@@ -108,6 +115,12 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
     return { ok: false as const, message: "إعادة تسعير المنتج متاحة لصاحب المنتج من حساب التاجر فقط." };
   }
   const db = requireDb();
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+  const rateKey = await digestKey("merchant-product-reprice:" + user.id + ":" + ip);
+  if (await incrementRateLimit(db, rateKey) > 60) {
+    return { ok: false as const, message: "تم تجاوز عدد عمليات إدارة المنتجات مؤقتًا. حاول بعد 15 دقيقة." };
+  }
   const definition = await db.prepare(`
     SELECT d.id,d.minor_unit_precision
     FROM currency_definition_registry_current c
@@ -137,7 +150,14 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
     requireSameOriginRequest();
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
+  const db = requireDb();
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+  const rateKey = await digestKey("merchant-product-delete:" + user.id + ":" + ip);
+  if (await incrementRateLimit(db, rateKey) > 30) {
+    return { ok: false as const, message: "تم تجاوز عدد عمليات إدارة المنتجات مؤقتًا. حاول بعد 15 دقيقة." };
+  }
+  const result = await db.prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
   if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
   return { ok: true as const };
 });
