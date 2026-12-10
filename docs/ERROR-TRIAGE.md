@@ -1307,10 +1307,7 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - The recovery branch now requires the same previously computed liveAuthority predicate before returning already_authorized. This keeps race recovery behavior aligned with ordinary idempotent replay and does not authorize or execute any new effect.
 - Added a source contract that checks the catch/recovery branch specifically. Static edits only; tests and D1 execution were not run.
 
-## Authorized effect read ignored approval revocation events — 2026-12-10
+## Approval revocation read-path concern — disproved on 2026-12-10
 
-- Static comparison of approval revocation, execution recovery, and the final payload-read gate found that recovery already treated an append-only agent_approval_events row with event_type='revoked' as invalidation, but readAuthorizedAgentEffect did not query that event stream. A revoked owner or human approval could therefore remain readable to a workload while the approval row still said approved and its expiry had not elapsed.
-- The read gate now projects an exact approval-id revocation EXISTS check and rejects non-none approval classes when the event is present. No-approval effects remain governed by their separate authorization record and are not affected by this condition.
-- Added a source contract covering the event lookup and fail-closed predicate. Static edits only; no tests or external effect execution were run.
-
-- The same review found the parallel gap for human reviewer grants: the read gate checked grant status and expiry but not the append-only reviewer-grant revocation event, while recovery already did. The read gate and source contract now reject either an approval revocation event or a reviewer-grant revocation event.
+- A preliminary source-only comparison suggested the final effect-read gate omitted explicit revocation-event checks. Cross-checking migrations `0196_agent_approval_revocation_boundary.sql` and `0198_tenant_scoped_human_reviewer_authority.sql` disproved the concern: owner approval revocation atomically changes the authorized effect to `rejected`, and human reviewer-grant revocation records an immutable effect event and also changes affected authorized effects to `rejected`.
+- The read gate already requires `effect.status='authorized'`, so both revocation paths are blocked before the payload is returned. The temporary redundant event-query changes and their source contract were reverted. No defect remains in this area; no migration or test was executed.
