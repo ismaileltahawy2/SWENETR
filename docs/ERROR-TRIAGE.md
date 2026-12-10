@@ -1,3 +1,14 @@
+## Migration 0353 SQLite coverage correction — 2026-12-10
+
+**Source checkpoint before this triage update:** `97f3c446ab83ef703b86e44e63f08abfe0d0620f`.
+
+- The previous checkpoint overstated the existing 0353 SQLite coverage: the pre-existing `snapshotless-order-partial-cancellation.sqlite.test.ts` stopped at migration 0351. Corrected that gap instead of treating it as covered.
+- The isolated SQLite fixture now enables foreign keys, creates the child `order_events.quantity_adjustment_id` reference, supplies every column required by the 0353 rebuild, and applies migration 0353 inside an explicit transaction after 0351. Authored assertions verify the child FK still targets the canonical table, `PRAGMA foreign_key_check` is clean, and update/delete remain blocked by append-only guards.
+- The same SQLite contract now includes a current v3 exact-TAHAWY order with two valid cancellation sequences, checks cumulative TAHAWY conservation, and rejects an off-by-one payer amount that preserves simple sums but violates exact 1.25% gross arithmetic. Existing snapshotless and legacy v5 fixtures continue through the new migration path.
+- Added `order-quantity-adjustment-migration-0353-contract.test.ts`, which inventories the complete 19-trigger set and asserts the append-only, identity, sequence/quantity, snapshotless, commission arithmetic, exact-payer conservation, and exact-gross invariants.
+- Static column reconciliation confirms the 0353 trigger bodies' referenced `orders` and `NEW` columns exist in the SQLite fixture; referenced tables are present. This is source/fixture review only. **No test was run.**
+- The SQLite contract exercises key trigger paths, but does not execute every recreated trigger body or replace the full D1 migration replay, rollback, backup, and restore checks. On HEAD `97f3c446`, all four push workflows completed as `skipped`; PR #238 remains open, Draft, and unmerged.
+
 ## Exact-payer read-model audit closure — 2026-12-10
 
 **Source checkpoint before this triage update:** `f1f4e4fb63bf06f60990dcd6e7e43926561d80a1`.
