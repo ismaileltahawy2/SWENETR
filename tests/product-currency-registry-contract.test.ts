@@ -134,7 +134,7 @@ test("merchant product mutations require verified-IP throttles before database w
 test("owner currency import and canonical identity review require verified-IP mutation ceilings", () => {
   const api = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
   const helperStart = api.indexOf("async function allowProductAdminRequest");
-  const helperEnd = api.indexOf("\\n}", helperStart);
+  const helperEnd = api.indexOf("\n}", helperStart);
   const helper = api.slice(helperStart, helperEnd);
   expect(helper).toContain("requestIp()");
   expect(helper).toContain("if (!ip) return false");
