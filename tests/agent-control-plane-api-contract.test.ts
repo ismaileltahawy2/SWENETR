@@ -69,6 +69,40 @@ describe("agent control-plane API boundary", () => {
     }
   });
 
+  test("rejects cross-origin submissions on every agent control-plane POST mutation", () => {
+    const endpoints = [
+      "createAgentDraft",
+      "createCapabilityDraft",
+      "changeAgentLifecycle",
+      "changeCapabilityStatus",
+      "issueAgentCapabilityGrant",
+      "revokeAgentCapabilityGrant",
+      "decideOwnerAgentEffectApproval",
+      "revokeOwnerAgentEffectApproval",
+      "grantAgentHumanReviewer",
+      "revokeAgentHumanReviewerGrant",
+      "decideHumanAgentEffectApproval",
+      "markMyAgentReviewNotificationRead",
+      "revokeAgentWorkloadCredential",
+      "revokeAgentVerifierCredential",
+      "provisionAgentVerifierCredential",
+      "retryAgentVerifierSecretQuarantineCleanup",
+    ];
+    for (const endpoint of endpoints) {
+      const start = api.indexOf("export const " + endpoint);
+      const next = api.indexOf("\\nexport const ", start + 1);
+      const handler = api.slice(start, next < 0 ? api.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(handler).toContain('createServerFn({ method: "POST" })');
+      expect(handler).toContain("requireSameOriginRequest()");
+      expect(handler).toContain("setPrivateNoStore()");
+    }
+    expect(api).toContain('getRequestHeader("origin")');
+    expect(api).toContain('getRequestHeader("host")');
+    expect(api).toContain("originHost !== host.toLowerCase()");
+    expect(api).toContain("if (!origin || !host)");
+  });
+
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
     expect(api).toContain("bearerExpiresAtEpochSeconds: issued.bearerExpiresAtEpochSeconds");
     expect(page).toContain("setVerifierTokenExpiry(result.bearerExpiresAtEpochSeconds)");
