@@ -22,12 +22,12 @@ describe("server-function same-origin boundary", () => {
     for (const file of apiFiles) {
       const declarations = [
         ...file.source.matchAll(
-          /^export const ([A-Za-z0-9_]+)\\s*=\\s*createServerFn\\(\\{\\s*method:\\s*["']POST["']\\s*\\}\\)/gm,
+          /^export const ([A-Za-z0-9_]+)\s*=\s*createServerFn\(\{\s*method:\s*["']POST["']\s*\}\)/gm,
         ),
       ];
       for (const declaration of declarations) {
         const start = declaration.index ?? -1;
-        const next = file.source.indexOf("\\nexport const ", start + declaration[0].length);
+        const next = file.source.indexOf("\nexport const ", start + declaration[0].length);
         const handler = file.source.slice(start, next < 0 ? file.source.length : next);
         endpoints.push({ file: file.name, name: declaration[1], handler });
       }
