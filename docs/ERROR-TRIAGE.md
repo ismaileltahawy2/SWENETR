@@ -1349,3 +1349,4 @@ The two refs do not merely differ by a few forward migrations. The integration t
 
 - Both the ordinary existing-mission replay and the concurrent-winner recovery path in `createAgentMissionDraft` consumed task-list query results with `results ?? []` without checking D1 success. A failed read could therefore be returned as `already_exists` with an empty task-ID map.
 - Both branches now require `success === true` and an array result before returning replay data; otherwise they return `conflict`. A source contract verifies both replay branches enforce the check. No tests were executed.
+- The mission creation transaction also now requires the D1 batch to return exactly one successful, single-row result for every submitted mission/task/dependency/event insert. A truncated or partially confirmed batch returns `conflict` rather than `created`; a source contract covers the result-count and per-statement checks. No tests or D1 writes were run.
