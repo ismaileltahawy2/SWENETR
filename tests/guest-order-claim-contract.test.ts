@@ -129,10 +129,14 @@ describe("guest order claim security contract", () => {
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_delete");
     expect(requestTokenGuardSource).toContain("c.delivery_failed_at IS NULL");
     expect(deliveryConfirmationGuardSource).toContain("ADD COLUMN delivery_confirmed_at TEXT");
-    expect(deliveryConfirmationGuardSource).toContain("delivery_confirmed_at IS NULL");
-    expect(deliveryConfirmationGuardSource).toContain("OR delivery_confirmed_at >= created_at");
-    expect(deliveryConfirmationGuardSource).not.toContain("AND consumed_at IS NULL");
-    expect(deliveryConfirmationGuardSource).not.toContain("AND superseded_at IS NULL");
+    const deliveryConfirmationColumnCheck = deliveryConfirmationGuardSource.slice(
+      deliveryConfirmationGuardSource.indexOf("CHECK ("),
+      deliveryConfirmationGuardSource.indexOf(");"),
+    );
+    expect(deliveryConfirmationColumnCheck).toContain("delivery_confirmed_at IS NULL");
+    expect(deliveryConfirmationColumnCheck).toContain("OR delivery_confirmed_at >= created_at");
+    expect(deliveryConfirmationColumnCheck).not.toContain("consumed_at");
+    expect(deliveryConfirmationColumnCheck).not.toContain("superseded_at");
     expect(deliveryConfirmationGuardSource).toContain("c.delivery_confirmed_at IS NOT NULL");
     expect(deliveryConfirmationGuardSource).toContain("NEW.delivery_confirmed_at>=OLD.created_at");
     expect(deliveryConfirmationGuardSource).toContain("NEW.delivery_confirmed_at<=datetime('now')");
