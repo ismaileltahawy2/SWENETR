@@ -82,4 +82,4 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
       - name: Run exact TAHAWY payer snapshot regressions
-        run: bun test tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/commission-payer-tahawy-sqlite.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts tests/tahawy-aggregation-book.test.ts
+        run: bun test tests/commission-pending-vault-contract.test.ts tests/commission-payer-tahawy.test.ts tests/commission-payer-tahawy-integration.test.ts tests/commission-payer-tahawy-sqlite.test.ts tests/format-merchant-listed-price.test.ts tests/customer-order-history-boundary.test.ts tests/merchant-dashboard-attribution.test.ts tests/tahawy-aggregation-book.test.ts
