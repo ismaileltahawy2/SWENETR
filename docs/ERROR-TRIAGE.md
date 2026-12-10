@@ -1,3 +1,11 @@
+## Migration 0353 snapshotless-state compatibility contract — 2026-12-10
+
+**Source checkpoint:** `122927599ced29fd2865a972f1217d101a13f1dd`.
+
+- Confirmed that 0353's snapshotless guard preserves both approved states: the historical all-NULL order snapshot and the current exact zero-basis sentinel with its approved referral-tree and distribution-policy versions.
+- Added direct static assertions for both branches and clarified the SQLite contract's test name; the SQLite fixture already inserts a valid current zero-sentinel order and rejects unknown/mixed states after applying 0353.
+- No tests were executed.
+
 ## Migration 0353 legacy TAHAWY-field absence coverage — 2026-12-10
 
 **Source checkpoint:** `adb67ef530f3ed9f99558208bd566e3cbbc89967`.
