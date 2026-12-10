@@ -1240,3 +1240,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting merchant authorization, verified-IP throttling, exact ceiling, and gate-before-query-batch ordering.
 - Source commit: `1d1e822128ac78cac7905f63f427d7444acbb4ba`; contract commit: `f3c70b2359bc648b5c05f6a168b991dbd73225f4`.
 - Static edits only. No merchant dashboard data was changed and no tests were executed.
+
+## Partial order-cancellation mutation ceiling — 2026-12-10
+
+- New partial-cancellation attempts now require a verified client IP and use a customer/merchant actor+IP bucket capped at 20 attempts per 15 minutes. The gate is after committed idempotent replay resolution and before loading the target order or preparing stock/commission adjustment writes.
+- Existing retries remain replayable without consuming the new-attempt bucket; mismatched replay keys remain rejected. The same-origin boundary and atomic append-only cancellation path are unchanged.
+- Added a source contract for verified-IP fail-closed behavior, actor+IP keying, the 20-attempt ceiling, and replay-before-limiter-before-order-read ordering.
+- Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `REPLACE_TEST_COMMIT`.
+- Static edits only. No cancellation was performed and no tests were executed.
