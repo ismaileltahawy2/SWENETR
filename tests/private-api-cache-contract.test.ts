@@ -53,7 +53,9 @@ describe("private server-function response cache boundary", () => {
 
   test("owner-scoped financial and policy reads cannot enter shared caches", () => {
     const endpoints = [
+      ["src/lib/api/product.functions.ts", "getCommissionLaunchStatus"],
       ["src/lib/api/product.functions.ts", "getOwnerCurrencyDefinitionStatus"],
+      ["src/lib/api/fx-display.functions.ts", "getMyDisplayCurrencyPreference"],
       ["src/lib/api/commission.functions.ts", "getOwnerCommissionRateRestatementPreview"],
       ["src/lib/api/commission.functions.ts", "getOwnerCommissionRateRestatementBatchPreview"],
       ["src/lib/api/commission.functions.ts", "getOwnerCommissionLedgerAudit"],
