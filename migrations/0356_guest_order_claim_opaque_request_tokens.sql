@@ -1,7 +1,7 @@
 -- A per-request opaque token decouples public verification handles from
 -- the internal challenge primary key. Repeated cooldown requests receive fresh
 -- tokens, preventing stable challenge IDs from becoming an order-enumeration
--- side channel. Tokens are append-only and valid only while their challenge is.
+-- side channel. Tokens are append-only and valid only while their challenge remains active.
 CREATE TABLE guest_order_claim_challenge_tokens (
   token_digest TEXT PRIMARY KEY
     CHECK (length(token_digest)=64 AND token_digest NOT GLOB '*[^0-9a-f]*'),
