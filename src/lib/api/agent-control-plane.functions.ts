@@ -753,6 +753,7 @@ const revokeHumanReviewerGrantInput = z.object({
 export const revokeAgentHumanReviewerGrant = createServerFn({method:"POST"})
   .validator(revokeHumanReviewerGrantInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
     const actorId=await requireConfiguredOwner();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -801,6 +802,7 @@ const humanEffectApprovalInput = z.object({
 export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
   .validator(humanEffectApprovalInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
     const actorId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -1169,6 +1171,7 @@ const markAgentReviewNotificationReadInput=z.object({
 export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
   .validator(markAgentReviewNotificationReadInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const now=Math.floor(Date.now()/1000);
     const result=await requireDatabase().prepare(
