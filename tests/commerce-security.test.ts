@@ -1175,3 +1175,17 @@ test("customer Budget Surplus correction history read requires verified-IP throt
   expect(gate).toBeGreaterThan(auth);
   expect(query).toBeGreaterThan(gate);
 });
+
+test("public aggregate platform statistics require verified-IP throttling before table-wide counts", () => {
+  const source = readFileSync(new URL("../src/lib/api/public-stats.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const getPublicStats");
+  const handler = source.slice(start);
+  const gate = handler.indexOf('digestKey("public-platform-stats:" + ip)');
+  const query = handler.indexOf("SELECT (SELECT COUNT(*) FROM users)");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("if (!ip)");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 60");
+  expect(gate).toBeGreaterThanOrEqual(0);
+  expect(query).toBeGreaterThan(gate);
+});
