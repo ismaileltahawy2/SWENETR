@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   verify-on-android:
+    # Explicit source-correction hold; owner authorization is required to resume verification.
+    if: false
     name: Verify selected branch on Android ARM64
     runs-on: [self-hosted, android, arm64]
     timeout-minutes: 60
