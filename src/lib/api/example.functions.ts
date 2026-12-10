@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { bindings } from "../bindings.server";
+import { requireSameOriginRequest } from "../server/identity-context.server";
 
 // Example server function that touches the app's D1 binding (server-only).
 export const getGreeting = createServerFn({ method: "POST" })
   .validator(z.object({ name: z.string().min(1) }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const { DB, HF_ENV } = bindings();
     let count = 0;
     if (DB) {
