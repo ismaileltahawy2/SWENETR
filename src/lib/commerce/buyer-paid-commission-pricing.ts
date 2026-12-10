@@ -231,7 +231,8 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const remainingPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, input.remainingQuantity);
   const buyerPaid = original.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION;
   const legacyAsymmetricSharedProjection = !buyerPaid
-    && original.commissionPayerTahawyRuleVersion == null;
+    && (original.commissionPayerTahawyRuleVersion === null
+      || original.commissionPayerTahawyRuleVersion === undefined);
   const remainingBuyerCommissionMinor = buyerPaid
     ? remainingPrice.commissionMinor
     : legacyAsymmetricSharedProjection
