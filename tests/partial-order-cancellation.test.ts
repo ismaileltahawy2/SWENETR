@@ -240,3 +240,21 @@ test("pending-vault effective snapshot proof is split across bounded independent
     expect(migration).toContain(`DROP TRIGGER ${name};`);
   }
 });
+
+test("new partial-cancellation mutations require verified-IP throttling after idempotent replay", () => {
+  const start = api.indexOf("export const partiallyCancelOrder");
+  const handler = api.slice(start);
+  const replay = handler.indexOf("if(prior)");
+  const limiter = handler.indexOf('digestKey("partial-order-cancellation:"+actor.id+":"+ip)');
+  const orderRead = handler.indexOf("const order=await db.prepare(");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requireSameOriginRequest()");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("if(!ip)");
+  expect(handler).toContain("incrementRateLimit(db,rateKey)>20");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(orderRead).toBeGreaterThan(limiter);
+  expect(handler).toContain("findCommittedReplay(db,data.idempotencyKey)");
+  expect(handler).toContain("replayed:true");
+});
