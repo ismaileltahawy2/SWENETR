@@ -325,8 +325,9 @@ export async function provisionAgentVerifierCredential(
         auditDetails,payloadHash,input.idempotencyKey+":audit",now,
       ),
     ]);
-    if((results[0]?.meta?.changes??0)!==1) {
-      throw new Error("Verifier credential was not inserted; registry or grant state changed.");
+    if (!Array.isArray(results) || results.length !== 2 ||
+        results.some(result => result.success !== true || (result.meta?.changes ?? 0) !== 1)) {
+      throw new Error("Verifier credential and audit persistence were not confirmed by D1.");
     }
   } catch(error) {
     if(secretWriteAttempted) {
