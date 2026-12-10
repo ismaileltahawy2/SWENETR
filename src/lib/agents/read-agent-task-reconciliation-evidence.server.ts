@@ -214,6 +214,9 @@ export async function readAgentTaskReconciliationEvidence(
     { success: boolean; results?: DispatchRow[] },
   ];
 
+  if (!Array.isArray(results) || results.length !== 4) {
+    return { status: "integrity_error" };
+  }
   const [taskResult,effectResult,leaseResult,dispatchResult] = results;
   if (taskResult.success !== true || !Array.isArray(taskResult.results) ||
       effectResult.success !== true || !Array.isArray(effectResult.results) ||
