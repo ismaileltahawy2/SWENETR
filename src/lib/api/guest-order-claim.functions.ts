@@ -59,15 +59,14 @@ function deliveryContractUnavailable() {
   };
 }
 
-function requestAcknowledged(requestToken: string = crypto.randomUUID()) {
-  // A fresh opaque token is returned for every request; the internal challenge ID
-  // is never exposed, so stable IDs cannot reveal whether an order is claimable.
-  // The conditional wording does not assert that a message was actually delivered.
+function requestAcknowledged(requestToken?: string) {
+  // Only a token persisted for a usable challenge is returned. Generic
+  // acknowledgements never create a fake OTP-entry state in the account UI.
   return {
     ok: true as const,
-    requestToken,
-    messageAr: "تم استلام طلب التحقق. إذا كان الطلب مؤهلًا، فسيصل رمز إلى وسيلة الاتصال المسجلة أو يمكنك استخدام الرمز الذي وصلك بالفعل.",
-    messageEn: "Your verification request was received. If the order is eligible, a code will be sent to the recorded contact method, or you can use the code already received.",
+    ...(requestToken ? { requestToken } : {}),
+    messageAr: "تم استلام طلب التحقق. إذا كان الطلب مؤهلًا، ستظهر الخطوة التالية هنا؛ ويمكنك استخدام رمز وصلك بالفعل.",
+    messageEn: "Your verification request was received. If the order is eligible, the next step will appear here; you can also use a code you already received.",
   };
 }
 
