@@ -25,6 +25,10 @@ describe("private server-function response cache boundary", () => {
       ["src/lib/api/identity.functions.ts", "logoutAccount"],
       ["src/lib/api/guest-order-claim.functions.ts", "requestGuestOrderClaim"],
       ["src/lib/api/guest-order-claim.functions.ts", "verifyGuestOrderClaim"],
+      ["src/lib/api/referral-settlement.functions.ts", "prepareOwnerReferralV3Settlement"],
+      ["src/lib/api/referral-settlement.functions.ts", "materializeOwnerReferralEntitlements"],
+      ["src/lib/api/referral-settlement.functions.ts", "getOwnerReferralSettlementAudit"],
+      ["src/lib/api/referral-settlement.functions.ts", "getOwnerReferralSettlementEvidencePreview"],
     ] as const;
     for (const [path, name] of endpoints) {
       expect(handlerBlock(source(path), name)).toContain("setPrivateNoStore()");
