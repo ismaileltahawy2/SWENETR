@@ -29,3 +29,12 @@ test("pending V2 commission TAHAWY lines cannot enter the legacy aggregation cla
   expect(api).not.toContain('"commission_pending_tahawy_line"');
   expect(api).not.toContain('"commission_ledger_entry"');
 });
+
+test("TAHAWY ledger and compensation queues reject unconfirmed reads instead of returning empty lists", () => {
+  expect(api).toContain("pendingCommission.success !== true || !Array.isArray(pendingCommission.results)");
+  expect(api).toContain("تعذر تأكيد قراءة حالات تعويض TAHAWY");
+  expect(api).toContain("returns.success !== true || !Array.isArray(returns.results)");
+  expect(api).not.toContain("rows.results ?? []");
+  expect(api).not.toContain("pendingCommission.results ?? []");
+  expect(api).not.toContain("returns.results??[]");
+});
