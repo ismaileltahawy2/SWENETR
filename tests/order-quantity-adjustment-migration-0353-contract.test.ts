@@ -43,6 +43,17 @@ test("migration 0353 installs the complete, unique 19-trigger guard set", () => 
   expect(new Set(triggerNames).size).toBe(19);
 });
 
+test("migration 0353 copies every adjustment column in identical source and destination order", () => {
+  const copy = migration.match(
+    /INSERT INTO order_quantity_adjustments_rebuild \\(([\\s\\S]*?)\\)\\s*SELECT([\\s\\S]*?)\\nFROM order_quantity_adjustments;/,
+  );
+  expect(copy).not.toBeNull();
+  const destination = copy![1]!.split(",").map((column) => column.trim());
+  const source = copy![2]!.split(",").map((column) => column.trim());
+  expect(destination).toHaveLength(52);
+  expect(source).toEqual(destination);
+});
+
 test("migration 0353 makes quantity-adjustment history append-only", () => {
   expect(trigger("trg_order_quantity_adjustment_no_update"))
     .toContain("RAISE(ABORT,'order quantity adjustments are append-only')");
