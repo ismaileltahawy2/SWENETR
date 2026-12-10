@@ -1248,3 +1248,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract for verified-IP fail-closed behavior, actor+IP keying, the 20-attempt ceiling, and replay-before-limiter-before-order-read ordering.
 - Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `f31f15193c6745a161ecd8e594ca43baeb0bc908`.
 - Static edits only. No cancellation was performed and no tests were executed.
+
+## Owner project-share exception mutation protection — 2026-12-10
+
+- The owner-only project-share exception already required same-origin, configured-owner authorization, a confirmation phrase, a reason, an idempotency key, and immutable versioned audit evidence. Its limiter was keyed only by owner ID and did not fail closed when the request IP was unavailable.
+- Bound the existing 10-attempt/15-minute ceiling to a verified client IP using a digest of owner ID plus IP. Exact idempotent replay remains before the limiter; the current-setting read and any audit/settings writes remain after it. No policy value, project-share entitlement, or financial allocation rule was changed.
+- Added a source contract for same-origin, owner authorization, actor+IP digest, ceiling, and replay-before-limiter-before-setting-read order.
+- Source commit: `1ff5790df220fc110e0cf78f545e95c3d303a4c8`; contract commit: `12cd96043902e18a84b040dfc7b977163ede1a14`.
+- Static edits only. No owner policy was changed and no tests were executed.
