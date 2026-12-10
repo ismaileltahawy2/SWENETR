@@ -117,13 +117,13 @@ test("migration 0353 requires exact commission snapshots when commission is enab
 
 test("migration 0353 requires every snapshotless legacy field to remain in its exact zero/null state", () => {
   const expectedColumns = [
-    ["commission_basis_minor", "commission_destination_policy_version", "commission_policy_version", "commission_transaction_kind", "commission_rate_rule_version"],
+    ["commission_basis_minor", "referral_tree_rule_version", "referral_distribution_policy_version", "commission_destination_policy_version", "commission_policy_version", "commission_transaction_kind", "commission_rate_rule_version"],
     ["commission_rate_basis_points", "commission_payer_rule_version", "commission_payer", "commission_split_rule_version", "commission_total_minor", "buyer_commission_minor"],
     ["seller_commission_minor", "buyer_payable_total_minor", "seller_net_minor", "commission_payer_tahawy_rule_version", "commission_total_tahawy", "buyer_commission_tahawy"],
-    ["seller_commission_tahawy", "budget_surplus_remainder_tahawy", "commission_payer_tahawy_snapshot_json", "commission_payer_tahawy_snapshot_sha256"],
-    ["NEW.original_buyer_commission_minor=0", "NEW.original_seller_commission_minor=0", "NEW.payer_rule_version IS NULL"],
-    ["NEW.previous_remaining_payer_commission_total_tahawy IS NULL", "NEW.remaining_payer_commission_total_tahawy IS NULL"],
-    ["NEW.adjustment_cancelled_payer_commission_total_tahawy IS NULL", "NEW.cancelled_payer_commission_total_tahawy IS NULL"],
+    ["seller_commission_tahawy", "budget_surplus_remainder_tahawy", "commission_payer_tahawy_snapshot_json", "commission_payer_tahawy_snapshot_sha256", "NEW.original_gross_minor=o.total_minor", "NEW.original_commission_minor=0"],
+    ["NEW.original_buyer_commission_minor=0", "NEW.original_seller_commission_minor=0", "NEW.payer_rule_version IS NULL", "NEW.original_payer_seller_commission_tahawy IS NULL"],
+    ["NEW.previous_remaining_payer_commission_total_tahawy IS NULL", "NEW.previous_remaining_payer_buyer_commission_tahawy IS NULL", "NEW.previous_remaining_payer_seller_commission_tahawy IS NULL", "NEW.remaining_payer_commission_total_tahawy IS NULL", "NEW.remaining_payer_buyer_commission_tahawy IS NULL", "NEW.remaining_payer_seller_commission_tahawy IS NULL"],
+    ["NEW.adjustment_cancelled_payer_commission_total_tahawy IS NULL", "NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NULL", "NEW.adjustment_cancelled_payer_seller_commission_tahawy IS NULL", "NEW.cancelled_payer_commission_total_tahawy IS NULL", "NEW.cancelled_payer_buyer_commission_tahawy IS NULL", "NEW.cancelled_payer_seller_commission_tahawy IS NULL"],
   ];
   for (let index = 1; index <= 7; index += 1) {
     const suffix = String(index).padStart(2, "0");
@@ -166,5 +166,7 @@ test("migration 0353 enforces exact 1.25% TAHAWY shares against both remaining a
   expect(body).toContain("NEW.remaining_gross_minor");
   expect(body).toContain("NEW.adjustment_cancelled_gross_minor");
   expect(body).toContain("commission-payer-v3-equal-125bp-tahawy");
+  expect(body).toContain("1250000");
+  expect(body).toContain("CAST(substr(value,pos,1) AS INTEGER)*1250000+carry");
   expect(body).toContain("partial cancellation TAHAWY payer shares must equal exact 1.25% of remaining and cancelled gross");
 });
