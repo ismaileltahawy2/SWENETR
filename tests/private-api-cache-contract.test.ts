@@ -19,7 +19,7 @@ describe("private server-function response cache boundary", () => {
     expect(helper).toContain('setResponseHeader("Pragma", "no-cache")');
   });
 
-  test("authentication and guest-claim POST responses cannot be cached", () => {
+  test("authentication, guest-claim, and owner settlement POST responses cannot be cached", () => {
     const endpoints = [
       ["src/lib/api/identity.functions.ts", "registerAccount"],
       ["src/lib/api/identity.functions.ts", "loginAccount"],
