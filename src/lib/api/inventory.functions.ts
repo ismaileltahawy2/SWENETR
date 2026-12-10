@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 
 /** Add inventory to a merchant-owned listing and explicitly close its stockout episode. */
 export const restockMerchantProduct = createServerFn({ method: "POST" })
@@ -10,6 +10,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب التاجر المالك لإضافة مخزون." };
