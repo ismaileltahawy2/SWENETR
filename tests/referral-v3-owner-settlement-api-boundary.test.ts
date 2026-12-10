@@ -68,7 +68,6 @@ test("legacy V2 materialization refuses V3-enrolled allocations before building 
 
 
 test("legacy V3 preparation and V2 materialization reject V5 or destination-versioned orders before legacy reads", () => {
-  const prepare = ownerV3Handler();
   const preparePolicyGuard = prepare.indexOf("guardLegacyReferralSettlementPolicy(db,data.orderId)");
   const prepareVaultRead = prepare.indexOf("commission_pending_vault");
   expect(preparePolicyGuard).toBeGreaterThanOrEqual(0);
