@@ -2457,17 +2457,23 @@ for REQUIRED_SQL in \
   }
 done
 
-# 0347/0348/0350/0354: guest-order claim evidence is one-way; expired and
-# exhausted challenges can be superseded after cooldown without becoming consumed.
+# 0347/0348/0350/0354/0355: guest-order claim evidence is one-way; expired and
+# exhausted challenges can be superseded after cooldown; failed delivery has its own terminal state.
 GUEST_CLAIM_SUPERSESSION_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('guest_order_claim_challenges') WHERE name='superseded_at';")"
 printf '%s\n' "$GUEST_CLAIM_SUPERSESSION_COLUMN_COUNT"
 printf '%s' "$GUEST_CLAIM_SUPERSESSION_COLUMN_COUNT" | grep -Fq '1' || {
   echo "D1 smoke check failed: guest claim superseded_at state column is missing" >&2
   exit 1
 }
+GUEST_CLAIM_DELIVERY_FAILURE_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('guest_order_claim_challenges') WHERE name='delivery_failed_at';")"
+printf '%s\n' "$GUEST_CLAIM_DELIVERY_FAILURE_COLUMN_COUNT"
+printf '%s' "$GUEST_CLAIM_DELIVERY_FAILURE_COLUMN_COUNT" | grep -Fq '1' || {
+  echo "D1 smoke check failed: guest claim delivery_failed_at state column is missing" >&2
+  exit 1
+}
 GUEST_CLAIM_ACTIVE_INDEX_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_guest_order_claim_one_active_per_order';")"
-contains_sql_fragment "$GUEST_CLAIM_ACTIVE_INDEX_SQL" "WHERE consumed_at IS NULL AND superseded_at IS NULL" || {
-  echo "D1 smoke check failed: active guest claim index does not exclude superseded challenges" >&2
+contains_sql_fragment "$GUEST_CLAIM_ACTIVE_INDEX_SQL" "WHERE consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL" || {
+  echo "D1 smoke check failed: active guest claim index does not exclude terminal challenges" >&2
   exit 1
 }
 for TRIGGER in trg_guest_order_claim_challenge_state trg_guest_order_claim_evidence_insert_guard; do
@@ -2503,6 +2509,10 @@ contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "NEW.superseded_at<=datetim
   echo "D1 smoke check failed: future-dated guest claim supersession is not blocked" >&2
   exit 1
 }
+contains_sql_fragment "$GUEST_CLAIM_STATE_GUARD_SQL" "NEW.delivery_failed_at<=datetime('now')" || {
+  echo "D1 smoke check failed: future-dated guest claim delivery failure is not blocked" >&2
+  exit 1
+}
 GUEST_CLAIM_EVIDENCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_guest_order_claim_evidence_insert_guard';")"
 contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.attempts<5" || {
   echo "D1 smoke check failed: exhausted guest claim challenge can still produce evidence" >&2
@@ -2512,8 +2522,12 @@ contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.superseded_at IS NULL
   echo "D1 smoke check failed: superseded guest claim challenge can still produce evidence" >&2
   exit 1
 }
+contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.delivery_failed_at IS NULL" || {
+  echo "D1 smoke check failed: delivery-failed guest claim challenge can still produce evidence" >&2
+  exit 1
+}
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession state.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession and 0355 distinct delivery-failure state.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2534,4 +2548,4 @@ bun test \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, and guest-claim supersession guards are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, and guest-claim supersession and delivery-failure guards are installed."
