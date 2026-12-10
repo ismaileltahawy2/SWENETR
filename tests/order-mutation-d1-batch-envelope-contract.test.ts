@@ -6,6 +6,7 @@ const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.fun
 const partialCancellation = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const budgetSurplus = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
 const tahawy = readFileSync(new URL("../src/lib/api/tahawy.functions.ts", import.meta.url), "utf8");
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
 test("merchant acceptance confirms every atomic D1 result before success", () => {
   expect(acceptance).toContain("results.length !== 3");
@@ -60,4 +61,13 @@ test("TAHAWY compensation approval confirms reversal and every expected return w
   expect(tahawy).toContain("existingApproval.amount_minor > 0 ? 2 : 1");
   expect(tahawy).toContain("source.amountMinor > 0 ? 2 : 1");
   expect(tahawy).toContain("if (!reversal)");
+});
+
+test("order fulfillment validates complete activation and fulfillment D1 result envelopes", () => {
+  expect(fulfillment).toContain("activationResults.length !== 2");
+  expect(fulfillment).toContain("activationResults.some(result => result.success !== true)");
+  expect(fulfillment).toContain("Number(activationResults[0]?.meta?.changes ?? 0) !== 1");
+  expect(fulfillment).toContain("Number(activationResults[1]?.meta?.changes ?? 0) !== 1");
+  expect(fulfillment).toContain("results.length !== statements.length");
+  expect(fulfillment).toContain("results.some(result => result.success !== true)");
 });
