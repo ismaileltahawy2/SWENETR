@@ -779,6 +779,12 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
     }
     const db = requireDb();
+    const ip = requestIp();
+    if (!ip) return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
+    const rateKey = await digestKey("stockout-candidate-list:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 60) {
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
+    }
     const origin = await db.prepare(
       `SELECT p.id,p.canonical_product_id,p.stock,p.status,p.deleted_at,
               c.verification_status,
