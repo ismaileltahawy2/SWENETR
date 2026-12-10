@@ -14,6 +14,18 @@ import { digestKey, incrementRateLimit, requestIp } from "../server/request-secu
 
 const uuid = () => crypto.randomUUID();
 
+async function allowProductAdminRequest(
+  db: ReturnType<typeof requireDb>,
+  actorId: string,
+  scope: string,
+  limit: number,
+): Promise<boolean> {
+  const ip = requestIp();
+  if (!ip) return false;
+  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+  return (await incrementRateLimit(db, rateKey)) <= limit;
+}
+
 /** Public, cache-disabled read of the protected commission launch switch. */
 export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
@@ -182,6 +194,9 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
     return { ok: false as const, message: "مراجعة هوية المنتج متاحة للمراجع المخوّل فقط." };
   }
   const db = requireDb();
+  if (!await allowProductAdminRequest(db, actor.id, "canonical-product-identity-review", 30)) {
+    return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات هوية المنتجات مؤقتًا." };
+  }
   const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
@@ -267,6 +282,10 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   if (!actor || !ownerId || actor.id !== ownerId) {
     return { ok: false as const, message: "استيراد واعتماد العملات متاح لمالك المشروع فقط." };
   }
+  const db = requireDb();
+  if (!await allowProductAdminRequest(db, actor.id, "iso4217-currency-import-approval", 2)) {
+    return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد عمليات استيراد واعتماد العملات مؤقتًا." };
+  }
   const sourceUri = "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml";
   let xml: string;
   try {
@@ -314,7 +333,6 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   if (definitions.size < 100) {
     return { ok: false as const, message: "عدد العملات الصالحة أقل من الحد المتوقع؛ رفضنا استيراد قائمة جزئية." };
   }
-  const db = requireDb();
   const currentRows = await db.prepare(
     "SELECT currency_code,definition_version_id,registry_status FROM currency_definition_registry_current",
   ).all<{currency_code:string;definition_version_id:string|null;registry_status:"active"|"withdrawn"}>();
