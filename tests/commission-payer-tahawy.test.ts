@@ -71,6 +71,10 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
     expect(snapshot.budgetSurplusRemainderTahawy).toBe("0");
     expect(snapshot.currency).toBe("EGP");
     expect(snapshot.currencyMinorUnitPrecision).toBe(2);
+    expect(() => snapshotCommissionPayerTahawyOrderLine({
+      ...base,
+      currencyMinorUnitPrecision: 5,
+    })).toThrow("currency definition snapshot is incomplete or non-canonical");
     expect(snapshot.currencyDefinitionVersionId).toBe("EGP-818-v1");
   });
 
