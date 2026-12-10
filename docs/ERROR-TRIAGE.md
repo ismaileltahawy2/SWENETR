@@ -1246,5 +1246,5 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - New partial-cancellation attempts now require a verified client IP and use a customer/merchant actor+IP bucket capped at 20 attempts per 15 minutes. The gate is after committed idempotent replay resolution and before loading the target order or preparing stock/commission adjustment writes.
 - Existing retries remain replayable without consuming the new-attempt bucket; mismatched replay keys remain rejected. The same-origin boundary and atomic append-only cancellation path are unchanged.
 - Added a source contract for verified-IP fail-closed behavior, actor+IP keying, the 20-attempt ceiling, and replay-before-limiter-before-order-read ordering.
-- Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `REPLACE_TEST_COMMIT`.
+- Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `f31f15193c6745a161ecd8e594ca43baeb0bc908`.
 - Static edits only. No cancellation was performed and no tests were executed.
