@@ -117,6 +117,7 @@ describe("guest order claim security contract", () => {
     expect(d1SmokeSource).toContain("NEW.consumed_at<OLD.expires_at");
     expect(d1SmokeSource).toContain("NEW.consumed_at<=datetime('now')");
     expect(requestTokenGuardSource).toContain("CREATE TABLE guest_order_claim_challenge_tokens");
+    expect(requestTokenGuardSource).toContain("token_digest NOT GLOB '*[^0-9a-f]*'");
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_insert_guard");
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_update");
     expect(requestTokenGuardSource).toContain("trg_guest_order_claim_challenge_token_no_delete");
