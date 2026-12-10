@@ -17,6 +17,7 @@ const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/a
 const scheduledMissionRecovery = readFileSync(join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"), "utf8");
 const taskReviewInbox = readFileSync(join(import.meta.dir, "../src/lib/agents/read-agent-task-review-inbox.server.ts"), "utf8");
 const missionDraft = readFileSync(join(import.meta.dir, "../src/lib/agents/create-agent-mission.server.ts"), "utf8");
+const cancellationDecision = readFileSync(join(import.meta.dir, "../src/lib/agents/decide-agent-mission-cancellation.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("all owner and reviewer GET APIs are private and non-cacheable", () => {
@@ -546,4 +547,10 @@ test("mission creation rejects truncated D1 write batches", () => {
   expect(missionDraft).toContain("!Array.isArray(batch) || batch.length !== statements.length");
   expect(missionDraft).toContain("batch.some(result => result.success !== true)");
   expect(missionDraft).toContain("batch.some(result => (result.meta?.changes ?? 0) !== 1)");
+});
+
+test("mission cancellation decisions reject incomplete D1 evidence read batches", () => {
+  expect(cancellationDecision).toContain("reads.length !== 11");
+  expect(cancellationDecision).toContain("reads.some(r=>r.success!==true || !Array.isArray(r.results))");
+  expect(cancellationDecision).toContain("result.success !== true || (result.meta?.changes??0)!==1");
 });
