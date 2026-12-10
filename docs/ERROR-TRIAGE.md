@@ -69,7 +69,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `9ed7c095584d2a965fcb7036cbfab0f4897f1729`.  
+**Latest source checkpoint reviewed:** `c8800e237aced1901173a796f177bb2805968658`..  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. Exact PR run #6797 completed as **skipped**; no push workflow runs were returned for the resulting checkpoint and the combined status is empty.
