@@ -237,7 +237,11 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
         ]);
         const linked = Number(results[2]?.meta?.changes ?? 0) === 1;
         return linked
-          ? { ok: true as const, message: "تم إثبات ملكية وسيلة الاتصال وربط الطلب بحسابك." }
+          ? {
+              ok: true as const,
+              messageAr: "تم إثبات ملكية وسيلة الاتصال وربط الطلب بحسابك.",
+              messageEn: "Contact ownership was verified and the order was linked to your account.",
+            }
           : unavailable();
       } catch {
         return unavailable();
