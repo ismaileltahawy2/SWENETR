@@ -118,7 +118,7 @@ export function snapshotCommissionPayerTahawyOrderLine(input: {
   }
   if (!/^[A-Z]{3}$/.test(input.currency)
     || !Number.isSafeInteger(input.currencyMinorUnitPrecision)
-    || input.currencyMinorUnitPrecision < 0 || input.currencyMinorUnitPrecision > 6
+    || input.currencyMinorUnitPrecision < 0 || input.currencyMinorUnitPrecision > 4
     || typeof input.currencyDefinitionVersionId !== "string"
     || input.currencyDefinitionVersionId.length === 0
     || input.currencyDefinitionVersionId.trim() !== input.currencyDefinitionVersionId) {
