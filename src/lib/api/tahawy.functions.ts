@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestHex } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
@@ -130,6 +130,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
@@ -554,6 +555,7 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) return { ok:false as const, message:"سجّل الدخول أولًا لطلب مراجعة اختيار تجميع الطحاوي." };
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
@@ -624,6 +626,7 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
