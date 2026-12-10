@@ -1308,7 +1308,6 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
     requireSameOriginRequest();
     // The one-time bearer must never be retained by browser, proxy or edge caches.
     setPrivateNoStore();
-    requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
