@@ -579,12 +579,15 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
     }
     const db = requireDb();
     const existing = await db.prepare(
-      "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id=? OR idempotency_key=? LIMIT 2"
+      "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases c WHERE (claim_entry_id=? OR idempotency_key=?) AND EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.sequence=1 AND e.event_type='opened' AND e.actor_user_id=c.requester_user_id) LIMIT 2"
     ).bind(data.claimEntryId,data.idempotencyKey).all<{
       id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;
       evidence_snapshot_sha256:string;idempotency_key:string;
     }>();
-    if ((existing.results?.length ?? 0)>0) {
+    if (existing.success !== true || !Array.isArray(existing.results)) {
+      return {ok:false as const,message:"تعذر تأكيد قراءة طلبات التعويض السابقة؛ أوقفنا إنشاء طلب جديد."};
+    }
+    if (existing.results.length>0) {
       const row=existing.results?.[0];
       if (existing.results?.length===1 && row?.claim_entry_id===data.claimEntryId
         && row.requester_user_id===actor.id && row.reason_code===data.reasonCode
@@ -617,13 +620,19 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
           "tahawy-compensation-case-opened:"+caseId),
     ];
     try {
-      await db.batch(statements);
+      const results = await db.batch(statements);
+      if (!Array.isArray(results) || results.length !== 2
+        || results.some(result => result.success !== true)
+        || Number(results[0]?.meta?.changes ?? 0) !== 1
+        || Number(results[1]?.meta?.changes ?? 0) !== 1) {
+        throw new Error("TAHAWY compensation request batch was not fully confirmed");
+      }
       return {ok:true as const,repeated:false as const,caseId,
         evidenceSnapshotSha256:source.snapshotSha256,reviewPending:true as const,
         financialBoundary:{reversalCreated:false as const,returnPosted:false as const,payoutEnabled:false as const,liveCurrencyMoved:false as const}};
     } catch {
       const retry=await db.prepare(
-        "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id=? OR idempotency_key=? LIMIT 2"
+        "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases c WHERE (claim_entry_id=? OR idempotency_key=?) AND EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.sequence=1 AND e.event_type='opened' AND e.actor_user_id=c.requester_user_id) LIMIT 2"
       ).bind(data.claimEntryId,data.idempotencyKey).all<{
         id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;
         evidence_snapshot_sha256:string;idempotency_key:string;
