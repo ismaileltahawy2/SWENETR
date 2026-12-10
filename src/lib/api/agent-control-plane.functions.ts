@@ -17,6 +17,11 @@ import { readAgentEnvelopeRetiringRootKeyIds } from "../agents/create-agent-work
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
 
+function setPrivateNoStore() {
+  setResponseHeader("Cache-Control", "private, no-store");
+  setResponseHeader("Pragma", "no-cache");
+}
+
 function requireDatabase() {
   const db = bindings().DB;
   if (!db) throw new Error("Agent control plane database binding is unavailable.");
@@ -148,6 +153,7 @@ const capabilityDraftInput = z.object({
 
 /** Read-only owner console summary. Never returns credential references or secret material. */
 export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   await requireConfiguredOwner();
   const db = requireDatabase();
   const [agents, capabilities, workloads, verifierCredentials, grants, recentGrants, decisions, approvals, audit] = await Promise.all([
@@ -939,6 +945,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
 /** Return only approval metadata inside the current user's exact active grant scope. */
 export const listHumanAgentApprovalQueue = createServerFn({method:"GET"})
   .handler(async ()=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -1003,6 +1010,7 @@ const humanApprovalDetailInput=z.object({
 export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
   .validator(humanApprovalDetailInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -1097,6 +1105,7 @@ export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
 /** Owner-only metadata listing for explicit reviewer-grant administration. */
 export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
   .handler(async ()=>{
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const db=requireDatabase();
     const result=await db.prepare(
@@ -1118,6 +1127,7 @@ export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
 /** Read the current user's durable approval inbox, scoped to still-pending work. */
 export const listMyAgentReviewNotifications=createServerFn({method:"GET"})
   .handler(async ()=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const now=Math.floor(Date.now()/1000);
     const result=await requireDatabase().prepare(
@@ -1169,6 +1179,7 @@ export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
 
 /** Owner-only aggregate runtime health. No task payloads or identifiers are returned. */
 export const getAgentRuntimeHealth = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const ownerId = await requireConfiguredOwner();
   return readAgentRuntimeHealth(requireDatabase(), {
     authenticated: true,
@@ -1181,6 +1192,7 @@ export const getAgentRuntimeHealth = createServerFn({ method: "GET" }).handler(a
 /** Read-only quarantined-task inbox; authority is derived from the live session and exact reviewer grants. */
 export const listMyAgentTaskReviewInbox = createServerFn({ method: "GET" })
   .handler(async () => {
+    setPrivateNoStore();
     const reviewerId = await requireAuthenticatedAgentReviewer();
     return readAgentTaskReviewInbox(requireDatabase(), {
       authenticated: true,
@@ -1197,6 +1209,7 @@ const taskReviewDetailInput = z.object({
 export const readMyAgentTaskReviewDetail = createServerFn({ method: "GET" })
   .validator(taskReviewDetailInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const reviewerId = await requireAuthenticatedAgentReviewer();
     return readAgentTaskReconciliationReviewDetail(requireDatabase(), {
       authenticated: true,
@@ -1308,6 +1321,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
 /** Owner-only list of verifier secret references awaiting deletion recovery. */
 export const listAgentVerifierSecretQuarantine = createServerFn({ method: "GET" })
   .handler(async () => {
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const result = await requireDatabase().prepare(
       `SELECT verifier_id,verifier_version,credential_version,
@@ -1365,8 +1379,7 @@ const inspectAgentEnvelopeRootKeyRetirementInput = z.object({
 export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ method: "GET" })
   .validator(inspectAgentEnvelopeRootKeyRetirementInput)
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
-    setResponseHeader("Pragma", "no-cache");
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const env = bindings();
     const configuredRetiringIds = await readAgentEnvelopeRetiringRootKeyIds(env);
