@@ -15,6 +15,7 @@ type ExpiryOverrides = {
   grant?: number;
   policy?: number | null;
   deadline?: number | null;
+  reviewerGrant?: number;
 };
 
 function createDatabase(overrides: ExpiryOverrides = {}) {
@@ -22,7 +23,7 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
   db.exec(`
     CREATE TABLE agent_approval_records (
       approval_id TEXT PRIMARY KEY, effect_id TEXT,
-      expires_at_epoch_seconds INTEGER, authority_class TEXT
+      expires_at_epoch_seconds INTEGER, authority_class TEXT, reviewer_grant_id TEXT
     );
     CREATE TABLE agent_effect_intents (
       effect_id TEXT PRIMARY KEY, expires_at_epoch_seconds INTEGER, lease_id TEXT, dispatch_id TEXT,
@@ -34,6 +35,7 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
     CREATE TABLE agent_capability_grants (grant_id TEXT PRIMARY KEY, expires_at_epoch_seconds INTEGER);
     CREATE TABLE agent_policy_decisions (decision_id TEXT PRIMARY KEY, expires_at_epoch_seconds INTEGER);
     CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, deadline_epoch_seconds INTEGER);
+    CREATE TABLE agent_reviewer_grants (grant_id TEXT PRIMARY KEY, expires_at_epoch_seconds INTEGER);
   `);
   db.exec(migration);
   db.query("INSERT INTO agent_effect_intents VALUES ('effect-1',500,'lease-1','dispatch-1','workload-1','grant-1','policy-1','task-1')").run();
@@ -43,13 +45,14 @@ function createDatabase(overrides: ExpiryOverrides = {}) {
   db.query("INSERT INTO agent_capability_grants VALUES ('grant-1',?)").run(overrides.grant ?? 500);
   db.query("INSERT INTO agent_policy_decisions VALUES ('policy-1',?)").run(overrides.policy === undefined ? 500 : overrides.policy);
   db.query("INSERT INTO agent_tasks VALUES ('task-1',?)").run(overrides.deadline === undefined ? 500 : overrides.deadline);
+  db.query("INSERT INTO agent_reviewer_grants VALUES ('reviewer-1',?)").run(overrides.reviewerGrant ?? 500);
   return db;
 }
 
 function insertApproval(db: Database, authorityClass: "owner" | "human" = "owner") {
   db.query(
-    "INSERT INTO agent_approval_records (approval_id,effect_id,expires_at_epoch_seconds,authority_class) VALUES ('approval-1','effect-1',300,?)",
-  ).run(authorityClass);
+    "INSERT INTO agent_approval_records (approval_id,effect_id,expires_at_epoch_seconds,authority_class,reviewer_grant_id) VALUES ('approval-1','effect-1',300,?,?)",
+  ).run(authorityClass, authorityClass === "human" ? "reviewer-1" : null);
 }
 
 describe("agent approval full-lifetime D1 guards", () => {
@@ -71,8 +74,13 @@ describe("agent approval full-lifetime D1 guards", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 1 });
   });
 
-  test("applies the same full-lifetime guards to tenant-human approvals", () => {
-    const db = fixture({ grant: 499 });
+  test("accepts a tenant-human approval when its reviewer grant covers the effect lifetime", () => {
+    const db = fixture();
+    expect(() => insertApproval(db, "human")).not.toThrow();
+  });
+
+  test("rejects a tenant-human approval when its reviewer grant expires early", () => {
+    const db = fixture({ reviewerGrant: 499 });
     expect(() => insertApproval(db, "human")).toThrow();
   });
 
