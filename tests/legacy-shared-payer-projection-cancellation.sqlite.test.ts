@@ -142,8 +142,8 @@ test("0351 rejects a shared-payer split applied to an immutable v4 buyer-paid or
         id,commission_snapshot_required,unit_price_minor,quantity,
         commission_policy_version,commission_payer_tahawy_rule_version,
         commission_total_minor,buyer_commission_minor,seller_commission_minor
-      ) VALUES ('legacy-v4','commission_snapshot_required',500,2,'commission-policy-v4-ordinary-250bp-buyer-pays',NULL,25,25,0)
-    `.replace("'commission_snapshot_required',", "1,")).run();
+      ) VALUES ('legacy-v4',1,500,2,'commission-policy-v4-ordinary-250bp-buyer-pays',NULL,25,25,0)
+    `).run();
     expect(() => db.query(`
       INSERT INTO order_quantity_adjustments (
         id,order_id,accepted_quantity,remaining_gross_minor,remaining_commission_minor,
