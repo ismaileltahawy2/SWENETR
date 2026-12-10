@@ -34,7 +34,7 @@ type AdjustmentReplay = {
 
 async function findCommittedReplay(db:ReturnType<typeof requireDb>,idempotencyKey:string):Promise<AdjustmentReplay|null>{
   return db.prepare(
-    "SELECT a.id,a.order_id,a.actor_user_id,a.actor_role,a.requested_quantity,a.accepted_quantity,a.reason,a.idempotency_key,a.remaining_quantity FROM order_quantity_adjustments a JOIN order_events e ON e.quantity_adjustment_id=a.id AND e.order_id=a.order_id AND e.event_type='partially_cancelled' WHERE a.idempotency_key=? LIMIT 1",
+    "SELECT a.id,a.order_id,a.actor_user_id,a.actor_role,a.requested_quantity,a.accepted_quantity,a.reason,a.idempotency_key,a.remaining_quantity FROM order_quantity_adjustments a JOIN order_events e ON e.quantity_adjustment_id=a.id AND e.order_id=a.order_id AND e.actor_user_id=a.actor_user_id AND e.event_type='partially_cancelled' WHERE a.idempotency_key=? LIMIT 1",
   ).bind(idempotencyKey).first<AdjustmentReplay>();
 }
 
