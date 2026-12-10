@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../commerce/commission-engine";
+import { projectCustomerOrderPayerFields } from "../commerce/customer-order-payer-projection";
 
 type CustomerOrderRow = {
   id: string;
@@ -35,33 +35,6 @@ type CustomerOrderRow = {
 
 
 
-function withExactPayerPayables(row: CustomerOrderRow): CustomerOrderRow {
-  if (row.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION
-    || row.remaining_buyer_commission_tahawy === null
-    || row.remaining_seller_commission_tahawy === null
-    || !Number.isSafeInteger(row.remaining_total_minor)
-    || row.remaining_total_minor < 0) {
-    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
-  }
-  const canonicalUnsigned = /^(0|[1-9][0-9]*)$/;
-  if (!canonicalUnsigned.test(row.remaining_total_commission_tahawy ?? "")
-    || !canonicalUnsigned.test(row.remaining_buyer_commission_tahawy)
-    || !canonicalUnsigned.test(row.remaining_seller_commission_tahawy)) {
-    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
-  }
-  const remainingGrossTahawy = BigInt(row.remaining_total_minor) * 100_000_000n;
-  const buyerShare = BigInt(row.remaining_buyer_commission_tahawy);
-  const sellerShare = BigInt(row.remaining_seller_commission_tahawy);
-  if (buyerShare !== sellerShare || sellerShare > remainingGrossTahawy
-    || BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare) {
-    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
-  }
-  return {
-    ...row,
-    remaining_buyer_payable_total_tahawy: (remainingGrossTahawy + buyerShare).toString(),
-    remaining_seller_net_tahawy: (remainingGrossTahawy - sellerShare).toString(),
-  };
-}
 
 /**
  * Customer-owned order history.
@@ -155,7 +128,7 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
     LIMIT 50`,
   ).bind(actor.id).all<CustomerOrderRow>();
 
-  return { ok: true as const, orders: (result.results ?? []).map(withExactPayerPayables) };
+  return { ok: true as const, orders: (result.results ?? []).map(projectCustomerOrderPayerFields) };
 });
 
 
