@@ -115,7 +115,7 @@ function AccountPage() {
   const [email, setEmail] = useState("");
   const [guestClaimOrderId, setGuestClaimOrderId] = useState("");
   const [guestClaimContactType, setGuestClaimContactType] = useState<"email" | "phone">("phone");
-  const [guestClaimRequestToken, setGuestClaimChallengeId] = useState("");
+  const [guestClaimRequestToken, setGuestClaimRequestToken] = useState("");
   const [guestClaimCode, setGuestClaimCode] = useState("");
   const [guestClaimBusy, setGuestClaimBusy] = useState(false);
   const [guestClaimMessage, setGuestClaimMessage] = useState("");
@@ -265,7 +265,7 @@ function AccountPage() {
     try {
       const result = await requestGuestOrderClaim({ data: { orderId, contactType: guestClaimContactType } });
       if (result.ok) {
-        setGuestClaimChallengeId(result.challengeId);
+        setGuestClaimRequestToken(result.requestToken);
         setGuestClaimMessage(t(result.messageAr, result.messageEn));
       } else {
         setGuestClaimMessage(t(result.messageAr, result.messageEn));
@@ -290,7 +290,7 @@ function AccountPage() {
       });
       setGuestClaimMessage(t(result.messageAr, result.messageEn));
       if (result.ok) {
-        setGuestClaimChallengeId("");
+        setGuestClaimRequestToken("");
         setGuestClaimCode("");
         try {
           const history = await getMyOrders();
@@ -405,11 +405,11 @@ function AccountPage() {
             )}</p>
             <label htmlFor="guest-claim-order-id">{t("رقم الطلب", "Order ID")}</label>
             <input id="guest-claim-order-id" value={guestClaimOrderId} maxLength={120}
-              onChange={event => { setGuestClaimOrderId(event.target.value); setGuestClaimChallengeId(""); setGuestClaimCode(""); }}
+              onChange={event => { setGuestClaimOrderId(event.target.value); setGuestClaimRequestToken(""); setGuestClaimCode(""); }}
               autoComplete="off" />
             <label htmlFor="guest-claim-contact-type">{t("وسيلة الاتصال المسجلة في الطلب", "Contact method recorded on the order")}</label>
             <select id="guest-claim-contact-type" value={guestClaimContactType}
-              onChange={event => { setGuestClaimContactType(event.target.value as "email" | "phone"); setGuestClaimChallengeId(""); setGuestClaimCode(""); }}>
+              onChange={event => { setGuestClaimContactType(event.target.value as "email" | "phone"); setGuestClaimRequestToken(""); setGuestClaimCode(""); }}>
               <option value="phone">{t("رقم الهاتف", "Phone number")}</option>
               <option value="email">{t("البريد الإلكتروني", "Email address")}</option>
             </select>
@@ -427,7 +427,7 @@ function AccountPage() {
                   {guestClaimBusy ? t("جارٍ التحقق...", "Verifying...") : t("تحقق واربط الطلب", "Verify and link order")}
                 </button>
                 <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy}
-                  onClick={() => { setGuestClaimChallengeId(""); setGuestClaimCode(""); setGuestClaimMessage(""); }}>
+                  onClick={() => { setGuestClaimRequestToken(""); setGuestClaimCode(""); setGuestClaimMessage(""); }}>
                   {t("إعادة بدء التحقق", "Start verification again")}
                 </button>
               </>
