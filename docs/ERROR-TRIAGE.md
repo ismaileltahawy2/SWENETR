@@ -1,3 +1,12 @@
+## Exact-payer validation and V4 referral-domain audit follow-up — 2026-12-10
+
+**Source checkpoint before this triage update:** `6e25a5a1e2c36ecfd35d0786604cafdec5d0f734`.
+
+- Tightened the immutable order snapshot validator: an exact v3 TAHAWY payer snapshot now accepts only the current floor/floor minor-unit compatibility projection. The historical ceil/floor projection remains accepted only for pre-TAHAWY rows with no payer snapshot version; unknown non-null versions fail closed. Regression cases were added but not run.
+- Tightened `auditPendingReferralV4CanonicalProjection`: currency-minor referral pools now read only `amount_minor`, TAHAWY pools read only `amount_tahawy`, and a non-null value from the foreign unit domain is reported as a reconciliation failure. This removes a nullish-fallback path that could conceal cross-domain contamination. Regression cases were added but not run.
+- Rechecked the active fulfillment call path: new order fulfillment builds the V4 evidence and independent currency/TAHAWY destination plans. The V3 `sole-available-mechanism-transfer` writer is not called for new fulfillment; V3 enrollment readers are used for historical replay integrity. The production `wrangler.jsonc` does not enable the V3 opt-in flag. The V3-specific test config is not a production activation and remains unexecuted under the current hold.
+- The four push-triggered workflow runs on this source checkpoint completed with conclusion `skipped`; they did not execute verification and are not passes. PR #238 remains open, Draft, and unmerged. No tests or other verification were started.
+
 ## Full origin-tuple correction and financial projection boundary — 2026-12-10
 
 **Source checkpoint before this triage update:** `32a94c76aecc75f487f6327ab0c74e83c7f01bdf`. The earlier 48-endpoint host-only review below is superseded by this complete inventory and correction.
