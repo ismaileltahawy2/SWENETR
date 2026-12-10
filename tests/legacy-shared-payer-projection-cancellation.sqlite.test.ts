@@ -90,6 +90,7 @@ function createLegacyDatabase() {
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL,
       event_type TEXT NOT NULL,
+      actor_user_id TEXT NOT NULL,
       quantity_adjustment_id TEXT REFERENCES order_quantity_adjustments(id)
     );
     CREATE UNIQUE INDEX idx_order_events_quantity_adjustment
@@ -133,9 +134,14 @@ function createLegacyDatabase() {
     )
   `).run();
   db.query(`
-    INSERT INTO order_events(id,order_id,event_type,quantity_adjustment_id)
-    VALUES ('historical-event','historical-order','partially_cancelled','historical-adjustment')
+    INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id)
+    VALUES ('historical-event','historical-order','partially_cancelled','customer-1','historical-adjustment')
   `).run();
+  const eventTrigger = originalSchemaMigration.match(
+    /CREATE TRIGGER trg_order_event_quantity_adjustment_guard[\\s\\S]*?END;/,
+  )?.[0];
+  if (!eventTrigger) throw new Error("0295 order-event adjustment guard was not found");
+  db.exec(eventTrigger);
   return db;
 }
 
@@ -291,6 +297,13 @@ test("0353 removes the production exact-sum blocker while preserving historical 
       .toEqual({ count: 1 });
     expect(db.query("SELECT a.id,e.quantity_adjustment_id FROM order_quantity_adjustments a JOIN order_events e ON e.quantity_adjustment_id=a.id WHERE a.id='historical-adjustment'").get())
       .toEqual({ id: "historical-adjustment", quantity_adjustment_id: "historical-adjustment" });
+    const eventForeignKeys = db.query("PRAGMA foreign_key_list(order_events)").all() as Array<{ table: string; from: string; to: string }>;
+    expect(eventForeignKeys.some(fk => fk.table === "order_quantity_adjustments"
+      && fk.from === "quantity_adjustment_id" && fk.to === "id")).toBe(true);
+    expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_order_event_quantity_adjustment_guard'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='index' AND name='idx_order_events_quantity_adjustment'").get())
+      .toEqual({ count: 1 });
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
