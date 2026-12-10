@@ -289,6 +289,10 @@ describe("guest order claim security contract", () => {
     insertToken.run("b".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1");
     expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_challenge_tokens WHERE challenge_id='challenge-after-delivery-failure'").get())
       .toEqual({ count: 2 });
+    expect(db.query("SELECT c.id FROM guest_order_claim_challenges c JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?").get("a".repeat(64), "guest-order-3", "customer-1"))
+      .toEqual({ id: "challenge-after-delivery-failure" });
+    expect(db.query("SELECT c.id FROM guest_order_claim_challenges c JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?").get("f".repeat(64), "guest-order-3", "customer-1"))
+      .toBeNull();
     expect(() => insertToken.run("c".repeat(64), "guest-order-3", "challenge-after-expiry", "customer-1")).toThrow();
     expect(() => insertToken.run("d".repeat(64), "guest-order-3", "challenge-superseded-active", "customer-1")).toThrow();
     expect(() => insertToken.run("e".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-2")).toThrow();
