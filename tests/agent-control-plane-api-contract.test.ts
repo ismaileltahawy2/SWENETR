@@ -354,7 +354,7 @@ describe("agent control-plane API boundary", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(handler).toContain("await requireConfiguredOwner()");
     expect(handler).toContain("readAgentEnvelopeRetiringRootKeyIds(env)");
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).toContain("setPrivateNoStore()");
     expect(handler).not.toContain("rootKeyBase64Url");
     expect(handler).not.toContain("previousRootKeys");
     expect(page).toContain("listConfiguredAgentEnvelopeRetiringRootKeyIds");
