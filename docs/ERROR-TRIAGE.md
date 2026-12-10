@@ -1,3 +1,15 @@
+## Agent control-plane cross-origin mutation boundary — 2026-12-10
+
+**Source checkpoint:** `c9ec66353ba10e0cce892cf8b1e0ac4cd9471cec`.
+
+- Static endpoint inventory found 16 POST mutations in `src/lib/api/agent-control-plane.functions.ts`. Only four previously called `requireSameOriginRequest()`; the other 12 relied on the authenticated session alone. Because the session cookie is SameSite=Lax, ordinary cross-site POSTs are constrained, but same-site sibling origins can still be a CSRF boundary. Owner-only authorization does not replace origin validation.
+- Added the existing strict Origin/Host validator to all 16 POST handlers, including draft creation, lifecycle changes, capability/reviewer grant issuance and revocation, owner/human approvals, notification acknowledgement, and credential operations. The validator rejects missing Origin/Host, unsupported schemes, and host mismatch.
+- Extended `tests/agent-control-plane-api-contract.test.ts` to enumerate every POST mutation and require both same-origin validation and private no-store response handling.
+- Static source review confirms 16/16 mutations have exactly one same-origin guard and private no-store handling. This is not runtime verification.
+- No tests, build, Worker, D1, HTTP/RPC, or device verification were executed. GitHub workflow runs on this checkpoint are skipped/held and are not passes.
+
+---
+
 ## Private API response-cache boundary — 2026-12-10
 
 - Static review found authenticated customer/merchant/owner/reviewer GET handlers returning personal orders, merchant dashboards, notifications, TAHAWY/commission records, owner previews, and agent approval/task metadata without an explicit private no-store response policy.
