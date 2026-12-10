@@ -1,5 +1,6 @@
-import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { bindings } from "../bindings.server";
+import { isSameOriginRequest } from "./same-origin.server";
 
 export type UserRole = "customer" | "merchant" | "supplier";
 export type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -9,19 +10,10 @@ const COOKIE = "swenetr_session";
 /** Reject cross-origin browser POSTs before session-backed state changes. */
 export function requireSameOriginRequest() {
   const origin = getRequestHeader("origin");
-  const host = getRequestHeader("host");
-  if (!origin || !host) throw new Error("Same-origin request is required.");
-  let originHost: string;
-  try {
-    const parsed = new URL(origin);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error("Unsupported request origin.");
-    }
-    originHost = parsed.host.toLowerCase();
-  } catch {
+  const requestUrl = getRequest().url;
+  if (!isSameOriginRequest(origin, requestUrl)) {
     throw new Error("Same-origin request is required.");
   }
-  if (originHost !== host.toLowerCase()) throw new Error("Same-origin request is required.");
 }
 
 export function cookieValue() {
