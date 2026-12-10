@@ -1158,9 +1158,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 ## Historical commission restatement preview abuse control — 2026-12-10
 
 - Static review found the owner-only historical commission preview creation endpoint performed source-allocation lookup, legacy-policy validation, split recomputation, and reconciliation-batch preparation without a dedicated request ceiling.
-- Added a fail-closed Cloudflare client-IP requirement and a 10-attempt/15-minute owner+IP bucket after owner authorization and before the source-allocation lookup. The endpoint remains preview-only: no receivable, collection, beneficiary payable, settlement, or payout behavior was enabled.
+- Added a fail-closed Cloudflare client-IP requirement and a 10-attempt/15-minute owner+IP bucket after owner authorization and the existing-preview reconciliation return, but before creating a new preview batch. A replay of an already balanced preview does not consume another attempt. The endpoint remains preview-only: no receivable, collection, beneficiary payable, settlement, or payout behavior was enabled.
 - Added a source contract asserting same-origin validation, owner authorization, exact bucket/ceiling, and limiter placement before source lookup.
 - Source commit: `10efc82a4b06a15c7c006e386b1c53b77488ddf1`; contract commit: `c9f47e3ad73e8ede2fe7393a053bf76b4b0b3f00`.
 - Static edit only. No preview creation, financial posting, tests, or runtime verification were executed.
 - Contract cleanup: removed an unused local handler binding from the referral-settlement throttle test to keep the source contract compatible with strict unused-local TypeScript checks. Test-only correction commit: `520b530d5f2d0c8e8374b4d15db3da89e2a616ed`.
 - Follow-up static inspection found a second occurrence of the same unused binding in the newly added referral throttle contract; removed it as well. Test-only correction commit: `05956d9841b6756ea2c565238772f5ce70921a67`.
+- Replay-order correction: moved the preview throttle after the existing balanced-preview replay branch, and tightened the contract to assert replay-before-throttle and throttle-before-new-batch ordering. Source correction commit: `994a5272ebd9677329046d64d9060d2a3a2ac7a9`; contract correction commit: `89a2da3d31a86829d529bf88340805ffba473147`.
