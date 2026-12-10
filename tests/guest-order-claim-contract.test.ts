@@ -308,7 +308,7 @@ describe("guest order claim security contract", () => {
     db.query("UPDATE guest_order_claim_challenges SET delivery_confirmed_at=datetime('now') WHERE id='challenge-after-delivery-failure'").run();
     // Release the existing active slot before constructing the undelivered challenge.
     db.query("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id='challenge-after-exhaustion'").run();
-    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-undelivered','guest-order-2','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,created_at,expires_at,resend_after) VALUES ('challenge-undelivered','guest-order-2','customer-1','email',?, ?,datetime('now','-2 minutes'),datetime('now','+10 minutes'),datetime('now','-1 minute'))")
       .run("c".repeat(64),"d".repeat(64));
     const insertToken = db.query("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)");
     insertToken.run("a".repeat(64), "guest-order-3", "challenge-after-delivery-failure", "customer-1");
