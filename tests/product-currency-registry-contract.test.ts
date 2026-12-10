@@ -130,3 +130,35 @@ test("merchant product mutations require verified-IP throttles before database w
     expect(writeBoundary).toBeGreaterThan(limiter);
   }
 });
+
+test("owner currency import and canonical identity review require verified-IP mutation ceilings", () => {
+  const api = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+  const helperStart = api.indexOf("async function allowProductAdminRequest");
+  const helperEnd = api.indexOf("\\n}", helperStart);
+  const helper = api.slice(helperStart, helperEnd);
+  expect(helper).toContain("requestIp()");
+  expect(helper).toContain("if (!ip) return false");
+  expect(helper).toContain('digestKey(scope + ":" + actorId + ":" + ip)');
+  expect(helper).toContain("incrementRateLimit(db, rateKey)");
+
+  const reviewStart = api.indexOf("export const reviewCanonicalProductIdentity");
+  const currencyStart = api.indexOf("export const getOwnerCurrencyDefinitionStatus", reviewStart);
+  const review = api.slice(reviewStart, currencyStart);
+  const reviewAuth = review.indexOf("actor.id !== configuredAdminId");
+  const reviewGate = review.indexOf('"canonical-product-identity-review"');
+  const identityRead = review.indexOf("SELECT id,verification_status FROM canonical_product_identities");
+  expect(reviewGate).toBeGreaterThan(reviewAuth);
+  expect(review).toContain("allowProductAdminRequest(db, actor.id");
+  expect(review).toContain(", 30)");
+  expect(identityRead).toBeGreaterThan(reviewGate);
+
+  const importStart = api.indexOf("export const importAndApproveAllIso4217Currencies");
+  const importer = api.slice(importStart);
+  const importAuth = importer.indexOf("actor.id !== ownerId");
+  const importGate = importer.indexOf('"iso4217-currency-import-approval"');
+  const remoteFetch = importer.indexOf("fetch(sourceUri");
+  expect(importGate).toBeGreaterThan(importAuth);
+  expect(importer).toContain("allowProductAdminRequest(db, actor.id");
+  expect(importer).toContain(", 2)");
+  expect(remoteFetch).toBeGreaterThan(importGate);
+});
