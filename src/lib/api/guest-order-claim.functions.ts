@@ -125,9 +125,12 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
         const requestToken = crypto.randomUUID();
         const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${order.id}:${requestToken}`);
         try {
-          await db.prepare(
+          const tokenInsert = await db.prepare(
             "INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)",
           ).bind(requestTokenDigest, order.id, cooldown.id, user.id).run();
+          if (tokenInsert.success !== true || (tokenInsert.meta?.changes ?? 0) !== 1) {
+            return requestAcknowledged();
+          }
           return requestAcknowledged(requestToken);
         } catch {
           return requestAcknowledged();
@@ -140,7 +143,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       const code = randomClaimCode();
       const challengeDigest = await hmacHex(pepper, `guest-order-claim:v1:${order.id}:${challengeId}:${code}`);
       try {
-        await db.batch([
+        const creationResults = await db.batch([
           // Supersede only after cooldown. Concurrent issuers that both passed lookup
           // leave the winner active and let the partial unique index reject the losing insert.
           // This batch creates the challenge; its opaque request token is minted only
@@ -151,6 +154,11 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
             "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
           ).bind(challengeId, order.id, user.id, data.contactType, destinationDigest, challengeDigest),
         ]);
+        if (!Array.isArray(creationResults) || creationResults.length !== 2 ||
+            creationResults.some(result => result.success !== true) ||
+            (creationResults[1]?.meta?.changes ?? 0) !== 1) {
+          return requestAcknowledged();
+        }
       } catch {
         return requestAcknowledged();
       }
@@ -167,8 +175,11 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
         delivered = false;
       }
       if (!delivered) {
-        await db.prepare("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND delivery_confirmed_at IS NULL")
+        const failureRecord = await db.prepare("UPDATE guest_order_claim_challenges SET delivery_failed_at=datetime('now') WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND delivery_confirmed_at IS NULL")
           .bind(challengeId).run();
+        if (failureRecord.success !== true || (failureRecord.meta?.changes ?? 0) !== 1) {
+          return requestAcknowledged();
+        }
         return requestAcknowledged();
       }
       // Persist provider confirmation and mint the opaque handle in one D1
@@ -181,7 +192,10 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
           db.prepare("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) SELECT ?,?,?,? WHERE changes()=1 AND EXISTS (SELECT 1 FROM guest_order_claim_challenges WHERE id=? AND delivery_confirmed_at IS NOT NULL AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL)")
             .bind(requestTokenDigest, order.id, challengeId, user.id, challengeId),
         ]);
-        if (Number(results[0]?.meta?.changes ?? 0) !== 1 || Number(results[1]?.meta?.changes ?? 0) !== 1) {
+        if (!Array.isArray(results) || results.length !== 2 ||
+            results.some(result => result.success !== true) ||
+            Number(results[0]?.meta?.changes ?? 0) !== 1 ||
+            Number(results[1]?.meta?.changes ?? 0) !== 1) {
           return requestAcknowledged();
         }
       } catch {
@@ -247,9 +261,12 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
 
       const candidateDigest = await hmacHex(pepper, `guest-order-claim:v1:${challenge.order_id}:${challenge.id}:${data.code}`);
       if (!constantTimeEqual(candidateDigest, challenge.challenge_digest)) {
-        await db.prepare(
+        const attemptUpdate = await db.prepare(
           "UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND expires_at>datetime('now') AND attempts<5",
         ).bind(challenge.id).run();
+        if (attemptUpdate.success !== true || (attemptUpdate.meta?.changes ?? 0) !== 1) {
+          return unavailable();
+        }
         return unavailable();
       }
 
@@ -273,7 +290,13 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
             "INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'guest_claim_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN guest_order_claim_evidence e ON e.order_id=o.id AND e.challenge_id=? AND e.customer_user_id=? WHERE o.id=? AND o.customer_user_id=?)",
           ).bind(crypto.randomUUID(), user.id, challenge.id, user.id, challenge.order_id, user.id),
         ]);
-        const linked = Number(results[2]?.meta?.changes ?? 0) === 1;
+        const batchConfirmed = Array.isArray(results) && results.length === 4 &&
+          results.every(result => result.success === true) &&
+          Number(results[0]?.meta?.changes ?? 0) === 1 &&
+          Number(results[1]?.meta?.changes ?? 0) === 1 &&
+          Number(results[2]?.meta?.changes ?? 0) === 1 &&
+          Number(results[3]?.meta?.changes ?? 0) === 0;
+        const linked = batchConfirmed;
         return linked
           ? {
               ok: true as const,
