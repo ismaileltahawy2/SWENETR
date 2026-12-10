@@ -100,6 +100,7 @@ test("customer and merchant identity are derived from the authenticated server s
   expect(api).toContain("await db.batch([");
   expect(api).toContain("UPDATE products SET stock=stock+?");
   expect(api).toContain("event_type='partially_cancelled'");
+  expect(api).toContain("e.actor_user_id=a.actor_user_id");
 });
 
 test("fulfillment derives the remaining quantity and commission from immutable adjustments", () => {
