@@ -1192,3 +1192,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added source contracts asserting owner authorization, exact scopes/ceilings, and limiter placement before the expensive read queries.
 - Source commit: `1a13257b9c2aaae29ad1d1e32b54bbbd6149bde9`; contract commit: `1259f957a94cb9a78a091031603844f3222bc544`.
 - Static edits only; no ledger or preview data changed and no tests were executed.
+
+## Customer display-currency preference write abuse control — 2026-12-10
+
+- Static review of `setMyDisplayCurrencyPreference` confirmed same-origin validation, customer-only authorization, and approved display-currency validation. The authenticated preference write had no per-client request ceiling.
+- Added a fail-closed Cloudflare client-IP check and a 60-attempt/15-minute bucket keyed by customer ID plus client IP. The limiter runs after authentication and currency validation, and before the preference update. This remains a display-only preference; it does not change order, checkout, commission, settlement, ledger, or payout currency.
+- Added a source contract asserting same-origin validation, customer authorization, approved-currency validation, verified-IP requirement, actor+IP keying, exact ceiling, and limiter placement before the update.
+- Source commit: `75b16027bfb5595a9e8af72173b5d1701da81db3`; contract commits: `570227f8648132178e4e165451b01314aba11e70` and `8d414df7b7ebe3087131f423918cfc14381d913a`.
+- Static edits only. No preference was changed and no tests or runtime checks were executed.
