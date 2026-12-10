@@ -69,7 +69,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `74940f568a6ad094068170b8298c0e55fb91538e`..  
+**Latest source checkpoint reviewed:** `2bc1b87f0618a0eb4c27873ad1d1c920d8ca4828`..  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. On current head `e249b56d632d4e5c64dc627e8a395ee9e917275f`, GitHub Actions run `48535286640` has its only `verify` job completed as **skipped** (workflow-level completion metadata is still pending); D1 and DroidRunner runs `48535277508`, `48535277390`, and `48535277707` are **skipped**. CircleCI `ci/circleci: build-and-test/verify` remains **pending / Needs Approval**; the separate `verify-execution` success context is not evidence that downstream tests ran.
@@ -86,7 +86,7 @@
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
 **Latest inspected review baseline:** `0654ae1a9879bbde27448c158a90a8462fcb4798`  
 **Integration review:** PR #238 remains open / Draft / unmerged, based on `fix/shared-commission-payer-split-20261124`.  
-**Current disposition:** the comprehensive static review is NOT closed. The current authoritative review head is `e249b56d632d4e5c64dc627e8a395ee9e917275f`. Nine explicit no-test job guards remain active across all seven GitHub Actions workflows; current-head Actions completed as skipped, not passed. CircleCI `ci/circleci: build-and-test/verify` remains pending approval; no downstream test execution is established. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification is authorized during this review phase.
+**Current disposition:** the comprehensive static review is NOT closed. The current authoritative review head is `2bc1b87f0618a0eb4c27873ad1d1c920d8ca4828`. Nine explicit no-test job guards remain active across all seven GitHub Actions workflows; current-head source, D1, and DroidRunner runs `48536243846`, `48536231730`, and `48536231601` completed as skipped, not passed. CircleCI `ci/circleci: build-and-test/verify` remains pending approval; no downstream test execution is established. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification is authorized during this review phase.
 
 **Static review evidence and limitations**
 - Latest inspected tree contains 1,778 paths / 1,640 files / 138 directories, 341 numbered SQL migrations through 0356, 252 files in `tests/`, 391 in `src/`, 427 in `packages/`, 18 in `scripts/`, and seven GitHub Actions workflow files. The tree response was not truncated.
