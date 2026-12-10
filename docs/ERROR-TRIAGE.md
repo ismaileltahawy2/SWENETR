@@ -1288,3 +1288,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - An owner could therefore create an approval record for an effect whose execution authority expired before the effect itself. This produced a misleading approved/authorized state that could not satisfy the same full-lifetime authorization boundary used by the human path.
 - Added the same full-effect-lifetime coverage checks to owner approval while retaining the existing current-time, active-state, task-deadline, and requester-separation checks. No authority was widened; invalid short-lived scopes are now rejected before an approval record is written.
 - Added a source contract requiring each of the five authority-expiry checks. Static edits only; no tests, approvals, or effect executions were performed.
+
+## D1 approval authority full-lifetime guard gap — 2026-12-10
+
+- A deeper comparison of migration `0328` with both approval handlers showed that its exact-effect lease, dispatch, workload, capability-grant, and policy guards proved validity at approval creation, but did not independently require those authorities to last through the approved effect's expiry. The task deadline was also checked by the handlers but not by the approval triggers.
+- Added forward-only migration `0359` with six small, independently correlated guards keyed by immutable `NEW.effect_id`. They require the lease, dispatch, workload identity, capability grant, bounded policy decision, and optional task deadline to cover the complete approval validity interval.
+- Kept the guards separate to avoid recreating the D1 SQLite expression-depth problem that motivated the 0326–0328 split. The migration is additive and does not rewrite historical migrations or approval records.
+- Extended the migration-depth contract to require all six exact-effect guards and reject trigger replacement in this migration. The owner API now applies matching full-lifetime checks before writing its approval record.
+- Static edits only. Migration application, SQLite/D1 execution, and tests have not been run.
