@@ -2,7 +2,7 @@
 
 **Source repair:** migration `0358_preserve_legacy_guest_claim_tokens.sql`.
 
-**Latest source checkpoint:** `f9cc95974f687b97488dd0ceb5247adf11a250ba`.
+**Latest source checkpoint:** `ec8c25cf0ac5419f1792faf6aa39c1da4f3012b9`.
 
 - Static review found that 0357's state trigger contradicted its own compatibility comment: pre-0357 opaque request tokens remain in `guest_order_claim_challenge_tokens`, but legacy challenges have `delivery_confirmed_at IS NULL`; the 0357 attempt and consume branches required a non-NULL confirmation marker. Such a request could never complete verification.
 - Added forward-only migration 0358. The attempt and consume transitions now accept either a provider-confirmed challenge or an already-persisted token bound to the exact challenge, order and requesting customer. Existing expiry, attempt-count, terminal-state and timestamp checks remain in force.
