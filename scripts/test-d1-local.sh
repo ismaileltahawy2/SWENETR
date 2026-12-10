@@ -249,6 +249,9 @@ for TRIGGER in \
   trg_commission_pending_vault_insert_guard \
   trg_commission_pending_vault_quantity_adjustment_snapshot_guard \
   trg_commission_pending_vault_payload_identity_guard \
+  trg_commission_pending_vault_quantity_adjustment_snapshot_guard \
+  trg_commission_pending_vault_exact_tahawy_arithmetic \
+  trg_commission_pending_vault_destination_pool_weights_guard \
   trg_commission_pending_vault_payload_pricing_guard \
   trg_commission_pending_vault_payload_payer_guard \
   trg_commission_pending_vault_payload_amounts_guard \
