@@ -638,6 +638,53 @@ for REQUIRED_SQL in "o.commission_basis_minor IS NULL" "o.commission_basis_minor
   }
 done
 
+# 0353 replaces the legacy exact-sum table CHECKs with bounded non-allocating
+# projection remainders; exact gross, commission, and TAHAWY invariants remain guarded.
+PARTIAL_ADJUSTMENT_TABLE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='order_quantity_adjustments';")"
+for REQUIRED_SQL in \
+  "original_commission_minor-original_buyer_commission_minor-original_seller_commission_minor BETWEEN 0 AND 1" \
+  "remaining_commission_minor-remaining_buyer_commission_minor-remaining_seller_commission_minor BETWEEN 0 AND 1" \
+  "cancelled_commission_minor-cancelled_buyer_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1" \
+  "adjustment_cancelled_buyer_commission_minor+adjustment_cancelled_seller_commission_minor-adjustment_cancelled_commission_minor BETWEEN -1 AND 1" \
+  "original_buyer_commission_minor-remaining_buyer_commission_minor-cancelled_buyer_commission_minor BETWEEN 0 AND 1" \
+  "original_seller_commission_minor-remaining_seller_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1"; do
+  contains_sql_fragment "$PARTIAL_ADJUSTMENT_TABLE_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: 0353 partial-adjustment projection constraint is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+if contains_sql_fragment "$PARTIAL_ADJUSTMENT_TABLE_SQL" "original_buyer_commission_minor+original_seller_commission_minor=original_commission_minor"; then
+  echo "D1 smoke check failed: legacy exact-sum partial-adjustment CHECK remains active" >&2
+  exit 1
+fi
+for TRIGGER in \
+  trg_order_quantity_adjustment_no_update \
+  trg_order_quantity_adjustment_no_delete \
+  trg_order_quantity_adjustment_exact_tahawy_payer_guard \
+  trg_order_quantity_adjustment_exact_tahawy_conservation \
+  trg_order_quantity_adjustment_parent_identity_guard \
+  trg_order_quantity_adjustment_sequence_quantity_guard \
+  trg_order_quantity_adjustment_commission_snapshot_required_guard_01 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_01 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_02 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_03 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_04 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_05 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_06 \
+  trg_order_quantity_adjustment_snapshotless_state_guard_07 \
+  trg_order_quantity_adjustment_commission_math_required_guard_01 \
+  trg_order_quantity_adjustment_commission_math_required_guard_02 \
+  trg_order_quantity_adjustment_commission_math_zero_guard_01 \
+  trg_order_quantity_adjustment_commission_math_zero_guard_02 \
+  trg_order_quantity_adjustment_exact_tahawy_gross_arithmetic; do
+  PARTIAL_ADJUSTMENT_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$PARTIAL_ADJUSTMENT_TRIGGER_CHECK"
+  printf '%s' "$PARTIAL_ADJUSTMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: 0353 partial-adjustment guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
 for TRIGGER in \
