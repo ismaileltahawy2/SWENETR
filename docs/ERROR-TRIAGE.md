@@ -1,3 +1,14 @@
+## Guest-claim identity-link transaction rollback repair — 2026-12-10
+
+**Source checkpoint:** `9e5657a1aa0cd3afd2721e6676160a61a6eeee9c`.
+
+- Static review found that the three-statement verification batch could commit challenge consumption and evidence insertion even when the conditional `orders.customer_user_id` update affected zero rows. A zero-change UPDATE is not itself a D1 batch error, so checking `results[2].meta.changes` after the batch did not undo the earlier writes.
+- Added a fourth rollback sentinel to the same D1 batch. It inserts an intentionally invalid `order_events` row only when the exact evidence-backed link to the authenticated customer is absent. The NOT NULL constraint aborts the batch, rolling back challenge consumption and evidence together. A replay whose order is already linked to that same customer remains a non-mutating, non-error outcome.
+- Extended the SQLite contract fixture with a competing-identity scenario: the order becomes linked to a different customer after the verification pre-read; the sentinel aborts the transaction and the challenge remains unconsumed with no evidence row. The D1 smoke harness now asserts that the source retains this sentinel.
+- This is authored source and regression coverage only. No test, D1, Worker, HTTP/RPC, build, or device execution was performed.
+
+---
+
 ## Guest-claim delivery provider contract — blocking architecture finding — 2026-12-10
 
 - Repository-wide tree and code search found no implementation of `GUEST_ORDER_CLAIM_DELIVERY` and no `guest-order-claim-delivery.internal` service handler. `app.manifest.json` opts into D1 only; it does not declare a delivery service binding. This confirms the provider is not part of the checked-in application configuration, not that no external service exists outside this repository.
