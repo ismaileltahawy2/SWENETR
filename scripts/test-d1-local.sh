@@ -684,6 +684,14 @@ for TRIGGER in \
     exit 1
   }
 done
+for INDEX in idx_order_quantity_adjustments_order_created idx_order_quantity_adjustments_actor_created; do
+  PARTIAL_ADJUSTMENT_INDEX_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
+  printf '%s\n' "$PARTIAL_ADJUSTMENT_INDEX_CHECK"
+  printf '%s' "$PARTIAL_ADJUSTMENT_INDEX_CHECK" | grep -Fq "$INDEX" || {
+    echo "D1 smoke check failed: 0353 adjustment index $INDEX is missing" >&2
+    exit 1
+  }
+done
 
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
