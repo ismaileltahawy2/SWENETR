@@ -6,9 +6,11 @@ const migration = readFileSync(new URL("../migrations/0307_snapshotless_order_pa
 const exactStateMigration = readFileSync(new URL("../migrations/0329_exact_snapshotless_partial_cancellation_state.sql", import.meta.url), "utf8");
 const splitGuardMigration = readFileSync(new URL("../migrations/0338_split_partial_cancellation_insert_guards.sql", import.meta.url), "utf8");
 const legacyProjectionMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
+const nonAllocatingProjectionMigration = readFileSync(new URL("../migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql", import.meta.url), "utf8");
 
 function database() {
   const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
   db.exec(`
     CREATE TABLE orders (
       id TEXT PRIMARY KEY, product_id TEXT NOT NULL, merchant_id TEXT NOT NULL,
@@ -65,6 +67,14 @@ function database() {
   db.exec(exactStateMigration);
   db.exec(splitGuardMigration);
   db.exec(legacyProjectionMigration);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(nonAllocatingProjectionMigration);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
   db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
   db.exec("INSERT INTO users(id,role) VALUES ('c1','customer')");
   return db;
@@ -76,24 +86,52 @@ function insertAdjustment(db: Database, values: {
   remainingBuyer: number; remainingSeller: number; adjustmentCommission: number;
   adjustmentBuyer: number; adjustmentSeller: number; cancelledCommission: number;
   cancelledBuyer: number; cancelledSeller: number; payerRuleVersion?: string | null;
+  payer?: {
+    originalTotal: string; originalBuyer: string; originalSeller: string;
+    previousTotal: string; previousBuyer: string; previousSeller: string;
+    remainingTotal: string; remainingBuyer: string; remainingSeller: string;
+    adjustmentTotal: string; adjustmentBuyer: string; adjustmentSeller: string;
+    cancelledTotal: string; cancelledBuyer: string; cancelledSeller: string;
+  };
 }) {
-  db.query(`
-    INSERT INTO order_quantity_adjustments (
-      id,order_id,product_id,merchant_id,customer_user_id,sequence_number,original_quantity,
-      original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,
-      currency,currency_minor_unit_precision,currency_definition_version_id,requested_quantity,accepted_quantity,
-      remaining_quantity,remaining_gross_minor,adjustment_cancelled_gross_minor,cancelled_gross_minor,
-      adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,
-      adjustment_cancelled_seller_commission_minor,remaining_commission_minor,remaining_buyer_commission_minor,
-      remaining_seller_commission_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,
-      cancelled_seller_commission_minor,actor_role,actor_user_id,payer_rule_version
-    ) VALUES (?,?, 'p1','m1','c1',?,3,300,?,?,?,'EGP',2,'egp-v1',1,1,?, ?,100,?, ?,?,?, ?,?,?, ?,?,?, 'customer','c1',?)
-  `).run(
-    values.id,values.orderId,values.sequence,values.originalCommission,values.originalBuyer,values.originalSeller,
-    values.remaining,values.remaining*100,values.sequence*100,values.adjustmentCommission,values.adjustmentBuyer,
-    values.adjustmentSeller,values.remainingCommission,values.remainingBuyer,values.remainingSeller,
-    values.cancelledCommission,values.cancelledBuyer,values.cancelledSeller,values.payerRuleVersion ?? null,
-  );
+  const columns = [
+    "id", "order_id", "product_id", "merchant_id", "customer_user_id", "actor_user_id", "actor_role",
+    "requested_quantity", "accepted_quantity", "remaining_quantity", "reason", "idempotency_key",
+    "original_quantity", "original_gross_minor", "original_commission_minor",
+    "original_buyer_commission_minor", "original_seller_commission_minor",
+    "remaining_gross_minor", "remaining_commission_minor", "remaining_buyer_commission_minor",
+    "remaining_seller_commission_minor", "adjustment_cancelled_gross_minor",
+    "adjustment_cancelled_commission_minor", "adjustment_cancelled_buyer_commission_minor",
+    "adjustment_cancelled_seller_commission_minor", "cancelled_gross_minor", "cancelled_commission_minor",
+    "cancelled_buyer_commission_minor", "cancelled_seller_commission_minor", "currency",
+    "currency_minor_unit_precision", "currency_definition_version_id", "original_snapshot_sha256",
+    "adjustment_snapshot_sha256", "payer_rule_version", "original_payer_commission_total_tahawy",
+    "original_payer_buyer_commission_tahawy", "original_payer_seller_commission_tahawy",
+    "previous_remaining_payer_commission_total_tahawy", "previous_remaining_payer_buyer_commission_tahawy",
+    "previous_remaining_payer_seller_commission_tahawy", "remaining_payer_commission_total_tahawy",
+    "remaining_payer_buyer_commission_tahawy", "remaining_payer_seller_commission_tahawy",
+    "adjustment_cancelled_payer_commission_total_tahawy", "adjustment_cancelled_payer_buyer_commission_tahawy",
+    "adjustment_cancelled_payer_seller_commission_tahawy", "cancelled_payer_commission_total_tahawy",
+    "cancelled_payer_buyer_commission_tahawy", "cancelled_payer_seller_commission_tahawy",
+  ];
+  const payer = values.payer;
+  const bindings = [
+    values.id, values.orderId, "p1", "m1", "c1", "c1", "customer",
+    1, 1, values.remaining, "customer-requested partial cancellation", values.id + "-idempotency",
+    3, 300, values.originalCommission, values.originalBuyer, values.originalSeller,
+    values.remaining * 100, values.remainingCommission, values.remainingBuyer, values.remainingSeller,
+    100, values.adjustmentCommission, values.adjustmentBuyer, values.adjustmentSeller,
+    values.sequence * 100, values.cancelledCommission, values.cancelledBuyer, values.cancelledSeller,
+    "EGP", 2, "egp-v1", "a".repeat(64), "b".repeat(64), values.payerRuleVersion ?? null,
+    payer?.originalTotal ?? null, payer?.originalBuyer ?? null, payer?.originalSeller ?? null,
+    payer?.previousTotal ?? null, payer?.previousBuyer ?? null, payer?.previousSeller ?? null,
+    payer?.remainingTotal ?? null, payer?.remainingBuyer ?? null, payer?.remainingSeller ?? null,
+    payer?.adjustmentTotal ?? null, payer?.adjustmentBuyer ?? null, payer?.adjustmentSeller ?? null,
+    payer?.cancelledTotal ?? null, payer?.cancelledBuyer ?? null, payer?.cancelledSeller ?? null,
+  ];
+  const sql = "INSERT INTO order_quantity_adjustments (" + columns.join(",") + ") VALUES ("
+    + columns.map(() => "?").join(",") + ")";
+  db.query(sql).run(...bindings);
 }
 
 test("0338 replaces the monolithic partial-cancellation trigger with bounded independent guards", () => {
