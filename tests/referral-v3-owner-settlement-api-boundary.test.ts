@@ -102,7 +102,6 @@ test("legacy referral preview and audit share the V5 policy guard through the ev
 });
 
 test("owner referral settlement APIs require verified-IP throttles before expensive evidence work", () => {
-  const prepare = ownerV3Handler();
   const materializeStart = source.indexOf("export const materializeOwnerReferralEntitlements");
   const auditStart = source.indexOf("export const getOwnerReferralSettlementAudit");
   const previewStart = source.indexOf("export const getOwnerReferralSettlementEvidencePreview");
