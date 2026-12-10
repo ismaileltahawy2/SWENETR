@@ -5,6 +5,8 @@ const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.funct
 const v4Writer = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-writer.ts", import.meta.url), "utf8");
 const v3Evidence = readFileSync(new URL("../src/lib/commerce/referral-v3-order-evidence.ts", import.meta.url), "utf8");
 const routePreflight = readFileSync(new URL("../src/lib/commerce/referral-v3-horizontal-merchant-preflight.ts", import.meta.url), "utf8");
+const customerOrders = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+const referralSettlement = readFileSync(new URL("../src/lib/api/referral-settlement.functions.ts", import.meta.url), "utf8");
 
 test("V4 currency and exact TAHAWY writers are both integrated behind immutable fulfillment evidence", () => {
   expect(fulfillment).toContain("buildCommissionReferralV4PendingPlan(db as never");
@@ -48,4 +50,20 @@ test("fulfillment stops when quantity, referral, or TAHAWY evidence reads are un
   expect(fulfillment).toContain("currencyRows.success !== true || !Array.isArray(currencyRows.results)");
   expect(fulfillment).toContain("v4TahawyLines.success !== true || !Array.isArray(v4TahawyLines.results)");
   expect(fulfillment).toContain("v4TahawySurplus.success !== true || !Array.isArray(v4TahawySurplus.results)");
+});
+
+test("customer order history and event timeline never convert failed reads into empty success", () => {
+  expect(customerOrders).toContain("result.success !== true || !Array.isArray(result.results)");
+  expect(customerOrders).toContain("eventResult.success !== true || !Array.isArray(eventResult.results)");
+  expect(customerOrders).not.toContain("result.results ?? []");
+  expect(customerOrders).not.toContain("eventResult.results ?? []");
+});
+
+test("referral settlement readback rejects unconfirmed destination and reward queries", () => {
+  expect(referralSettlement).toContain("[reclassifications,heldComponents,treeRewards,transactionRewards,surplus]");
+  expect(referralSettlement).toContain("result.success !== true || !Array.isArray(result.results)");
+  expect(referralSettlement).toContain('reason:"settlement_readback_unconfirmed" as const');
+  expect(referralSettlement).not.toContain("reclassifications.results ?? []");
+  expect(referralSettlement).not.toContain("treeRewards.results ?? []");
+  expect(referralSettlement).not.toContain("surplus.results ?? []");
 });
