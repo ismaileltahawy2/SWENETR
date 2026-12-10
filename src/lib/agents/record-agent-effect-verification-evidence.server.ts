@@ -238,7 +238,7 @@ export async function recordAgentEffectVerificationEvidence(
       observation.observedAtEpochSeconds,evidenceSha256,now,idempotencyKey,
       principal.verifierGrantId,
     ).run();
-    if((result.meta?.changes??0)!==1) return {status:"conflict"};
+    if(result.success!==true || (result.meta?.changes??0)!==1) return {status:"conflict"};
   } catch {
     return {status:"conflict"};
   }
