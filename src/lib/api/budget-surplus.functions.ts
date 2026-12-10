@@ -140,6 +140,9 @@ export const getMyBudgetSurplusCorrectionRequests = createServerFn({ method: "GE
     return { ok: false as const, code: "unauthenticated" as const, message: "سجّل الدخول لمتابعة طلبات تصحيح الفائض." };
   }
   const db = requireDb();
+  if (!await allowBudgetSurplusOperation(db, actor.id, "my-budget-surplus-correction-requests-read", 60)) {
+    return { ok: false as const, code: "rate_limited" as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات طلبات التصحيح مؤقتًا." };
+  }
   const rows = await db.prepare(
     "SELECT c.id,c.source_kind,c.source_entry_id,c.component_key,c.currency,c.source_amount_text,c.correction_amount_text,c.request_reason,c.created_at,CASE WHEN r.id IS NOT NULL THEN 'reversed' WHEN a.id IS NOT NULL THEN 'approved' ELSE 'requested' END AS status,r.id AS reversal_id,r.amount_text AS reversed_amount_text FROM budget_surplus_correction_cases c LEFT JOIN budget_surplus_correction_approvals a ON a.case_id=c.id LEFT JOIN budget_surplus_correction_events e ON e.case_id=c.id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id LEFT JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text AND e.id IS NOT NULL WHERE c.requester_user_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT 100"
   ).bind(actor.id).all<{
