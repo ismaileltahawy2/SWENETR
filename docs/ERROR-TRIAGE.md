@@ -1200,3 +1200,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting same-origin validation, customer authorization, approved-currency validation, verified-IP requirement, actor+IP keying, exact ceiling, and limiter placement before the update.
 - Source commit: `75b16027bfb5595a9e8af72173b5d1701da81db3`; contract commits: `570227f8648132178e4e165451b01314aba11e70` and `8d414df7b7ebe3087131f423918cfc14381d913a`.
 - Static edits only. No preference was changed and no tests or runtime checks were executed.
+
+## Customer Budget Surplus correction-history read ceiling — 2026-12-10
+
+- The authenticated correction-history endpoint was already requester-scoped and bounded to 100 rows, but its multi-table status/reversal join had no per-client request ceiling.
+- Added a fail-closed verified-IP limiter using the shared actor+IP helper, capped at 60 attempts per 15 minutes. Authentication and limiter checks precede the bounded join; the endpoint remains read-only and cannot approve, reverse, or mutate a correction.
+- Added a source contract asserting authentication, requester scoping, the row bound, exact rate scope/ceiling, and gate-before-query ordering.
+- Source commit: `da7a52f33c35dc405c0fcd3d2c5391f25ea12f83`; contract commit: `787d4079cd08fb4b45a51f33a51bc78dedd466b8`.
+- Static edits only. No correction records changed and no tests were executed.
