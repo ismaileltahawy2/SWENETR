@@ -186,7 +186,7 @@ DROP TABLE order_quantity_adjustments;
 ALTER TABLE order_quantity_adjustments_rebuild RENAME TO order_quantity_adjustments;
 PRAGMA legacy_alter_table = OFF;
 
-CREATE INDEX idx_order_quantity_adjustments_order_created ON order_quantity_adjustments(order_id,created_at);
+CREATE INDEX idx_order_quantity_adjustments_order_created ON order_quantity_adjustments(order_id,created_at,id);
 CREATE INDEX idx_order_quantity_adjustments_actor_created ON order_quantity_adjustments(actor_user_id,created_at);
 
 PRAGMA foreign_key_check;
