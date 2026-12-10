@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
-import { digestHex } from "../server/request-security.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
 import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../commerce/referral-channel-allocation";
 
@@ -64,6 +64,15 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         return {ok:false as const,message:"مفتاح العملية مستخدم لطلب أو بيانات مختلفة؛ لم يتم تنفيذ تعديل جديد."};
       }
       return {ok:true as const,replayed:true,remainingQuantity:prior.remaining_quantity,message:"تم تأكيد نتيجة الإلغاء الجزئي السابق دون إعادة المخزون."};
+    }
+
+    const ip=requestIp();
+    if(!ip){
+      return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يتم تعديل الطلب أو المخزون."};
+    }
+    const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
+    if(await incrementRateLimit(db,rateKey)>20){
+      return {ok:false as const,message:"تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا. حاول بعد 15 دقيقة."};
     }
 
     const order=await db.prepare(
