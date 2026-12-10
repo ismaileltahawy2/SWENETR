@@ -318,6 +318,35 @@ test("0353 removes the production exact-sum blocker while preserving historical 
   }
 });
 
+test("0353 rejects an incremental payer projection that allocates more minor units than the cancelled commission", () => {
+  const db = createLegacyDatabase();
+  try {
+    applyProjectionRebuild(db);
+    addOrder(db, {
+      id: "overallocated-current",
+      payerRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+      originalBuyer: 12,
+      originalSeller: 12,
+    });
+    expect(() => addAdjustment(db, "overallocated-current", {
+      remainingGross: 500,
+      remainingCommission: 13,
+      remainingBuyer: 6,
+      remainingSeller: 6,
+      incrementalCancelledCommission: 12,
+      incrementalCancelledBuyer: 7,
+      incrementalCancelledSeller: 6,
+      cumulativeCancelledCommission: 12,
+      cumulativeCancelledBuyer: 6,
+      cumulativeCancelledSeller: 6,
+    })).toThrow(/CHECK constraint failed/);
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments WHERE order_id='overallocated-current'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("0353 reinstalls all append-only and financial guards for the rebuilt adjustment table", () => {
   const expected = [
     "trg_order_quantity_adjustment_no_update",
