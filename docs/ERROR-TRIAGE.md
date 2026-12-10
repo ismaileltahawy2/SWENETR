@@ -1,3 +1,10 @@
+## HTTP rejection status hardening — 2026-12-10
+
+**Source checkpoint before this triage update:** `a7e0eb611ae74217e8e85260600f457b5aec99b3`.
+
+- The explicit same-origin guard now sets HTTP 403 before throwing, so a defense-in-depth rejection remains a client authorization failure rather than becoming a generic 500 if the global middleware does not intercept first. This matches the existing HTTP/RPC security harness's 4xx rejection contract for cross-origin and signal-free POSTs.
+- The TanStack Server Entry documentation confirms response-helper status metadata is preserved when an error is converted to an HTTP response. The code path has been source-reviewed only; no transport test was run. <Cite refs={["turn392519search2"]}/>
+
 ## Same-origin signal compatibility follow-up — 2026-12-10
 
 **Source checkpoint before this triage update:** `08697f04cbf35a5ac44639c0a70c90dab6cf5cea`.
