@@ -2591,6 +2591,11 @@ contains_sql_fragment "$GUEST_CLAIM_DELIVERY_STATE_GUARD_SQL" "t.requested_by_us
   echo "D1 smoke check failed: legacy guest claim token compatibility is not requester-bound" >&2
   exit 1
 }
+GUEST_CLAIM_SOURCE="$(cat src/lib/api/guest-order-claim.functions.ts)"
+contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
+  echo "D1 smoke check failed: guest claim verification has no transactional identity-link rollback sentinel" >&2
+  exit 1
+}
 
 # Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 provider-confirmed delivery binding, and 0358 legacy-token verification compatibility.
 echo "Running focused D1-depth migration regression tests..."
