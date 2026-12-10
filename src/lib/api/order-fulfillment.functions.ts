@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
-import { digestHex } from "../server/request-security.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { bindings } from "../bindings.server";
 import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
@@ -54,6 +54,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const db = requireDb();
+  // Fulfillment builds a large immutable evidence + pending-vault batch; bound new attempts.
+  if (data.status === "fulfilled") {
+    const ip = requestIp();
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+    const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 20) {
+      return { ok: false as const, message: "تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة." };
+    }
+  }
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
     const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote);
