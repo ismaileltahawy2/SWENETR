@@ -1,3 +1,11 @@
+## Migration 0353 order-event dependent objects coverage — 2026-12-10
+
+**Source checkpoint:** `3bc2466218c07fddbb0d5b42f6df272b003ffaac`.
+
+- Expanded the SQLite fixture to include the production `order_events` dependent objects introduced by migration 0295: the `quantity_adjustment_id` FK, unique partial index, and `trg_order_event_quantity_adjustment_guard`.
+- The post-rebuild SQLite contract now inserts a valid partial-cancellation event, rejects a duplicate adjustment event, rejects an event whose order does not match the referenced adjustment, verifies the child FK still targets the canonical adjustment table, and checks `PRAGMA foreign_key_check`.
+- No tests were run; these assertions are authored coverage pending the planned consolidated verification phase.
+
 ## Migration 0353 production order-event FK fixture correction — 2026-12-10
 
 **Source checkpoint:** `5a9b3641324c500add3006f6dcf9b36b216a16e1`.
@@ -19,7 +27,7 @@
 **Source checkpoint:** `b1191237c827a740d0af2c5baa25d7d71289cd62`.
 
 - Static reconciliation found the test helper omitted the mandatory `sequence_number` column from its insert even though it populated the sequence value in the fixture object. Added the column and bound value in the same position; the helper now supplies all 49 non-default columns in the rebuilt table, with `created_at` intentionally using its migration default.
-- Corrected the dependent-FK fixture to model the production `order_events` table, including `order_id`, `event_type`, `note`, `actor_user_id`, `created_at`, its order index, and the `quantity_adjustment_id` foreign key explicitly referenced by migration 0353.
+- Corrected the dependent-FK fixture to model the production `order_events` table, including `order_id`, `event_type`, `note`, `actor_user_id`, `created_at`, the order index, the unique partial `quantity_adjustment_id` index, its foreign key, and the immutable-adjustment event trigger from migration 0295.
 - Reconciled all 50 rebuilt-table columns against the fixture insert, all trigger `NEW.*` references against the rebuilt table, all `o.*` references against the order fixture, and all 19 trigger names against the static contract inventory. The 7 snapshotless guard assertion groups and all 23 literal trigger assertions match the migration source.
 - These are static source checks only. No test, migration replay, or runtime verification was run.
 
