@@ -83,7 +83,7 @@ function createLegacyDatabase() {
 
   db.exec(`
     CREATE INDEX idx_order_quantity_adjustments_order_created
-      ON order_quantity_adjustments(order_id,created_at);
+      ON order_quantity_adjustments(order_id,created_at,id);
     CREATE INDEX idx_order_quantity_adjustments_actor_created
       ON order_quantity_adjustments(actor_user_id,created_at);
     CREATE TABLE order_events (
