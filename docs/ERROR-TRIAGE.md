@@ -1311,3 +1311,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 
 - A preliminary source-only comparison suggested the final effect-read gate omitted explicit revocation-event checks. Cross-checking migrations `0196_agent_approval_revocation_boundary.sql` and `0198_tenant_scoped_human_reviewer_authority.sql` disproved the concern: owner approval revocation atomically changes the authorized effect to `rejected`, and human reviewer-grant revocation records an immutable effect event and also changes affected authorized effects to `rejected`.
 - The read gate already requires `effect.status='authorized'`, so both revocation paths are blocked before the payload is returned. The temporary redundant event-query changes and their source contract were reverted. No defect remains in this area; no migration or test was executed.
+
+## Scheduled mission recovery silently treated failed D1 selection as an empty pass — 2026-12-10
+
+- Static review of `run-scheduled-mission-recovery.server.ts` found that candidate selection consumed `results ?? []` without checking D1's `success` flag or confirming that `results` was an array. A failed/unconfirmed read could therefore be reported as a successful sweep with zero examined tasks.
+- Added an explicit fail-closed check before building the recovery summary. The scheduler now throws when D1 does not confirm candidate selection and only reports an empty pass after a confirmed empty result.
+- Added a focused behavior contract for both failed-read rejection and confirmed-empty success. No scheduled recovery or test execution was performed.
