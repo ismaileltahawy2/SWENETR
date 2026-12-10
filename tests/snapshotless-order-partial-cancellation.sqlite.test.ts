@@ -104,7 +104,7 @@ function insertAdjustment(db: Database, values: {
   };
 }) {
   const columns = [
-    "id", "order_id", "product_id", "merchant_id", "customer_user_id", "actor_user_id", "actor_role",
+    "id", "order_id", "sequence_number", "product_id", "merchant_id", "customer_user_id", "actor_user_id", "actor_role",
     "requested_quantity", "accepted_quantity", "remaining_quantity", "reason", "idempotency_key",
     "original_quantity", "original_gross_minor", "original_commission_minor",
     "original_buyer_commission_minor", "original_seller_commission_minor",
@@ -125,7 +125,7 @@ function insertAdjustment(db: Database, values: {
   ];
   const payer = values.payer;
   const bindings = [
-    values.id, values.orderId, "p1", "m1", "c1", "c1", "customer",
+    values.id, values.orderId, values.sequence, "p1", "m1", "c1", "c1", "customer",
     1, 1, values.remaining, "customer-requested partial cancellation", values.id + "-idempotency",
     3, 300, values.originalCommission, values.originalBuyer, values.originalSeller,
     values.remaining * 100, values.remainingCommission, values.remainingBuyer, values.remainingSeller,
