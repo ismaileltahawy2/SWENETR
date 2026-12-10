@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { cookieValue, currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
+import { requireSameOriginRequest, cookieValue, currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
 import { digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { prepareRegistrationReferral } from "../commerce/registration-referral-command";
@@ -20,6 +20,7 @@ function randomSalt() {
 }
 
 export const registerAccount = createServerFn({ method: "POST" }).validator(registrationInput).handler(async ({ data }) => {
+    requireSameOriginRequest();
   setPrivateNoStore();
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
@@ -64,6 +65,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
 });
 
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   setPrivateNoStore();
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
@@ -93,6 +95,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
 });
 
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
+    requireSameOriginRequest();
   setPrivateNoStore();
   const token = cookieValue();
   if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
