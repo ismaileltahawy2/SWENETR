@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
@@ -212,6 +213,15 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: true as const, repeated: true as const, routeId: existing.id,
         attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden",
         message: "الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها." };
+    }
+
+    // Resolve committed retries before throttling so a lost response can be
+    // safely reconciled without consuming another creation attempt.
+    const ip = requestIp();
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+    const rateKey = await digestKey("stockout-referral-create:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 10) {
+      return { ok: false as const, message: "تم تجاوز عدد إحالات نفاد المخزون المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
     }
 
     const origin = await db.prepare(
