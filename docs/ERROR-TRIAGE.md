@@ -1080,3 +1080,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a focused storefront contract asserting merchant+IP keying, throttle placement after replay, and before origin lookup/route writes.
 - Source commit: `2eaadb8583cee922b3c3438a33eaa3efbd0fa0ed`; contract commit: `bf25d20f6f07b0883a896d17c51aa47a81833f08`.
 - Static edit only. No route tests, HTTP/RPC checks, or runtime behavior were executed.
+
+
+## Stockout journey retry ordering correction — 2026-12-10
+
+- Extended the idempotency-before-throttling rule to both `startStockoutRouteJourney` and `appendStockoutRouteJourneyHop`. Previously, each endpoint charged the IP/merchant rate bucket before looking up its stable idempotency key, so a legitimate retry after a lost response could be rejected by the limiter even though the operation had already committed.
+- Existing committed sessions/hops are now reconciled first; new journey or hop mutations still require a verified client IP and remain limited to 30 attempts per 15-minute bucket. This does not bypass throttling for new writes.
+- Added contract assertions that both replay branches precede their respective limiter checks.
+- Source commit: `e52df5bac21e89c683d78014c5f570d24b8cea00`; contract commit: `6b3fea120d0155311ed8d69910a701d3462ad18d`.
+- Static change only; no route, HTTP/RPC, or runtime tests were run.
