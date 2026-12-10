@@ -1113,3 +1113,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a focused source contract for merchant authorization, same-origin validation, replay-before-throttle ordering, the 30-attempt limit, and placement before product/stock mutation.
 - Source commit: `7e5466bfe54ebd9d4709d003c89f0c64e36b080d`; contract commit: `5027ad40e9cb189b0b882eddc6b85021f7ec4b03`.
 - Static edit only. No tests, stock mutation, HTTP/RPC checks, or runtime verification were executed.
+
+## Merchant product mutation abuse controls — 2026-12-10
+
+- Static API inventory found that merchant product creation, repricing, and deletion already enforced same-origin requests and merchant-role authentication, but did not throttle repeated authenticated writes.
+- Added fail-closed Cloudflare client-IP checks and independent merchant+IP 15-minute buckets: 20 new product creations, 60 repricing requests, and 30 deletion requests. Each limiter executes after merchant authorization and before currency/product reads or mutation statements. Owner-only currency import and canonical-identity review paths were not changed by this merchant-scope patch.
+- Added a contract test covering the three endpoints, exact bucket names/ceilings, same-origin validation, merchant authorization, and limiter placement before the relevant database operation.
+- Source commit: `e42430dc25b2c4e88d5ade618b932c9fc20f3803`; contract commit: `68b5dd0e89764b4b07138d398eef441c343a702a`.
+- Static edit only. No product creation, repricing, deletion, tests, HTTP/RPC checks, or runtime verification were executed.
