@@ -1157,3 +1157,21 @@ test("expensive owner Budget Surplus reads require verified-IP throttling after 
     expect(read).toBeGreaterThan(gate);
   }
 });
+
+test("customer Budget Surplus correction history read requires verified-IP throttling before its bounded join", () => {
+  const source = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const getMyBudgetSurplusCorrectionRequests");
+  const end = source.indexOf("export const getOwnerBudgetSurplusLedger", start);
+  const handler = source.slice(start, end);
+  const auth = handler.indexOf("if (!actor)");
+  const gate = handler.indexOf('"my-budget-surplus-correction-requests-read"');
+  const query = handler.indexOf("SELECT c.id,c.source_kind");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler).toContain("allowBudgetSurplusOperation(db, actor.id");
+  expect(handler).toContain("requester_user_id=?");
+  expect(handler).toContain("LIMIT 100");
+  expect(handler).toContain(", 60)");
+  expect(gate).toBeGreaterThan(auth);
+  expect(query).toBeGreaterThan(gate);
+});
