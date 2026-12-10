@@ -464,3 +464,16 @@ test("verified effect finalization SQL contains a real line separator", () => {
   expect(sql).not.toContain("\\n       agent.domain_key");
   expect(sql).toContain("agent.lifecycle_state AS agent_status,\n       agent.domain_key AS executor_independence_domain");
 });
+
+test("owner approval requires every authority lease to cover the complete effect lifetime", () => {
+  const start = api.indexOf("export const decideOwnerAgentEffectApproval");
+  const end = api.indexOf("const effectApprovalRevocationInput", start);
+  const owner = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(owner).toContain("effect.lease_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.dispatch_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.workload_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.grant_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.policy_expires < effect.expires_at_epoch_seconds");
+});
