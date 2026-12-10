@@ -15,6 +15,7 @@ const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-app
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
 const scheduledMissionRecovery = readFileSync(join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"), "utf8");
+const taskReviewInbox = readFileSync(join(import.meta.dir, "../src/lib/agents/read-agent-task-review-inbox.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("all owner and reviewer GET APIs are private and non-cacheable", () => {
@@ -513,4 +514,10 @@ test("agent control-plane list and overview reads reject unconfirmed D1 results"
   const overviewEnd = api.indexOf("\nexport const ", overviewStart + 1);
   const overview = api.slice(overviewStart, overviewEnd);
   expect(overview).toContain("reads.some(result => result.success !== true || !Array.isArray(result.results))");
+});
+
+test("human task review inbox does not convert D1 read failure into an empty inbox", () => {
+  expect(taskReviewInbox).toContain("result.success !== true || !Array.isArray(result.results)");
+  expect(taskReviewInbox).toContain("throw new Error(\"Agent task review inbox read was not confirmed by D1.\")");
+  expect(taskReviewInbox).toContain("items: result.results.map");
 });
