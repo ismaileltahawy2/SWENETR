@@ -7,6 +7,10 @@
 
 > This document translates owner-approved policy into bounded-context obligations. It does not create or amend business policy. If source, migration, test, UI or historical documentation conflicts with the canonical baseline, block the affected new-write path and reconcile it; do not infer approval from implementation.
 
+## Security review addendum — agent control-plane browser mutation boundary
+
+The agent control-plane exposes 16 browser-callable POST mutations. Every mutation now invokes the strict Origin/Host validator before authorization or state changes, and every handler sets private no-store response headers. Missing Origin/Host, non-HTTP(S) origin schemes, and mismatched hosts fail closed. Contract coverage enumerates the full mutation set so a future POST endpoint cannot be silently omitted from this boundary. Source-only; execution remains held.
+
 ## 1. Architecture-wide enforcement rules
 
 1. Policy selection is server-owned and versioned. A client, UI route, agent, fixture, source constant label or historical document cannot select or reinterpret a financial policy.
