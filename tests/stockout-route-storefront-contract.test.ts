@@ -138,3 +138,19 @@ test("stockout candidate enumeration is merchant-and-IP rate limited before expe
   expect(limiter).toBeGreaterThan(auth);
   expect(originRead).toBeGreaterThan(limiter);
 });
+
+test("merchant restock reconciles idempotent replay before applying its IP throttle", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/inventory.functions.ts"), "utf8");
+  const replay = api.indexOf("if (existing)");
+  const limiter = api.indexOf('digestKey("merchant-restock:" + actor.id + ":" + ip)');
+  const productRead = api.indexOf("const product = await db.prepare(");
+  const stockWrite = api.indexOf("UPDATE products SET stock=stock+?");
+  expect(api).toContain("requireSameOriginRequest()");
+  expect(api).toContain('actor.role !== "merchant"');
+  expect(api).toContain("requestIp()");
+  expect(api).toContain("incrementRateLimit(db, rateKey) > 30");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(productRead).toBeGreaterThan(limiter);
+  expect(stockWrite).toBeGreaterThan(limiter);
+});
