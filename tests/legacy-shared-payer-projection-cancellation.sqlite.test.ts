@@ -73,7 +73,7 @@ function createLegacyDatabase() {
   const tableStart = originalSchemaMigration.indexOf("CREATE TABLE order_quantity_adjustments (");
   const tableEnd = originalSchemaMigration.indexOf("\n);", tableStart);
   if (tableStart < 0 || tableEnd < 0) throw new Error("0295 adjustment table schema was not found");
-  db.exec(originalSchemaMigration.slice(tableStart, tableEnd + 3));
+  db.exec(originalSchemaMigration.slice(tableStart, tableEnd + 3) + ";");
 
   const payerAlterations = [...payerColumnsMigration.matchAll(
     /^ALTER TABLE order_quantity_adjustments ADD COLUMN [^;]+;/gm,
