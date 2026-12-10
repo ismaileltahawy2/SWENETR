@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+const source = (path: string) => readFileSync(join(import.meta.dir, "..", path), "utf8");
+
+describe("agent D1 batch-envelope confirmation contracts", () => {
+  test("verifier and workload credential provisioning require both inserts and audit writes", () => {
+    for (const path of [
+      "src/lib/agents/provision-agent-verifier-credential.server.ts",
+      "src/lib/agents/provision-agent-workload-credential.server.ts",
+    ]) {
+      const code = source(path);
+      expect(code).toContain("results.length !== 2");
+      expect(code).toContain("result.success !== true || (result.meta?.changes ?? 0) !== 1");
+    }
+  });
+
+  test("lease heartbeat requires both state and event writes to be confirmed", () => {
+    const code = source("src/lib/agents/heartbeat-agent-task-lease.server.ts");
+    expect(code).toContain("batch.length !== 2");
+    expect(code).toContain("batch.some(result => result.success !== true)");
+    expect(code).toContain("batch.some(result => (result.meta?.changes ?? 0) !== 1)");
+  });
+
+  test("cancellation quiescence and task reconciliation writes require complete batches", () => {
+    const quiescence = source("src/lib/agents/persist-agent-mission-cancellation-quiescence.server.ts");
+    const reconciliation = source("src/lib/agents/persist-agent-task-reconciliation-evidence.server.ts");
+    expect(quiescence).toContain("results.length!==2");
+    expect(reconciliation).toContain("results.length !== 4");
+  });
+
+  test("cancellation quiescence reads require all ten result envelopes", () => {
+    const code = source("src/lib/agents/read-agent-mission-cancellation-quiescence.server.ts");
+    expect(code).toContain("reads.length!==10");
+    expect(code).toContain("reads.some(r=>r.success!==true || !Array.isArray(r.results))");
+  });
+
+  test("mission cancellation finalization requires D1 success and one inserted row", () => {
+    const code = source("src/lib/agents/finalize-agent-mission-cancellation.server.ts");
+    expect(code).toContain("result.success!==true || (result.meta?.changes??0)!==1");
+  });
+});
