@@ -203,7 +203,8 @@ export async function createAgentMissionDraft(
 
   try {
     const batch = await db.batch(statements);
-    if (batch.some(result => result.success !== true) ||
+    if (!Array.isArray(batch) || batch.length !== statements.length ||
+        batch.some(result => result.success !== true) ||
         batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
     }
