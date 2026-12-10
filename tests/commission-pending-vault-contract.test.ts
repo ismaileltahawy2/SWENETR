@@ -391,7 +391,15 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
   `).run();
   db.query("INSERT INTO pending_vault_child(id,vault_id) VALUES ('child-1','vault-legacy')").run();
 
-  db.exec(nonAllocatingVaultRebuildMigration);
+  const rebuildStart = nonAllocatingVaultRebuildMigration.indexOf("CREATE TABLE commission_pending_vault_rebuild (");
+  const rebuildEnd = nonAllocatingVaultRebuildMigration.indexOf("PRAGMA defer_foreign_keys = OFF;", rebuildStart)
+    + "PRAGMA defer_foreign_keys = OFF;".length;
+  expect(rebuildStart).toBeGreaterThanOrEqual(0);
+  expect(rebuildEnd).toBeGreaterThan(rebuildStart);
+  // The production migration also detaches/reinstalls 21 external triggers.
+  // This isolated SQLite exercise executes the table swap transaction itself.
+  const rebuildCore = nonAllocatingVaultRebuildMigration.slice(rebuildStart, rebuildEnd);
+  db.exec("BEGIN;\nPRAGMA defer_foreign_keys = ON;\n" + rebuildCore + "\nCOMMIT;");
 
   expect(db.query("SELECT buyer_commission_minor,seller_commission_minor,commission_total_minor FROM commission_pending_vault WHERE id='vault-legacy'").get())
     .toEqual({buyer_commission_minor:13,seller_commission_minor:12,commission_total_minor:25});
@@ -401,7 +409,7 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
 
   // Isolate the table CHECK from the application-level insert triggers: this test
   // proves the storage invariant, while the D1 smoke separately requires all
-  // 30 production triggers to survive the rebuild.
+  // The production migration reinstalls 30 table triggers and 21 external vault-dependent triggers.
   const triggers = db.query("SELECT name FROM sqlite_master WHERE type='trigger'").all() as Array<{name:string}>;
   for (const trigger of triggers) {
     db.exec("DROP TRIGGER \"" + trigger.name.replace(/"/g, '""') + "\"");
