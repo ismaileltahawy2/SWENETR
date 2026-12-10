@@ -1318,3 +1318,4 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added an explicit fail-closed check before building the recovery summary. The scheduler now throws when D1 does not confirm candidate selection and only reports an empty pass after a confirmed empty result.
 - Added a focused behavior contract for both failed-read rejection and confirmed-empty success. No scheduled recovery or test execution was performed.
 - Applied the same confirmed-read requirement to tenant-scoped `recoverExpiredMissionWork` for both dispatch and lease candidate queries. Its contract now covers failure at either selection stage; no recovery loop starts on an unconfirmed selection.
+- Applied the same boundary to `dispatchReadyMissionTasks`: failed or malformed task/dependency reads now abort scheduling instead of deriving an incomplete dependency graph and reporting a misleading schedule result. The shared contract covers both read failures.
