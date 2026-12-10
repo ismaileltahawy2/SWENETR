@@ -2457,8 +2457,8 @@ for REQUIRED_SQL in \
   }
 done
 
-# 0347/0348/0350/0354/0355: guest-order claim evidence is one-way; expired and
-# exhausted challenges can be superseded after cooldown; failed delivery has its own terminal state.
+# 0347/0348/0350/0354/0355/0356: guest-order claim evidence is one-way; expired and
+# exhausted challenges can be superseded after cooldown; failed delivery and opaque request tokens have distinct append-only state.
 GUEST_CLAIM_SUPERSESSION_COLUMN_COUNT="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT COUNT(*) FROM pragma_table_info('guest_order_claim_challenges') WHERE name='superseded_at';")"
 printf '%s\n' "$GUEST_CLAIM_SUPERSESSION_COLUMN_COUNT"
 printf '%s' "$GUEST_CLAIM_SUPERSESSION_COLUMN_COUNT" | grep -Fq '1' || {
@@ -2526,8 +2526,36 @@ contains_sql_fragment "$GUEST_CLAIM_EVIDENCE_GUARD_SQL" "c.delivery_failed_at IS
   echo "D1 smoke check failed: delivery-failed guest claim challenge can still produce evidence" >&2
   exit 1
 }
+GUEST_CLAIM_TOKEN_TABLE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='guest_order_claim_challenge_tokens';")"
+printf '%s\n' "$GUEST_CLAIM_TOKEN_TABLE_CHECK"
+printf '%s' "$GUEST_CLAIM_TOKEN_TABLE_CHECK" | grep -Fq 'guest_order_claim_challenge_tokens' || {
+  echo "D1 smoke check failed: opaque guest claim request-token table is missing" >&2
+  exit 1
+}
+GUEST_CLAIM_TOKEN_INDEX_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_guest_order_claim_challenge_tokens_challenge_created';")"
+contains_sql_fragment "$GUEST_CLAIM_TOKEN_INDEX_SQL" "ON guest_order_claim_challenge_tokens(challenge_id,created_at DESC)" || {
+  echo "D1 smoke check failed: opaque guest claim request-token index is missing or changed" >&2
+  exit 1
+}
+for TRIGGER in trg_guest_order_claim_challenge_token_insert_guard trg_guest_order_claim_challenge_token_no_update trg_guest_order_claim_challenge_token_no_delete; do
+  GUEST_CLAIM_TOKEN_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$GUEST_CLAIM_TOKEN_TRIGGER_CHECK"
+  printf '%s' "$GUEST_CLAIM_TOKEN_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: opaque guest claim request-token guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_guest_order_claim_challenge_token_insert_guard';")"
+contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.delivery_failed_at IS NULL" || {
+  echo "D1 smoke check failed: opaque token can be issued for a delivery-failed challenge" >&2
+  exit 1
+}
+contains_sql_fragment "$GUEST_CLAIM_TOKEN_INSERT_GUARD_SQL" "c.requested_by_user_id=NEW.requested_by_user_id" || {
+  echo "D1 smoke check failed: opaque token is not bound to its requesting customer" >&2
+  exit 1
+}
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession and 0355 distinct delivery-failure state.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, and 0356 opaque request tokens.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2548,4 +2576,4 @@ bun test \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, and guest-claim supersession and delivery-failure guards are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, and guest-claim supersession, delivery-failure, and opaque request-token guards are installed."
