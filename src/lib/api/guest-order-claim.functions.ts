@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { incrementRateLimit, requestIp } from "../server/request-security.server";
 
@@ -74,6 +74,7 @@ function requestAcknowledged(requestToken?: string) {
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120), contactType: z.enum(["email", "phone"]) }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     setPrivateNoStore();
     try {
       const user = await currentUser();
@@ -201,6 +202,7 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
     code: z.string().regex(/^[0-9]{8}$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     setPrivateNoStore();
     try {
       const user = await currentUser();
