@@ -9,7 +9,7 @@
 
 ## Security review addendum — agent control-plane browser mutation boundary
 
-The API exposes 48 browser-callable POST server functions across 16 API modules. Every POST handler now invokes the shared strict Origin/Host validator before processing. This includes account, order, guest-claim, inventory, product, notification, owner-finance, referral, route, TAHAWY, and agent-control operations. Missing Origin/Host, non-HTTP(S) origin schemes, and mismatched hosts fail closed. The repository-wide contract test scans all API function modules so a future POST endpoint cannot be silently omitted from this boundary. Sensitive handlers retain private no-store response handling. Source-only; execution remains held.
+The API exposes 50 browser-callable POST server functions across 16 API modules, matching the repository-wide contract test's enumerated count. Every POST handler invokes the shared strict same-origin validator before processing. The validator compares the Origin header with the actual incoming Request URL; when Origin is absent it checks Referer, and only when both are absent does it accept the exact Fetch Metadata value `same-origin`. Missing all three signals, malformed or opaque origins, non-HTTP(S) schemes, credentialed origin values, and mismatched origins fail closed. It does not use a Host-header comparison. The contract test scans all API function modules so a future POST endpoint cannot be silently omitted from this boundary. Sensitive handlers retain private no-store response handling. Source-only; execution remains held.
 
 ## 1. Architecture-wide enforcement rules
 
