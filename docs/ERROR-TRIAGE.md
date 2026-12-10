@@ -1338,3 +1338,8 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review of owner draft creation and lifecycle/grant mutations found that some handlers awaited D1 batches but did not verify the returned result count, per-statement success flags, or matching audit-row changes. Draft creation could return `ok: true` without confirmed insert/audit persistence; lifecycle and grant mutations could misreport an unconfirmed batch as an ordinary no-op or success.
 - Added a shared result validator for the six affected handlers. Draft and grant creation now require both the state row and audit row to be confirmed; conditional lifecycle/revocation batches require the audit change count to match the state transition count. Unconfirmed batches now fail rather than returning a success-shaped response.
 - Added a source contract requiring each affected handler to use the result validator. Static edits only; no D1 writes or tests were run.
+
+## Reconciliation evidence batch accepted missing D1 result arrays — 2026-12-10
+
+- The four-read reconciliation evidence batch checked each D1 `success` flag but used optional result access without verifying that every successful envelope actually contained an array. A malformed/incomplete envelope could be misreported as `not_found` or silently treated as empty evidence rather than an integrity failure.
+- The reader now requires an array for task, effect, lease and dispatch results before interpreting any source facts. Added a focused contract for a nominally successful batch with a missing result array. No tests or D1 reads were executed.
