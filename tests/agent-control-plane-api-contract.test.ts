@@ -455,3 +455,12 @@ describe("agent control-plane API boundary", () => {
   });
 
 });
+
+test("verified effect finalization SQL contains a real line separator", () => {
+  const sql = readFileSync(
+    join(import.meta.dir, "../src/lib/agents/commit-verified-agent-effect.server.ts"),
+    "utf8",
+  );
+  expect(sql).not.toContain("\\n       agent.domain_key");
+  expect(sql).toContain("agent.lifecycle_state AS agent_status,\n       agent.domain_key AS executor_independence_domain");
+});
