@@ -91,7 +91,7 @@ describe("agent control-plane API boundary", () => {
     ];
     for (const endpoint of endpoints) {
       const start = api.indexOf("export const " + endpoint);
-      const next = api.indexOf("\\nexport const ", start + 1);
+      const next = api.indexOf("\nexport const ", start + 1);
       const handler = api.slice(start, next < 0 ? api.length : next);
       expect(start).toBeGreaterThanOrEqual(0);
       expect(handler).toMatch(/createServerFn\(\{\s*method:\s*"POST"\s*\}\)/);
@@ -510,7 +510,7 @@ test("agent control-plane list and overview reads reject unconfirmed D1 results"
     expect(handler).toContain("Array.isArray(");
   }
   const overviewStart = api.indexOf("export const getAgentControlPlaneOverview");
-  const overviewEnd = api.indexOf("\\nexport const ", overviewStart + 1);
+  const overviewEnd = api.indexOf("\nexport const ", overviewStart + 1);
   const overview = api.slice(overviewStart, overviewEnd);
   expect(overview).toContain("reads.some(result => result.success !== true || !Array.isArray(result.results))");
 });
