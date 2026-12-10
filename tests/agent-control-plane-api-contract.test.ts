@@ -521,3 +521,22 @@ test("human task review inbox does not convert D1 read failure into an empty inb
   expect(taskReviewInbox).toContain("throw new Error(\"Agent task review inbox read was not confirmed by D1.\")");
   expect(taskReviewInbox).toContain("items: result.results.map");
 });
+
+test("agent control-plane mutations confirm every D1 write and matching audit result", () => {
+  expect(api).toContain("function confirmedBatchChanges(");
+  const endpoints = [
+    "createAgentDraft",
+    "createCapabilityDraft",
+    "changeAgentLifecycle",
+    "changeCapabilityStatus",
+    "issueAgentCapabilityGrant",
+    "revokeAgentCapabilityGrant",
+  ];
+  for (const endpoint of endpoints) {
+    const start = api.indexOf("export const " + endpoint);
+    const next = api.indexOf("\nexport const ", start + 1);
+    const handler = api.slice(start, next < 0 ? api.length : next);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("confirmedBatchChanges(");
+  }
+});
