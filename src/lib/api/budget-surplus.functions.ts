@@ -304,7 +304,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
 
     const db = requireDb();
     const prior = await db.prepare(
-      "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
+      "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? AND EXISTS (SELECT 1 FROM budget_surplus_correction_events re WHERE re.case_id=c.id AND re.event_type='requested' AND re.actor_user_id=c.requester_user_id) LIMIT 1",
     ).bind(data.idempotencyKey).first<{
       id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
       requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
@@ -328,7 +328,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
 
     const caseId = uuid();
     try {
-      await db.batch([
+      const results = await db.batch([
         db.prepare(
           "INSERT INTO budget_surplus_correction_cases (id,source_kind,source_entry_id,allocation_id,component_key,currency,source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         ).bind(caseId,data.sourceKind,source.id,source.allocation_id,source.component_key,source.currency,source.amount_text,data.correctionAmountText,actor.id,data.requestReason,data.idempotencyKey),
@@ -336,6 +336,12 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
           "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'requested',?)",
         ).bind(uuid(),caseId,actor.id),
       ]);
+      if (!Array.isArray(results) || results.length !== 2
+        || results.some(result => result.success !== true)
+        || Number(results[0]?.meta?.changes ?? 0) !== 1
+        || Number(results[1]?.meta?.changes ?? 0) !== 1) {
+        throw new Error("budget surplus correction request batch was not fully confirmed");
+      }
     } catch {
       const replay = await db.prepare(
         "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
