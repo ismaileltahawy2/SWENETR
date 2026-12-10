@@ -1,6 +1,6 @@
 ## Agent control-plane cross-origin mutation boundary — 2026-12-10
 
-**Source checkpoint:** `c9ec66353ba10e0cce892cf8b1e0ac4cd9471cec`.
+**Source checkpoint:** `dc976da470508f1e573c2d406ac32e9e26b7e298`.
 
 - Static endpoint inventory found a wider gap than the initial agent-only review: browser-callable POST server functions across the API modules lacked a consistent Origin/Host check. SameSite=Lax constrains ordinary cross-site POSTs, but same-site sibling origins remain a CSRF boundary. Session authentication and owner/role authorization do not replace origin validation.
 - Centralized strict Origin/Host validation in `src/lib/server/identity-context.server.ts` and applied it to every exported API POST server function: account registration/login/logout, order placement/acceptance/fulfillment/cancellation, guest-order claim, inventory and product writes, notification acknowledgement, owner finance controls, referral settlement, route operations, TAHAWY operations, and agent-control operations. Missing Origin/Host, non-HTTP(S) schemes, and host mismatch fail closed.
