@@ -85,6 +85,8 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("SET consumed_at=datetime('now')");
     expect(claimSource).toContain("changes()=1");
     expect(claimSource).toContain("UPDATE orders SET customer_user_id=?");
+    expect(verificationHandlerSource).toContain("'guest_claim_guard'");
+    expect(verificationHandlerSource).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN guest_order_claim_evidence e");
   });
 
   test("migration retains append-only evidence and restricts identity to a verified one-way claim", () => {
@@ -163,6 +165,13 @@ describe("guest order claim security contract", () => {
         customer_email TEXT,
         customer_phone TEXT NOT NULL
       );
+      CREATE TABLE order_events (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        note TEXT NOT NULL,
+        actor_user_id TEXT NOT NULL
+      );
       CREATE TRIGGER trg_order_customer_identity_immutable
       BEFORE UPDATE OF customer_user_id ON orders
       WHEN NEW.customer_user_id IS NOT OLD.customer_user_id
@@ -170,7 +179,7 @@ describe("guest order claim security contract", () => {
     `);
     db.exec(migrationSource);
     db.query("INSERT INTO users (id,role) VALUES ('merchant-1','merchant'),('customer-1','customer'),('customer-2','customer')").run();
-    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001'),('guest-order-3','merchant-1',NULL,'expired@example.invalid','+201000000002'),('guest-order-4','merchant-1',NULL,'legacy@example.invalid','+201000000003')").run();
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,customer_email,customer_phone) VALUES ('guest-order-1','merchant-1',NULL,'guest@example.invalid','+201000000000'),('guest-order-2','merchant-1',NULL,'other@example.invalid','+201000000001'),('guest-order-3','merchant-1',NULL,'expired@example.invalid','+201000000002'),('guest-order-4','merchant-1',NULL,'legacy@example.invalid','+201000000003'),('guest-order-5','merchant-1',NULL,'race@example.invalid','+201000000004')").run();
 
     const insertChallenge = db.query(`
       INSERT INTO guest_order_claim_challenges
@@ -366,6 +375,28 @@ describe("guest order claim security contract", () => {
       .run("4".repeat(64),"5".repeat(64));
     expect(() => db.query("UPDATE guest_order_claim_challenges SET attempts=attempts+1 WHERE id='challenge-unconfirmed-no-token'").run()).toThrow();
     expect(() => db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-unconfirmed-no-token'").run()).toThrow();
+
+    // Simulate a competing claim winning after this request's pre-read. The
+    // final rollback sentinel must undo challenge consumption if the order
+    // identity is no longer available for this exact evidence-backed link.
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-race-loser','guest-order-5','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))")
+      .run("6".repeat(64),"7".repeat(64));
+    db.query("UPDATE guest_order_claim_challenges SET delivery_confirmed_at=datetime('now') WHERE id='challenge-race-loser'").run();
+    db.query("INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)")
+      .run("6".repeat(64),"guest-order-5","challenge-race-loser","customer-1");
+    db.exec("DROP TRIGGER trg_order_customer_identity_immutable");
+    db.query("UPDATE orders SET customer_user_id='customer-2' WHERE id='guest-order-5'").run();
+    const failedClaimBatch = db.transaction(() => {
+      db.query("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id='challenge-race-loser' AND consumed_at IS NULL").run();
+      db.query("INSERT INTO guest_order_claim_evidence (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at) SELECT ?,c.order_id,c.id,?,c.contact_type,c.contact_digest,datetime('now') FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id='challenge-race-loser' AND c.consumed_at IS NOT NULL AND o.customer_user_id IS NULL AND changes()=1")
+        .run("evidence-race-loser","customer-1");
+      db.query("UPDATE orders SET customer_user_id='customer-1' WHERE id='guest-order-5' AND customer_user_id IS NULL AND EXISTS (SELECT 1 FROM guest_order_claim_evidence e WHERE e.order_id=orders.id AND e.challenge_id='challenge-race-loser')").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'guest-claim-guard-race',NULL,'guest_claim_guard','', 'customer-1' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN guest_order_claim_evidence e ON e.order_id=o.id AND e.challenge_id='challenge-race-loser' AND e.customer_user_id='customer-1' WHERE o.id='guest-order-5' AND o.customer_user_id='customer-1')").run();
+    });
+    expect(() => failedClaimBatch()).toThrow();
+    expect(db.query("SELECT consumed_at FROM guest_order_claim_challenges WHERE id='challenge-race-loser'").get()).toEqual({ consumed_at: null });
+    expect(db.query("SELECT COUNT(*) AS count FROM guest_order_claim_evidence WHERE challenge_id='challenge-race-loser'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-5'").get()).toEqual({ customer_user_id: "customer-2" });
 
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-1'").get()).toEqual({ customer_user_id: "customer-1" });
     expect(db.query("SELECT customer_user_id FROM orders WHERE id='guest-order-2'").get()).toEqual({ customer_user_id: null });
