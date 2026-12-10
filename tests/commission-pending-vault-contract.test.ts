@@ -249,8 +249,9 @@ test("0352 rebuild permits only a zero-or-one unallocated minor projection remai
   expect(nonAllocatingVaultRebuildMigration).toContain("CHECK(commission_total_minor-buyer_commission_minor-seller_commission_minor BETWEEN 0 AND 1)");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA defer_foreign_keys = ON;");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA legacy_alter_table = ON;");
-  expect(nonAllocatingVaultRebuildMigration).toContain("RENAME TO commission_pending_vault_v0351");
-  expect(nonAllocatingVaultRebuildMigration).toContain("DROP TABLE commission_pending_vault_v0351");
+  expect(nonAllocatingVaultRebuildMigration).toContain("DROP TABLE commission_pending_vault;");
+  expect(nonAllocatingVaultRebuildMigration).toContain("ALTER TABLE commission_pending_vault_rebuild RENAME TO commission_pending_vault;");
+  expect(nonAllocatingVaultRebuildMigration).not.toContain("commission_pending_vault_v0351");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA foreign_key_check;");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_exact_tahawy_arithmetic");
