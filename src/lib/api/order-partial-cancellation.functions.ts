@@ -52,7 +52,12 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       return {ok:false as const,message:"يلزم تسجيل الدخول بحساب عميل أو تاجر لتنفيذ الإلغاء الجزئي."};
     }
     const db=requireDb();
-    const prior=await findCommittedReplay(db,data.idempotencyKey).catch(()=>null);
+    let prior:AdjustmentReplay|null;
+    try {
+      prior=await findCommittedReplay(db,data.idempotencyKey);
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من سجل الإلغاء السابق؛ أوقفنا العملية دون تعديل الطلب أو المخزون."};
+    }
     if(prior){
       if(prior.order_id!==data.orderId || prior.actor_user_id!==actor.id || prior.actor_role!==actor.role
         || prior.requested_quantity!==data.quantity || prior.reason!==data.reason){
