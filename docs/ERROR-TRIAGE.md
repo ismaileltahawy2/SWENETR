@@ -1,3 +1,11 @@
+## Migration 0353 original-order gross guard confirmation — 2026-12-10
+
+**Source checkpoint:** `9eee7338824000412a83ef1ecc308448c80efa9e`.
+
+- A preliminary excerpt-based review appeared to show that the 0307 invariant `o.total_minor=o.unit_price_minor*o.quantity` had been lost. Inspection of the complete 0353 sequence trigger confirmed that the condition is already present; no migration change was needed.
+- The existing SQLite contract already rejects an inconsistent order gross (`total_minor=301` for `unit_price_minor=100`, `quantity=3`). Added the same exact invariant to the 0353 static trigger contract so future changes cannot silently remove it.
+- This correction supersedes the preliminary concern; no new runtime or migration test was run.
+
 ## Migration 0353 fixture integrity follow-up — 2026-12-10
 
 **Source checkpoint:** `b1191237c827a740d0af2c5baa25d7d71289cd62`.
