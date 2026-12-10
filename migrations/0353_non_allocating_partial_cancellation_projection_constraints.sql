@@ -67,7 +67,7 @@ CREATE TABLE order_quantity_adjustments_rebuild (
   CHECK(remaining_commission_minor+cancelled_commission_minor=original_commission_minor),
   CHECK(original_buyer_commission_minor-remaining_buyer_commission_minor-cancelled_buyer_commission_minor BETWEEN 0 AND 1),
   CHECK(original_seller_commission_minor-remaining_seller_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1),
-  CHECK(adjustment_cancelled_buyer_commission_minor+adjustment_cancelled_seller_commission_minor-adjustment_cancelled_commission_minor BETWEEN -1 AND 1)
+  CHECK(adjustment_cancelled_commission_minor-adjustment_cancelled_buyer_commission_minor-adjustment_cancelled_seller_commission_minor BETWEEN 0 AND 1)
 );
 
 INSERT INTO order_quantity_adjustments_rebuild (
