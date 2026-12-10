@@ -37,7 +37,7 @@ export async function acceptMerchantOrderAtomically(
   }
 
   const acceptanceEventId = crypto.randomUUID();
-  let results;
+  let results: Array<{ success: boolean; meta?: { changes?: number } }>;
   try {
     results = await db.batch([
       db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
@@ -56,10 +56,16 @@ export async function acceptMerchantOrderAtomically(
       return null;
     }
   }
-  if (results[0]?.meta?.changes) return true;
-  try {
-    return await hasCommittedAcceptance(db, orderId, merchantId);
-  } catch {
-    return null;
+  if (!Array.isArray(results) || results.length !== 3
+    || results.some(result => result.success !== true)
+    || Number(results[0]?.meta?.changes ?? 0) !== 1
+    || Number(results[1]?.meta?.changes ?? 0) !== 1
+    || Number(results[2]?.meta?.changes ?? 0) !== 0) {
+    try {
+      return await hasCommittedAcceptance(db, orderId, merchantId) ? true : null;
+    } catch {
+      return null;
+    }
   }
+  return true;
 }
