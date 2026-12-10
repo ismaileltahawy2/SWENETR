@@ -15,6 +15,7 @@ const ledgerMigration = readFileSync(join(import.meta.dir, "../migrations/0281_p
 const currencySnapshotMigration = readFileSync(join(import.meta.dir, "../migrations/0282_currency_definition_precision_snapshots.sql"), "utf8");
 const destinationPoolWeightsMigration = readFileSync(join(import.meta.dir, "../migrations/0340_enforce_commission_destination_pool_weights.sql"), "utf8");
 const destinationPoolWeightsTieBreakMigration = readFileSync(join(import.meta.dir, "../migrations/0341_fix_horizontal_destination_pool_tie_break.sql"), "utf8");
+const destinationPoolWeightsRemainderRankMigration = readFileSync(join(import.meta.dir, "../migrations/0360_correct_destination_pool_remainder_rank.sql"), "utf8");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function setup() {
@@ -42,6 +43,7 @@ function setup() {
   db.exec(ledgerMigration);
   db.exec(destinationPoolWeightsMigration);
   db.exec(destinationPoolWeightsTieBreakMigration);
+  db.exec(destinationPoolWeightsRemainderRankMigration);
   // This focused legacy destination-ledger fixture predates migration 0282;
   // add only the columns needed to exercise the updated writer contract.
   db.exec(`
@@ -106,7 +108,7 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
 }
 
 
-test("migration 0341 matches the planner's deterministic largest-remainder 50/10/20/20 split for every minor-unit remainder class", () => {
+test("migration 0360 matches the planner's deterministic largest-remainder 50/10/20/20 split for every minor-unit remainder class", () => {
   const db = setup();
   try {
     // The four percentage remainders repeat every 100 minor units. Exercising
@@ -136,7 +138,7 @@ test("migration 0341 matches the planner's deterministic largest-remainder 50/10
   }
 });
 
-test("migration 0341 rejects a conserved destination plan with policy-invalid component weights", () => {
+test("migration 0360 rejects a conserved destination plan with policy-invalid component weights", () => {
   const db = setup();
   try {
     db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
