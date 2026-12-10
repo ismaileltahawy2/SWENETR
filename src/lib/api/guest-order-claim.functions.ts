@@ -127,7 +127,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
         delivered = false;
       }
       if (!delivered) {
-        await db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND consumed_at IS NULL")
+        await db.prepare("UPDATE guest_order_claim_challenges SET consumed_at=datetime('now') WHERE id=? AND consumed_at IS NULL AND superseded_at IS NULL")
           .bind(challengeId).run();
         return requestAcknowledged();
       }
