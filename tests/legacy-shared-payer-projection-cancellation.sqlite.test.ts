@@ -301,6 +301,9 @@ test("0353 removes the production exact-sum blocker while preserving historical 
       && fk.from === "quantity_adjustment_id" && fk.to === "id")).toBe(true);
     expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_order_event_quantity_adjustment_guard'").get())
       .toEqual({ count: 1 });
+    const eventTriggerSql = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_event_quantity_adjustment_guard'").get() as { sql: string };
+    expect(eventTriggerSql.sql).toContain("FROM order_quantity_adjustments a");
+    expect(eventTriggerSql.sql).not.toContain("order_quantity_adjustments_rebuild");
     expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='index' AND name='idx_order_events_quantity_adjustment'").get())
       .toEqual({ count: 1 });
     const orderCreatedIndex = db.query("PRAGMA index_info('idx_order_quantity_adjustments_order_created')").all() as Array<{ seqno: number; name: string }>;
