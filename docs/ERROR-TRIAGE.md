@@ -1,6 +1,10 @@
+
+
+**Workflow hold consistency:** removed stale comments claiming D1 and focused workflows had been re-enabled while their job-level `if: false` gates remained active. The gates remain intentionally closed; latest observed Actions runs are `skipped`, and CircleCI build-and-test remains on hold.
+
 ## Guest-claim identity-link transaction rollback repair — 2026-12-10
 
-**Source checkpoint:** `9e5657a1aa0cd3afd2721e6676160a61a6eeee9c`.
+**Source checkpoint:** `9d2f248cd5bf3b33187ee78286b61d9686880670`.
 
 - Static review found that the three-statement verification batch could commit challenge consumption and evidence insertion even when the conditional `orders.customer_user_id` update affected zero rows. A zero-change UPDATE is not itself a D1 batch error, so checking `results[2].meta.changes` after the batch did not undo the earlier writes.
 - Added a fourth rollback sentinel to the same D1 batch. It inserts an intentionally invalid `order_events` row only when the exact evidence-backed link to the authenticated customer is absent. The NOT NULL constraint aborts the batch, rolling back challenge consumption and evidence together. A replay whose order is already linked to that same customer remains a non-mutating, non-error outcome.
@@ -48,7 +52,7 @@
 ## Current controlling triage checkpoint — 2026-12-10
 
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Latest source checkpoint reviewed:** `ec8c25cf0ac5419f1792faf6aa39c1da4f3012b9`; the current branch tip includes the subsequent triage documentation update.  
+**Latest source checkpoint reviewed:** `62e0042480ee0051d58b5914df3bbc060cecfc11`.  
 **Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
 
 **Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. Exact PR run #6797 completed as **skipped**; no push workflow runs were returned for the resulting checkpoint and the combined status is empty.
