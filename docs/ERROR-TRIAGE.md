@@ -1378,3 +1378,9 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Static review found several related persistence boundaries that checked only the first row's change count or only the success flags: verifier/workload credential provisioning could overlook an unconfirmed audit insert, lease heartbeat and reconciliation writers did not require the exact batch result count, cancellation quiescence reads did not validate all ten result arrays, and finalization checked changes without checking D1 success.
 - Credential provisioning now requires exactly two successful one-row writes before retaining the secret; otherwise its existing compensation/quarantine path runs. Heartbeat, quiescence persistence, task reconciliation persistence, and cancellation finalization now verify their complete write envelopes. The quiescence reader requires ten successful result arrays before interpreting its snapshot.
 - Added focused source contracts for these batch boundaries. Static edits only; no credential provisioning, cancellation, database operation, or test was executed.
+
+## Mission cancellation request accepted an incomplete snapshot batch — 2026-12-10
+
+- `requestAgentMissionCancellation` consumed eight D1 snapshot reads after checking only each `success` flag. It did not require the exact eight-result batch or an array for every read, and its final request insert checked `meta.changes` without checking `success`. An incomplete read envelope could therefore be folded into a cancellation evidence digest, or an unsuccessful insert envelope could be reported as requested.
+- The request path now requires exactly eight successful read envelopes with result arrays before deriving the snapshot, and requires a successful one-row insert before returning `requested`.
+- Added a source contract for both boundaries. Tests and database operations were not run.
