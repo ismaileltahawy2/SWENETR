@@ -215,8 +215,10 @@ export async function readAgentTaskReconciliationEvidence(
   ];
 
   const [taskResult,effectResult,leaseResult,dispatchResult] = results;
-  if (taskResult.success !== true || effectResult.success !== true ||
-      leaseResult.success !== true || dispatchResult.success !== true) {
+  if (taskResult.success !== true || !Array.isArray(taskResult.results) ||
+      effectResult.success !== true || !Array.isArray(effectResult.results) ||
+      leaseResult.success !== true || !Array.isArray(leaseResult.results) ||
+      dispatchResult.success !== true || !Array.isArray(dispatchResult.results)) {
     return { status: "integrity_error" };
   }
   const task = taskResult.results?.[0] ?? null;
