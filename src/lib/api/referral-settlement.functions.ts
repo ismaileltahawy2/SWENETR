@@ -47,7 +47,7 @@ async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof require
   const rows = await db.prepare(
     "SELECT commission_policy_version,commission_destination_policy_version FROM orders WHERE id=? LIMIT 2",
   ).bind(orderId).all<{commission_policy_version:string|null;commission_destination_policy_version:string|null}>();
-  if (!Array.isArray(rows.results) || rows.results.length !== 1) {
+  if (rows.success !== true || !Array.isArray(rows.results) || rows.results.length !== 1) {
     return {ok:false as const,reason:"order_policy_snapshot_ambiguous" as const};
   }
   const policy = rows.results[0];
@@ -77,7 +77,7 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
     const pendingVaults = await db.prepare(
       "SELECT id FROM commission_pending_vault WHERE order_id=? LIMIT 2",
     ).bind(data.orderId).all<{id:string}>();
-    if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+    if (pendingVaults.success !== true || !Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
       return { ok:false as const, reason:"commission_vault_ambiguous" as const };
     }
     if (pendingVaults.results.length === 1) {
@@ -228,7 +228,7 @@ async function loadReferralSettlementPreviewEvidence(
         const v3EnrollmentRows = await db.prepare(
           "SELECT id FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 2",
         ).bind(source.allocation_id!,source.order_id).all<{id:string}>();
-        if (!Array.isArray(v3EnrollmentRows.results) || v3EnrollmentRows.results.length > 1) {
+        if (v3EnrollmentRows.success !== true || !Array.isArray(v3EnrollmentRows.results) || v3EnrollmentRows.results.length > 1) {
           throw new TypeError("V3 enrollment identity is ambiguous");
         }
         if (v3EnrollmentRows.results.length === 1) {
@@ -280,7 +280,10 @@ async function loadReferralSettlementPreviewEvidence(
     })(),
   ]);
 
-  const accrualRows = accrualResult.results ?? [];
+  if ([accrualResult,reserveResult,journeyResult].some((result) => result.success !== true || !Array.isArray(result.results))) {
+    return { ok:false as const, reason:"settlement_source_read_unconfirmed" as const };
+  }
+  const accrualRows = accrualResult.results;
   const expectedAccrualAmounts = new Map<string, string | null>([
     ["project", source.project_share_tahawy],
     ["referral_tree", source.referral_tree_share_tahawy],
@@ -300,9 +303,9 @@ async function loadReferralSettlementPreviewEvidence(
         || !/^(0|[1-9][0-9]*)$/.test(expectedAmount)
         || row.amount_tahawy !== expectedAmount;
     })) return { ok: false as const, reason: "component_accrual_mismatch" as const };
-  const reserves = reserveResult.results ?? [];
+  const reserves = reserveResult.results;
   if (reserves.length > 1 || (source.referral_share_minor === 0 ? reserves.length !== 0 : reserves.length !== 1)) return { ok: false as const, reason: "reserve_mismatch" as const };
-  const journeys = journeyResult.results ?? [];
+  const journeys = journeyResult.results;
   if (journeys.length > 1 || (source.route_intent_count === 1 && journeys.length !== 1)
     || (source.route_intent_count === 0 && journeys.length !== 0)) {
     return { ok: false as const, reason: "journey_mismatch" as const };
@@ -342,7 +345,10 @@ async function loadReferralSettlementPreviewEvidence(
         receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
         route_status_snapshot:"restock_notified"|"listing_hidden";
       }>();
-    const rows = hopRows.results ?? [];
+    if (hopRows.success !== true || !Array.isArray(hopRows.results)) {
+      return { ok:false as const, reason:"journey_read_unconfirmed" as const };
+    }
+    const rows = hopRows.results;
     if (rows.length < 1 || rows.length > 4 || rows[0]?.route_id !== j.starting_route_id
       || rows[rows.length-1]?.id !== j.session_terminal_hop_id
       || rows[rows.length-1]?.route_id !== j.intent_route_id
