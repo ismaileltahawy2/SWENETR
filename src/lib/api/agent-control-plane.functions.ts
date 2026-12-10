@@ -14,6 +14,7 @@ import { createAgentVerifierSecretEnvelopeStore } from "../agents/create-agent-w
 import { retryAgentVerifierSecretQuarantineCleanup as retryVerifierSecretCleanup } from "../agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 import { inspectAgentEnvelopeRootKeyRetirement } from "../agents/inspect-agent-envelope-root-key-retirement.server";
 import { readAgentEnvelopeRetiringRootKeyIds } from "../agents/create-agent-workload-secret-envelope-store.server";
+import { requireSameOriginRequest } from "../server/identity-context.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -22,24 +23,6 @@ function requireDatabase() {
   const db = bindings().DB;
   if (!db) throw new Error("Agent control plane database binding is unavailable.");
   return db;
-}
-
-/** Reject cross-origin browser submissions before sensitive owner mutations. */
-function requireSameOriginRequest() {
-  const origin = getRequestHeader("origin");
-  const host = getRequestHeader("host");
-  if (!origin || !host) throw new Error("Same-origin request is required.");
-  let originHost: string;
-  try {
-    const parsed = new URL(origin);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error("Unsupported request origin.");
-    }
-    originHost = parsed.host.toLowerCase();
-  } catch {
-    throw new Error("Same-origin request is required.");
-  }
-  if (originHost !== host.toLowerCase()) throw new Error("Same-origin request is required.");
 }
 
 function sessionToken(): string | null {
