@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, test } from "bun:test";
 import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
 import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
+import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 
 function selectionDatabase(result: { success: boolean; results: unknown[] }): D1Database {
   const statement = {
@@ -24,6 +25,31 @@ function sequenceDatabase(results: Array<{ success: boolean; results: unknown[] 
   return { prepare() { return statement; } } as unknown as D1Database;
 }
 
+
+function missionSchedulerDatabase(allResults: Array<{ success: boolean; results: unknown[] }>): D1Database {
+  let index = 0;
+  const statement = {
+    bind() { return statement; },
+    async first<T>() { return { mission_id: "mission:test", status: "queued" } as T; },
+    async all<T>() {
+      const result = allResults[index++] ?? { success: false, results: [] };
+      return result as { success: boolean; results: T[] };
+    },
+  };
+  return { prepare() { return statement; } } as unknown as D1Database;
+}
+
+const scheduler = {
+  authenticated: true as const,
+  tenantId: "tenant:test",
+  canScheduleTenantMissions: true,
+};
+const dispatchInput = {
+  missionId: "mission:test",
+  maxDispatches: 5,
+  dispatchLifetimeSeconds: 60,
+};
+
 describe("scheduled mission recovery D1 read boundary", () => {
   test("fails closed when D1 does not confirm candidate selection", async () => {
     await expect(runScheduledMissionRecovery(
@@ -31,6 +57,28 @@ describe("scheduled mission recovery D1 read boundary", () => {
     )).rejects.toThrow("candidate selection was not confirmed by D1");
   });
 
+
+
+  test("mission scheduling fails closed when task selection is unconfirmed", async () => {
+    await expect(dispatchReadyMissionTasks(
+      missionSchedulerDatabase([{ success: false, results: [] }]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    )).rejects.toThrow("task selection was not confirmed by D1");
+  });
+
+  test("mission scheduling fails closed when dependency selection is unconfirmed", async () => {
+    await expect(dispatchReadyMissionTasks(
+      missionSchedulerDatabase([
+        { success: true, results: [] },
+        { success: false, results: [] },
+      ]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    )).rejects.toThrow("dependency selection was not confirmed by D1");
+  });
 
   test("tenant-scoped recovery fails closed when dispatch selection is unconfirmed", async () => {
     await expect(recoverExpiredMissionWork(
