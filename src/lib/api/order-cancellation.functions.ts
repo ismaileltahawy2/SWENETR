@@ -21,9 +21,18 @@ export async function cancelMerchantOrderAtomically(
   orderId: string,
   merchantId: string,
   eventNote: string,
+  clientIp: string | null,
 ): Promise<boolean | null> {
   try {
     if (await hasCommittedCancellation(db, orderId, merchantId)) return true;
+  } catch {
+    return null;
+  }
+
+  if (!clientIp) return null;
+  try {
+    const rateKey = await digestKey("merchant-order-cancellation:" + merchantId + ":" + clientIp);
+    if (await incrementRateLimit(db, rateKey) > 30) return null;
   } catch {
     return null;
   }
