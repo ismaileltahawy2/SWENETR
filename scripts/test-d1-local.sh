@@ -647,7 +647,9 @@ for REQUIRED_SQL in \
   "cancelled_commission_minor-cancelled_buyer_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1" \
   "adjustment_cancelled_commission_minor-adjustment_cancelled_buyer_commission_minor-adjustment_cancelled_seller_commission_minor BETWEEN 0 AND 1" \
   "original_buyer_commission_minor-remaining_buyer_commission_minor-cancelled_buyer_commission_minor BETWEEN 0 AND 1" \
-  "original_seller_commission_minor-remaining_seller_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1"; do
+  "original_seller_commission_minor-remaining_seller_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1" \
+  "remaining_gross_minor+cancelled_gross_minor=original_gross_minor" \
+  "remaining_commission_minor+cancelled_commission_minor=original_commission_minor"; do
   contains_sql_fragment "$PARTIAL_ADJUSTMENT_TABLE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: 0353 partial-adjustment projection constraint is missing $REQUIRED_SQL" >&2
     exit 1
