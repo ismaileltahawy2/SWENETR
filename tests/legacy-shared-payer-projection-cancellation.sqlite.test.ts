@@ -303,6 +303,12 @@ test("0353 removes the production exact-sum blocker while preserving historical 
       .toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type='index' AND name='idx_order_events_quantity_adjustment'").get())
       .toEqual({ count: 1 });
+    const orderCreatedIndex = db.query("PRAGMA index_info('idx_order_quantity_adjustments_order_created')").all() as Array<{ seqno: number; name: string }>;
+    const actorCreatedIndex = db.query("PRAGMA index_info('idx_order_quantity_adjustments_actor_created')").all() as Array<{ seqno: number; name: string }>;
+    expect(orderCreatedIndex.sort((a, b) => a.seqno - b.seqno).map(column => column.name))
+      .toEqual(["order_id", "created_at", "id"]);
+    expect(actorCreatedIndex.sort((a, b) => a.seqno - b.seqno).map(column => column.name))
+      .toEqual(["actor_user_id", "created_at"]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
