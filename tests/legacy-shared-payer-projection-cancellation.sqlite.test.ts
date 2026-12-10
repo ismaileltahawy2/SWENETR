@@ -506,8 +506,8 @@ test("0351 reconciles sequential current floor/floor cancellations without alloc
       cumulativeCancelledCommission: 13,
       remainingBuyer: 12,
       remainingSeller: 12,
-      incrementalCancelledBuyer: 7,
-      incrementalCancelledSeller: 7,
+      incrementalCancelledBuyer: 6,
+      incrementalCancelledSeller: 6,
       cumulativeCancelledBuyer: 6,
       cumulativeCancelledSeller: 6,
     });
