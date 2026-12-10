@@ -1273,3 +1273,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added source contract coverage for both helper boundaries, verified-IP requirement, separate key scopes, exact ceilings, and authentication-before-limiter ordering.
 - Source commit: `2ea58474237279469187293afb96f679c1a5cc49`; contract commit: `5151ce48a036f00376d743d6d09885ae1b9d8ce6`.
 - Static edits only. No tests or runtime operations were executed.
+
+
+## Verified agent-effect finalization SQL newline defect — 2026-12-10
+
+- Static source review found a literal backslash-plus-`n` sequence inside the SQL template in `commit-verified-agent-effect.server.ts`, between the executor lifecycle field and its independence-domain field. That sequence is not SQL whitespace and can make the finalization SELECT fail to parse when executed.
+- Replaced the literal escape characters with an actual source newline, preserving the selected columns and all authorization/evidence predicates.
+- Added a source contract that rejects the escaped sequence and requires the valid SQL line boundary.
+- Static edits only. No verifier action, effect finalization, database operation, or test execution was performed.
