@@ -1,9 +1,18 @@
+## Migration 0353 fixture integrity follow-up — 2026-12-10
+
+**Source checkpoint:** `b1191237c827a740d0af2c5baa25d7d71289cd62`.
+
+- Static reconciliation found the test helper omitted the mandatory `sequence_number` column from its insert even though it populated the sequence value in the fixture object. Added the column and bound value in the same position; the helper now supplies all 49 non-default columns in the rebuilt table, with `created_at` intentionally using its migration default.
+- Renamed the synthetic dependent-FK table from `order_events` to `test_adjustment_children`. Production `order_events` is not being represented as having a quantity-adjustment FK; this test-only child exists solely to exercise SQLite's deferred-FK table-drop/rebuild/rename behavior.
+- Reconciled all 50 rebuilt-table columns against the fixture insert, all trigger `NEW.*` references against the rebuilt table, all `o.*` references against the order fixture, and all 19 trigger names against the static contract inventory. The 7 snapshotless guard assertion groups and all 23 literal trigger assertions match the migration source.
+- These are static source checks only. No test, migration replay, or runtime verification was run.
+
 ## Migration 0353 SQLite coverage correction — 2026-12-10
 
 **Source checkpoint before this triage update:** `97f3c446ab83ef703b86e44e63f08abfe0d0620f`.
 
 - The previous checkpoint overstated the existing 0353 SQLite coverage: the pre-existing `snapshotless-order-partial-cancellation.sqlite.test.ts` stopped at migration 0351. Corrected that gap instead of treating it as covered.
-- The isolated SQLite fixture now enables foreign keys, creates the child `order_events.quantity_adjustment_id` reference, supplies every column required by the 0353 rebuild, and applies migration 0353 inside an explicit transaction after 0351. Authored assertions verify the child FK still targets the canonical table, `PRAGMA foreign_key_check` is clean, and update/delete remain blocked by append-only guards.
+- The isolated SQLite fixture now enables foreign keys, creates a deliberately synthetic `test_adjustment_children.quantity_adjustment_id` dependent-FK fixture (not a production `order_events` schema), supplies every column required by the 0353 rebuild, and applies migration 0353 inside an explicit transaction after 0351. Authored assertions verify the child FK still targets the canonical table, `PRAGMA foreign_key_check` is clean, and update/delete remain blocked by append-only guards.
 - The same SQLite contract now includes a current v3 exact-TAHAWY order with two valid cancellation sequences, checks cumulative TAHAWY conservation, and rejects an off-by-one payer amount that preserves simple sums but violates exact 1.25% gross arithmetic. Existing snapshotless and legacy v5 fixtures continue through the new migration path.
 - Added `order-quantity-adjustment-migration-0353-contract.test.ts`, which inventories the complete 19-trigger set and asserts the append-only, identity, sequence/quantity, snapshotless, commission arithmetic, exact-payer conservation, and exact-gross invariants.
 - Static column reconciliation confirms the 0353 trigger bodies' referenced `orders` and `NEW` columns exist in the SQLite fixture; referenced tables are present. This is source/fixture review only. **No test was run.**
