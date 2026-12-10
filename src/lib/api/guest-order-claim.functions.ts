@@ -41,10 +41,11 @@ function unavailable() {
   return { ok: false as const, message: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا." };
 }
 
-function requestAcknowledged(challengeId: string = crypto.randomUUID()) {
-  // Same response shape and opaque identifier for unknown, ineligible, and eligible order IDs.
+function requestAcknowledged(requestToken: string = crypto.randomUUID()) {
+  // A fresh opaque token is returned for every request; the internal challenge ID
+  // is never exposed, so stable IDs cannot reveal whether an order is claimable.
   // The conditional wording does not assert that a message was actually delivered.
-  return { ok: true as const, challengeId, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
+  return { ok: true as const, challengeId: requestToken, message: "تم استلام طلب التحقق. لا نكشف هنا ما إذا كان الطلب مؤهلاً؛ وإذا كان مسار الإرسال مفعّلاً فستصل رسالة إلى وسيلة الاتصال المسجلة." };
 }
 
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
@@ -94,22 +95,37 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
       ).bind(order.id).first<{ id: string; requested_by_user_id: string; contact_type: ContactType }>();
       if (cooldown) {
         const sameActiveFlow = cooldown.requested_by_user_id === user.id && cooldown.contact_type === data.contactType;
-        return requestAcknowledged(sameActiveFlow ? cooldown.id : undefined);
+        if (!sameActiveFlow) return requestAcknowledged();
+        const requestToken = crypto.randomUUID();
+        const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${order.id}:${requestToken}`);
+        try {
+          await db.prepare(
+            "INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)",
+          ).bind(requestTokenDigest, order.id, cooldown.id, user.id).run();
+          return requestAcknowledged(requestToken);
+        } catch {
+          return requestAcknowledged();
+        }
       }
 
       const challengeId = crypto.randomUUID();
+      const requestToken = crypto.randomUUID();
+      const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${order.id}:${requestToken}`);
       const code = randomClaimCode();
       const challengeDigest = await hmacHex(pepper, `guest-order-claim:v1:${order.id}:${challengeId}:${code}`);
       try {
         await db.batch([
           // Supersede only after cooldown. Concurrent issuers that both passed lookup
           // leave the winner active and let the partial unique index reject the losing insert.
-          // The catch returns a generic acknowledgement without exposing the conflict or order state.
+          // The challenge and its opaque request token are inserted atomically.
           db.prepare("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE order_id=? AND consumed_at IS NULL AND superseded_at IS NULL AND delivery_failed_at IS NULL AND resend_after<=datetime('now')")
             .bind(order.id),
           db.prepare(
             "INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES (?,?,?,?,?,?,datetime('now','+10 minutes'),datetime('now','+60 seconds'))",
           ).bind(challengeId, order.id, user.id, data.contactType, destinationDigest, challengeDigest),
+          db.prepare(
+            "INSERT INTO guest_order_claim_challenge_tokens (token_digest,order_id,challenge_id,requested_by_user_id) VALUES (?,?,?,?)",
+          ).bind(requestTokenDigest, order.id, challengeId, user.id),
         ]);
       } catch {
         return requestAcknowledged();
@@ -132,7 +148,7 @@ export const requestGuestOrderClaim = createServerFn({ method: "POST" })
         return requestAcknowledged();
       }
       // The OTP and destination are never returned to the caller or written to logs.
-      return requestAcknowledged(challengeId);
+      return requestAcknowledged(requestToken);
 
     } catch {
       return requestAcknowledged();
@@ -165,9 +181,10 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       ]);
       if (ipCount > 30 || accountCount > 10 || orderCount > 10) return unavailable();
 
+      const requestTokenDigest = await hmacHex(pepper, `guest-order-claim-token:v1:${data.orderId}:${data.challengeId}`);
       const challenge = await db.prepare(
-        "SELECT c.id,c.order_id,c.requested_by_user_id,c.contact_type,c.contact_digest,c.challenge_digest,c.expires_at,c.attempts,c.consumed_at,c.superseded_at,c.delivery_failed_at,o.customer_email,o.customer_phone,o.customer_user_id,o.merchant_id FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=?",
-      ).bind(data.challengeId, data.orderId).first<{
+        "SELECT c.id,c.order_id,c.requested_by_user_id,c.contact_type,c.contact_digest,c.challenge_digest,c.expires_at,c.attempts,c.consumed_at,c.superseded_at,c.delivery_failed_at,o.customer_email,o.customer_phone,o.customer_user_id,o.merchant_id FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id JOIN guest_order_claim_challenge_tokens t ON t.challenge_id=c.id AND t.order_id=c.order_id WHERE t.token_digest=? AND t.order_id=? AND t.requested_by_user_id=?",
+      ).bind(requestTokenDigest, data.orderId, user.id).first<{
         id: string; order_id: string; requested_by_user_id: string; contact_type: ContactType;
         contact_digest: string; challenge_digest: string; expires_at: string; attempts: number;
         consumed_at: string | null; superseded_at: string | null; delivery_failed_at: string | null; customer_email: string | null; customer_phone: string;
