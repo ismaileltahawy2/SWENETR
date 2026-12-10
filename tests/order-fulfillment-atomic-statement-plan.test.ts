@@ -149,3 +149,26 @@ test("merchant fulfillment API throttles expensive fulfillment attempts before l
   expect(limiter).toBeGreaterThan(fulfillmentGate);
   expect(orderEvidenceRead).toBeGreaterThan(limiter);
 });
+
+test("merchant acceptance and cancellation throttle new mutations only after actor-bound replay reconciliation", () => {
+  const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
+  const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
+  const endpoint = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  for (const [source, replay, scope, mutation] of [
+    [acceptance, "hasCommittedAcceptance(db, orderId, merchantId)", "merchant-order-acceptance:", "const acceptanceEventId"],
+    [cancellation, "hasCommittedCancellation(db, orderId, merchantId)", "merchant-order-cancellation:", "const cancellationEventId"],
+  ] as const) {
+    const replayIndex = source.indexOf(replay);
+    const ipGate = source.indexOf("if (!clientIp) return null;");
+    const limiter = source.indexOf('digestKey("' + scope + '" + merchantId + ":" + clientIp)');
+    const writePlan = source.indexOf(mutation);
+    expect(source).toContain("clientIp: string | null");
+    expect(source).toContain("incrementRateLimit(db, rateKey) > 30");
+    expect(replayIndex).toBeGreaterThanOrEqual(0);
+    expect(ipGate).toBeGreaterThan(replayIndex);
+    expect(limiter).toBeGreaterThan(ipGate);
+    expect(writePlan).toBeGreaterThan(limiter);
+  }
+  expect(endpoint).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
+  expect(endpoint).toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
+});
