@@ -107,6 +107,19 @@ function database() {
   db.exec(exactStateMigration);
   db.exec(splitGuardMigration);
   db.exec(legacyProjectionMigration);
+  db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
+  db.exec("INSERT INTO users(id,role) VALUES ('c1','customer'),('m1','merchant')");
+  db.query(`
+    INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
+      commission_snapshot_required,currency,currency_minor_unit_precision,currency_definition_version_id)
+    VALUES('migration-preserve-order','p1','m1','c1','accepted',3,100,300,0,'EGP',2,'egp-v1')
+  `).run();
+  insertAdjustment(db,{
+    id:"migration-preserve-adjustment",orderId:"migration-preserve-order",sequence:1,remaining:2,
+    originalCommission:0,originalBuyer:0,originalSeller:0,remainingCommission:0,remainingBuyer:0,remainingSeller:0,
+    adjustmentCommission:0,adjustmentBuyer:0,adjustmentSeller:0,cancelledCommission:0,cancelledBuyer:0,cancelledSeller:0,
+  });
+  db.query("INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id) VALUES ('migration-preserve-event','migration-preserve-order','partially_cancelled','c1','migration-preserve-adjustment')").run();
   db.exec("BEGIN IMMEDIATE");
   try {
     db.exec(nonAllocatingProjectionMigration);
@@ -115,8 +128,6 @@ function database() {
     db.exec("ROLLBACK");
     throw error;
   }
-  db.exec("INSERT INTO products(id,owner_id) VALUES ('p1','m1')");
-  db.exec("INSERT INTO users(id,role) VALUES ('c1','customer'),('m1','merchant')");
   return db;
 }
 
@@ -315,6 +326,10 @@ test("0353 table rebuild preserves a dependent child foreign key and makes adjus
       && foreignKey.to === "id",
     )).toBe(true);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(db.query("SELECT id FROM order_quantity_adjustments WHERE id='migration-preserve-adjustment'").get())
+      .toEqual({id:"migration-preserve-adjustment"});
+    expect(db.query("SELECT quantity_adjustment_id FROM order_events WHERE id='migration-preserve-event'").get())
+      .toEqual({quantity_adjustment_id:"migration-preserve-adjustment"});
 
     db.query(`
       INSERT INTO orders(id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,
