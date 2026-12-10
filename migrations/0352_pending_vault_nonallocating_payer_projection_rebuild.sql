@@ -173,11 +173,6 @@ CREATE INDEX idx_commission_pending_vault_state_created ON commission_pending_va
 PRAGMA foreign_key_check;
 PRAGMA defer_foreign_keys = OFF;
 
-CREATE TRIGGER trg_commission_pending_vault_insert_guard BEFORE INSERT ON commission_pending_vault
-WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
- AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
-
 CREATE TRIGGER trg_commission_pending_vault_payload_identity_guard BEFORE INSERT ON commission_pending_vault
 WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
  AND json_extract(NEW.payload_json,'$.schemaVersion') IS 1
@@ -189,74 +184,6 @@ WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_i
  AND json_extract(NEW.payload_json,'$.snapshot.currency') IS o.currency)
 BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
 
-CREATE TRIGGER trg_commission_pending_vault_payload_pricing_guard BEFORE INSERT ON commission_pending_vault
-WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
- AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency
- AND o.commission_basis_minor=NEW.gross_minor AND o.commission_total_minor=NEW.commission_total_minor
- AND o.buyer_commission_minor=NEW.buyer_commission_minor AND o.seller_commission_minor=NEW.seller_commission_minor
- AND o.buyer_payable_total_minor=NEW.buyer_payable_total_minor AND o.seller_net_minor=NEW.seller_net_minor
- AND o.commission_policy_version=NEW.commission_policy_version
- AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
- AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
- AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
- AND json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor
- AND json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity
- AND json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS o.commission_basis_minor
- AND json_extract(NEW.payload_json,'$.snapshot.commissionPolicyVersion') IS o.commission_policy_version
- AND json_extract(NEW.payload_json,'$.snapshot.commissionTransactionKind') IS o.commission_transaction_kind
- AND json_extract(NEW.payload_json,'$.snapshot.commissionRateRuleVersion') IS o.commission_rate_rule_version
- AND json_extract(NEW.payload_json,'$.snapshot.commissionRateBasisPoints') IS o.commission_rate_basis_points)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
-
-CREATE TRIGGER trg_commission_pending_vault_payload_payer_guard BEFORE INSERT ON commission_pending_vault
-WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
- AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency
- AND o.commission_basis_minor=NEW.gross_minor AND o.commission_total_minor=NEW.commission_total_minor
- AND o.buyer_commission_minor=NEW.buyer_commission_minor AND o.seller_commission_minor=NEW.seller_commission_minor
- AND o.buyer_payable_total_minor=NEW.buyer_payable_total_minor AND o.seller_net_minor=NEW.seller_net_minor
- AND o.commission_policy_version=NEW.commission_policy_version
- AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
- AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
- AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
- AND json_extract(NEW.payload_json,'$.snapshot.commissionPayerRuleVersion') IS o.commission_payer_rule_version
- AND json_extract(NEW.payload_json,'$.snapshot.commissionPayer') IS o.commission_payer
- AND json_extract(NEW.payload_json,'$.snapshot.commissionSplitRuleVersion') IS o.commission_split_rule_version)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
-
-CREATE TRIGGER trg_commission_pending_vault_payload_amounts_guard BEFORE INSERT ON commission_pending_vault
-WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
- AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency
- AND o.commission_basis_minor=NEW.gross_minor AND o.commission_total_minor=NEW.commission_total_minor
- AND o.buyer_commission_minor=NEW.buyer_commission_minor AND o.seller_commission_minor=NEW.seller_commission_minor
- AND o.buyer_payable_total_minor=NEW.buyer_payable_total_minor AND o.seller_net_minor=NEW.seller_net_minor
- AND o.commission_policy_version=NEW.commission_policy_version
- AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
- AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
- AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
- AND json_extract(NEW.payload_json,'$.snapshot.commissionTotalMinor') IS o.commission_total_minor
- AND json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS o.buyer_commission_minor
- AND json_extract(NEW.payload_json,'$.snapshot.sellerCommissionMinor') IS o.seller_commission_minor
- AND json_extract(NEW.payload_json,'$.snapshot.buyerPayableTotalMinor') IS o.buyer_payable_total_minor
- AND json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS o.seller_net_minor)
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
-
-CREATE TRIGGER trg_commission_pending_vault_no_posted_allocation_guard BEFORE INSERT ON commission_pending_vault
-WHEN NOT EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
- AND o.status='accepted' AND o.commission_snapshot_required=1 AND o.currency=NEW.currency
- AND o.commission_basis_minor=NEW.gross_minor AND o.commission_total_minor=NEW.commission_total_minor
- AND o.buyer_commission_minor=NEW.buyer_commission_minor AND o.seller_commission_minor=NEW.seller_commission_minor
- AND o.buyer_payable_total_minor=NEW.buyer_payable_total_minor AND o.seller_net_minor=NEW.seller_net_minor
- AND o.commission_policy_version=NEW.commission_policy_version
- AND o.commission_rate_rule_version=NEW.commission_rate_rule_version
- AND o.commission_rate_basis_points=NEW.commission_rate_basis_points
- AND o.commission_payer_rule_version=NEW.commission_payer_rule_version
- AND o.commission_payer=NEW.commission_payer AND o.commission_split_rule_version=NEW.commission_split_rule_version
- AND NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id))
-BEGIN SELECT RAISE(ABORT,'pending vault must match accepted order snapshot and must not coexist with posted allocation'); END;
-
 CREATE TRIGGER trg_commission_pending_vault_no_replace BEFORE INSERT ON commission_pending_vault
 WHEN EXISTS(SELECT 1 FROM commission_pending_vault WHERE id=NEW.id OR order_id=NEW.order_id)
 BEGIN SELECT RAISE(ABORT,'pending vault identity cannot be replaced'); END;
@@ -266,6 +193,122 @@ BEGIN SELECT RAISE(ABORT,'pending vault envelope is immutable'); END;
 
 CREATE TRIGGER trg_commission_pending_vault_no_delete BEFORE DELETE ON commission_pending_vault
 BEGIN SELECT RAISE(ABORT,'pending vault is append-only'); END;
+
+CREATE TRIGGER trg_commission_pending_vault_insert_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id
+  AND o.merchant_id=NEW.merchant_id
+  AND o.status='accepted'
+  AND o.commission_snapshot_required=1
+  AND o.currency=NEW.currency
+  AND o.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND o.currency_definition_version_id=NEW.currency_definition_version_id
+  AND NEW.gross_minor=o.unit_price_minor*(o.quantity-COALESCE(
+    (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))
+  AND NEW.commission_total_minor=CAST((NEW.gross_minor*250+5000)/10000 AS INTEGER)
+  AND NEW.buyer_commission_minor=CASE
+    WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+      THEN NEW.commission_total_minor
+    WHEN o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND o.commission_payer_tahawy_rule_version IS NULL THEN CAST((NEW.commission_total_minor+1)/2 AS INTEGER)
+    ELSE CAST(NEW.commission_total_minor/2 AS INTEGER) END
+  AND NEW.seller_commission_minor=CASE
+    WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+      THEN 0
+    ELSE CAST(NEW.commission_total_minor/2 AS INTEGER) END
+  AND NEW.buyer_payable_total_minor=NEW.gross_minor+NEW.buyer_commission_minor
+  AND NEW.seller_net_minor=NEW.gross_minor-NEW.seller_commission_minor
+  AND NEW.commission_policy_version=o.commission_policy_version
+  AND NEW.commission_rate_rule_version=o.commission_rate_rule_version
+  AND NEW.commission_rate_basis_points=o.commission_rate_basis_points
+  AND NEW.commission_payer_rule_version=o.commission_payer_rule_version
+  AND NEW.commission_payer=o.commission_payer
+  AND NEW.commission_split_rule_version=o.commission_split_rule_version
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault must match accepted order effective quantity and commission snapshot');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_quantity_adjustment_snapshot_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id
+  AND o.merchant_id=NEW.merchant_id
+  AND json_extract(NEW.payload_json,'$.snapshot.unitPriceMinor') IS o.unit_price_minor
+  AND json_extract(NEW.payload_json,'$.snapshot.originalQuantity') IS o.quantity
+  AND json_extract(NEW.payload_json,'$.snapshot.cancelledQuantity') IS COALESCE(
+    (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
+  AND json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') IS NOT NULL
+  AND json_array_length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentIds'))=(
+    SELECT COUNT(*) FROM order_quantity_adjustments a WHERE a.order_id=o.id)
+  AND length(json_extract(NEW.payload_json,'$.snapshot.quantityAdjustmentsSha256'))=64
+  AND NOT EXISTS(
+    SELECT 1 FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j
+    WHERE NOT EXISTS(
+      SELECT 1 FROM order_quantity_adjustments a WHERE a.id=j.value AND a.order_id=o.id))
+  AND NOT EXISTS(
+    SELECT 1 FROM order_quantity_adjustments a
+    WHERE a.order_id=o.id
+      AND (SELECT COUNT(*) FROM json_each(NEW.payload_json,'$.snapshot.quantityAdjustmentIds') j
+        WHERE j.value=a.id AND CAST(j.key AS INTEGER)=a.sequence_number-1)<>1)
+  AND json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE(
+    (SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)
+  AND json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault must preserve the exact ordered quantity-adjustment snapshot');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_pricing_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionPolicyVersion') IS o.commission_policy_version
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionTransactionKind') IS o.commission_transaction_kind
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionRateRuleVersion') IS o.commission_rate_rule_version
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionRateBasisPoints') IS o.commission_rate_basis_points
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault pricing policy snapshot must match its order');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_payer_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o
+ WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionPayerRuleVersion') IS o.commission_payer_rule_version
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionPayer') IS o.commission_payer
+  AND json_extract(NEW.payload_json,'$.snapshot.commissionSplitRuleVersion') IS o.commission_split_rule_version
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault payer snapshot must match its order');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_payload_amounts_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NOT (
+ json_extract(NEW.payload_json,'$.snapshot.commissionTotalMinor') IS NEW.commission_total_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.buyerCommissionMinor') IS NEW.buyer_commission_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.sellerCommissionMinor') IS NEW.seller_commission_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.buyerPayableTotalMinor') IS NEW.buyer_payable_total_minor
+ AND json_extract(NEW.payload_json,'$.snapshot.sellerNetMinor') IS NEW.seller_net_minor
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault commission amount snapshot must match its effective line');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_no_posted_allocation_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN EXISTS (
+ SELECT 1 FROM commission_allocations a WHERE a.order_id=NEW.order_id
+)
+BEGIN
+ SELECT RAISE(ABORT,'pending vault cannot coexist with a posted commission allocation');
+END;
 
 CREATE TRIGGER trg_commission_pending_vault_requires_tahawy_snapshot
 BEFORE INSERT ON commission_pending_vault
@@ -466,9 +509,51 @@ BEGIN
   WHERE NEW.payer_commission_tahawy_rule_version IS NULL;
 END;
 
-CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
-BEFORE UPDATE OF destination_policy_version,destination_plan_sha256,destination_plan_status ON commission_pending_vault
-BEGIN SELECT RAISE(ABORT,'pending vault destination snapshot is immutable'); END;
+CREATE TRIGGER trg_commission_pending_vault_exact_tahawy_arithmetic
+BEFORE INSERT ON commission_pending_vault
+WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'
+ AND (
+   NEW.gross_minor IS NULL
+   OR NEW.effective_payer_buyer_commission_tahawy IS NOT (
+     WITH RECURSIVE
+     input(value) AS (VALUES(CAST(NEW.gross_minor AS TEXT))),
+     digits(pos,carry,output) AS (
+       SELECT length(value),0,'' FROM input
+       UNION ALL
+       SELECT pos-1,
+         CAST((CAST(substr(value,pos,1) AS INTEGER)*1250000+carry)/10 AS INTEGER),
+         CAST((CAST(substr(value,pos,1) AS INTEGER)*1250000+carry)%10 AS TEXT)||output
+       FROM digits,input WHERE pos>0
+     ),
+     result(value) AS (
+       SELECT CASE WHEN carry>0 THEN CAST(carry AS TEXT)||output ELSE output END
+       FROM digits WHERE pos=0
+     )
+     SELECT value FROM result
+   )
+   OR NEW.effective_payer_buyer_commission_tahawy IS NOT NEW.effective_payer_seller_commission_tahawy
+   OR NEW.effective_payer_budget_surplus_remainder_tahawy IS NOT '0'
+   OR NEW.effective_payer_commission_total_tahawy IS NOT (
+     WITH RECURSIVE
+     input(value) AS (VALUES(NEW.effective_payer_buyer_commission_tahawy)),
+     digits(pos,carry,output) AS (
+       SELECT length(value),0,'' FROM input
+       UNION ALL
+       SELECT pos-1,
+         CAST((CAST(substr(value,pos,1) AS INTEGER)*2+carry)/10 AS INTEGER),
+         CAST((CAST(substr(value,pos,1) AS INTEGER)*2+carry)%10 AS TEXT)||output
+       FROM digits,input WHERE pos>0
+     ),
+     result(value) AS (
+       SELECT CASE WHEN carry>0 THEN CAST(carry AS TEXT)||output ELSE output END
+       FROM digits WHERE pos=0
+     )
+     SELECT value FROM result
+   )
+ )
+BEGIN
+ SELECT RAISE(ABORT,'pending vault effective TAHAWY payer amounts are not exactly conserved');
+END;
 
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_guard
 BEFORE INSERT ON commission_pending_vault
@@ -630,3 +715,66 @@ WHEN NEW.destination_plan_status IS 'snapshot_approved_pending' AND EXISTS (
           OR (json_extract(line.value,'$.destination')='budget_surplus' AND json_extract(line.value,'$.disposition')='budget_surplus')))
 )
 BEGIN SELECT RAISE(ABORT,'pending vault destination does not match its independent source component'); END;
+
+CREATE TRIGGER trg_commission_pending_vault_destination_pool_weights_guard
+BEFORE INSERT ON commission_pending_vault
+WHEN NEW.destination_plan_status IS 'snapshot_approved_pending'
+ AND (
+  json_type(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor') IS NOT 'integer'
+  OR CAST(json_extract(NEW.payload_json,'$.destinationPolicy.plan.projectShareMinor') AS INTEGER) IS NOT (
+    (NEW.commission_total_minor*50)/100
+    + CASE WHEN
+      ((NEW.commission_total_minor*10)%100 > (NEW.commission_total_minor*50)%100)
+      + 2*((NEW.commission_total_minor*20)%100 > (NEW.commission_total_minor*50)%100)
+      < NEW.commission_total_minor
+        - ((NEW.commission_total_minor*50)/100)
+        - ((NEW.commission_total_minor*10)/100)
+        - 2*((NEW.commission_total_minor*20)/100)
+      THEN 1 ELSE 0 END
+  )
+  OR json_type(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor') IS NOT 'integer'
+  OR CAST(json_extract(NEW.payload_json,'$.destinationPolicy.plan.associationPoolMinor') AS INTEGER) IS NOT (
+    (NEW.commission_total_minor*10)/100
+    + CASE WHEN
+      ((NEW.commission_total_minor*50)%100 >= (NEW.commission_total_minor*10)%100)
+      + 2*((NEW.commission_total_minor*20)%100 > (NEW.commission_total_minor*10)%100)
+      < NEW.commission_total_minor
+        - ((NEW.commission_total_minor*50)/100)
+        - ((NEW.commission_total_minor*10)/100)
+        - 2*((NEW.commission_total_minor*20)/100)
+      THEN 1 ELSE 0 END
+  )
+  OR json_type(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor') IS NOT 'integer'
+  OR CAST(json_extract(NEW.payload_json,'$.destinationPolicy.plan.verticalPoolMinor') AS INTEGER) IS NOT (
+    (NEW.commission_total_minor*20)/100
+    + CASE WHEN
+      ((NEW.commission_total_minor*50)%100 >= (NEW.commission_total_minor*20)%100)
+      + ((NEW.commission_total_minor*10)%100 >= (NEW.commission_total_minor*20)%100)
+      < NEW.commission_total_minor
+        - ((NEW.commission_total_minor*50)/100)
+        - ((NEW.commission_total_minor*10)/100)
+        - 2*((NEW.commission_total_minor*20)/100)
+      THEN 1 ELSE 0 END
+  )
+  OR json_type(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor') IS NOT 'integer'
+  OR CAST(json_extract(NEW.payload_json,'$.destinationPolicy.plan.horizontalPoolMinor') AS INTEGER) IS NOT (
+    (NEW.commission_total_minor*20)/100
+    + CASE WHEN
+      ((NEW.commission_total_minor*50)%100 >= (NEW.commission_total_minor*20)%100)
+      + ((NEW.commission_total_minor*10)%100 >= (NEW.commission_total_minor*20)%100)
+      -- Vertical has the same 20% remainder and precedes horizontal in tie order.
+      + 1
+      < NEW.commission_total_minor
+        - ((NEW.commission_total_minor*50)/100)
+        - ((NEW.commission_total_minor*10)/100)
+        - 2*((NEW.commission_total_minor*20)/100)
+      THEN 1 ELSE 0 END
+  )
+ )
+BEGIN
+ SELECT RAISE(ABORT,'pending vault destination component pools do not match the approved 50/10/20/20 policy');
+END;
+
+CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
+BEFORE UPDATE OF destination_policy_version,destination_plan_sha256,destination_plan_status ON commission_pending_vault
+BEGIN SELECT RAISE(ABORT,'pending vault destination snapshot is immutable'); END;
