@@ -38,14 +38,23 @@ function randomClaimCode(): string {
 
 function unavailable() {
   // Deliberately identical for unknown, already-claimed, and non-claimable orders.
-  return { ok: false as const, message: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا." };
+  return {
+    ok: false as const,
+    messageAr: "تعذر بدء التحقق من الطلب بهذه البيانات. راجع بيانات الطلب أو حاول لاحقًا.",
+    messageEn: "Could not start verification with these order details. Check the order information or try again later.",
+  };
 }
 
 function requestAcknowledged(requestToken: string = crypto.randomUUID()) {
   // A fresh opaque token is returned for every request; the internal challenge ID
   // is never exposed, so stable IDs cannot reveal whether an order is claimable.
   // The conditional wording does not assert that a message was actually delivered.
-  return { ok: true as const, challengeId: requestToken, message: "تم استلام طلب التحقق. إذا كان الطلب مؤهلًا، فسيصل رمز إلى وسيلة الاتصال المسجلة أو يمكنك استخدام الرمز الذي وصلك بالفعل." };
+  return {
+    ok: true as const,
+    challengeId: requestToken,
+    messageAr: "تم استلام طلب التحقق. إذا كان الطلب مؤهلًا، فسيصل رمز إلى وسيلة الاتصال المسجلة أو يمكنك استخدام الرمز الذي وصلك بالفعل.",
+    messageEn: "Your verification request was received. If the order is eligible, a code will be sent to the recorded contact method, or you can use the code already received.",
+  };
 }
 
 export const requestGuestOrderClaim = createServerFn({ method: "POST" })
