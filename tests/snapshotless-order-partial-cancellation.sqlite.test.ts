@@ -92,6 +92,16 @@ function database() {
     BEGIN
       SELECT RAISE(ABORT,'partial-cancellation event must match its immutable adjustment');
     END;
+    CREATE TRIGGER trg_order_events_no_update
+    BEFORE UPDATE ON order_events
+    BEGIN
+      SELECT RAISE(ABORT, 'order events are append-only');
+    END;
+    CREATE TRIGGER trg_order_events_no_delete
+    BEFORE DELETE ON order_events
+    BEGIN
+      SELECT RAISE(ABORT, 'order events are append-only');
+    END;
   `);
   db.exec(migration);
   db.exec(exactStateMigration);
@@ -310,6 +320,8 @@ test("0353 table rebuild preserves a dependent child foreign key and makes adjus
     expect(() => db.query("INSERT INTO order_events(id,order_id,event_type,actor_user_id,quantity_adjustment_id) VALUES ('fk-mismatch','fk-other-order','partially_cancelled','c1','fk-adjustment')").run()).toThrow();
     expect(() => db.query("UPDATE order_quantity_adjustments SET reason='rewritten' WHERE id='fk-adjustment'").run()).toThrow();
     expect(() => db.query("DELETE FROM order_quantity_adjustments WHERE id='fk-adjustment'").run()).toThrow();
+    expect(() => db.query("UPDATE order_events SET note='rewritten' WHERE id='fk-event'").run()).toThrow();
+    expect(() => db.query("DELETE FROM order_events WHERE id='fk-event'").run()).toThrow();
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
