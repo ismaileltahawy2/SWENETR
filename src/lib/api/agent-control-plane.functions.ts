@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
 import { readAgentTaskReviewInbox } from "../agents/read-agent-task-review-inbox.server";
 import { readAgentTaskReconciliationReviewDetail } from "../agents/read-agent-task-reconciliation-review-detail.server";
@@ -16,11 +17,6 @@ import { readAgentEnvelopeRetiringRootKeyIds } from "../agents/create-agent-work
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
-
-function setPrivateNoStore() {
-  setResponseHeader("Cache-Control", "private, no-store");
-  setResponseHeader("Pragma", "no-cache");
-}
 
 function requireDatabase() {
   const db = bindings().DB;
