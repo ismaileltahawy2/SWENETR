@@ -156,7 +156,10 @@ export async function decideAgentMissionCancellation(
     db.prepare(`SELECT COUNT(*) AS count FROM agent_mission_cancellation_request_invalidations
       WHERE request_id=?`).bind(input.requestId),
   ]);
-  if (reads.some(r=>r.success!==true)) return {status:"conflict"};
+  if (!Array.isArray(reads) || reads.length !== 11 ||
+      reads.some(r=>r.success!==true || !Array.isArray(r.results))) {
+    return {status:"conflict"};
+  }
   const request=(reads[0].results?.[0]??null) as Row|null;
   const mission=(reads[1].results?.[0]??null) as Row|null;
   if (!request || !mission) return {status:"not_found"};
@@ -208,7 +211,7 @@ export async function decideAgentMissionCancellation(
           WHERE i.request_id=r.request_id)`)
       .bind(decisionId,reviewer.userId,String(grant.grant_id),input.decision,input.reasonCode,
         input.idempotencyKey,now,input.requestId,reviewer.tenantId,input.requestSha256).run();
-    if ((result.meta?.changes??0)!==1) return {status:"stale_evidence"};
+    if (result.success !== true || (result.meta?.changes??0)!==1) return {status:"stale_evidence"};
   } catch {
     return {status:"conflict"};
   }
