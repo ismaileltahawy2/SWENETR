@@ -58,6 +58,9 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("leave the winner active and let the partial unique index reject the losing insert");
     expect(claimSource).toContain("return requestAcknowledged();");
     expect(claimSource).toContain("expiresInSeconds: 600");
+    expect(requestHandlerSource).toContain("SET delivery_failed_at=datetime('now')");
+    expect(requestHandlerSource).not.toContain("SET consumed_at=datetime('now')");
+    expect(requestHandlerSource).toContain("delivery_failed_at IS NULL");
   });
 
   test("verification binds authenticated customer, immutable order contact and bounded one-time state", () => {
