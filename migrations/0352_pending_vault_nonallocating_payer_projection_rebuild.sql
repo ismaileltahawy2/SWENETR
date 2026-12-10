@@ -3,6 +3,30 @@
 -- historical v5 ceil/floor and v4 buyer-pays rows remain valid and unchanged.
 -- The table is referenced by pending sub-ledgers and immutable fulfillment evidence.
 PRAGMA defer_foreign_keys = ON;
+
+-- Detach every external trigger whose SQL reads the vault while its table is replaced.
+DROP TRIGGER IF EXISTS trg_commission_allocations_block_pending_vault;
+DROP TRIGGER IF EXISTS trg_stockout_route_vault_fulfilled_evidence_insert_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_destination_line_insert_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_destination_plan_commit_guard;
+DROP TRIGGER IF EXISTS trg_order_events_require_destination_commit;
+DROP TRIGGER IF EXISTS trg_pending_destination_currency_precision_insert_guard;
+DROP TRIGGER IF EXISTS trg_pending_destination_commit_currency_snapshot_guard;
+DROP TRIGGER IF EXISTS trg_pending_referral_v4_plan_insert_guard;
+DROP TRIGGER IF EXISTS trg_pending_referral_v4_line_insert_guard;
+DROP TRIGGER IF EXISTS trg_pending_referral_v4_commit_guard;
+DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_update_guard;
+DROP TRIGGER IF EXISTS trg_commission_pending_tahawy_line_insert_guard;
+DROP TRIGGER IF EXISTS trg_commission_ledger_capture_tahawy_line;
+DROP TRIGGER IF EXISTS trg_commission_pending_tahawy_commit_guard;
+DROP TRIGGER IF EXISTS trg_order_events_require_tahawy_commission_commit;
+DROP TRIGGER IF EXISTS trg_pending_referral_v4_tahawy_plan_insert_guard;
+DROP TRIGGER IF EXISTS trg_pending_referral_v4_tahawy_commit_guard;
+DROP TRIGGER IF EXISTS trg_commission_ledger_capture_destination;
+DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source;
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_commission_allocation;
+DROP TRIGGER IF EXISTS trg_fulfilled_order_requires_matching_buyer_paid_snapshot;
+
 DROP INDEX IF EXISTS idx_commission_pending_vault_state_created;
 
 CREATE TABLE commission_pending_vault_rebuild (
@@ -800,3 +824,924 @@ BEGIN SELECT RAISE(ABORT,'pending commission vault must preserve the order curre
 CREATE TRIGGER trg_commission_pending_vault_destination_snapshot_no_update
 BEFORE UPDATE OF destination_policy_version,destination_plan_sha256,destination_plan_status ON commission_pending_vault
 BEGIN SELECT RAISE(ABORT,'pending vault destination snapshot is immutable'); END;
+
+-- Reinstall external triggers after the canonical vault table and its 30 direct guards exist.
+CREATE TRIGGER trg_commission_allocations_block_pending_vault
+BEFORE INSERT ON commission_allocations
+WHEN EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.order_id=NEW.order_id)
+BEGIN SELECT RAISE(ABORT,'commission allocation cannot be posted while its order is held in the pending vault'); END;
+
+CREATE TRIGGER trg_stockout_route_vault_fulfilled_evidence_insert_guard
+BEFORE INSERT ON stockout_route_vault_fulfilled_evidence
+WHEN NOT EXISTS (SELECT 1 FROM commission_pending_vault v JOIN orders o ON o.id=v.order_id
+ JOIN stockout_route_order_intents i ON i.order_id=o.id
+ JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
+ JOIN stockout_route_chain_hops h ON h.id=i.terminal_hop_id
+ JOIN products p ON p.id=o.product_id JOIN canonical_product_identities c ON c.id=i.canonical_product_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id AND v.state='policy_review'
+ AND o.status='fulfilled' AND o.merchant_id=i.receiving_merchant_id AND o.product_id=i.receiving_product_id
+ AND o.canonical_product_id=i.canonical_product_id AND i.id=NEW.route_intent_id AND i.route_id=NEW.route_id
+ AND i.journey_id=NEW.journey_id AND i.terminal_hop_id=NEW.terminal_hop_id
+ AND i.path_snapshot_sha256=NEW.path_snapshot_sha256 AND s.status='order_pending' AND s.order_id=o.id
+ AND s.terminal_hop_id=h.id AND s.path_snapshot_sha256=NEW.path_snapshot_sha256
+ AND h.journey_id=s.id AND h.route_id=i.route_id AND p.owner_id=i.receiving_merchant_id
+ AND p.canonical_product_id=i.canonical_product_id AND c.verification_status='verified'
+ AND NEW.canonical_product_id=i.canonical_product_id AND NEW.receiving_product_id=i.receiving_product_id
+ AND NEW.receiving_merchant_id=i.receiving_merchant_id)
+BEGIN SELECT RAISE(ABORT,'vault route evidence requires exact fulfilled order and journey'); END;
+
+CREATE TRIGGER trg_commission_pending_destination_line_insert_guard
+BEFORE INSERT ON commission_pending_destination_lines
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v JOIN orders o ON o.id=v.order_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND v.destination_policy_version=NEW.policy_version
+  AND v.destination_plan_status='snapshot_approved_pending'
+  AND v.destination_plan_sha256 IS NOT NULL
+  AND o.commission_destination_policy_version=NEW.policy_version
+  AND o.currency=NEW.currency AND o.status='fulfilled'
+)
+ OR (NEW.destination IN ('vertical_merchant','vertical_customer','horizontal_merchant')
+     AND EXISTS (SELECT 1 FROM orders o WHERE o.id=NEW.order_id AND NEW.recipient_id IN (o.merchant_id,o.customer_user_id)))
+ OR (NEW.destination='association' AND NEW.disposition='reward'
+     AND NOT EXISTS (SELECT 1 FROM commission_pending_vault v,json_each(v.payload_json,'$.fulfillmentEvidence.associationCandidates') c
+       WHERE v.id=NEW.vault_id AND json_extract(c.value,'$.merchant_id')=NEW.recipient_id))
+ OR (NEW.destination='vertical_merchant' AND NEW.disposition='reward'
+     AND NOT EXISTS (SELECT 1 FROM commission_pending_vault v,json_each(v.payload_json,'$.fulfillmentEvidence.verticalAncestryEvidence.merchant.beneficiaryIdsRootToLeaf') a
+       WHERE v.id=NEW.vault_id AND a.value=NEW.recipient_id AND CAST(a.key AS INTEGER)=NEW.depth_from_root))
+ OR (NEW.destination='vertical_customer' AND NEW.disposition='reward'
+     AND NOT EXISTS (SELECT 1 FROM commission_pending_vault v,json_each(v.payload_json,'$.fulfillmentEvidence.verticalAncestryEvidence.customer.beneficiaryIdsRootToLeaf') a
+       WHERE v.id=NEW.vault_id AND a.value=NEW.recipient_id AND CAST(a.key AS INTEGER)=NEW.depth_from_root))
+ OR (NEW.destination='horizontal_merchant' AND NEW.disposition='reward'
+     AND NOT EXISTS (SELECT 1 FROM commission_pending_vault v,json_each(v.payload_json,'$.fulfillmentEvidence.channelAvailability.horizontalReferralEligibilityDecisions') d
+       WHERE v.id=NEW.vault_id AND json_extract(d.value,'$.merchantId')=NEW.recipient_id AND json_extract(d.value,'$.eligible')=1))
+BEGIN SELECT RAISE(ABORT,'pending destination line must match the immutable vault and verified beneficiary evidence'); END;
+
+CREATE TRIGGER trg_commission_pending_destination_plan_commit_guard
+BEFORE INSERT ON commission_pending_destination_plan_commits
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v JOIN orders o ON o.id=v.order_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND v.destination_policy_version=NEW.policy_version
+  AND v.destination_plan_sha256=NEW.plan_sha256
+  AND v.destination_plan_status='snapshot_approved_pending'
+  AND json_extract(v.payload_json,'$.destinationPolicy.evidenceSha256')=NEW.evidence_sha256
+  AND json_array_length(v.payload_json,'$.destinationPolicy.plan.lines')=NEW.line_count
+  AND json_extract(v.payload_json,'$.destinationPolicy.plan.totalAccountedMinor')=NEW.total_minor
+  AND NEW.total_minor=v.commission_total_minor
+  AND o.commission_destination_policy_version=NEW.policy_version
+  AND o.status='fulfilled'
+  AND (SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=v.id)=NEW.line_count
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=v.id)=NEW.total_minor
+  AND (SELECT COUNT(*) FROM commission_pending_destination_lines l WHERE l.vault_id=v.id AND l.destination='budget_surplus')=NEW.surplus_line_count
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines l WHERE l.vault_id=v.id AND l.destination='budget_surplus')=NEW.surplus_total_minor
+  AND (SELECT COUNT(*) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=v.id)=NEW.surplus_line_count
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_budget_surplus_entries b WHERE b.vault_id=v.id)=NEW.surplus_total_minor
+  AND NOT EXISTS (
+   SELECT 1 FROM json_each(v.payload_json,'$.destinationPolicy.plan.lines') p
+   WHERE NOT EXISTS (
+    SELECT 1 FROM commission_pending_destination_lines l
+    WHERE l.vault_id=v.id
+     AND l.line_index=CAST(p.key AS INTEGER)
+     AND l.source_component=json_extract(p.value,'$.sourceComponent')
+     AND l.destination=json_extract(p.value,'$.destination')
+     AND l.recipient_id IS json_extract(p.value,'$.recipientId')
+     AND l.disposition=json_extract(p.value,'$.disposition')
+     AND l.reason=json_extract(p.value,'$.reason')
+     AND l.amount_minor=json_extract(p.value,'$.amountMinor')
+     AND l.depth_from_root IS json_extract(p.value,'$.depthFromRoot')
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_destination_lines l
+   WHERE l.vault_id=v.id AND NOT EXISTS (
+    SELECT 1 FROM json_each(v.payload_json,'$.destinationPolicy.plan.lines') p
+    WHERE CAST(p.key AS INTEGER)=l.line_index
+     AND l.source_component=json_extract(p.value,'$.sourceComponent')
+     AND l.destination=json_extract(p.value,'$.destination')
+     AND l.recipient_id IS json_extract(p.value,'$.recipientId')
+     AND l.disposition=json_extract(p.value,'$.disposition')
+     AND l.reason=json_extract(p.value,'$.reason')
+     AND l.amount_minor=json_extract(p.value,'$.amountMinor')
+     AND l.depth_from_root IS json_extract(p.value,'$.depthFromRoot')
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_budget_surplus_entries b
+   JOIN commission_pending_destination_lines l ON l.id=b.destination_line_id
+   WHERE l.vault_id=v.id AND (l.destination<>'budget_surplus' OR l.disposition<>'budget_surplus'
+     OR b.amount_minor<>l.amount_minor OR b.currency<>l.currency OR b.reason<>l.reason)
+  )
+)
+BEGIN SELECT RAISE(ABORT,'pending destination commit requires every immutable plan line and Budget Surplus entry'); END;
+
+CREATE TRIGGER trg_order_events_require_destination_commit
+BEFORE INSERT ON order_events
+WHEN NEW.event_type='commission_vault_held'
+ AND EXISTS (SELECT 1 FROM orders o JOIN commission_pending_vault v ON v.order_id=o.id
+   WHERE o.id=NEW.order_id AND o.commission_destination_policy_version IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM commission_pending_destination_plan_commits c
+      WHERE c.vault_id=v.id AND c.order_id=o.id AND c.plan_sha256=v.destination_plan_sha256))
+BEGIN SELECT RAISE(ABORT,'commission vault hold requires a complete committed destination plan'); END;
+
+CREATE TRIGGER trg_pending_destination_currency_precision_insert_guard
+BEFORE INSERT ON commission_pending_destination_lines
+WHEN NOT EXISTS (
+ SELECT 1 FROM orders o JOIN commission_pending_vault v ON v.id=NEW.vault_id
+ WHERE o.id=NEW.order_id AND o.currency=NEW.currency
+  AND o.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND o.currency_definition_version_id=NEW.currency_definition_version_id
+  AND v.order_id=o.id AND v.currency=NEW.currency
+  AND v.currency_minor_unit_precision=NEW.currency_minor_unit_precision
+  AND v.currency_definition_version_id=NEW.currency_definition_version_id
+)
+BEGIN SELECT RAISE(ABORT,'pending destination line must preserve the order and vault currency precision snapshot'); END;
+
+CREATE TRIGGER trg_pending_destination_commit_currency_snapshot_guard
+BEFORE INSERT ON commission_pending_destination_plan_commits
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v JOIN orders o ON o.id=v.order_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND v.currency=o.currency
+  AND v.currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND v.currency_definition_version_id=o.currency_definition_version_id
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_destination_lines l
+   WHERE l.vault_id=v.id AND (
+    l.currency<>v.currency
+    OR l.currency_minor_unit_precision<>v.currency_minor_unit_precision
+    OR l.currency_definition_version_id<>v.currency_definition_version_id
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_budget_surplus_entries b
+   JOIN commission_pending_destination_lines l ON l.id=b.destination_line_id
+   WHERE b.vault_id=v.id AND (
+    b.currency<>l.currency
+    OR b.currency_minor_unit_precision<>l.currency_minor_unit_precision
+    OR b.currency_definition_version_id<>l.currency_definition_version_id
+   )
+  )
+)
+BEGIN SELECT RAISE(ABORT,'pending destination commit requires one consistent order and vault currency precision snapshot'); END;
+
+CREATE TRIGGER trg_pending_referral_v4_plan_insert_guard
+BEFORE INSERT ON commission_pending_referral_v4_plans
+WHEN NOT EXISTS (
+ SELECT 1
+ FROM commission_pending_vault v
+ JOIN orders o ON o.id=v.order_id
+ JOIN commission_pending_destination_plan_commits c
+   ON c.vault_id=v.id AND c.order_id=o.id
+ JOIN currency_definition_versions d ON d.id=NEW.currency_definition_version_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND o.status='fulfilled'
+  AND v.destination_plan_status='snapshot_approved_pending'
+  AND v.destination_policy_version=c.policy_version
+  AND c.id=NEW.source_destination_commit_id
+  AND v.currency=o.currency AND NEW.currency=o.currency
+  AND v.currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND NEW.currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND v.currency_definition_version_id=o.currency_definition_version_id
+  AND NEW.currency_definition_version_id=o.currency_definition_version_id
+  AND d.currency_code=NEW.currency AND d.minor_unit_precision=NEW.currency_minor_unit_precision
+  AND d.approval_status='approved'
+  AND json_extract(v.payload_json,'$.destinationPolicy.planSha256')=c.plan_sha256
+  AND json_extract(v.payload_json,'$.destinationPolicy.evidenceSha256')=c.evidence_sha256
+  AND NEW.source_fulfillment_evidence_sha256=c.evidence_sha256
+  AND json_extract(NEW.plan_json,'$.policyVersion')=NEW.policy_version
+  AND json_extract(NEW.plan_json,'$.evidenceRuleVersion')=NEW.evidence_rule_version
+  AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=NEW.tree_weighting_rule_version
+  AND json_extract(NEW.plan_json,'$.orderId')=NEW.order_id
+  AND json_extract(NEW.plan_json,'$.totalInputMinor')=NEW.total_input_minor
+  AND json_extract(NEW.plan_json,'$.totalAccountedMinor')=NEW.total_accounted_minor
+  AND json_array_length(NEW.plan_json,'$.lines')=NEW.line_count
+  AND json_extract(NEW.plan_json,'$.snapshotCanonicalMaterial')=NEW.evidence_json
+  AND json_extract(NEW.plan_json,'$.verticalPoolMinor') IS NULL
+  AND json_extract(NEW.plan_json,'$.horizontalPoolMinor') IS NULL
+  AND (
+   SELECT COALESCE(SUM(CASE WHEN json_extract(p.value,'$.sourceComponent')='vertical'
+    THEN json_extract(p.value,'$.amountMinor') ELSE 0 END),0)
+   FROM json_each(v.payload_json,'$.destinationPolicy.plan.lines') p
+  )=NEW.vertical_pool_minor
+  AND (
+   SELECT COALESCE(SUM(CASE WHEN json_extract(p.value,'$.sourceComponent')='horizontal'
+    THEN json_extract(p.value,'$.amountMinor') ELSE 0 END),0)
+   FROM json_each(v.payload_json,'$.destinationPolicy.plan.lines') p
+  )=NEW.horizontal_pool_minor
+  AND NEW.total_input_minor=NEW.vertical_pool_minor+NEW.horizontal_pool_minor
+)
+BEGIN SELECT RAISE(ABORT,'V4 pending plan must bind exact fulfilled vault, V2 commit, currency snapshot and source pools'); END;
+
+CREATE TRIGGER trg_pending_referral_v4_line_insert_guard
+BEFORE INSERT ON commission_pending_referral_v4_lines
+WHEN EXISTS (SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c.plan_id=NEW.plan_id)
+ OR NOT EXISTS (
+  SELECT 1 FROM commission_pending_referral_v4_plans p
+  JOIN commission_pending_vault v ON v.id=p.vault_id
+  JOIN orders o ON o.id=p.order_id
+  WHERE p.id=NEW.plan_id AND p.vault_id=NEW.vault_id AND p.order_id=NEW.order_id
+   AND p.unit_domain='currency_minor'
+   AND NEW.currency=p.currency
+   AND NEW.currency_minor_unit_precision=p.currency_minor_unit_precision
+   AND NEW.currency_definition_version_id=p.currency_definition_version_id
+   AND o.status='fulfilled' AND v.id=p.vault_id
+   AND (NEW.disposition<>'reward' OR (NEW.recipient_id<>o.merchant_id AND (o.customer_user_id IS NULL OR NEW.recipient_id<>o.customer_user_id)))
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].mechanism')=NEW.mechanism
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].subpath') IS NEW.subpath
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].recipientId') IS NEW.recipient_id
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].disposition')=NEW.disposition
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].dispositionReason')=NEW.disposition_reason
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].amountMinor')=NEW.amount_minor
+   AND json_extract(p.plan_json,'$.lines[' || NEW.line_index || '].depthFromRoot') IS NEW.depth_from_root
+   AND (
+    NEW.disposition<>'reward' OR EXISTS (
+     SELECT 1 FROM json_each(p.evidence_json) e
+     JOIN json_each(e.value,'$[6]') b
+     WHERE json_extract(e.value,'$[0]')=CASE NEW.subpath
+       WHEN 'vertical_merchant' THEN 'verticalMerchant'
+       WHEN 'vertical_customer' THEN 'verticalCustomer'
+       WHEN 'horizontal_merchant' THEN 'horizontalMerchant' END
+      AND json_extract(e.value,'$[1]')='verified_present'
+      AND b.value=NEW.recipient_id
+      AND (NEW.mechanism<>'vertical' OR CAST(b.key AS INTEGER)=NEW.depth_from_root)
+    )
+   )
+   AND (
+    NEW.disposition<>'held'
+    OR (NEW.mechanism='vertical' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]') IN ('verticalMerchant','verticalCustomer')
+       AND json_extract(e.value,'$[1]')='unverified'
+    ))
+    OR (NEW.mechanism='horizontal' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]')='horizontalMerchant'
+       AND json_extract(e.value,'$[1]')='unverified'
+    ))
+   )
+   AND (
+    NEW.disposition_reason<>'verified_absent'
+    OR (NEW.mechanism='vertical' AND
+      (SELECT COUNT(*) FROM json_each(p.evidence_json) e
+       WHERE json_extract(e.value,'$[0]') IN ('verticalMerchant','verticalCustomer')
+        AND json_extract(e.value,'$[1]')='verified_absent')=2)
+    OR (NEW.mechanism='horizontal' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]')='horizontalMerchant'
+       AND json_extract(e.value,'$[1]')='verified_absent'
+    ))
+   )
+   AND (
+    NEW.disposition_reason<>'fractional_remainder'
+    OR (NEW.mechanism='vertical' AND
+      (SELECT COUNT(*) FROM json_each(p.evidence_json) e
+       WHERE json_extract(e.value,'$[0]') IN ('verticalMerchant','verticalCustomer')
+        AND json_extract(e.value,'$[1]')='verified_present')=2)
+    OR (NEW.mechanism='horizontal' AND EXISTS (
+      SELECT 1 FROM json_each(p.evidence_json) e
+      WHERE json_extract(e.value,'$[0]')='horizontalMerchant'
+       AND json_extract(e.value,'$[1]')='verified_present'
+    ))
+   )
+ )
+BEGIN SELECT RAISE(ABORT,'V4 pending line must match an uncommitted exact plan line and its evidence disposition'); END;
+
+CREATE TRIGGER trg_pending_referral_v4_commit_guard
+BEFORE INSERT ON commission_pending_referral_v4_plan_commits
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_referral_v4_plans p
+ JOIN commission_pending_vault v ON v.id=p.vault_id
+ JOIN orders o ON o.id=p.order_id
+ JOIN commission_pending_destination_plan_commits source
+  ON source.id=p.source_destination_commit_id AND source.vault_id=p.vault_id AND source.order_id=p.order_id
+ WHERE p.id=NEW.plan_id AND p.vault_id=NEW.vault_id AND p.order_id=NEW.order_id
+  AND p.plan_sha256=NEW.plan_sha256 AND p.evidence_sha256=NEW.evidence_sha256
+  AND p.line_count=NEW.line_count AND p.total_input_minor=NEW.total_input_minor
+  AND p.vertical_pool_minor=NEW.vertical_pool_minor AND p.horizontal_pool_minor=NEW.horizontal_pool_minor
+  AND o.status='fulfilled'
+  AND (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id)=p.line_count
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id)=p.total_accounted_minor
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND mechanism='vertical')=p.vertical_pool_minor
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND mechanism='horizontal')=p.horizontal_pool_minor
+  AND (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND disposition='budget_surplus')=NEW.surplus_line_count
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND disposition='budget_surplus')=NEW.surplus_total_minor
+  AND (SELECT COUNT(*) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id)=NEW.surplus_line_count
+  AND (SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_budget_surplus_entries b WHERE b.plan_id=p.id)=NEW.surplus_total_minor
+  AND NOT EXISTS (
+   SELECT 1 FROM json_each(p.plan_json,'$.lines') x
+   WHERE NOT EXISTS (
+    SELECT 1 FROM commission_pending_referral_v4_lines l
+    WHERE l.plan_id=p.id AND l.line_index=CAST(x.key AS INTEGER)
+     AND l.mechanism=json_extract(x.value,'$.mechanism')
+     AND l.subpath IS json_extract(x.value,'$.subpath')
+     AND l.recipient_id IS json_extract(x.value,'$.recipientId')
+     AND l.disposition=json_extract(x.value,'$.disposition')
+     AND l.disposition_reason=json_extract(x.value,'$.dispositionReason')
+     AND l.amount_minor=json_extract(x.value,'$.amountMinor')
+     AND l.depth_from_root IS json_extract(x.value,'$.depthFromRoot')
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_referral_v4_lines l
+   WHERE l.plan_id=p.id AND NOT EXISTS (
+    SELECT 1 FROM json_each(p.plan_json,'$.lines') x
+    WHERE CAST(x.key AS INTEGER)=l.line_index
+     AND l.mechanism=json_extract(x.value,'$.mechanism')
+     AND l.subpath IS json_extract(x.value,'$.subpath')
+     AND l.recipient_id IS json_extract(x.value,'$.recipientId')
+     AND l.disposition=json_extract(x.value,'$.disposition')
+     AND l.disposition_reason=json_extract(x.value,'$.dispositionReason')
+     AND l.amount_minor=json_extract(x.value,'$.amountMinor')
+     AND l.depth_from_root IS json_extract(x.value,'$.depthFromRoot')
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_referral_v4_budget_surplus_entries b
+   JOIN commission_pending_referral_v4_lines l ON l.id=b.line_id
+   WHERE b.plan_id=p.id AND (
+    b.vault_id<>p.vault_id OR b.order_id<>p.order_id
+    OR l.disposition<>'budget_surplus' OR b.mechanism<>l.mechanism
+    OR b.amount_minor<>l.amount_minor OR b.reason<>l.disposition_reason
+    OR b.currency<>p.currency
+    OR b.currency_minor_unit_precision<>p.currency_minor_unit_precision
+    OR b.currency_definition_version_id<>p.currency_definition_version_id
+   )
+  )
+)
+BEGIN SELECT RAISE(ABORT,'V4 commit requires exact plan lines, independent pool totals and one-to-one pending surplus mirrors'); END;
+
+CREATE TRIGGER trg_stockout_route_chain_session_update_guard
+BEFORE UPDATE ON stockout_route_chain_sessions
+WHEN NEW.id IS NOT OLD.id
+  OR NEW.starting_route_id IS NOT OLD.starting_route_id
+  OR NEW.idempotency_key IS NOT OLD.idempotency_key
+  OR NEW.resolution_policy_version IS NOT OLD.resolution_policy_version
+  OR NEW.created_at IS NOT OLD.created_at
+  OR NOT (
+    (
+      OLD.status = 'resolved' AND NEW.status = 'order_pending'
+      AND NEW.order_id IS NOT NULL
+      AND NEW.terminal_hop_id IS NOT NULL
+      AND NEW.path_snapshot_json IS NOT NULL
+      AND length(NEW.path_snapshot_sha256) = 64
+      AND EXISTS (
+        SELECT 1 FROM orders o
+        JOIN stockout_route_order_intents i ON i.order_id = o.id
+        JOIN stockout_route_chain_hops h ON h.id = NEW.terminal_hop_id
+        WHERE o.id = NEW.order_id AND o.status = 'pending'
+          AND i.journey_id = NEW.id AND i.terminal_hop_id = h.id
+          AND i.path_snapshot_sha256 = NEW.path_snapshot_sha256
+          AND h.journey_id = NEW.id
+          AND h.hop_index = (SELECT MAX(last_hop.hop_index)
+                             FROM stockout_route_chain_hops last_hop
+                             WHERE last_hop.journey_id = NEW.id)
+          AND i.route_id = h.route_id
+      )
+    )
+    OR
+    (
+      OLD.status = 'order_pending' AND NEW.status = 'cancelled'
+      AND NEW.order_id IS OLD.order_id
+      AND NEW.terminal_hop_id IS OLD.terminal_hop_id
+      AND NEW.path_snapshot_json IS OLD.path_snapshot_json
+      AND NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256
+      AND EXISTS (SELECT 1 FROM orders o WHERE o.id = OLD.order_id AND o.status = 'cancelled')
+      AND NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id = OLD.order_id)
+      AND EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = OLD.order_id AND e.event_type = 'cancelled')
+    )
+    OR
+    (
+      OLD.status = 'order_pending' AND NEW.status = 'fulfilled'
+      AND NEW.order_id IS OLD.order_id
+      AND NEW.terminal_hop_id IS OLD.terminal_hop_id
+      AND NEW.path_snapshot_json IS OLD.path_snapshot_json
+      AND NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256
+      AND (
+        EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id
+          JOIN stockout_route_fulfilled_evidence e ON e.order_id=o.id
+          WHERE o.id=OLD.order_id AND o.status='fulfilled' AND e.journey_id=OLD.id
+          AND e.terminal_hop_id=OLD.terminal_hop_id AND e.path_snapshot_sha256=OLD.path_snapshot_sha256)
+        OR EXISTS (SELECT 1 FROM orders o JOIN commission_pending_vault v ON v.order_id=o.id
+          JOIN stockout_route_vault_fulfilled_evidence e ON e.order_id=o.id
+          WHERE o.id=OLD.order_id AND o.status='fulfilled' AND v.state='policy_review'
+          AND e.journey_id=OLD.id AND e.terminal_hop_id=OLD.terminal_hop_id
+          AND e.path_snapshot_sha256=OLD.path_snapshot_sha256)
+      )
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'invalid or incomplete stockout journey state transition');
+END;
+
+CREATE TRIGGER trg_commission_pending_tahawy_line_insert_guard
+BEFORE INSERT ON commission_pending_tahawy_lines
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+  AND v.commission_tahawy IS NOT NULL
+  AND NEW.rate_rule_version=v.tahawy_rate_rule_version
+  AND NEW.split_rule_version=v.tahawy_split_rule_version
+  AND NEW.tree_weighting_rule_version=v.tahawy_tree_weighting_rule_version
+  AND EXISTS (
+   SELECT 1 FROM commission_pending_destination_plan_commits d
+   WHERE d.vault_id=v.id AND d.order_id=v.order_id
+    AND d.evidence_sha256=json_extract(v.payload_json,'$.tahawyPolicy.evidenceSha256')
+  )
+)
+OR EXISTS (SELECT 1 FROM commission_pending_tahawy_plan_commits c WHERE c.vault_id=NEW.vault_id)
+BEGIN
+ SELECT RAISE(ABORT,'TAHAWY line must belong to an uncommitted canonical commission vault snapshot');
+END;
+
+CREATE TRIGGER trg_commission_ledger_capture_tahawy_line
+AFTER INSERT ON commission_pending_tahawy_lines
+BEGIN
+ INSERT INTO commission_ledger_entries (
+  id,source_table,source_id,order_id,line_id,entry_kind,account_code,component,recipient_id,
+  disposition,reason,unit_domain,amount_tahawy,source_currency,
+  source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor,
+  direction,commission_policy_version,destination_policy_version,source_sha256,idempotency_key,created_at
+ )
+ SELECT
+  'commission-tahawy-entry:'||NEW.id,'commission_pending_vault',
+  NEW.vault_id||':tahawy:line:'||NEW.id,NEW.order_id,NEW.id,'entitlement',
+  CASE
+   WHEN NEW.disposition='held' THEN 'commission_pending'
+   WHEN NEW.destination='project' THEN 'swenetr_project'
+   WHEN NEW.destination='association' THEN 'merchant_association'
+   WHEN NEW.destination='vertical_merchant' THEN 'vertical_merchant'
+   WHEN NEW.destination='vertical_customer' THEN 'vertical_customer'
+   WHEN NEW.destination='horizontal_merchant' THEN 'horizontal_merchant'
+   ELSE 'budget_surplus'
+  END,
+  NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,'tahawy_units',
+  NEW.amount_tahawy,v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
+  CAST(v.gross_minor AS TEXT),'memo',v.commission_policy_version,v.destination_policy_version,
+  v.payload_sha256,NEW.idempotency_key,NEW.created_at
+ FROM commission_pending_vault v WHERE v.id=NEW.vault_id;
+END;
+
+CREATE TRIGGER trg_commission_pending_tahawy_commit_guard
+BEFORE INSERT ON commission_pending_tahawy_plan_commits
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+  AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+  AND v.commission_tahawy IS NOT NULL
+  AND NEW.rate_rule_version=v.tahawy_rate_rule_version
+  AND NEW.split_rule_version=v.tahawy_split_rule_version
+  AND NEW.tree_weighting_rule_version=v.tahawy_tree_weighting_rule_version
+  AND NEW.total_input_tahawy=v.commission_tahawy
+  AND NEW.total_accounted_tahawy=v.commission_tahawy
+  AND NEW.project_total_tahawy=v.project_share_tahawy
+  AND NEW.association_total_tahawy=v.association_share_tahawy
+  AND NEW.vertical_total_tahawy=v.referral_tree_share_tahawy
+  AND NEW.horizontal_total_tahawy=v.transaction_referral_share_tahawy
+  AND NEW.plan_sha256=json_extract(v.payload_json,'$.tahawyPolicy.planSha256')
+  AND NEW.evidence_sha256=json_extract(v.payload_json,'$.tahawyPolicy.evidenceSha256')
+  AND NEW.evidence_sha256=(SELECT d.evidence_sha256 FROM commission_pending_destination_plan_commits d WHERE d.vault_id=v.id)
+  AND NEW.line_count=json_array_length(v.payload_json,'$.tahawyPolicy.plan.lines')
+  AND NEW.line_count=(SELECT COUNT(*) FROM commission_pending_tahawy_lines l WHERE l.vault_id=v.id)
+  AND NEW.total_accounted_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.totalAccountedTahawy')
+  AND NEW.project_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.projectTahawy')
+  AND NEW.association_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.associationTahawy')
+  AND NEW.vertical_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.referralTreeTahawy')
+  AND NEW.horizontal_total_tahawy=json_extract(v.payload_json,'$.tahawyPolicy.plan.transactionReferralTahawy')
+  AND NOT EXISTS (
+   SELECT 1 FROM json_each(v.payload_json,'$.tahawyPolicy.plan.lines') p
+   WHERE NOT EXISTS (
+    SELECT 1 FROM commission_pending_tahawy_lines l
+    WHERE l.vault_id=v.id AND l.line_index=CAST(p.key AS INTEGER)
+     AND l.component=json_extract(p.value,'$.component')
+     AND l.destination=json_extract(p.value,'$.destination')
+     AND l.recipient_id IS json_extract(p.value,'$.recipientId')
+     AND l.disposition=json_extract(p.value,'$.disposition')
+     AND l.reason=json_extract(p.value,'$.reason')
+     AND l.amount_tahawy=json_extract(p.value,'$.amountTahawy')
+     AND l.depth_from_root IS json_extract(p.value,'$.depthFromRoot')
+   )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_tahawy_lines l
+   WHERE l.vault_id=v.id AND NOT EXISTS (
+    SELECT 1 FROM commission_ledger_entries e
+    WHERE e.source_table='commission_pending_vault'
+      AND e.source_id=l.vault_id||':tahawy:line:'||l.id
+      AND e.unit_domain='tahawy_units' AND e.amount_tahawy=l.amount_tahawy
+   )
+  )
+)
+BEGIN
+ SELECT RAISE(ABORT,'TAHAWY commission plan commit must reconcile with its immutable vault snapshot and canonical journal');
+END;
+
+CREATE TRIGGER trg_order_events_require_tahawy_commission_commit
+BEFORE INSERT ON order_events
+WHEN NEW.event_type='commission_vault_held'
+ AND EXISTS (
+  SELECT 1 FROM commission_pending_vault v
+  WHERE v.order_id=NEW.order_id
+   AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+ )
+ AND NOT EXISTS (
+  SELECT 1 FROM commission_pending_vault v
+  JOIN commission_pending_tahawy_plan_commits c ON c.vault_id=v.id AND c.order_id=v.order_id
+  WHERE v.order_id=NEW.order_id
+ )
+BEGIN
+ SELECT RAISE(ABORT,'commission vault cannot be held before the complete TAHAWY entitlement plan is committed');
+END;
+
+CREATE TRIGGER trg_pending_referral_v4_tahawy_plan_insert_guard
+BEFORE INSERT ON commission_pending_referral_v4_tahawy_plans
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_vault v
+ JOIN orders o ON o.id=v.order_id
+ JOIN commission_pending_destination_plan_commits dc ON dc.vault_id=v.id AND dc.order_id=o.id
+ JOIN commission_pending_tahawy_plan_commits tc ON tc.vault_id=v.id AND tc.order_id=o.id
+ JOIN commission_pending_referral_v4_plans cp ON cp.vault_id=v.id AND cp.order_id=o.id
+ JOIN commission_pending_referral_v4_plan_commits cc ON cc.plan_id=cp.id AND cc.vault_id=v.id
+ JOIN currency_definition_versions d ON d.id=NEW.source_currency_definition_version_id
+ WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id AND o.status='fulfilled'
+  AND v.destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20'
+  AND NEW.source_destination_commit_id=dc.id
+  AND NEW.source_currency=v.currency AND NEW.source_currency=o.currency
+  AND NEW.source_currency_minor_unit_precision=v.currency_minor_unit_precision
+  AND NEW.source_currency_minor_unit_precision=o.currency_minor_unit_precision
+  AND NEW.source_currency_definition_version_id=v.currency_definition_version_id
+  AND NEW.source_currency_definition_version_id=o.currency_definition_version_id
+  AND d.currency_code=NEW.source_currency AND d.minor_unit_precision=NEW.source_currency_minor_unit_precision
+  AND d.approval_status='approved'
+  AND NEW.vertical_pool_tahawy=v.referral_tree_share_tahawy
+  AND NEW.horizontal_pool_tahawy=v.transaction_referral_share_tahawy
+  AND NEW.vertical_pool_tahawy=json_extract(v.payload_json,'$.snapshot.tahawyComponents.referralTree')
+  AND NEW.horizontal_pool_tahawy=json_extract(v.payload_json,'$.snapshot.tahawyComponents.transactionReferral')
+  AND NEW.source_fulfillment_evidence_sha256=dc.evidence_sha256
+  AND NEW.evidence_json=cp.evidence_json AND NEW.evidence_sha256=cp.evidence_sha256
+  AND NEW.evidence_sha256=cc.evidence_sha256
+  AND NEW.tree_weighting_rule_version=tc.tree_weighting_rule_version
+  AND NEW.vertical_pool_tahawy=tc.vertical_total_tahawy
+  AND NEW.horizontal_pool_tahawy=tc.horizontal_total_tahawy
+  AND NEW.tree_weighting_rule_version='registration-tree-v1-child-double-parent'
+  AND json_extract(NEW.plan_json,'$.policyVersion')=NEW.policy_version
+  AND json_extract(NEW.plan_json,'$.evidenceRuleVersion')=NEW.evidence_rule_version
+  AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=NEW.tree_weighting_rule_version
+  AND json_extract(NEW.plan_json,'$.orderId')=NEW.order_id
+  AND json_extract(NEW.plan_json,'$.snapshotCanonicalMaterial')=NEW.evidence_json
+  AND json_valid(NEW.plan_json)
+  AND json_extract(NEW.plan_json,'$.totalInputTahawy')=NEW.total_input_tahawy
+  AND json_extract(NEW.plan_json,'$.totalAccountedTahawy')=NEW.total_accounted_tahawy
+  AND json_extract(NEW.plan_json,'$.verticalPoolTahawy') IS NULL
+  AND json_extract(NEW.plan_json,'$.horizontalPoolTahawy') IS NULL
+  AND json_array_length(NEW.plan_json,'$.lines')=NEW.line_count
+  AND NEW.total_input_tahawy=NEW.total_accounted_tahawy
+)
+BEGIN
+ SELECT RAISE(ABORT,'V4 TAHAWY plan must bind to its canonical pending vault and TAHAWY plan commits');
+END;
+
+CREATE TRIGGER trg_pending_referral_v4_tahawy_commit_guard
+BEFORE INSERT ON commission_pending_referral_v4_tahawy_plan_commits
+WHEN NOT EXISTS (
+ SELECT 1 FROM commission_pending_referral_v4_tahawy_plans p
+ JOIN commission_pending_vault v ON v.id=p.vault_id
+ JOIN commission_pending_referral_v4_plan_commits cc ON cc.vault_id=p.vault_id AND cc.order_id=p.order_id
+ JOIN commission_pending_tahawy_plan_commits tc ON tc.vault_id=p.vault_id AND tc.order_id=p.order_id
+ WHERE p.id=NEW.plan_id AND p.vault_id=NEW.vault_id AND p.order_id=NEW.order_id
+  AND NEW.plan_sha256=p.plan_sha256 AND NEW.evidence_sha256=p.evidence_sha256
+  AND NEW.line_count=p.line_count
+  AND NEW.total_input_tahawy=p.total_input_tahawy
+  AND NEW.vertical_pool_tahawy=p.vertical_pool_tahawy
+  AND NEW.horizontal_pool_tahawy=p.horizontal_pool_tahawy
+  AND NEW.total_input_tahawy=p.total_input_tahawy
+  AND NEW.vertical_pool_tahawy=tc.vertical_total_tahawy
+  AND NEW.horizontal_pool_tahawy=tc.horizontal_total_tahawy
+  AND NEW.evidence_sha256=cc.evidence_sha256
+  AND NEW.evidence_sha256=p.evidence_sha256
+  AND NEW.line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id)
+  AND NEW.line_count=json_array_length(p.plan_json,'$.lines')
+  AND NEW.surplus_line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus')
+  AND NEW.surplus_line_count=(SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_budget_surplus_entries b WHERE b.plan_id=p.id)
+  AND NOT EXISTS (
+   SELECT 1 FROM commission_pending_tahawy_lines t
+   WHERE t.vault_id=p.vault_id AND t.order_id=p.order_id AND t.component IN ('vertical','horizontal')
+    AND NOT EXISTS (
+     SELECT 1 FROM commission_pending_referral_v4_tahawy_lines l
+     WHERE l.plan_id=p.id AND l.mechanism=t.component
+      AND l.recipient_id IS t.recipient_id AND l.disposition=t.disposition
+      AND l.disposition_reason=t.reason AND l.amount_tahawy=t.amount_tahawy
+      AND l.depth_from_root IS t.depth_from_root
+      AND ((t.disposition='reward' AND l.subpath=t.destination)
+       OR (t.disposition='budget_surplus' AND l.subpath IS NULL AND t.destination='budget_surplus')
+       OR (t.disposition='held' AND l.subpath IS NULL
+        AND t.destination=CASE t.component WHEN 'vertical' THEN 'vertical_merchant' ELSE 'horizontal_merchant' END))
+    )
+  )
+  AND NOT EXISTS (
+   SELECT 1 FROM json_each(p.plan_json,'$.lines') j
+   WHERE NOT EXISTS (
+    SELECT 1 FROM commission_pending_referral_v4_tahawy_lines l
+    WHERE l.plan_id=p.id AND l.line_index=CAST(j.key AS INTEGER)
+     AND l.mechanism=json_extract(j.value,'$.mechanism')
+     AND l.subpath IS json_extract(j.value,'$.subpath')
+     AND l.recipient_id IS json_extract(j.value,'$.recipientId')
+     AND l.disposition=json_extract(j.value,'$.disposition')
+     AND l.disposition_reason=json_extract(j.value,'$.dispositionReason')
+     AND l.amount_tahawy=json_extract(j.value,'$.amountTahawy')
+     AND l.depth_from_root IS json_extract(j.value,'$.depthFromRoot')
+   )
+  )
+ )
+BEGIN SELECT RAISE(ABORT,'V4 TAHAWY plan commit must reconcile exact pools, plan lines, canonical TAHAWY projections and currency V4 evidence'); END;
+
+CREATE TRIGGER trg_commission_ledger_capture_destination
+AFTER INSERT ON commission_pending_destination_lines
+BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM commission_pending_vault v
+    WHERE v.id=NEW.vault_id AND v.order_id=NEW.order_id
+      AND v.payload_sha256 IS NOT NULL
+  ) THEN RAISE(ABORT,'destination journal source vault or digest is missing') END;
+
+CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source
+BEFORE INSERT ON commission_ledger_entries
+WHEN NOT (
+  (
+    NEW.source_table='commission_pending_vault'
+    AND EXISTS (
+      SELECT 1 FROM commission_pending_vault v
+      WHERE NEW.order_id IS v.order_id
+        AND (
+          NEW.source_sha256 IS v.payload_sha256
+          OR (
+            NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+            AND NEW.id IN (
+              'commission-hold-tahawy:'||v.id,
+              'commission-buyer-payer-tahawy:'||v.id,
+              'commission-seller-payer-tahawy:'||v.id
+            )
+          )
+        )
+        AND (
+          (
+            NEW.id='commission-hold:'||v.id AND NEW.source_id=v.id AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:hold:'||v.id AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='commission_hold' AND NEW.account_code='commission_pending'
+            AND NEW.component='commission_total' AND NEW.recipient_id IS NULL
+            AND NEW.disposition=v.state AND NEW.reason IS NULL
+            AND NEW.unit_domain='currency_minor' AND NEW.currency IS v.currency
+            AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.amount_minor IS v.commission_total_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+            AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+          )
+          OR (
+            NEW.id='commission-buyer-payer:'||v.id AND NEW.source_id=v.id||':buyer' AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:buyer-payer:'||v.id AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='entitlement' AND NEW.account_code='buyer_commission'
+            AND NEW.component='buyer_payer' AND NEW.recipient_id IS NULL
+            AND NEW.disposition=v.state AND NEW.reason IS NULL
+            AND NEW.unit_domain='currency_minor' AND NEW.currency IS v.currency
+            AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.amount_minor IS v.buyer_commission_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+            AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+          )
+          OR (
+            NEW.id='commission-seller-payer:'||v.id AND NEW.source_id=v.id||':seller' AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:seller-payer:'||v.id AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='entitlement' AND NEW.account_code='seller_commission'
+            AND NEW.component='seller_payer' AND NEW.recipient_id IS NULL
+            AND NEW.disposition=v.state AND NEW.reason IS NULL
+            AND NEW.unit_domain='currency_minor' AND NEW.currency IS v.currency
+            AND NEW.currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.amount_minor IS v.seller_commission_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+            AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+          )
+          OR (
+            NEW.id='commission-hold-tahawy:'||v.id
+            AND NEW.source_id=v.id||':commission-total-tahawy'
+            AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:hold-tahawy:'||v.id
+            AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='commission_hold'
+            AND NEW.account_code='commission_pending'
+            AND NEW.component='commission_total'
+            AND NEW.recipient_id IS NULL
+            AND NEW.disposition IS v.state
+            AND NEW.reason='exact_equal_125bp_tahawy_payer_snapshot'
+            AND NEW.unit_domain='tahawy_units'
+            AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL
+            AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL
+            AND NEW.amount_tahawy IS v.effective_payer_commission_total_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo'
+            AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+            AND NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+          )
+          OR (
+            NEW.id='commission-buyer-payer-tahawy:'||v.id
+            AND NEW.source_id=v.id||':buyer-payer-tahawy'
+            AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:buyer-payer-tahawy:'||v.id
+            AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='entitlement'
+            AND NEW.account_code='buyer_commission'
+            AND NEW.component='buyer_payer'
+            AND NEW.recipient_id IS NULL
+            AND NEW.disposition IS v.state
+            AND NEW.reason='exact_equal_125bp_tahawy_payer_snapshot'
+            AND NEW.unit_domain='tahawy_units'
+            AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL
+            AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL
+            AND NEW.amount_tahawy IS v.effective_payer_buyer_commission_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo'
+            AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+            AND NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+          )
+          OR (
+            NEW.id='commission-seller-payer-tahawy:'||v.id
+            AND NEW.source_id=v.id||':seller-payer-tahawy'
+            AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:seller-payer-tahawy:'||v.id
+            AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='entitlement'
+            AND NEW.account_code='seller_commission'
+            AND NEW.component='seller_payer'
+            AND NEW.recipient_id IS NULL
+            AND NEW.disposition IS v.state
+            AND NEW.reason='exact_equal_125bp_tahawy_payer_snapshot'
+            AND NEW.unit_domain='tahawy_units'
+            AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL
+            AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL
+            AND NEW.amount_tahawy IS v.effective_payer_seller_commission_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo'
+            AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+            AND NEW.source_sha256 IS v.effective_payer_snapshot_sha256
+          )
+          OR (
+            NEW.id='commission-tahawy-hold:'||v.id AND NEW.source_id=v.id||':tahawy:hold' AND NEW.line_id IS NULL
+            AND NEW.idempotency_key='commission-ledger:tahawy-hold:'||v.id AND NEW.created_at IS v.created_at
+            AND NEW.entry_kind='commission_hold' AND NEW.account_code='commission_pending'
+            AND NEW.component='tahawy' AND NEW.recipient_id IS NULL
+            AND NEW.disposition='policy_review' AND NEW.reason IS NULL
+            AND NEW.unit_domain='tahawy_units' AND NEW.currency IS NULL
+            AND NEW.currency_minor_unit_precision IS NULL AND NEW.currency_definition_version_id IS NULL
+            AND NEW.amount_minor IS NULL AND NEW.amount_tahawy IS v.commission_tahawy
+            AND NEW.source_currency IS v.currency
+            AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+            AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+            AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+            AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+            AND NEW.destination_policy_version IS v.destination_policy_version
+          )
+          OR EXISTS (
+            SELECT 1 FROM commission_pending_tahawy_lines l
+            WHERE l.vault_id=v.id
+              AND l.order_id IS v.order_id
+              AND NEW.order_id IS l.order_id
+              AND NEW.id='commission-tahawy-entry:'||l.id
+              AND NEW.source_id=v.id||':tahawy:line:'||l.id
+              AND NEW.idempotency_key IS l.idempotency_key AND NEW.created_at IS l.created_at
+              AND NEW.line_id IS l.id
+              AND NEW.entry_kind='entitlement'
+              AND NEW.account_code=CASE
+                WHEN l.disposition='held' THEN 'commission_pending'
+                WHEN l.destination='project' THEN 'swenetr_project'
+                WHEN l.destination='association' THEN 'merchant_association'
+                WHEN l.destination='vertical_merchant' THEN 'vertical_merchant'
+                WHEN l.destination='vertical_customer' THEN 'vertical_customer'
+                WHEN l.destination='horizontal_merchant' THEN 'horizontal_merchant'
+                ELSE 'budget_surplus' END
+              AND NEW.component IS l.component AND NEW.recipient_id IS l.recipient_id
+              AND NEW.disposition IS l.disposition AND NEW.reason IS l.reason
+              AND NEW.unit_domain='tahawy_units' AND NEW.currency IS NULL
+              AND NEW.currency_minor_unit_precision IS NULL AND NEW.currency_definition_version_id IS NULL
+              AND NEW.amount_minor IS NULL AND NEW.amount_tahawy IS l.amount_tahawy
+              AND NEW.source_currency IS v.currency
+              AND NEW.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+              AND NEW.source_currency_definition_version_id IS v.currency_definition_version_id
+              AND NEW.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+              AND NEW.direction='memo' AND NEW.commission_policy_version IS v.commission_policy_version
+              AND NEW.destination_policy_version IS v.destination_policy_version
+          )
+        )
+    )
+  )
+  OR (
+    NEW.source_table='commission_pending_destination_lines'
+    AND EXISTS (
+      SELECT 1 FROM commission_pending_destination_lines l
+      JOIN commission_pending_vault v ON v.id=l.vault_id
+      WHERE NEW.id='commission-entry:'||l.id AND NEW.source_id IS l.id AND NEW.line_id IS l.id
+        AND NEW.idempotency_key='commission-ledger:entitlement:'||l.id AND NEW.created_at IS l.created_at
+        AND NEW.order_id IS l.order_id
+        AND NEW.source_sha256 IS v.payload_sha256
+        AND NEW.entry_kind='entitlement'
+        AND NEW.account_code=CASE l.destination
+          WHEN 'project' THEN 'swenetr_project'
+          WHEN 'association' THEN 'merchant_association'
+          WHEN 'vertical_merchant' THEN 'vertical_merchant'
+          WHEN 'vertical_customer' THEN 'vertical_customer'
+          WHEN 'horizontal_merchant' THEN 'horizontal_merchant'
+          ELSE 'budget_surplus' END
+        AND NEW.component IS CASE WHEN l.destination='budget_surplus' THEN 'budget_surplus' ELSE l.source_component END
+        AND NEW.recipient_id IS l.recipient_id
+        AND NEW.disposition IS l.disposition AND NEW.reason IS l.reason
+        AND NEW.unit_domain='currency_minor' AND NEW.currency IS l.currency
+        AND NEW.currency_minor_unit_precision IS l.currency_minor_unit_precision
+        AND NEW.currency_definition_version_id IS l.currency_definition_version_id
+        AND NEW.amount_minor IS l.amount_minor AND NEW.amount_tahawy IS NULL
+            AND NEW.source_currency IS NULL AND NEW.source_currency_minor_unit_precision IS NULL
+            AND NEW.source_currency_definition_version_id IS NULL AND NEW.source_amount_minor IS NULL
+        AND NEW.direction='memo' AND NEW.commission_policy_version IS NULL
+        AND NEW.destination_policy_version IS l.policy_version
+    )
+  )
+)
+BEGIN
+  SELECT RAISE(ABORT,'canonical commission journal rows must exactly project an immutable pending source; posting requires an approved settlement writer');
+END;
+
+CREATE TRIGGER trg_fulfilled_order_requires_commission_allocation
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status = 'fulfilled'
+  AND OLD.status <> 'fulfilled'
+  AND NEW.commission_snapshot_required = 1
+  AND NOT EXISTS (
+    SELECT 1 FROM commission_allocations
+    WHERE order_id = NEW.id
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM commission_pending_vault v
+    WHERE v.order_id = NEW.id
+      AND v.gross_minor = NEW.commission_basis_minor
+      AND v.currency = NEW.currency
+      AND v.commission_total_minor = NEW.commission_total_minor
+      AND v.commission_rate_rule_version = NEW.commission_rate_rule_version
+      AND v.commission_split_rule_version = NEW.commission_split_rule_version
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'fulfilled orders require a matching commission allocation or immutable pending vault');
+END;
+
+CREATE TRIGGER trg_fulfilled_order_requires_matching_buyer_paid_snapshot
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status = 'fulfilled'
+  AND NEW.commission_snapshot_required = 1
+  AND NOT EXISTS (
+    SELECT 1
+    FROM commission_allocations a
+    WHERE a.order_id = NEW.id
+      AND a.gross_minor = NEW.commission_basis_minor
+      AND a.currency = NEW.currency
+      AND a.commission_minor = NEW.commission_total_minor
+      AND a.commission_rate_rule_version = NEW.commission_rate_rule_version
+      AND a.rule_version = NEW.commission_split_rule_version
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM commission_pending_vault v
+    WHERE v.order_id = NEW.id
+      AND v.gross_minor = NEW.commission_basis_minor
+      AND v.currency = NEW.currency
+      AND v.commission_total_minor = NEW.commission_total_minor
+      AND v.commission_rate_rule_version = NEW.commission_rate_rule_version
+      AND v.commission_split_rule_version = NEW.commission_split_rule_version
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'fulfilled order requires a matching immutable commission allocation or pending-vault snapshot');
+END;
