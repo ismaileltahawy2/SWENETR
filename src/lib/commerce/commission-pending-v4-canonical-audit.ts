@@ -224,6 +224,7 @@ function lineMatchesSource(
   const sourceComponent = source.source_component ?? source.component;
   const sourceReason = source.reason ?? source.disposition_reason;
   const sourceAmount = domain === "currency_minor" ? source.amount_minor : source.amount_tahawy;
+  const foreignSourceAmount = domain === "currency_minor" ? source.amount_tahawy : source.amount_minor;
   const v4Amount = domain === "currency_minor" ? v4.amount_minor : v4.amount_tahawy;
   // SQL permits a held currency entitlement to remain in either referral
   // destination bucket while beneficiary evidence is unresolved. The V4
@@ -232,7 +233,8 @@ function lineMatchesSource(
   const destinationMatches = v4.disposition === "held" && domain === "currency_minor"
     ? source.destination === "vertical_merchant" || source.destination === "horizontal_merchant"
     : source.destination === lineDestination(v4);
-  return source.vault_id === v4.vault_id
+  return (foreignSourceAmount === null || foreignSourceAmount === undefined)
+    && source.vault_id === v4.vault_id
     && source.order_id === v4.order_id
     && sourceComponent === v4.mechanism
     && destinationMatches
