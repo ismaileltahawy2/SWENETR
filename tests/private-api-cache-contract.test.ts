@@ -18,6 +18,19 @@ describe("private server-function response cache boundary", () => {
     expect(helper).toContain('setResponseHeader("Pragma", "no-cache")');
   });
 
+  test("authentication and guest-claim POST responses cannot be cached", () => {
+    const endpoints = [
+      ["src/lib/api/identity.functions.ts", "registerAccount"],
+      ["src/lib/api/identity.functions.ts", "loginAccount"],
+      ["src/lib/api/identity.functions.ts", "logoutAccount"],
+      ["src/lib/api/guest-order-claim.functions.ts", "requestGuestOrderClaim"],
+      ["src/lib/api/guest-order-claim.functions.ts", "verifyGuestOrderClaim"],
+    ] as const;
+    for (const [path, name] of endpoints) {
+      expect(handlerBlock(source(path), name)).toContain("setPrivateNoStore()");
+    }
+  });
+
   test("authenticated customer and merchant reads cannot enter shared caches", () => {
     const endpoints = [
       ["src/lib/api/identity.functions.ts", "getAccount"],
