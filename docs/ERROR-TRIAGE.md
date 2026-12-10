@@ -1105,3 +1105,11 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added a source contract asserting same-origin validation, merchant authorization, merchant+IP keying, the 60-attempt ceiling, and limiter placement before expensive reads.
 - Source commit: `d006713a54e281febc4746275b937b178e5e99d3`; contract commit: `20469e3e4859ffab47fe9cba228f98d91c56915d`.
 - Static edit only. No tests, HTTP/RPC checks, or runtime behavior were executed.
+
+## Merchant restock mutation abuse control — 2026-12-10
+
+- Static review of `restockMerchantProduct` confirmed same-origin validation, merchant ownership checks, immutable restock-event evidence, stock compare-and-set, and atomic stock/event/sentinel batching. The endpoint had no request throttle, however, so an authenticated merchant could repeatedly submit new idempotency keys against the inventory mutation path.
+- Added a fail-closed Cloudflare client-IP requirement and a 30-attempt/15-minute limiter keyed by merchant ID plus client IP. Existing idempotency replay remains ahead of the limiter, preserving safe lost-response reconciliation without consuming another attempt. New mutations are throttled before product lookup and stock writes.
+- Added a focused source contract for merchant authorization, same-origin validation, replay-before-throttle ordering, the 30-attempt limit, and placement before product/stock mutation.
+- Source commit: `7e5466bfe54ebd9d4709d003c89f0c64e36b080d`; contract commit: `5027ad40e9cb189b0b882eddc6b85021f7ec4b03`.
+- Static edit only. No tests, stock mutation, HTTP/RPC checks, or runtime verification were executed.
