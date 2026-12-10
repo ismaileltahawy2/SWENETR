@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireDb } from "../server/identity-context.server";
-import { currentUser } from "../server/identity-context.server";
+import { currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
