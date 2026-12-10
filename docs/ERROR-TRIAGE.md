@@ -1297,3 +1297,10 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Extended the migration-depth contract to require all six exact-effect guards and reject trigger replacement in this migration. The owner API now applies matching full-lifetime checks before writing its approval record.
 - Added an isolated SQLite behavior contract that proves the six guards accept a fully covered approval, reject each early-expiring authority independently, and preserve valid unbounded-policy/absent-deadline cases. This contract has not been executed.
 - Static edits only. Migration application, SQLite/D1 execution, and tests have not been run.
+
+## No-approval authorization race replay bypassed live-authority revalidation — 2026-12-10
+
+- Static review of authorize-no-approval-agent-effect.server.ts found that the normal idempotent replay path required liveAuthority, but the catch/recovery path after a concurrent insert returned already_authorized using matching persisted identifiers and effect.status alone.
+- If the request lost the race and the authority window expired or was revoked before the recovery read, that branch could still report a live authorization even though the normal replay path would reject it.
+- The recovery branch now requires the same previously computed liveAuthority predicate before returning already_authorized. This keeps race recovery behavior aligned with ordinary idempotent replay and does not authorize or execute any new effect.
+- Added a source contract that checks the catch/recovery branch specifically. Static edits only; tests and D1 execution were not run.
