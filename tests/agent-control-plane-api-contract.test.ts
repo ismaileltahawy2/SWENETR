@@ -431,4 +431,27 @@ describe("agent control-plane API boundary", () => {
       .toBeLessThan(handler.indexOf("readAgentEnvelopeRetiringRootKeyIds(env)"));
   });
 
+
+  test("owner and reviewer access helpers fail closed and enforce separate verified-IP request ceilings", () => {
+    const ownerStart = api.indexOf("async function requireConfiguredOwner()");
+    const reviewerStart = api.indexOf("async function requireAuthenticatedAgentReviewer()");
+    const ownerEnd = api.indexOf("/** Any authenticated user", ownerStart);
+    const reviewerEnd = api.indexOf("async function sha256Hex", reviewerStart);
+    const owner = api.slice(ownerStart, reviewerStart);
+    const reviewer = api.slice(reviewerStart, reviewerEnd);
+    expect(ownerStart).toBeGreaterThanOrEqual(0);
+    expect(ownerEnd).toBeGreaterThan(ownerStart);
+    expect(reviewerEnd).toBeGreaterThan(reviewerStart);
+    for (const [helper, scope, limit] of [
+      [owner, "agent-control-owner:", " > 60"],
+      [reviewer, "agent-control-reviewer:", " > 120"],
+    ] as const) {
+      expect(helper).toContain("requestIp()");
+      expect(helper).toContain("if (!ip)");
+      expect(helper).toContain("digestKey(\"" + scope + "\" + row.id + \":\" + ip)");
+      expect(helper).toContain("incrementRateLimit(requireDatabase(), rateKey)" + limit);
+      expect(helper.indexOf("incrementRateLimit")).toBeGreaterThan(helper.indexOf("if (!row)"));
+    }
+  });
+
 });
