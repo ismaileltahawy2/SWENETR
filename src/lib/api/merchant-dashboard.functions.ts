@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { setPrivateNoStore } from "../server/response-cache.server";
+import { projectMerchantOrderPayerFields } from "../commerce/merchant-order-payer-projection";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; currency_definition_is_current?: number; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; cancelled_quantity: number; remaining_quantity: number; remaining_total_minor: number; remaining_total_commission_minor: number | null; remaining_seller_commission_minor: number | null; remaining_seller_net_minor: number | null; unit_price_minor: number; total_minor: string; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; commission_policy_version?: string | null; buyer_commission_minor?: number | null; seller_commission_minor?: number | null; buyer_payable_total_minor?: number | null; seller_net_minor?: number | null; commission_payer_tahawy_rule_version: string | null; remaining_total_commission_tahawy: string | null; remaining_buyer_commission_tahawy: string | null; remaining_seller_commission_tahawy: string | null; remaining_seller_net_tahawy?: string | null; referral_distribution_policy_version?: string; created_at: string };
@@ -50,36 +51,7 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   const projectedOrders = (orders.results ?? []).map(({ total_minor_text, ...order }) => {
     const row = { ...order, total_minor: total_minor_text };
     delete row.customer_email;
-    if (row.commission_payer_tahawy_rule_version === "commission-payer-v3-equal-125bp-tahawy") {
-      // Integer-minor payer fields are lossy compatibility projections.
-      // Never expose them beside authoritative exact TAHAWY payer values.
-      row.buyer_commission_minor = null;
-      row.seller_commission_minor = null;
-      row.buyer_payable_total_minor = null;
-      row.seller_net_minor = null;
-    }
-    if (row.commission_payer_tahawy_rule_version !== "commission-payer-v3-equal-125bp-tahawy"
-      || row.remaining_total_commission_tahawy == null
-      || row.remaining_buyer_commission_tahawy == null
-      || row.remaining_seller_commission_tahawy == null
-      || !Number.isSafeInteger(row.remaining_total_minor)
-      || row.remaining_total_minor < 0) {
-      return { ...row, remaining_seller_net_tahawy: null };
-    }
-    const canonicalUnsigned = /^(0|[1-9][0-9]*)$/;
-    if (!canonicalUnsigned.test(row.remaining_total_commission_tahawy)
-      || !canonicalUnsigned.test(row.remaining_buyer_commission_tahawy)
-      || !canonicalUnsigned.test(row.remaining_seller_commission_tahawy)) {
-      return { ...row, remaining_seller_net_tahawy: null };
-    }
-    const grossTahawy = BigInt(row.remaining_total_minor) * 100_000_000n;
-    const buyerShare = BigInt(row.remaining_buyer_commission_tahawy);
-    const sellerShare = BigInt(row.remaining_seller_commission_tahawy);
-    if (buyerShare !== sellerShare || BigInt(row.remaining_total_commission_tahawy) !== buyerShare + sellerShare
-      || sellerShare > grossTahawy) {
-      return { ...row, remaining_seller_net_tahawy: null };
-    }
-    return { ...row, remaining_seller_net_tahawy: (grossTahawy - sellerShare).toString() };
+    return projectMerchantOrderPayerFields(row);
   });
   return { user, products: products.results ?? [], orders: projectedOrders, stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, fulfilledOrders: stats?.fulfilledOrders ?? 0 } };
 });
