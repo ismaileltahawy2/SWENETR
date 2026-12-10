@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const actor = await currentUser();
   if (!actor) return { notifications: [] as Array<{
     id:string; kind:string; route_id:string; title:string; message:string;
