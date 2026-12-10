@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
@@ -185,6 +185,7 @@ const uuid = () => crypto.randomUUID();
 export const createOwnerCommissionRateRestatementPreview = createServerFn({ method: "POST" }).validator(z.object({
   allocationId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+    requireSameOriginRequest();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
