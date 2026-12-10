@@ -30,7 +30,7 @@ describe("private server-function response cache boundary", () => {
       ["src/lib/api/budget-surplus.functions.ts", "getMyBudgetSurplusCorrectionRequests"],
     ] as const;
     for (const [path, name] of endpoints) {
-      expect(handlerBlock(source(path), name), path + ":" + name).toContain("setPrivateNoStore()");
+      expect(handlerBlock(source(path), name)).toContain("setPrivateNoStore()");
     }
   });
 
@@ -67,7 +67,7 @@ describe("private server-function response cache boundary", () => {
       "listConfiguredAgentEnvelopeRetiringRootKeyIds",
     ];
     for (const name of endpoints) {
-      expect(handlerBlock(api, name), name).toContain("setPrivateNoStore()");
+      expect(handlerBlock(api, name)).toContain("setPrivateNoStore()");
     }
   });
 });
