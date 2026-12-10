@@ -99,3 +99,21 @@ test("owner policy audit rows cannot claim a stale or fabricated prior state", (
     db.close();
   }
 });
+
+test("owner project-share exception mutation requires verified-IP throttling after idempotent replay", () => {
+  const source = readFileSync(new URL("../src/lib/api/owner-policy.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOwnerProjectShareException");
+  const handler = source.slice(start);
+  const replay = handler.indexOf("if (prior)");
+  const gate = handler.indexOf("const ip = requestIp()");
+  const settingRead = handler.indexOf("SELECT enabled,version FROM owner_policy_settings");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requireSameOriginRequest()");
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("digestKey(\"owner-policy:\" + actor.id + \":\" + ip)");
+  expect(handler).toContain("incrementRateLimit(db, rateKey)");
+  expect(handler).toContain("if (attempts > 10)");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(gate).toBeGreaterThan(replay);
+  expect(settingRead).toBeGreaterThan(gate);
+});
