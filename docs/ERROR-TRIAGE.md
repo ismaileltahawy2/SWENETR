@@ -1,3 +1,12 @@
+## Guest-claim delivery provider contract — blocking architecture finding — 2026-12-10
+
+- Repository-wide tree and code search found no implementation of `GUEST_ORDER_CLAIM_DELIVERY` and no `guest-order-claim-delivery.internal` service handler. `app.manifest.json` opts into D1 only; it does not declare a delivery service binding. This confirms the provider is not part of the checked-in application configuration, not that no external service exists outside this repository.
+- `src/lib/api/guest-order-claim.functions.ts` currently treats `response.ok` from the internal service binding as sufficient to persist `delivery_confirmed_at` and mint a request token. HTTP 2xx alone does not establish whether the provider delivered the OTP, accepted it for dispatch, or merely queued it.
+- Do not configure the binding, pepper, or feature in any deployed environment until the provider owner supplies a versioned contract that defines the exact success response, delivery/acceptance semantics, provider message identifier, idempotency behavior, retry behavior, and failure/timeout semantics. Then change the application to validate that exact response schema before recording confirmation.
+- Until that contract and implementation are reviewed, guest-order claim remains fail-closed by absent configuration. No provider or OTP delivery is claimed. No tests, workflows, D1, build, or runtime verification were executed.
+
+---
+
 ## Guest-claim legacy token compatibility repair — 2026-12-10
 
 **Source repair:** migration `0358_preserve_legacy_guest_claim_tokens.sql`.
