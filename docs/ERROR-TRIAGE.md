@@ -1341,5 +1341,5 @@ The two refs do not merely differ by a few forward migrations. The integration t
 
 ## Reconciliation evidence batch accepted missing D1 result arrays — 2026-12-10
 
-- The four-read reconciliation evidence batch checked each D1 `success` flag but used optional result access without verifying that every successful envelope actually contained an array. A malformed/incomplete envelope could be misreported as `not_found` or silently treated as empty evidence rather than an integrity failure.
-- The reader now requires an array for task, effect, lease and dispatch results before interpreting any source facts. Added a focused contract for a nominally successful batch with a missing result array. No tests or D1 reads were executed.
+- The four-read reconciliation evidence batch already rejected successful envelopes with missing per-query result arrays, but it did not validate the outer batch result count before destructuring. A truncated successful batch could therefore throw while dereferencing an absent dispatch result instead of returning the declared `integrity_error` state.
+- The reader now requires exactly four batch envelopes before destructuring, then validates each success flag and result array. Added a focused contract for both a missing per-query result array and a truncated three-envelope batch. No tests or D1 reads were executed.
