@@ -1,4 +1,4 @@
-import { getRequest, getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeader, setResponseHeader, setResponseStatus } from "@tanstack/react-start/server";
 import { bindings } from "../bindings.server";
 import { isSameOriginRequest } from "./same-origin.server";
 
@@ -14,6 +14,7 @@ export function requireSameOriginRequest() {
   const secFetchSite = getRequestHeader("sec-fetch-site");
   const requestUrl = getRequest().url;
   if (!isSameOriginRequest(origin, referer, secFetchSite, requestUrl)) {
+    setResponseStatus(403, "Forbidden");
     throw new Error("Same-origin request is required.");
   }
 }
