@@ -435,7 +435,8 @@ export async function commitVerifiedAgentEffect(
         row.attempt_id, row.effect_id, row.evidence_sha256, row.evidence_sha256,
       ),
     ]);
-    if (results.some(result => result.success !== true) ||
+    if (!Array.isArray(results) || results.length !== 3 ||
+        results.some(result => result.success !== true) ||
         results.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
     }
