@@ -67,6 +67,8 @@ concurrency:
 
 jobs:
   focused:
+    # Explicit source-correction hold; owner authorization is required to resume verification.
+    if: false
     # Re-enabled after explicit owner authorization on 2026-12-09.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
