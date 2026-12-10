@@ -252,7 +252,6 @@ test("0352 rebuild permits only a zero-or-one unallocated minor projection remai
   expect(nonAllocatingVaultRebuildMigration).toContain("RENAME TO commission_pending_vault_v0351");
   expect(nonAllocatingVaultRebuildMigration).toContain("DROP TABLE commission_pending_vault_v0351");
   expect(nonAllocatingVaultRebuildMigration).toContain("PRAGMA foreign_key_check;");
-  expectedVaultGuards.includes("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_exact_tahawy_arithmetic");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_destination_pool_weights_guard");
@@ -262,6 +261,7 @@ test("0352 rebuild permits only a zero-or-one unallocated minor projection remai
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_ledger_capture_exact_tahawy_payers");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_update");
   expect(nonAllocatingVaultRebuildMigration).toContain("trg_commission_pending_vault_no_delete");
+  expect((nonAllocatingVaultRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(29);
 });
 
 test("HTTP/RPC fixtures mirror the current v5 non-allocating floor/floor minor projections", () => {
