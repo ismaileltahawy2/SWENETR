@@ -6,6 +6,7 @@ import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { setPrivateNoStore } from "../server/response-cache.server";
 import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
 import { auditPendingReferralV4CanonicalProjection } from "../commerce/commission-pending-v4-canonical-audit";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 export const getOwnerCommissionRateRestatementPreview = createServerFn({ method: "GET" }).validator(z.object({
   allocationId: z.string().trim().min(1).max(120),
@@ -17,6 +18,12 @@ export const getOwnerCommissionRateRestatementPreview = createServerFn({ method:
     return { ok: false as const, message: "معاينة التسوية التاريخية متاحة لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+  const rateKey = await digestKey("owner-commission-restatement-preview:" + actor.id + ":" + ip);
+  if (await incrementRateLimit(db, rateKey) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد معاينات إعادة احتساب العمولة التاريخية مؤقتًا. حاول بعد 15 دقيقة." };
+  }
   const source = await db.prepare(
     "SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=?"
   ).bind(data.allocationId).first<{
