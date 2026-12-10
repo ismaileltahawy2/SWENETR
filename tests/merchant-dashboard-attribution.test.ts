@@ -111,3 +111,20 @@ test("merchant order read model exposes exact remaining TAHAWY seller commission
   expect(dashboard).toContain("formatTahawyCurrencyAmount");
   expect(dashboard).toContain("حصة البائع الدقيقة 1.25%");
 });
+
+test("merchant dashboard aggregate and correlated reads require verified-IP throttling", () => {
+  const api = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
+  const start = api.indexOf("export const getMerchantDashboard");
+  const handler = api.slice(start);
+  const auth = handler.indexOf('user.role !== "merchant"');
+  const limiter = handler.indexOf('digestKey("merchant-dashboard-read:" + user.id + ":" + ip)');
+  const queryBatch = handler.indexOf("const [products, orders, stats] = await Promise.all([");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 60");
+  expect(handler).toContain("LIMIT 50");
+  expect(auth).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(auth);
+  expect(queryBatch).toBeGreaterThan(limiter);
+  expect(handler).toContain("COUNT(orders.id) AS orders");
+});
