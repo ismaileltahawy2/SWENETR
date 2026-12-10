@@ -16,6 +16,7 @@ const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/
 const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
 const scheduledMissionRecovery = readFileSync(join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"), "utf8");
 const taskReviewInbox = readFileSync(join(import.meta.dir, "../src/lib/agents/read-agent-task-review-inbox.server.ts"), "utf8");
+const missionDraft = readFileSync(join(import.meta.dir, "../src/lib/agents/create-agent-mission.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("all owner and reviewer GET APIs are private and non-cacheable", () => {
@@ -539,4 +540,10 @@ test("agent control-plane mutations confirm every D1 write and matching audit re
     expect(start).toBeGreaterThanOrEqual(0);
     expect(handler).toContain("confirmedBatchChanges(");
   }
+});
+
+test("mission creation rejects truncated D1 write batches", () => {
+  expect(missionDraft).toContain("!Array.isArray(batch) || batch.length !== statements.length");
+  expect(missionDraft).toContain("batch.some(result => result.success !== true)");
+  expect(missionDraft).toContain("batch.some(result => (result.meta?.changes ?? 0) !== 1)");
 });
