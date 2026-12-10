@@ -246,7 +246,7 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
       LIMIT 20`,
     ).bind(order.id).all<CustomerOrderEvent>();
 
-    const projectedOrder = withExactPayerPayables(order);
+    const projectedOrder = projectCustomerOrderPayerFields(order);
     return {
       ok: true as const,
       order: {
