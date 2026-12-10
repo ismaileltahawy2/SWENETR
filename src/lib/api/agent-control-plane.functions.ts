@@ -155,6 +155,10 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all<OwnerConsoleRow>(),
     db.prepare("SELECT event_type,entity_type,created_at_epoch_seconds FROM agent_audit_events ORDER BY created_at_epoch_seconds DESC LIMIT 30").all<OwnerConsoleRow>(),
   ]);
+  const reads = [agents,capabilities,workloads,verifierCredentials,grants,recentGrants,decisions,approvals,audit];
+  if (reads.some(result => result.success !== true || !Array.isArray(result.results))) {
+    throw new Error("Agent control-plane overview reads were not confirmed by D1.");
+  }
   return {
     agents: agents.results ?? [],
     capabilities: capabilities.results ?? [],
@@ -1013,7 +1017,10 @@ export const listHumanAgentApprovalQueue = createServerFn({method:"GET"})
       operation:string;policy_version:string;created_at_epoch_seconds:number;expires_at_epoch_seconds:number;
       tenant_id:string;task_id:string;
     }>();
-    return {items:result.results ?? []};
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Human approval queue read was not confirmed by D1.");
+    }
+    return {items:result.results};
   });
 
 const humanApprovalDetailInput=z.object({
@@ -1134,7 +1141,10 @@ export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
       status:string;not_before_epoch_seconds:number;expires_at_epoch_seconds:number;
       issued_by_user_id:string;created_at_epoch_seconds:number;revoked_at_epoch_seconds:number|null;
     }>();
-    return {grants:result.results??[]};
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Human reviewer grant list read was not confirmed by D1.");
+    }
+    return {grants:result.results};
   });
 
 
@@ -1167,7 +1177,10 @@ export const listMyAgentReviewNotifications=createServerFn({method:"GET"})
       effect_type:string;resource_type:string;resource_id:string;operation:string;
       expires_at_epoch_seconds:number;tenant_id:string;
     }>();
-    return {notifications:result.results??[]};
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Agent review notification read was not confirmed by D1.");
+    }
+    return {notifications:result.results};
   });
 
 const markAgentReviewNotificationReadInput=z.object({
@@ -1351,7 +1364,10 @@ export const listAgentVerifierSecretQuarantine = createServerFn({ method: "GET" 
       reason_code:string; cleanup_attempts:number;
       first_failure_epoch_seconds:number; last_failure_epoch_seconds:number;
     }>();
-    return { quarantinedSecrets: result.results ?? [] };
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Verifier secret quarantine read was not confirmed by D1.");
+    }
+    return { quarantinedSecrets: result.results };
   });
 
 const retryVerifierSecretCleanupInput = z.object({
@@ -1374,7 +1390,7 @@ export const retryAgentVerifierSecretQuarantineCleanup = createServerFn({ method
        WHERE verifier_id=? AND verifier_version=? AND credential_version=? AND status='pending'
        LIMIT 2`,
     ).bind(data.verifierId,data.verifierVersion,data.credentialVersion).all<{credential_reference:string}>();
-    if (!Array.isArray(matches.results) || matches.results.length !== 1) {
+    if (matches.success !== true || !Array.isArray(matches.results) || matches.results.length !== 1) {
       throw new Error("Verifier quarantine identity is missing or ambiguous.");
     }
     return retryVerifierSecretCleanup(
