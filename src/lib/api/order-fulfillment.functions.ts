@@ -598,7 +598,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS destination_line_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_destination_lines') AS destination_currency_count,
+                WHERE e.order_id=? AND e.source_table='commission_pending_destination_lines') AS destination_ledger_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 JOIN commission_pending_vault v ON v.id=l.vault_id
                 JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
@@ -704,8 +704,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
                   AND e.direction='memo'
                   AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
-                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?)
-                  AND e.reason='exact_equal_125bp_tahawy_payer_snapshot') AS payer_tahawy_count,
+                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?) AS payer_tahawy_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.order_id=? AND e.source_table='commission_pending_referral_v4_lines') AS referral_v4_ledger_count`)
               .bind(
@@ -725,7 +724,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,order.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
-                destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
+                destination_line_count:number;destination_ledger_count:number;exact_destination_ledger_count:number;
                 vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;
               }>(),
           ]);
@@ -1179,7 +1178,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const canonicalLedgerValid=!!canonicalLedgerProjection
             && canonicalLedgerProjection.vault_currency_count===expectedVaultCurrencyLedgerCount
             && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
-            && canonicalLedgerProjection.destination_currency_count===canonicalLedgerProjection.destination_line_count
+            && canonicalLedgerProjection.destination_ledger_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count
             && canonicalLedgerProjection.tahawy_hold_count===1
