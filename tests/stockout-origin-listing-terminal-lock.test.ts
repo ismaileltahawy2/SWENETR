@@ -57,7 +57,9 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         '2026-12-11T00:00:00.000Z',0);
       INSERT INTO stockout_referral_routes
         VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3);
-      INSERT INTO orders VALUES ('pending-origin-order','origin-1','pending');
+      INSERT INTO orders VALUES
+        ('pending-origin-order','origin-1','pending'),
+        ('accepted-origin-order','origin-1','accepted');
     `);
     db.exec(migration0371);
     db.exec(migration0362);
@@ -83,8 +85,12 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     expect(db.query("SELECT status FROM products WHERE id='origin-1'").get())
       .toEqual({status:"active"});
 
-    // Once the existing order resolves, the terminal-hide transition may retire the origin.
+    // Both pending and accepted origin orders keep cancellation/fulfillment paths open.
     db.query("UPDATE orders SET status='fulfilled' WHERE id='pending-origin-order'").run();
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
+    ).run()).toThrow(/open episode and active zero-stock origin listing/);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='accepted-origin-order'").run();
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
     const hiddenOrigin = db.query(
       "SELECT status,deleted_at,stock FROM products WHERE id='origin-1'",
