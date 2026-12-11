@@ -302,3 +302,20 @@ test("partial cancellation preflight database and rate-limit failures fail close
   expect(api).toContain("تعذر تحديد تسلسل الإلغاء الجزئي");
   expect(api).not.toContain("await db.prepare(\"SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?\").bind(order.id).first");
 });
+
+
+const replaceProtectionMigration = readFileSync(
+  new URL("../migrations/0373_block_replace_on_partial_cancellation_evidence.sql", import.meta.url),
+  "utf8",
+);
+
+test("SQLite REPLACE cannot erase append-only partial-cancellation evidence", () => {
+  expect(replaceProtectionMigration).toContain("trg_order_quantity_adjustment_reject_replacement");
+  expect(replaceProtectionMigration).toContain("existing.id=NEW.id");
+  expect(replaceProtectionMigration).toContain("existing.idempotency_key=NEW.idempotency_key");
+  expect(replaceProtectionMigration).toContain("existing.order_id=NEW.order_id");
+  expect(replaceProtectionMigration).toContain("existing.sequence_number=NEW.sequence_number");
+  expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_reject_replacement");
+  expect(replaceProtectionMigration).toContain("existing.quantity_adjustment_id=NEW.quantity_adjustment_id");
+  expect(replaceProtectionMigration).toContain("partial cancellation order event evidence cannot be replaced");
+});
