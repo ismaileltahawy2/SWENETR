@@ -28,3 +28,19 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'product identity with order history cannot be replaced');
 END;
+
+CREATE TRIGGER trg_orders_reject_delete
+BEFORE DELETE ON orders
+BEGIN
+  SELECT RAISE(ABORT,'orders are permanent commercial records; cancel instead of deleting');
+END;
+
+CREATE TRIGGER trg_products_with_order_history_reject_delete
+BEFORE DELETE ON products
+WHEN EXISTS (
+  SELECT 1 FROM orders historical
+  WHERE historical.product_id=OLD.id
+)
+BEGIN
+  SELECT RAISE(ABORT,'product with order history cannot be deleted; use soft deletion');
+END;
