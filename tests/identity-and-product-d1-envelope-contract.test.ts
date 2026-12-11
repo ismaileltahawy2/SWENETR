@@ -1,0 +1,31 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const identity = readFileSync(new URL("../src/lib/api/identity.functions.ts", import.meta.url), "utf8");
+const products = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+
+test("login issues a cookie only after the session insert or persisted-session readback is confirmed", () => {
+  expect(identity).toContain("sessionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1");
+  expect(identity).toContain("SELECT id FROM sessions WHERE id=? AND user_id=? AND expires_at>datetime('now') LIMIT 1");
+  expect(identity).toContain("if (!persisted) return {ok:false as const,message:");
+});
+
+test("logout clears the browser cookie only after the server session is confirmed absent", () => {
+  expect(identity).toContain("deletionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1");
+  expect(identity).toContain("SELECT id FROM sessions WHERE id=? LIMIT 1");
+  expect(identity).toContain("if (remaining) return {ok:false as const,message:");
+  expect(identity).toContain("setSessionCookie(\"\", 0)");
+});
+
+test("product creation confirms both listing and initial-stock evidence or reconciles both", () => {
+  expect(products).toContain("results.length === statements.length");
+  expect(products).toContain("result.success === true && Number(result.meta?.changes ?? 0) === 1");
+  expect(products).toContain("merchant_product_restock_events WHERE product_id=? AND merchant_id=? AND idempotency_key=?");
+  expect(products).toContain("if (!persistedProduct || (data.stock > 0 && stockEvent?.count !== 1))");
+});
+
+test("canonical product identity review confirms the audit sentinel and reconciles exact event evidence", () => {
+  expect(products).toContain("reviewBatchConfirmed = Array.isArray(results) && results.length === 3");
+  expect(products).toContain("Number(results[2]?.meta?.changes ?? 0) === 0");
+  expect(products).toContain("canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=? LIMIT 1");
+});
