@@ -932,3 +932,47 @@ test("restock event sequence rejects caller-selected rowids and preserves append
     db.close();
   }
 });
+
+
+test("durable sequence migration backfills closed historical episodes without mutating their state", () => {
+  const db = createDatabase(370);
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const episode = openEpisode(db);
+    expect(episode?.status).toBe("open");
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('historical-restock','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'historical-restock-key')`,
+    ).run();
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({status:"closed",closed_by_restock_event_id:"historical-restock"});
+
+    const migration = readFileSync(
+      join(migrationDirectory, "0371_replace_rowid_with_durable_restock_sequence.sql"),
+      "utf8",
+    );
+    applyTestMigration(db, "0371_replace_rowid_with_durable_restock_sequence.sql", migration);
+
+    expect(db.query(
+      `SELECT e.status,e.closed_by_restock_event_id,e.opened_after_restock_event_sequence,
+              s.sequence_id
+       FROM merchant_product_stockout_episodes e
+       JOIN merchant_product_restock_event_sequences s
+         ON s.restock_event_id=e.closed_by_restock_event_id
+       WHERE e.id=?`,
+    ).get(episode?.id)).toEqual({
+      status:"closed",
+      closed_by_restock_event_id:"historical-restock",
+      opened_after_restock_event_sequence:0,
+      sequence_id:1,
+    });
+  } finally {
+    db.close();
+  }
+});
