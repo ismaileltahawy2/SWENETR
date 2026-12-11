@@ -1508,3 +1508,13 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added `tests/api-write-result-envelope-contract.test.ts` for these four mutation contracts.
 - Source commits: public message `04e0fec4150c47e62e539868acc6a00f28f13ff6`; restock `b9cc7b7304b0f89e4174c6a0c73f2eded7c8c02f`; owner policy `3f002ada2a8f413b1f700f7b78476e851a1749fe`, `7ae1859cd2a86012b62bb3b57add74b4b381909f`; notification `b112be1b01c5be79e18f757e332feb2151b9d0ac`; contract `3df90173887f988c27b47df7eac8f16195b1239e`.
 - Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
+
+
+## Stockout route mutation batch-envelope hardening — 2026-12-11
+
+- Stockout referral creation now validates the complete D1 result envelope: route row, both recipient notifications, route status transition, optional final-attempt listing hide, and the zero-row commit sentinel. Envelope mismatch enters the existing idempotent readback/reconciliation path rather than returning a success or an unreconciled false result.
+- Route-journey creation now validates the session insert, every ordered hop insert, the resolved event, and the zero-row fail-closed sentinel. Uncertain/malformed results are reconciled against the persisted resolved session, terminal hop, resolved event, and exact hop count.
+- Route-journey hop append now validates the hop insert and its zero-row sentinel, with the existing exact idempotency-key readback retained for acknowledgement uncertainty.
+- Added `tests/stockout-route-d1-result-envelope-contract.test.ts` for all three route mutation envelopes.
+- Source commit: `0695b3f9a5f83c80bb94394b5e590efc7a77aaca`; contract commit: `723009fb79ca25d9331afed015d63f38de6ecf70`.
+- Static review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
