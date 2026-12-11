@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { buildPendingReferralV4FulfillmentEvidence } from "../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence";
+import { validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
@@ -21,6 +23,48 @@ test("guest orders use an order-scoped principal and verified absence evidence i
   expect(evidence).toContain('guest-customer-absence:');
   expect(evidence).toContain('orders.customer_user_id.null_guest_order');
   expect(evidence).toContain('beneficiaryIds: []');
+});
+
+test("guest fulfillment builds verifiable absence evidence without a customer ancestry", async () => {
+  const orderId = "guest-order-fixture";
+  const merchantId = "merchant-fixture";
+  const snapshotDigest = "a".repeat(64);
+  const result = await buildPendingReferralV4FulfillmentEvidence({
+    orderId,
+    merchantId,
+    customerId: null,
+    merchantPath: {
+      evidence: {
+        state: "verified_absent", orderId, subjectId: merchantId,
+        source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
+        evidenceIds: ["merchant-path-absence"], beneficiaryIds: [],
+        snapshotDigest, authoritativeComplete: true,
+      },
+      beneficiaryIdsRootToLeaf: [],
+    } as never,
+    customerPath: null,
+    routePreflight: {
+      evidence: {
+        state: "verified_absent", orderId, subjectId: merchantId,
+        source: "stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds: ["route-absence"], beneficiaryIds: [],
+        snapshotDigest, authoritativeComplete: true,
+      },
+      journeyId: null, intentId: null, resolutionPolicyVersion: null,
+      startingRouteId: null, terminalHopId: null, pathSnapshotJson: null,
+      pathSnapshotSha256: null, hops: [], recipientIdsInJourneyOrder: [],
+    } as never,
+    eligibilitySnapshotSha256: snapshotDigest,
+    eligibilityDecisions: [],
+    fulfilledEvidenceId: null,
+    fulfilledEventId: null,
+  });
+  const verified = validateReferralV3OrderEvidence(result.orderEvidence);
+  expect(verified.orderId).toBe(orderId);
+  expect(result.orderEvidence.customerId).toBe("guest-order:" + orderId);
+  expect(result.orderEvidence.verticalCustomer.state).toBe("verified_absent");
+  expect(result.orderEvidence.verticalCustomer.beneficiaryIds).toEqual([]);
+  expect(result.verticalCustomerRecipients).toEqual([]);
 });
 
 test("V4 plan statements share the order fulfillment D1 batch after route evidence and before the terminal guard", () => {
