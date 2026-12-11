@@ -26,6 +26,20 @@ async function allowProductAdminRequest(
   return (await incrementRateLimit(db, rateKey)) <= limit;
 }
 
+async function hasOpenOriginStockoutRoute(db: ReturnType<typeof requireDb>, productId: string, merchantId: string): Promise<boolean> {
+  const route = await db.prepare(
+    `SELECT r.id FROM stockout_referral_routes r
+     JOIN merchant_product_stockout_episodes e
+       ON e.merchant_id=r.original_merchant_id
+      AND e.canonical_product_id=r.canonical_product_id
+      AND e.status='open'
+     WHERE r.original_product_id=? AND r.original_merchant_id=?
+       AND r.route_status IN ('created','restock_notified')
+     LIMIT 1`,
+  ).bind(productId,merchantId).first<{id:string}>();
+  return Boolean(route);
+}
+
 /** Public, cache-disabled read of the protected commission launch switch. */
 export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
@@ -168,6 +182,13 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
   if (await incrementRateLimit(db, rateKey) > 60) {
     return { ok: false as const, message: "تم تجاوز عدد عمليات إدارة المنتجات مؤقتًا. حاول بعد 15 دقيقة." };
   }
+  try {
+    if (await hasOpenOriginStockoutRoute(db,data.productId,user.id)) {
+      return {ok:false as const,message:"لا يمكن تعديل المنتج الأصلي أثناء مسار الإحالة المفتوح؛ يمكن تغيير بياناته بعد إعادة التخزين المعتمدة."};
+    }
+  } catch {
+    return {ok:false as const,message:"تعذر التحقق من حالة مسار الإحالة؛ لم يتم تعديل المنتج."};
+  }
   const definition = await db.prepare(`
     SELECT d.id,d.minor_unit_precision
     FROM currency_definition_registry_current c
@@ -215,6 +236,13 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
   const rateKey = await digestKey("merchant-product-delete:" + user.id + ":" + ip);
   if (await incrementRateLimit(db, rateKey) > 30) {
     return { ok: false as const, message: "تم تجاوز عدد عمليات إدارة المنتجات مؤقتًا. حاول بعد 15 دقيقة." };
+  }
+  try {
+    if (await hasOpenOriginStockoutRoute(db,data.productId,user.id)) {
+      return {ok:false as const,message:"لا يمكن إيقاف المنتج الأصلي أو حذفه أثناء مسار الإحالة المفتوح؛ انتظر إعادة التخزين المعتمدة."};
+    }
+  } catch {
+    return {ok:false as const,message:"تعذر التحقق من حالة مسار الإحالة؛ لم يتم إيقاف المنتج."};
   }
   let deletionConfirmed = false;
   try {
