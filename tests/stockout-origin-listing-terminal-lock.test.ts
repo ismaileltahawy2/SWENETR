@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration0362 = readFileSync("migrations/0362_lock_origin_listing_during_stockout_routes.sql", "utf8");
 const migration0363 = readFileSync("migrations/0363_preserve_origin_listing_lock_after_terminal_hide.sql", "utf8");
+const migration0366 = readFileSync("migrations/0366_require_zero_stock_for_terminal_stockout_hide.sql", "utf8");
 
 bunTest("terminal stockout hide does not release the origin listing lock before episode closure", () => {
   const db = new Database(":memory:");
@@ -48,7 +49,6 @@ bunTest("terminal stockout hide does not release the origin listing lock before 
       .toEqual({status:"active",deleted_at:null,stock:0});
 
     // The third terminal route may perform its one permitted automatic hide.
-    db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
     expect(() => db.query(
       "UPDATE products SET status='paused',deleted_at='2026-12-11' WHERE id='origin-1'",
     ).run()).not.toThrow();
