@@ -54,3 +54,13 @@ test("new allocation and atomic batch construction occur only after replay handl
   expect(allocationStart).toBeGreaterThan(replayEnd);
   expect(batchStart).toBeGreaterThan(allocationStart);
 });
+
+test("v5 fulfilled orders fail closed when the canonical pending vault is missing", () => {
+  const replayBranch = fulfilledReplayBranch();
+  const failClosed = replayBranch.indexOf("order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION");
+  const legacyReader = replayBranch.indexOf("loadFulfilledOrderReplayAllocation");
+  expect(failClosed).toBeGreaterThanOrEqual(0);
+  expect(legacyReader).toBeGreaterThan(failClosed);
+  expect(replayBranch).toContain("order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2");
+  expect(replayBranch).toContain("Historical orders retain their read-only legacy replay path");
+});
