@@ -1497,3 +1497,14 @@ The two refs do not merely differ by a few forward migrations. The integration t
 
 
 - Follow-up: the bulk-approval response now also requires successful final summary reads and a source/actor event count at least as large as the exact expected event-ID set. This prevents a successful approval response with missing summary evidence. Source commit: `1ff07136495ebb75fc3f4b648f2e2ebdfa8b2585`; contract commit: `9d39d02d7ad6de8d5897194ca11d07a8beeca6d3`. Static only; no tests or runtime verification were run.
+
+
+## API mutation result-envelope sweep — 2026-12-11
+
+- Public message submission now validates the INSERT result and reconciles the exact persisted message before issuing a reference code.
+- Merchant restock now requires the complete three-statement D1 result envelope, including the expected zero-change rollback sentinel, before reporting a new restock. Existing idempotency readback remains the recovery path for a competing request or uncertain acknowledgement.
+- Notification-read mutation now validates the UPDATE envelope and, on uncertainty, confirms the notification is read and belongs to the authenticated actor before returning success.
+- The owner-only project-share exception mutation now validates both audit/settings batch results and requires exact actor/action/version/idempotency/reason audit readback alongside the persisted policy version.
+- Added `tests/api-write-result-envelope-contract.test.ts` for these four mutation contracts.
+- Source commits: public message `04e0fec4150c47e62e539868acc6a00f28f13ff6`; restock `b9cc7b7304b0f89e4174c6a0c73f2eded7c8c02f`; owner policy `3f002ada2a8f413b1f700f7b78476e851a1749fe`, `7ae1859cd2a86012b62bb3b57add74b4b381909f`; notification `b112be1b01c5be79e18f757e332feb2151b9d0ac`; contract `3df90173887f988c27b47df7eac8f16195b1239e`.
+- Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
