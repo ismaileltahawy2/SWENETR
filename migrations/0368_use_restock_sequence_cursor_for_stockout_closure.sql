@@ -6,6 +6,10 @@ ALTER TABLE merchant_product_stockout_episodes
   ADD COLUMN opened_after_restock_event_rowid INTEGER NOT NULL DEFAULT 0
   CHECK (typeof(opened_after_restock_event_rowid)='integer' AND opened_after_restock_event_rowid>=0);
 
+-- Migration 0367's close-only guard must not intercept this one-time schema
+-- backfill of the new immutable episode cursor.
+DROP TRIGGER IF EXISTS trg_stockout_episode_update_guard;
+
 UPDATE merchant_product_stockout_episodes
 SET opened_after_restock_event_rowid = COALESCE((
   SELECT MAX(r.rowid)
