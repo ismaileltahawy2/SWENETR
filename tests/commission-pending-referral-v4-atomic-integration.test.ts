@@ -16,17 +16,18 @@ test("V4 evidence is included in the immutable vault payload before its digest i
     .toBeLessThan(fulfillment.indexOf("const payloadSha256=await digestHex(payloadJson)"));
 });
 
-test("guest orders use an order-scoped principal and verified absence evidence instead of requiring an account", () => {
-  expect(fulfillment).not.toContain('if (!order.customer_user_id)');
-  expect(fulfillment).toContain('const customerUserId = order.customer_user_id ?? "guest-order:" + order.id');
-  expect(fulfillment).toContain('customerId:order.customer_user_id');
-  expect(fulfillment).toContain('customerId:customerUserId');
+test("guest checkout requires a verified account claim before pending-vault fulfillment", () => {
+  expect(fulfillment).toContain("if (!order.customer_user_id)");
+  expect(fulfillment).toContain("بعد التحقق من ملكية الهاتف أو البريد");
+  expect(fulfillment).toContain("const customerUserId = order.customer_user_id;");
+  expect(fulfillment).not.toContain('"guest-order:" + order.id');
+  expect(fulfillment).toContain("guest_order_claim_evidence WHERE order_id=? AND customer_user_id=?");
   expect(evidence).toContain('guest-customer-absence:');
   expect(evidence).toContain('orders.customer_user_id.null_guest_order');
   expect(evidence).toContain('beneficiaryIds: []');
 });
 
-test("guest fulfillment builds verifiable absence evidence without a customer ancestry", async () => {
+test("V4 evidence builder preserves a legacy null-customer snapshot without granting customer ancestry", async () => {
   const orderId = "guest-order-fixture";
   const merchantId = "merchant-fixture";
   const snapshotDigest = "a".repeat(64);
