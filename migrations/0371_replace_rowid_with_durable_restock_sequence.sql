@@ -26,6 +26,7 @@ SET opened_after_restock_event_sequence=COALESCE((
   JOIN merchant_product_restock_events r ON r.id=s.restock_event_id
   WHERE r.merchant_id=merchant_product_stockout_episodes.merchant_id
     AND r.canonical_product_id=merchant_product_stockout_episodes.canonical_product_id
+    AND r.rowid<=merchant_product_stockout_episodes.opened_after_restock_event_rowid
 ),0);
 
 DROP TRIGGER IF EXISTS trg_merchant_restock_event_enforce_monotonic_rowid;
