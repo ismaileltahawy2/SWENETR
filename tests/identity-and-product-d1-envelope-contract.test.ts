@@ -86,3 +86,11 @@ test("public product, merchant, currency and launch-gate reads expose safe avail
   expect(dashboard).toContain("if (currencyResult.readError)");
   expect(dashboard).toContain("أوقفنا اختيار عملة جديدة بدل استخدام قائمة ناقصة");
 });
+
+
+test("storefront distinguishes an unavailable merchant directory from a genuine empty search result", () => {
+  const store = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+  expect(store).toContain("merchantsAvailable: merchantsResult.status === \"fulfilled\" && merchantsResult.value.readError !== true");
+  expect(store).toContain("merchantsAvailable ? t(\"لا يوجد تجار مطابقون للبحث.\"");
+  expect(store).toContain("The merchant list could not be verified.");
+});
