@@ -125,10 +125,11 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
   const customerEmail = data.customerEmail ?? null;
-  // Enforce route-buyer authentication before idempotency replay as well as
-  // route lookup and writes. This also blocks replay of legacy guest route orders.
-  if (data.stockoutRouteId && !customerUserId) {
-    return { ok: false as const, message: "الشراء عبر مسار الإحالة يتطلب تسجيل الدخول بحساب عميل؛ لم يتم حجز المخزون أو إنشاء الطلب." };
+  // Route purchases retain ordinary guest checkout. Authenticated non-customer
+  // roles cannot impersonate a buyer; a guest order must complete the verified
+  // one-time contact claim before fulfillment or commission allocation (D1 0361).
+  if (data.stockoutRouteId && actor && actor.role !== "customer") {
+    return { ok: false as const, message: "الشراء عبر مسار الإحالة متاح لحساب العميل أو كضيف؛ لا يمكن استخدام حساب تاجر أو مورد كمشترٍ." };
   }
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
