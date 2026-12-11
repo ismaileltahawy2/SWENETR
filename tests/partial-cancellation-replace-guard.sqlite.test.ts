@@ -16,6 +16,11 @@ test("SQLite REPLACE, UPDATE and DELETE cannot rewrite partial cancellation evid
         note TEXT NOT NULL DEFAULT '',quantity_adjustment_id TEXT UNIQUE
       );
     `);
+    const eventAuditMigration = readFileSync(
+      new URL("../migrations/0135_order_events_append_only.sql",import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0135_order_events_append_only.sql",eventAuditMigration);
     const migration = readFileSync(
       new URL("../migrations/0373_block_replace_on_partial_cancellation_evidence.sql",import.meta.url),
       "utf8",
@@ -37,7 +42,7 @@ test("SQLite REPLACE, UPDATE and DELETE cannot rewrite partial cancellation evid
     ).run()).toThrow(/cannot be replaced/);
     expect(() => db.query(
       "UPDATE order_events SET note='rewritten' WHERE id='event-a'",
-    ).run()).toThrow(/immutable/);
+    ).run()).toThrow(/append-only/);
     expect(() => db.query(
       "DELETE FROM order_events WHERE id='event-a'",
     ).run()).toThrow(/append-only/);
