@@ -47,11 +47,17 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
   }))
   .handler(async({data})=>{
     requireSameOriginRequest();
-    const actor=await currentUser();
+    let actor:Awaited<ReturnType<typeof currentUser>>;
+    try { actor=await currentUser(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من جلسة العميل أو التاجر؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     if(!actor || (actor.role!=="customer" && actor.role!=="merchant")){
       return {ok:false as const,message:"يلزم تسجيل الدخول بحساب عميل أو تاجر لتنفيذ الإلغاء الجزئي."};
     }
-    const db=requireDb();
+    let db:ReturnType<typeof requireDb>;
+    try { db=requireDb(); } catch {
+      return {ok:false as const,message:"خدمة الإلغاء الجزئي غير متاحة حاليًا؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     let prior:AdjustmentReplay|null;
     try {
       prior=await findCommittedReplay(db,data.idempotencyKey);
