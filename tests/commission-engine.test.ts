@@ -133,9 +133,9 @@ test("quantity reduction preserves the original snapshot and conserves cancelled
   expect(revision.remaining.quantity).toBe(3);
   expect(revision.remaining.grossSaleMinor + revision.cancelledGrossMinor).toBe(original.grossSaleMinor);
   expect(revision.remaining.commissionMinor + revision.cancelledCommissionMinor).toBe(original.commissionMinor);
-  expect(revision.cancelledBuyerCommissionMinor + revision.remaining.buyerCommissionMinor).toBe(original.buyerCommissionMinor);
-  expect(revision.cancelledSellerCommissionMinor + revision.remaining.sellerCommissionMinor).toBe(original.sellerCommissionMinor);
-  expect(revision.cancelledMinorUnitProjectionRemainder + revision.remaining.minorUnitProjectionRemainder).toBe(original.minorUnitProjectionRemainder);
+  expect(revision.cancelledBuyerCommissionMinor).toBe(Math.floor(revision.cancelledCommissionMinor / 2));
+  expect(revision.cancelledSellerCommissionMinor).toBe(Math.floor(revision.cancelledCommissionMinor / 2));
+  expect(revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor % 2);
   expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor + revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor);
   expect(Object.isFrozen(revision)).toBe(true);
 });
@@ -151,6 +151,23 @@ test("partial quantity cancellation carries an odd minor-unit projection remaind
     original, remainingQuantity: 1, revisionLineId: "odd-cancel-remaining",
   });
   expect(revision.remaining.commissionMinor).toBe(2);
+  expect(revision.cancelledCommissionMinor).toBe(1);
+  expect(revision.cancelledBuyerCommissionMinor).toBe(0);
+  expect(revision.cancelledSellerCommissionMinor).toBe(0);
+  expect(revision.cancelledMinorUnitProjectionRemainder).toBe(1);
+  expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor + revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor);
+});
+
+test("partial cancellation keeps delta rounding independent when original and remaining fee parity differ", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "even-original", merchantId: "merchant-1", listedUnitMinor: 40,
+    merchantDiscountUnitMinor: 0, quantity: 2, currency,
+  });
+  expect(original.commissionMinor).toBe(2);
+  const revision = reviseCommissionLineQuantity({
+    original, remainingQuantity: 1, revisionLineId: "odd-remaining",
+  });
+  expect(revision.remaining.commissionMinor).toBe(1);
   expect(revision.cancelledCommissionMinor).toBe(1);
   expect(revision.cancelledBuyerCommissionMinor).toBe(0);
   expect(revision.cancelledSellerCommissionMinor).toBe(0);
