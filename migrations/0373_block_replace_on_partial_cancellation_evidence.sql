@@ -18,9 +18,14 @@ CREATE TRIGGER trg_order_event_reject_replacement
 BEFORE INSERT ON order_events
 WHEN EXISTS (
   SELECT 1 FROM order_events existing
-  WHERE existing.id=NEW.id
-     OR (NEW.quantity_adjustment_id IS NOT NULL
-       AND existing.quantity_adjustment_id=NEW.quantity_adjustment_id)
+  WHERE (
+    existing.id=NEW.id
+    AND (existing.quantity_adjustment_id IS NOT NULL OR NEW.quantity_adjustment_id IS NOT NULL)
+  )
+  OR (
+    NEW.quantity_adjustment_id IS NOT NULL
+    AND existing.quantity_adjustment_id=NEW.quantity_adjustment_id
+  )
 )
 BEGIN
   SELECT RAISE(ABORT,'order event evidence is append-only and cannot be replaced');
