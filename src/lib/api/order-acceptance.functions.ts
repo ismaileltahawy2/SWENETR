@@ -36,7 +36,8 @@ export async function acceptMerchantOrderAtomically(
     return null;
   }
 
-  const acceptanceEventId = crypto.randomUUID();
+  let acceptanceEventId:string;
+  try { acceptanceEventId=crypto.randomUUID(); } catch { return null; }
   let results: Array<{ success: boolean; meta?: { changes?: number } }>;
   try {
     results = await db.batch([
