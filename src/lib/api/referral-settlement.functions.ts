@@ -34,10 +34,14 @@ async function allowOwnerReferralRequest(
   scope: string,
   limit: number,
 ): Promise<boolean> {
-  const ip = requestIp();
-  if (!ip) return false;
-  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
-  return (await incrementRateLimit(db, rateKey)) <= limit;
+  try {
+    const ip = requestIp();
+    if (!ip) return false;
+    const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+    return (await incrementRateLimit(db, rateKey)) <= limit;
+  } catch {
+    return false;
+  }
 }
 
 const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250bp-shared-payers";
