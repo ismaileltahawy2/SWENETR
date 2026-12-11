@@ -554,7 +554,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     )
                     OR EXISTS (
                       SELECT 1 FROM commission_pending_tahawy_lines l
-                      WHERE l.vault_id=v.id AND e.source_id=v.id||':tahawy:line:'||l.id
+                      WHERE l.vault_id=v.id AND (
+                        e.source_id=v.id||':tahawy:line:'||l.id OR e.line_id=l.id
+                      )
                     ))) AS vault_source_count,
               (SELECT
                 (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
@@ -612,7 +614,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 WHERE e.source_table='commission_pending_destination_lines'
                   AND (e.order_id=v.order_id OR e.source_id IN (
                     SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
-                  ))) AS destination_ledger_count,
+                  ) OR e.line_id IN (
+                    SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
+                  )) AS destination_ledger_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 JOIN commission_pending_vault v ON v.id=l.vault_id
                 JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
@@ -649,7 +653,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     )
                     OR EXISTS (
                       SELECT 1 FROM commission_pending_tahawy_lines l
-                      WHERE l.vault_id=v.id AND e.source_id=v.id||':tahawy:line:'||l.id
+                      WHERE l.vault_id=v.id AND (
+                        e.source_id=v.id||':tahawy:line:'||l.id OR e.line_id=l.id
+                      )
                     ))) AS vault_tahawy_count,
               (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS tahawy_line_count,
@@ -734,7 +740,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 WHERE e.source_table='commission_pending_referral_v4_lines'
                   AND (e.order_id=v.order_id OR e.source_id IN (
                     SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id
-                  ))) AS referral_v4_ledger_count`)
+                  ) OR e.line_id IN (
+                    SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id
+                  ))) AS referral_v4_ledger_count,
+              (SELECT COUNT(*) FROM commission_allocations a
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE a.order_id=v.order_id) AS allocation_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_allocations'
+                  AND (e.order_id=v.order_id OR e.source_id IN (
+                    SELECT a.id FROM commission_allocations a WHERE a.order_id=v.order_id
+                  ))) AS allocation_ledger_count`)
               .bind(
                 heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
@@ -750,10 +767,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,
               ).first<{
                 vault_source_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
-                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;
+                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;allocation_count:number;allocation_ledger_count:number;
               }>(),
           ]);
           const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
@@ -1212,6 +1230,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             && canonicalLedgerProjection.tahawy_hold_count===1
             && canonicalLedgerProjection.payer_tahawy_count===expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.referral_v4_ledger_count===0
+            && canonicalLedgerProjection.allocation_count===0
+            && canonicalLedgerProjection.allocation_ledger_count===0
             && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount;
           if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid || !canonicalLedgerValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
