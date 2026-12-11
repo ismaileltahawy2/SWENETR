@@ -2674,3 +2674,93 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
     db.close();
   }
 });
+
+
+test("SQLite REPLACE cannot erase stockout routes or recipient notification evidence", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+         attempt_no,idempotency_key)
+       VALUES ('route-1','origin-product','merchant-a','receiver-product',
+         'merchant-b','canonical-1','2025',3,1,0,2,'route-replacement-key')`,
+    ).run()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,attempt_no,route_status FROM stockout_referral_routes WHERE original_product_id='origin-product'",
+    ).all()).toEqual([{id:"route-1",attempt_no:1,route_status:"created"}]);
+
+    markRouteNotified(db,"route-1");
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES ('replacement-notification','merchant-a','stockout_referral',
+         'route-1','Replaced','Replacement notification')`,
+    ).run()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,user_id FROM user_notifications WHERE route_id='route-1' AND kind='stockout_referral' ORDER BY user_id",
+    ).all()).toEqual([
+      {id:"test-notification-route-1-0",user_id:"merchant-a"},
+      {id:"test-notification-route-1-1",user_id:"merchant-b"},
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("SQLite REPLACE cannot erase route journey sessions, hops or events", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    markRouteNotified(db,"route-1");
+    db.query(
+      "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES ('journey-replace','route-1','journey-replace-key','route-resolution-v1')",
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-replace-hop','journey-replace',1,'route-1',NULL,
+         'origin-product','merchant-a','receiver-product','merchant-b',
+         'canonical-1','2025','restock_notified')`,
+    ).run();
+    db.query(
+      "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) VALUES ('journey-replace-event','journey-replace','resolved','journey-replace-event-key','resolved')",
+    ).run();
+
+    expect(() => db.query(
+      "INSERT OR REPLACE INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES ('journey-replace','route-1','journey-replace-key','route-resolution-v1')",
+    ).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-replace-hop','journey-replace',1,'route-1',NULL,
+         'origin-product','merchant-a','receiver-product','merchant-b',
+         'canonical-1','2025','restock_notified')`,
+    ).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(
+      "INSERT OR REPLACE INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) VALUES ('journey-replace-event','journey-replace','resolved','journey-replace-event-key','replacement')",
+    ).run()).toThrow(/cannot be replaced/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_chain_sessions WHERE id='journey-replace'",
+    ).get()).toEqual({count:1});
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-replace'",
+    ).get()).toEqual({count:1});
+    expect(db.query(
+      "SELECT note FROM stockout_route_chain_events WHERE id='journey-replace-event'",
+    ).get()).toEqual({note:"resolved"});
+  } finally {
+    db.close();
+  }
+});
