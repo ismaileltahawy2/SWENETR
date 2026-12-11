@@ -2647,6 +2647,7 @@ bun test \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
   tests/budget-surplus-correction-reconciliation-contract.test.ts \
+  tests/budget-surplus-canonical-ledger-read.test.ts \
   tests/referral-settlement-read-envelope-contract.test.ts \
   tests/inventory-restock-fail-closed-contract.test.ts \
   tests/identity-and-product-d1-envelope-contract.test.ts \
