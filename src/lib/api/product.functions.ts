@@ -89,6 +89,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), currency: z.string().regex(/^[A-Z]{3}$/).default("EGP"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
     requireSameOriginRequest();
+  try {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const db = requireDb();
@@ -162,6 +163,9 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     }
   }
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalIdentityStatus };
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد إنشاء المنتج وحركة مخزونه؛ لم نعلن نجاح العملية."};
+  }
 });
 
 /** Merchant explicitly re-prices a stale listing against the currently active ISO precision. */
@@ -171,6 +175,7 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
   currency: z.string().regex(/^[A-Z]{3}$/),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+  try {
   const user = await currentUser();
   if (!user || user.role !== "merchant") {
     return { ok: false as const, message: "إعادة تسعير المنتج متاحة لصاحب المنتج من حساب التاجر فقط." };
@@ -224,10 +229,14 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
     }
   }
   return { ok: true as const, priceMinor, currency:data.currency, minorUnitPrecision:definition.minor_unit_precision };
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد إعادة تسعير المنتج؛ لم نعلن نجاح العملية."};
+  }
 });
 
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
     requireSameOriginRequest();
+  try {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const db = requireDb();
@@ -262,6 +271,9 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
     }
   }
   return { ok: true as const };
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد إيقاف المنتج؛ لم نعلن نجاح العملية."};
+  }
 });
 
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
