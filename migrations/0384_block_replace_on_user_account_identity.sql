@@ -5,7 +5,7 @@ BEFORE INSERT ON users
 WHEN EXISTS (
   SELECT 1 FROM users existing
   WHERE existing.id=NEW.id
-     OR existing.email=NEW.email
+     OR lower(existing.email)=lower(NEW.email)
 )
 BEGIN
   SELECT RAISE(ABORT,'user account identity cannot be replaced');
