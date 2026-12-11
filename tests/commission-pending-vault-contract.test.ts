@@ -482,7 +482,9 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3");
   expect(nonAllocatingVaultRebuildMigration).toContain("WHERE NEW.payer_commission_tahawy_rule_version IS NULL");
   expect(nonAllocatingVaultRebuildMigration).toContain("WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'");
-  expect(fulfillment).toContain("vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("hasDestinationTahawySnapshot=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2");
+  expect(fulfillment).toContain("expectedTahawyHoldCount=hasDestinationTahawySnapshot ? 1 : 0");
+  expect(fulfillment).toContain("vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("e.source_table='commission_pending_vault'");
   expect(fulfillment).toContain("e.order_id=v.order_id OR e.source_id IN (v.id,v.id||':buyer',v.id||':seller')");
   expect(fulfillment).toContain("exact_vault_currency_count===expectedVaultCurrencyLedgerCount");
@@ -490,7 +492,7 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("e.source_id IN (\n                    SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id");
   expect(fulfillment).toContain("exact_destination_currency_count===canonicalLedgerProjection.destination_line_count");
   expect(fulfillment).toContain("exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count");
-  expect(fulfillment).toContain("tahawy_hold_count===1");
+  expect(fulfillment).toContain("tahawy_hold_count===expectedTahawyHoldCount");
   expect(fulfillment).toContain("payer_tahawy_count===expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("referral_v4_ledger_count===0");
   expect(fulfillment).toContain("SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id");
@@ -505,7 +507,8 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("e.source_table='commission_allocations'");
   expect(fulfillment).toContain("SELECT a.id FROM commission_allocations a WHERE a.order_id=v.order_id");
   expect(fulfillment).toContain("e.source_id=v.id||':tahawy:line:'||l.id");
-  expect(fulfillment).toContain("vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("canonicalLedgerProjection.destination_line_count===0 && canonicalLedgerProjection.tahawy_line_count===0");
   expect(fulfillment).toContain("|| !canonicalLedgerValid");
   expect(fulfillment).toContain("e.idempotency_key='commission-ledger:entitlement:'||l.id");
   expect(fulfillment).toContain("e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL");
