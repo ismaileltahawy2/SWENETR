@@ -92,7 +92,8 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
-  expect(api).toContain("const actor=await currentUser()");
+  expect(api).toContain("actor=await currentUser()");
+  expect(api).toContain("try { actor=await currentUser(); } catch");
   expect(api).toContain("actor.role!==\"customer\" && actor.role!==\"merchant\"");
   expect(api).toContain("customer_user_id=?");
   expect(api).toContain("merchant_id=?");
@@ -260,12 +261,13 @@ test("new partial-cancellation mutations require verified-IP throttling after id
   const handler = api.slice(start);
   const replay = handler.indexOf("if(prior)");
   const limiter = handler.indexOf('digestKey("partial-order-cancellation:"+actor.id+":"+ip)');
-  const orderRead = handler.indexOf("const order=await db.prepare(");
+  const orderRead = handler.indexOf("order=await db.prepare(");
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");
   expect(handler).toContain("if(!ip)");
-  expect(handler).toContain("incrementRateLimit(db,rateKey)>20");
+  expect(handler).toContain("rateCount=await incrementRateLimit(db,rateKey)");
+  expect(handler).toContain("if(rateCount>20)");
   expect(replay).toBeGreaterThanOrEqual(0);
   expect(limiter).toBeGreaterThan(replay);
   expect(orderRead).toBeGreaterThan(limiter);
