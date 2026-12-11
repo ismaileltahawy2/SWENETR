@@ -724,6 +724,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   )
                   AND e.created_at=(SELECT created_at FROM commission_pending_vault WHERE id=?)
                   AND e.disposition=(SELECT state FROM commission_pending_vault WHERE id=?)
+                  AND e.line_id IS NULL
                   AND e.recipient_id IS NULL AND e.reason='exact_equal_125bp_tahawy_payer_snapshot'
                   AND e.amount_minor IS NULL AND e.currency IS NULL
                   AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
