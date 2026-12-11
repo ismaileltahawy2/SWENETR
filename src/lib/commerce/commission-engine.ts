@@ -354,11 +354,16 @@ export function appendCommissionLineForQuantityIncrease(input: {
   const combinedQuantity = safeAggregate(original.quantity, additional.quantity, "combined quantity");
   const combinedGrossMinor = safeAggregate(original.grossSaleMinor, additional.grossSaleMinor, "combined gross");
   const combinedCommissionMinor = safeAggregate(original.commissionMinor, additional.commissionMinor, "combined commission");
-  // The integer-minor values are non-allocating projections; exact payer
-  // liabilities remain the equal TAHAWY snapshots on each immutable line.
-  const combinedBuyerCommissionMinor = Math.floor(combinedCommissionMinor / 2);
-  const combinedSellerCommissionMinor = Math.floor(combinedCommissionMinor / 2);
-  const combinedMinorUnitProjectionRemainder = combinedCommissionMinor % 2;
+  // Commission is assessed per immutable order line. Preserve each line's
+  // non-allocating payer projections and add their remainders; never re-split
+  // the aggregate fee, which would reassign minor units across separate items.
+  const combinedBuyerCommissionMinor = original.buyerCommissionMinor + additional.buyerCommissionMinor;
+  const combinedSellerCommissionMinor = original.sellerCommissionMinor + additional.sellerCommissionMinor;
+  const combinedMinorUnitProjectionRemainder = original.minorUnitProjectionRemainder
+    + additional.minorUnitProjectionRemainder;
+  if (combinedBuyerCommissionMinor + combinedSellerCommissionMinor + combinedMinorUnitProjectionRemainder !== combinedCommissionMinor) {
+    throw new Error("combined per-line commission projections do not conserve the line-level commission total");
+  }
   return Object.freeze({
     original,
     additional,
