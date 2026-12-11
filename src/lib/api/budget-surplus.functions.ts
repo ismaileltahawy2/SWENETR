@@ -229,7 +229,11 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   ).all<{
     allocation_id:string;component_key:string;currency:string;amount_text:string;entry_side:"credit"|"reversal";
   }>();
-  const tahawyNetCalculation = calculateTahawyNetTotals(tahawyNetRows.results ?? []);
+  const ledgerReads = [rows,totals,canonicalBudgetSurplusEntries,canonicalBudgetSurplusTotals,pendingDestinationSurplus,pendingDestinationSurplusTotals,tahawyEntries,tahawyCounts,cashNetTotals,tahawyNetRows,correctionCases,correctionReversals,projectShareAudit];
+  if (ledgerReads.some((result) => result.success !== true || !Array.isArray(result.results))) {
+    return {ok:false as const,message:"تعذر تأكيد قراءة جميع مكونات دفتر فائض الميزانية؛ أوقفنا عرض دفتر جزئي أو إجماليات غير مكتملة."};
+  }
+  const tahawyNetCalculation = calculateTahawyNetTotals(tahawyNetRows.results);
   if (!tahawyNetCalculation.ok) {
     return { ok: false as const, message: tahawyNetCalculation.message };
   }
