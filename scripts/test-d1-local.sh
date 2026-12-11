@@ -2651,6 +2651,7 @@ bun test \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts \
   tests/order-placement-idempotency.test.ts \
+  tests/order-fulfillment-reconciliation-contract.test.ts \
   tests/stockout-route-d1-result-envelope-contract.test.ts \
   tests/stockout-origin-listing-lock.test.ts
 
