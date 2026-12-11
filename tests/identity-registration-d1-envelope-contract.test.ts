@@ -3,6 +3,17 @@ import { readFileSync } from "node:fs";
 
 const identity = readFileSync(new URL("../src/lib/api/identity.functions.ts", import.meta.url), "utf8");
 
+test("registration and login fail closed when secure identity material cannot be generated", () => {
+  expect(identity).toContain("let id:string,token:string");
+  expect(identity).toContain("try { id=crypto.randomUUID(); token=crypto.randomUUID(); } catch");
+  expect(identity).toContain("تعذر إنشاء هوية آمنة للحساب والجلسة؛ لم يتم إنشاء الحساب.");
+  expect(identity).toContain("let salt:string,hash:string");
+  expect(identity).toContain("تعذر تجهيز بيانات اعتماد الحساب بأمان؛ لم يتم إنشاء الحساب.");
+  expect(identity).toContain("let token:string");
+  expect(identity).toContain("try { token=crypto.randomUUID(); } catch");
+  expect(identity).toContain("تعذر إنشاء جلسة دخول آمنة؛ لم يتم تسجيل الدخول.");
+});
+
 test("registration confirms account and session writes before issuing a session cookie", () => {
   expect(identity).toContain("const results = await db.batch(statements)");
   expect(identity).toContain("results.length === expectedChanges.length");
