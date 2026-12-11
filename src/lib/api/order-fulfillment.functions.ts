@@ -650,13 +650,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.direction='memo'
                   AND e.reason='exact_equal_125bp_tahawy_payer_snapshot') AS payer_tahawy_count`)
               .bind(
-                order.id,heldVault.id,heldVault.id,heldVault.id,
+                order.id,
+                heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,order.id,order.id,heldVault.id,order.id,
-                order.id,heldVault.id,order.id,heldVault.id,order.id,heldVault.id,
-                heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
-                heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                order.id,heldVault.id,order.id,
+                heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,
                 order.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
