@@ -183,3 +183,12 @@ WHEN NEW.route_status='listing_hidden'
 BEGIN
   SELECT RAISE(ABORT,'terminal stockout route requires an open episode and active zero-stock origin listing');
 END;
+
+-- A route must enter the lifecycle as created; callers cannot insert a row
+-- directly into a notified or terminal state and bypass the hide transition.
+CREATE TRIGGER trg_stockout_route_insert_requires_created_status
+BEFORE INSERT ON stockout_referral_routes
+WHEN NEW.route_status<>'created'
+BEGIN
+  SELECT RAISE(ABORT,'stockout route must begin in created status');
+END;
