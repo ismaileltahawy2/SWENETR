@@ -871,14 +871,14 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     try {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>, readError:false as const };
     }
     const db = requireDb();
     const ip = requestIp();
-    if (!ip) return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
+    if (!ip) return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>, readError:true as const };
     const rateKey = await digestKey("stockout-candidate-list:" + actor.id + ":" + ip);
     if (await incrementRateLimit(db, rateKey) > 60) {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>, readError:true as const };
     }
     const origin = await db.prepare(
       `SELECT p.id,p.canonical_product_id,p.stock,p.status,p.deleted_at,
