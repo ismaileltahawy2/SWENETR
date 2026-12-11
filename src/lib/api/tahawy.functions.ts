@@ -171,10 +171,16 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
     }
 
-    const ip = requestIp();
-    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
-    const rateKey = await digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip);
-    if (await incrementRateLimit(db, rateKey) > 20) {
+    let rateAllowed: boolean;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+      const rateKey = await digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip);
+      rateAllowed = await incrementRateLimit(db, rateKey) <= 20;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد حد أمان اختيار تجميع TAHAWY؛ لم يُسجل أي اختيار."};
+    }
+    if (!rateAllowed) {
       return {ok:false as const,message:"تم تجاوز عدد اختيارات تجميع TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
     }
 
@@ -222,29 +228,45 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
     const sourceMinorDigits = 2;
 
-    const entryId = uuid();
+    let entryId: string;
+    try { entryId = uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لاختيار تجميع TAHAWY؛ لم يُسجل أي اختيار."};
+    }
     const confirmedAt = new Date().toISOString();
     try {
-      await db.prepare(
+      const result = await db.prepare(
         "INSERT INTO tahawy_aggregation_book_entries (id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id) VALUES (?,?,'claim',?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,'tahawy-aggregation-choice-v1',?,NULL)"
       ).bind(
         entryId, actor.id, data.routeChoice, data.sourceEntitlementType, source.id,
         source.amount_tahawy, source.amount_minor, source.currency,
         sourceMinorDigits, confirmedAt, data.idempotencyKey,
       ).run();
+      if (result.success !== true || Number(result.meta?.changes ?? 0) !== 1) {
+        throw new Error("TAHAWY aggregation choice insert was not confirmed");
+      }
     } catch {
-      // A concurrent request may have won either the idempotency key or source claim.
-      const retry = await db.prepare(
-        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries b WHERE b.idempotency_key=? AND b.entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=b.id) AND (b.source_entitlement_type <> 'referral_v3_tahawy_only_settlement_line' OR NOT EXISTS (SELECT 1 FROM commission_referral_v3_tahawy_only_settlement_lines l JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_reserves cr ON cr.allocation_id=s.allocation_id AND cr.bucket_key='referral' WHERE l.id=b.source_entitlement_id)) LIMIT 1"
-      ).bind(data.idempotencyKey).first<{
+      // Reconcile only an exact durable claim; an uncertain read is never success.
+      let retry: {
         id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
         source_entitlement_id:string; amount_tahawy:string; source_currency:string;
         source_minor_digits:number; idempotency_key:string;
-      }>();
+      } | null;
+      try {
+        retry = await db.prepare(
+          "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries b WHERE b.idempotency_key=? AND b.entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=b.id) AND (b.source_entitlement_type <> 'referral_v3_tahawy_only_settlement_line' OR NOT EXISTS (SELECT 1 FROM commission_referral_v3_tahawy_only_settlement_lines l JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_reserves cr ON cr.allocation_id=s.allocation_id AND cr.bucket_key='referral' WHERE l.id=b.source_entitlement_id)) LIMIT 1"
+        ).bind(data.idempotencyKey).first<{
+          id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
+          source_entitlement_id:string; amount_tahawy:string; source_currency:string;
+          source_minor_digits:number; idempotency_key:string;
+        }>();
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة تسجيل اختيار تجميع TAHAWY؛ لا تكرر الطلب بمفتاح جديد قبل مراجعة دفتر التجميع."};
+      }
       if (retry && retry.account_user_id === actor.id
         && retry.route_choice === data.routeChoice
         && retry.source_entitlement_type === data.sourceEntitlementType
-        && retry.source_entitlement_id === data.sourceEntitlementId) {
+        && retry.source_entitlement_id === data.sourceEntitlementId
+        && retry.idempotency_key === data.idempotencyKey) {
         return { ok: true as const, repeated: true as const, entryId: retry.id,
           routeChoice: retry.route_choice, amountTahawy: retry.amount_tahawy,
           sourceCurrency: retry.source_currency, sourceMinorDigits: retry.source_minor_digits,
