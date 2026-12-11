@@ -751,7 +751,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 WHERE e.source_table='commission_allocations'
                   AND (e.order_id=v.order_id OR e.source_id IN (
                     SELECT a.id FROM commission_allocations a WHERE a.order_id=v.order_id
-                  ))) AS allocation_ledger_count`)
+                  ))) AS allocation_ledger_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE l.vault_id=v.id AND l.order_id=v.order_id) AS referral_v4_line_count`)
               .bind(
                 heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
@@ -767,11 +770,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_source_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
-                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;allocation_count:number;allocation_ledger_count:number;
+                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;allocation_count:number;allocation_ledger_count:number;referral_v4_line_count:number;
               }>(),
           ]);
           const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
@@ -1235,7 +1238,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             && canonicalLedgerProjection.allocation_count===0
             && canonicalLedgerProjection.allocation_ledger_count===0
             && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
-            && (hasDestinationTahawySnapshot || (canonicalLedgerProjection.destination_line_count===0 && canonicalLedgerProjection.tahawy_line_count===0));
+            && (hasDestinationTahawySnapshot || (
+              canonicalLedgerProjection.destination_line_count===0
+              && canonicalLedgerProjection.tahawy_line_count===0
+              && canonicalLedgerProjection.referral_v4_line_count===0
+            ));
           if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid || !canonicalLedgerValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
