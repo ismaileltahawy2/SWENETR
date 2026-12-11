@@ -10,5 +10,6 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("تعذر التحقق من حد محاولات إعادة التزويد");
   expect(api).toContain("تعذر قراءة لقطة مخزون المنتج");
   expect(api).toContain("تعذر تأكيد نتيجة إعادة التزويد بعد تعثر الدفعة");
+  expect(api).toContain("تعذر التحقق من نتيجة إعادة التزويد المتزامنة");
   expect(api).toContain("results.length === 3");
 });
