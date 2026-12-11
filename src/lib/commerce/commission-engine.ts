@@ -204,13 +204,12 @@ export function reviseCommissionLineQuantity(input: {
   const cancelledQuantity = original.quantity - input.remainingQuantity;
   const cancelledGrossMinor = original.grossSaleMinor - remaining.grossSaleMinor;
   const cancelledCommissionMinor = original.commissionMinor - remaining.commissionMinor;
-  // Preserve the payer projections from the two immutable snapshots. Re-splitting
-  // the cancelled delta independently can move an indivisible minor unit between
-  // payers (or silently lose it); the projection remainder is carried explicitly.
-  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor - remaining.buyerCommissionMinor;
-  const cancelledSellerCommissionMinor = original.sellerCommissionMinor - remaining.sellerCommissionMinor;
-  const cancelledMinorUnitProjectionRemainder = cancelledCommissionMinor
-    - cancelledBuyerCommissionMinor - cancelledSellerCommissionMinor;
+  // Project the cancellation delta independently, matching the canonical v5
+  // floor/floor payer projection. Exact payer liabilities remain TAHAWY-authoritative;
+  // whole-minor payer projections are not additive across independently rounded snapshots.
+  const cancelledBuyerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
+  const cancelledSellerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
+  const cancelledMinorUnitProjectionRemainder = cancelledCommissionMinor % 2;
   if (cancelledGrossMinor < 0 || cancelledCommissionMinor < 0
     || cancelledBuyerCommissionMinor < 0 || cancelledSellerCommissionMinor < 0
     || !Number.isSafeInteger(cancelledMinorUnitProjectionRemainder)
