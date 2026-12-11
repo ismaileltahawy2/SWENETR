@@ -377,31 +377,40 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "جلسة الرحلة غير مفتوحة أو أن سلسلة المراحل لا تطابق المسار النهائي والمنتج المطلوب؛ لم يتم حجز المخزون." };
     }
   }
-  const orderId = uuid();
-  const creationEventId = uuid();
-  const journeySessionId = routeIntent ? (data.journeyId ?? uuid()) : null;
-  const journeyHopId = routeIntent
-    ? (data.journeyId ? journeyHopRows[journeyHopRows.length - 1]?.id ?? null : uuid())
-    : null;
+  let orderId:string,creationEventId:string;
+  let journeySessionId:string|null,journeyHopId:string|null;
+  let journeySnapshotJson:string|null,journeySnapshotHash:string|null;
   const journeyPolicyVersion = existingJourney?.resolution_policy_version ?? "stockout-route-resolution-v1";
-  const journeySnapshotJson = routeIntent && journeySessionId && journeyHopId
-    ? buildStockoutRouteJourneySnapshot(journeyPolicyVersion, data.journeyId
-        ? journeyHopRows.map(hop => ({
-            hopIndex: hop.hop_index, routeId: hop.route_id,
-            originalProductId: hop.original_product_id, originalMerchantId: hop.original_merchant_id,
-            receivingProductId: hop.receiving_product_id, receivingMerchantId: hop.receiving_merchant_id,
-            canonicalProductId: hop.canonical_product_id, manufacturingYear: hop.manufacturing_year,
-            routeStatus: hop.route_status_snapshot as "restock_notified" | "listing_hidden",
-          }))
-        : [{
-            hopIndex: 1, routeId: routeIntent.id,
-            originalProductId: routeIntent.original_product_id, originalMerchantId: routeIntent.original_merchant_id,
-            receivingProductId: routeIntent.receiving_product_id, receivingMerchantId: routeIntent.receiving_merchant_id,
-            canonicalProductId: routeIntent.canonical_product_id, manufacturingYear: routeIntent.manufacturing_year,
-            routeStatus: routeIntent.route_status as "restock_notified" | "listing_hidden",
-          }])
-    : null;
-  const journeySnapshotHash = journeySnapshotJson ? await digestHex(journeySnapshotJson) : null;
+  try {
+    // Generate every pre-batch identity and hash before any stock mutation is prepared.
+    // A crypto failure must return a controlled rejection, never an unhandled RPC error.
+    orderId=uuid();
+    creationEventId=uuid();
+    journeySessionId=routeIntent ? (data.journeyId ?? uuid()) : null;
+    journeyHopId=routeIntent
+      ? (data.journeyId ? journeyHopRows[journeyHopRows.length - 1]?.id ?? null : uuid())
+      : null;
+    journeySnapshotJson = routeIntent && journeySessionId && journeyHopId
+      ? buildStockoutRouteJourneySnapshot(journeyPolicyVersion, data.journeyId
+          ? journeyHopRows.map(hop => ({
+              hopIndex: hop.hop_index, routeId: hop.route_id,
+              originalProductId: hop.original_product_id, originalMerchantId: hop.original_merchant_id,
+              receivingProductId: hop.receiving_product_id, receivingMerchantId: hop.receiving_merchant_id,
+              canonicalProductId: hop.canonical_product_id, manufacturingYear: hop.manufacturing_year,
+              routeStatus: hop.route_status_snapshot as "restock_notified" | "listing_hidden",
+            }))
+          : [{
+              hopIndex: 1, routeId: routeIntent.id,
+              originalProductId: routeIntent.original_product_id, originalMerchantId: routeIntent.original_merchant_id,
+              receivingProductId: routeIntent.receiving_product_id, receivingMerchantId: routeIntent.receiving_merchant_id,
+              canonicalProductId: routeIntent.canonical_product_id, manufacturingYear: routeIntent.manufacturing_year,
+              routeStatus: routeIntent.route_status as "restock_notified" | "listing_hidden",
+            }])
+      : null;
+    journeySnapshotHash=journeySnapshotJson ? await digestHex(journeySnapshotJson) : null;
+  } catch {
+    return {ok:false as const,message:"تعذر إنشاء معرفات آمنة للطلب أو بصمة رحلة الإحالة؛ لم يتم حجز المخزون."};
+  }
   const journeyIdempotencyKey = routeIntent
     ? (data.journeyId ? "stockout-journey-bind:" + data.idempotencyKey : "stockout-journey:" + data.idempotencyKey)
     : null;
