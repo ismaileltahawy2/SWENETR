@@ -1453,3 +1453,13 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - A malformed, incomplete, failed, or zero-change result no longer reaches the success response. The existing post-error recovery query still requires the approver-bound approval, terminal event, and exact source/allocation/component/currency/amount match before it can report a replay.
 - Added a source-contract assertion for the exact four-result approval envelope and all-success/all-one-change checks.
 - Static source and test-contract edits only; no tests, D1 execution, migrations, build, Worker, HTTP/RPC, or Android verification was run.
+
+
+## Atomic account-registration result-envelope repair — 2026-12-11
+
+- Static API review found that `registerAccount` committed account, session, and optional referral ancestry in one D1 batch but issued the session cookie without checking the returned statement envelope.
+- Registration now confirms the exact expected result count and per-statement changes: account/session inserts must each change one row; referral registration additionally requires one verified ancestry edge and a zero-row rollback sentinel.
+- If the batch acknowledgement is missing, malformed, or throws after a possible commit, the handler reconciles the account identity, unexpired session, and session-bound referral evidence from D1 before issuing the cookie. Unconfirmed persistence fails closed.
+- Added `tests/identity-registration-d1-envelope-contract.test.ts` for the result-envelope and persisted-evidence contract.
+- Source commit: `a3e1b862633c3504bb32c41b6812f5089b525639`; contract commit: `5e01f4f9a0dd6a66e7303a1c906e7d7f354b3d8f`.
+- Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run. The verification hold remains active; skipped is not success.
