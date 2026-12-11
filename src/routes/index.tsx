@@ -138,6 +138,7 @@ export const Route = createFileRoute("/")({
       publicStats: statsResult.status === "fulfilled" ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
       stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
+      stockoutRoutesAvailable: stockoutRoutesResult.status === "fulfilled" && stockoutRoutesResult.value.readError !== true,
       commissionPreviewEnabled: commissionStatusResult.status === "fulfilled" && commissionStatusResult.value.enabled === true,
     };
   },
@@ -230,11 +231,13 @@ function HomePage() {
     publicStats,
     merchants: initialMerchants,
     stockoutRoutes: initialStockoutRoutes,
+    stockoutRoutesAvailable: initialStockoutRoutesAvailable,
     commissionPreviewEnabled,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
   const [stockoutRoutes, setStockoutRoutes] = useState<PublicStockoutRoute[]>(initialStockoutRoutes);
+  const [stockoutRoutesAvailable, setStockoutRoutesAvailable] = useState(initialStockoutRoutesAvailable);
   const [storeSearch, setStoreSearch] = useState("");
   const [searchScope, setSearchScope] = useState<"all" | "products" | "merchants">("all");
   const [selectedMainCategory, setSelectedMainCategory] = useState("");
@@ -417,7 +420,13 @@ function HomePage() {
       listProducts(),
       listPublicStockoutRouteOptions(),
     ]);
-    if (routesResult.status === "fulfilled") setStockoutRoutes(routesResult.value.routes);
+    if (routesResult.status === "fulfilled" && routesResult.value.readError !== true) {
+      setStockoutRoutes(routesResult.value.routes);
+      setStockoutRoutesAvailable(true);
+    } else {
+      setStockoutRoutes([]);
+      setStockoutRoutesAvailable(false);
+    }
     if (productsResult.status === "fulfilled" && productsResult.value.readError !== true) {
       setProducts(productsResult.value.products);
       setProductsAvailable(true);
@@ -1099,6 +1108,7 @@ function HomePage() {
                   placeholder={t("المدينة، المنطقة، العنوان", "City, area, street address")}
                 />
               </label>
+              {!stockoutRoutesAvailable && <p className="sw-form-foot">{t("تعذر التحقق من المسارات البديلة حاليًا؛ يمكنك متابعة الطلب العادي دون ربطه بمسار غير مؤكد.", "Alternative routes could not be verified right now; you can continue with a regular order without attaching an unconfirmed route.")}</p>}
               {stockoutRoutes.some((route) => route.receiving_product_id === selectedProduct.id) && (
                 <label>
                   {t("المسار البديل (اختياري)", "Alternative route (optional)")}
