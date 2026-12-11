@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 const migration0362 = readFileSync("migrations/0362_lock_origin_listing_during_stockout_routes.sql", "utf8");
 const migration0363 = readFileSync("migrations/0363_preserve_origin_listing_lock_after_terminal_hide.sql", "utf8");
 const migration0366 = readFileSync("migrations/0366_require_zero_stock_for_terminal_stockout_hide.sql", "utf8");
+const migration0371 = readFileSync("migrations/0371_replace_rowid_with_durable_restock_sequence.sql", "utf8");
+const migration0112 = readFileSync("migrations/0112_stockout_route_hide_requires_final_notified_attempt.sql", "utf8");
+const migration0115 = readFileSync("migrations/0115_stockout_final_route_hides_origin_product.sql", "utf8");
 const migration0376 = readFileSync("migrations/0376_permanently_retire_terminal_stockout_listing.sql", "utf8");
 
 bunTest("terminal stockout origin remains retired after a distinct new listing closes the episode", () => {
@@ -28,16 +31,13 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
         episode_number INTEGER NOT NULL, status TEXT NOT NULL, opening_reason TEXT NOT NULL,
         opened_at TEXT NOT NULL, closed_at TEXT, closed_by_restock_event_id TEXT,
-        opened_after_restock_event_rowid INTEGER NOT NULL DEFAULT 0,
-        opened_after_restock_event_sequence INTEGER NOT NULL DEFAULT 0
+        opened_after_restock_event_rowid INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE merchant_product_restock_events (
         id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, product_id TEXT NOT NULL,
         canonical_product_id TEXT NOT NULL, actor_user_id TEXT NOT NULL,
-        event_kind TEXT NOT NULL, created_at TEXT NOT NULL, stock_after INTEGER NOT NULL
-      );
-      CREATE TABLE merchant_product_restock_event_sequences (
-        sequence_id INTEGER NOT NULL UNIQUE, restock_event_id TEXT NOT NULL PRIMARY KEY
+        event_kind TEXT NOT NULL, quantity_added INTEGER NOT NULL, stock_before INTEGER NOT NULL,
+        stock_after INTEGER NOT NULL, idempotency_key TEXT NOT NULL, created_at TEXT NOT NULL
       );
       CREATE TABLE canonical_product_identities (
         id TEXT PRIMARY KEY, verification_status TEXT NOT NULL
@@ -49,15 +49,18 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       );
       INSERT INTO merchant_product_stockout_episodes
         (id,merchant_id,canonical_product_id,episode_number,status,opening_reason,
-         opened_at,opened_after_restock_event_rowid,opened_after_restock_event_sequence)
+         opened_at,opened_after_restock_event_rowid)
       VALUES ('episode-1','merchant-1','canonical-1',1,'open','stock_depletion',
-        '2026-12-11T00:00:00.000Z',0,0);
+        '2026-12-11T00:00:00.000Z',0);
       INSERT INTO stockout_referral_routes
         VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3);
     `);
+    db.exec(migration0371);
     db.exec(migration0362);
     db.exec(migration0363);
     db.exec(migration0366);
+    db.exec(migration0112);
+    db.exec(migration0115);
     db.exec(migration0376);
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
 
@@ -67,10 +70,8 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     ).run()).toThrow(/must begin in created status/);
 
     // The terminal-hide transition is the only permitted mutation of the origin.
+    // The database route trigger performs the one allowed pause/soft-delete.
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
-    expect(() => db.query(
-      "UPDATE products SET status='paused',deleted_at='2026-12-11' WHERE id='origin-1'",
-    ).run()).not.toThrow();
     expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
       .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
 
@@ -94,22 +95,19 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         'EGP',0,'active','canonical-1',2,'egp-v1')
     `).run()).toThrow(/cannot be replaced|permanently retired/);
 
-    // An ordinary restock against the permanently hidden origin must not close it.
-    db.query(`
-      INSERT INTO merchant_product_restock_events
-        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,created_at,stock_after)
-      VALUES ('origin-restock-event','merchant-1','origin-1','canonical-1','merchant-1',
-        'merchant_restock','2026-12-11T00:00:30.000Z',1)
-    `).run();
-    db.query(
-      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (1,'origin-restock-event')",
-    ).run();
+    // An ordinary restock against the permanently hidden origin must be rejected.
+    // The sequence/closure trigger must roll back both the event and its sequence.
     expect(() => db.query(`
-      UPDATE merchant_product_stockout_episodes
-      SET status='closed',closed_at='2026-12-11T00:00:30.000Z',
-          closed_by_restock_event_id='origin-restock-event'
-      WHERE id='episode-1'
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('origin-restock-event','merchant-1','origin-1','canonical-1','merchant-1',
+        'merchant_restock',1,0,1,'origin-restock-key','2026-12-11T00:00:30.000Z')
     `).run()).toThrow(/fresh sequenced replenishment event/);
+    expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_events").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_event_sequences").get())
+      .toEqual({count:0});
 
     // A distinct listing and its explicit new_listing_stock event close the episode.
     db.query(`
@@ -119,33 +117,28 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       VALUES ('new-listing','merchant-1','canonical-1','active',NULL,1,
         'New listing','New description','category',1000,'EGP',2,'egp-v1')
     `).run();
-    db.query(`
-      INSERT INTO merchant_product_restock_events
-        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,created_at,stock_after)
-      VALUES ('new-listing-event','merchant-1','new-listing','canonical-1','merchant-1',
-        'new_listing_stock','2026-12-11T00:01:00.000Z',1)
-    `).run();
-    db.query(
-      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (2,'new-listing-event')",
-    ).run();
     db.query(
       "UPDATE canonical_product_identities SET verification_status='unverified' WHERE id='canonical-1'",
     ).run();
     expect(() => db.query(`
-      UPDATE merchant_product_stockout_episodes
-      SET status='closed',closed_at='2026-12-11T00:01:00.000Z',
-          closed_by_restock_event_id='new-listing-event'
-      WHERE id='episode-1'
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('new-listing-event','merchant-1','new-listing','canonical-1','merchant-1',
+        'new_listing_stock',1,0,1,'new-listing-restock-key','2026-12-11T00:01:00.000Z')
     `).run()).toThrow(/fresh sequenced replenishment event/);
+    expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_events").get())
+      .toEqual({count:0});
     db.query(
       "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-1'",
     ).run();
-    expect(() => db.query(`
-      UPDATE merchant_product_stockout_episodes
-      SET status='closed',closed_at='2026-12-11T00:01:00.000Z',
-          closed_by_restock_event_id='new-listing-event'
-      WHERE id='episode-1'
-    `).run()).not.toThrow();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('new-listing-event','merchant-1','new-listing','canonical-1','merchant-1',
+        'new_listing_stock',1,0,1,'new-listing-restock-key','2026-12-11T00:01:00.000Z')
+    `).run();
 
     expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
       .toEqual({status:"closed"});
