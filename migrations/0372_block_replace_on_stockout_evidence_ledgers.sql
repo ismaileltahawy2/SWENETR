@@ -159,3 +159,33 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'origin product cannot be replaced while its stockout episode is open');
 END;
+
+CREATE TRIGGER trg_horizontal_referral_eligibility_decision_reject_replacement
+BEFORE INSERT ON horizontal_referral_eligibility_decisions
+WHEN EXISTS (
+  SELECT 1 FROM horizontal_referral_eligibility_decisions existing
+  WHERE existing.id=NEW.id
+     OR existing.idempotency_key=NEW.idempotency_key
+     OR (existing.order_id=NEW.order_id AND existing.merchant_id=NEW.merchant_id)
+     OR (NEW.stockout_episode_id IS NOT NULL
+       AND existing.stockout_episode_id=NEW.stockout_episode_id
+       AND existing.entitlement_sequence=NEW.entitlement_sequence)
+)
+BEGIN
+  SELECT RAISE(ABORT,'horizontal referral eligibility decisions are append-only and cannot be replaced');
+END;
+
+CREATE TRIGGER trg_pending_horizontal_eligibility_decision_reject_replacement
+BEFORE INSERT ON commission_pending_horizontal_referral_eligibility_decisions
+WHEN EXISTS (
+  SELECT 1 FROM commission_pending_horizontal_referral_eligibility_decisions existing
+  WHERE existing.id=NEW.id
+     OR existing.idempotency_key=NEW.idempotency_key
+     OR (existing.order_id=NEW.order_id AND existing.merchant_id=NEW.merchant_id)
+     OR (NEW.stockout_episode_id IS NOT NULL
+       AND existing.stockout_episode_id=NEW.stockout_episode_id
+       AND existing.entitlement_sequence=NEW.entitlement_sequence)
+)
+BEGIN
+  SELECT RAISE(ABORT,'pending horizontal referral eligibility decisions are append-only and cannot be replaced');
+END;
