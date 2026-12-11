@@ -546,8 +546,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db.prepare(`SELECT
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 JOIN commission_pending_vault v ON v.id=?
-                WHERE e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
-                  AND (e.order_id=v.order_id OR e.source_id IN (v.id,v.id||':buyer',v.id||':seller'))) AS vault_currency_count,
+                WHERE e.source_table='commission_pending_vault'
+                  AND (e.order_id=v.order_id
+                    OR e.source_id IN (
+                      v.id,v.id||':buyer',v.id||':seller',v.id||':tahawy:hold',
+                      v.id||':commission-total-tahawy',v.id||':buyer-payer-tahawy',v.id||':seller-payer-tahawy'
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM commission_pending_tahawy_lines l
+                      WHERE l.vault_id=v.id AND e.source_id=v.id||':tahawy:line:'||l.id
+                    ))) AS vault_source_count,
               (SELECT
                 (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
                   WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
@@ -722,11 +730,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
                   AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?) AS payer_tahawy_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_referral_v4_lines') AS referral_v4_ledger_count`)
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_referral_v4_lines'
+                  AND (e.order_id=v.order_id OR e.source_id IN (
+                    SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id
+                  ))) AS referral_v4_ledger_count`)
               .bind(
                 heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,order.id,heldVault.id,heldVault.id,order.id,
+                heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,order.id,heldVault.id,order.id,
                 heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
@@ -739,7 +751,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,order.id,
               ).first<{
-                vault_currency_count:number;exact_vault_currency_count:number;
+                vault_source_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
                 vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;
               }>(),
@@ -1192,7 +1204,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           // Exact v3 payer responsibility is journaled in TAHAWY units; legacy snapshots retain three currency-domain payer memo rows.
           const expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3;
           const canonicalLedgerValid=!!canonicalLedgerProjection
-            && canonicalLedgerProjection.vault_currency_count===expectedVaultCurrencyLedgerCount
+            && canonicalLedgerProjection.vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
             && canonicalLedgerProjection.destination_ledger_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
