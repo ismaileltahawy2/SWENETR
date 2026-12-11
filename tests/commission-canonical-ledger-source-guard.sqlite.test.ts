@@ -41,6 +41,8 @@ function createGuardDatabase() {
   `);
   const migration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
   applyTestMigration(db, "0293_canonical_commission_ledger_pending_source_guard.sql", migration);
+  const replaceGuard = readFileSync(new URL("../migrations/0374_block_replace_on_canonical_commission_ledger.sql", import.meta.url), "utf8");
+  applyTestMigration(db, "0374_block_replace_on_canonical_commission_ledger.sql", replaceGuard);
   return db;
 }
 
@@ -176,6 +178,38 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertTahawyLine("500000", "swenetr_project", "forged-order")).toThrow();
     insertTahawyLine("500000", "swenetr_project");
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 6 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("canonical commission ledger rejects SQLite REPLACE on every durable identity key", () => {
+  const db = createGuardDatabase();
+  try {
+    db.query(`
+      INSERT INTO commission_ledger_entries
+        (id,source_table,source_id,entry_kind,account_code,component,disposition,
+         unit_domain,direction,idempotency_key,created_at)
+      VALUES ('ledger-replace-a','commission_pending_vault','vault-replace-a',
+        'commission_hold','commission_pending','commission_total','policy_review',
+        'currency_minor','memo','ledger-replace-key-a','2026-12-11T00:00:00.000Z')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_ledger_entries
+        (id,source_table,source_id,entry_kind,account_code,component,disposition,
+         unit_domain,direction,idempotency_key,created_at)
+      VALUES ('ledger-replace-b','commission_pending_vault','vault-replace-a',
+        'commission_hold','commission_pending','commission_total','policy_review',
+        'currency_minor','memo','ledger-replace-key-b','2026-12-11T00:00:01.000Z')
+    `).run()).toThrow(/cannot be replaced/);
+
+    expect(db.query(
+      "SELECT id,source_id,idempotency_key FROM commission_ledger_entries WHERE source_table='commission_pending_vault'",
+    ).get()).toEqual({
+      id:"ledger-replace-a",source_id:"vault-replace-a",idempotency_key:"ledger-replace-key-a",
+    });
   } finally {
     db.close();
   }
