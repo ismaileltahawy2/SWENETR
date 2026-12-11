@@ -567,12 +567,16 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       receiving_product_id:string;receiving_merchant_id:string;
       canonical_product_id:string;manufacturing_year:string;route_status:string;
     }> = [];
-    for (const routeId of routeIds) {
-      const route = await db.prepare(
-        "SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=? AND route_status IN ('restock_notified','listing_hidden') LIMIT 1",
-      ).bind(routeId).first<typeof journeyRoutes[number]>();
-      if (!route) return { ok: false as const, message: "تغيرت إحدى حواف المسار أثناء التحقق؛ أعد المحاولة." };
-      journeyRoutes.push(route);
+    try {
+      for (const routeId of routeIds) {
+        const route = await db.prepare(
+          "SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=? AND route_status IN ('restock_notified','listing_hidden') LIMIT 1",
+        ).bind(routeId).first<typeof journeyRoutes[number]>();
+        if (!route) return { ok: false as const, message: "تغيرت إحدى حواف المسار أثناء التحقق؛ أعد المحاولة." };
+        journeyRoutes.push(route);
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة إحدى حواف مسار الإحالة؛ لم تُنشأ رحلة."};
     }
     for (let index=1;index<journeyRoutes.length;index++) {
       const prior=journeyRoutes[index-1], next=journeyRoutes[index];
@@ -648,9 +652,14 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
         throw new Error("stockout route journey batch result envelope mismatch");
       }
     } catch {
-      const committed = await db.prepare(
-        "SELECT s.id FROM stockout_route_chain_sessions s WHERE s.id=? AND s.starting_route_id=? AND s.status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.id=? AND h.route_id=?) AND EXISTS (SELECT 1 FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AND (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=s.id)=?",
-      ).bind(journeyId,data.routeId,hopIds[hopIds.length-1],terminalRouteId,journeyRoutes.length).first<{id:string}>();
+      let committed: {id:string}|null;
+      try {
+        committed = await db.prepare(
+          "SELECT s.id FROM stockout_route_chain_sessions s WHERE s.id=? AND s.starting_route_id=? AND s.status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.id=? AND h.route_id=?) AND EXISTS (SELECT 1 FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AND (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=s.id)=?",
+        ).bind(journeyId,data.routeId,hopIds[hopIds.length-1],terminalRouteId,journeyRoutes.length).first<{id:string}>();
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة إنشاء رحلة الإحالة؛ لا تبدأ رحلة بديلة قبل مراجعة حالة الرحلة."};
+      }
       if (!committed) return { ok: false as const, message: "لم يكتمل إنشاء جلسة المسار؛ لم يتم اعتماد جلسة جزئية." };
     }
     return { ok: true as const, journeyId, repeated: false as const };
