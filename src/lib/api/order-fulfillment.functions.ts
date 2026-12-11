@@ -51,16 +51,26 @@ const uuid = () => crypto.randomUUID();
 
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
     requireSameOriginRequest();
-  const user = await currentUser();
+  let user: Awaited<ReturnType<typeof currentUser>>;
+  try { user = await currentUser(); } catch {
+    return {ok:false as const,message:"تعذر التحقق من جلسة التاجر؛ لم يتم تحديث حالة الطلب."};
+  }
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const db = requireDb();
+  let db: ReturnType<typeof requireDb>;
+  try { db = requireDb(); } catch {
+    return {ok:false as const,message:"خدمة الطلبات غير متاحة حاليًا؛ لم يتم تحديث حالة الطلب."};
+  }
   // Fulfillment builds a large immutable evidence + pending-vault batch; bound new attempts.
   if (data.status === "fulfilled") {
-    const ip = requestIp();
-    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
-    const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
-    if (await incrementRateLimit(db, rateKey) > 20) {
-      return { ok: false as const, message: "تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة." };
+    try {
+      const ip = requestIp();
+      if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+      const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
+      if (await incrementRateLimit(db, rateKey) > 20) {
+        return { ok: false as const, message: "تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة." };
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من حد محاولات إتمام الطلبات؛ لم تتغير حالة الطلب."};
     }
   }
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
