@@ -724,7 +724,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,order.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
-                destination_line_count:number;destination_ledger_count:number;exact_destination_ledger_count:number;
+                destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
                 vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;
               }>(),
           ]);
