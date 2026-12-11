@@ -134,7 +134,7 @@ export const Route = createFileRoute("/")({
     return {
       products:
         catalogResult.status === "fulfilled" ? catalogResult.value.products : ([] as Product[]),
-      productsAvailable: catalogResult.status === "fulfilled",
+      productsAvailable: catalogResult.status === "fulfilled" && catalogResult.value.readError !== true,
       publicStats: statsResult.status === "fulfilled" ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
       stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
@@ -418,7 +418,7 @@ function HomePage() {
       listPublicStockoutRouteOptions(),
     ]);
     if (routesResult.status === "fulfilled") setStockoutRoutes(routesResult.value.routes);
-    if (productsResult.status === "fulfilled") {
+    if (productsResult.status === "fulfilled" && productsResult.value.readError !== true) {
       setProducts(productsResult.value.products);
       setProductsAvailable(true);
       return;
