@@ -74,3 +74,13 @@ test("owner currency registry RPCs fail closed on database and authorization rea
   expect(products).toContain("تعذر قراءة حالة سجل العملات والتحقق من بياناته");
   expect(products).toContain("تعذر تأكيد استيراد واعتماد سجل العملات؛ لم نعلن اكتمال العملية");
 });
+
+
+test("public product, merchant, currency and launch-gate reads expose safe availability states", () => {
+  expect(products).toContain("readError:true as const");
+  expect(products).toContain("rows.success !== true || !Array.isArray(rows.results)");
+  expect(products).toContain("return {enabled:false as const,readError:true as const}");
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(dashboard).toContain("if (currencyResult.readError)");
+  expect(dashboard).toContain("أوقفنا اختيار عملة جديدة بدل استخدام قائمة ناقصة");
+});
