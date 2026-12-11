@@ -37,8 +37,10 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
     return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
   }
 
-  const id = crypto.randomUUID();
-  const token = crypto.randomUUID();
+  let id:string,token:string;
+  try { id=crypto.randomUUID(); token=crypto.randomUUID(); } catch {
+    return {ok:false as const,message:"تعذر إنشاء هوية آمنة للحساب والجلسة؛ لم يتم إنشاء الحساب."};
+  }
   const referral = await prepareRegistrationReferral(db, {
     userId: id,
     sessionId: token,
@@ -48,8 +50,10 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
     return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
   }
 
-  const salt = randomSalt();
-  const hash = await passwordHash(data.password, salt);
+  let salt:string,hash:string;
+  try { salt=randomSalt(); hash=await passwordHash(data.password, salt); } catch {
+    return {ok:false as const,message:"تعذر تجهيز بيانات اعتماد الحساب بأمان؛ لم يتم إنشاء الحساب."};
+  }
   // Account, initial session, and referral ancestry commit or roll back together.
   const statements = [
     db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -124,7 +128,10 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   // login cannot reset the shared budget and enable repeated attempts against other accounts.
   // Clearing the account limiter is best-effort; it must not prevent a valid login.
   try { await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run(); } catch {}
-  const token = crypto.randomUUID();
+  let token:string;
+  try { token=crypto.randomUUID(); } catch {
+    return {ok:false as const,message:"تعذر إنشاء جلسة دخول آمنة؛ لم يتم تسجيل الدخول."};
+  }
   let sessionConfirmed = false;
   try {
     const result = await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))")
