@@ -35,10 +35,25 @@ export const markMyNotificationRead = createServerFn({ method: "POST" })
     if (await incrementRateLimit(db, rateKey) > 120) {
       return { ok: false as const, message: "تم تجاوز عدد تحديثات الإشعارات مؤقتًا. حاول بعد 15 دقيقة." };
     }
-    const result = await db.prepare(
-      "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
-    ).bind(data.notificationId,actor.id).run();
-    if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
+    let updateConfirmed = false;
+    try {
+      const result = await db.prepare(
+        "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
+      ).bind(data.notificationId,actor.id).run();
+      updateConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1;
+    } catch {
+      // Reconcile an acknowledgement failure without exposing another user's notification.
+    }
+    if (!updateConfirmed) {
+      try {
+        const persisted = await db.prepare(
+          "SELECT id FROM user_notifications WHERE id=? AND user_id=? AND read_at IS NOT NULL LIMIT 1",
+        ).bind(data.notificationId,actor.id).first<{id:string}>();
+        if (!persisted) return { ok: false as const, message: "الإشعار غير موجود أو لم يتم تأكيد تحديث حالته." };
+      } catch {
+        return {ok:false as const,message:"تعذر التحقق من تحديث حالة الإشعار؛ حاول مرة أخرى."};
+      }
+    }
     return { ok: true as const };
   });
 
