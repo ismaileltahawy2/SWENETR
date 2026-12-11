@@ -43,7 +43,8 @@ async function hasOpenOriginStockoutRoute(db: ReturnType<typeof requireDb>, prod
 /** Public, cache-disabled read of the protected commission launch switch. */
 export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
-  return { enabled: isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED) };
+  try { return { enabled: isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED) }; }
+  catch { return {enabled:false as const,readError:true as const}; }
 });
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
@@ -283,8 +284,13 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
 });
 
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
-  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
-  return { merchants: rows.results ?? [] };
+  try {
+    const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
+    if (rows.success !== true || !Array.isArray(rows.results)) return {merchants:[] as Array<{full_name:string;product_count:number}>,readError:true as const};
+    return {merchants:rows.results,readError:false as const};
+  } catch {
+    return {merchants:[] as Array<{full_name:string;product_count:number}>,readError:true as const};
+  }
 });
 export { placeOrder } from "./order.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
@@ -670,8 +676,13 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
 /** Public list of transaction currencies explicitly approved in the immutable registry. */
 export const listApprovedCurrencyDefinitions = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "public, max-age=60");
-  const rows = await requireDb().prepare(
-    "SELECT c.currency_code,d.iso_numeric_code,d.minor_unit_precision,d.id FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND d.approval_status='approved' ORDER BY c.currency_code ASC",
-  ).all<{ currency_code: string; iso_numeric_code: string; minor_unit_precision: number; id: string }>();
-  return { currencies: rows.results ?? [] };
+  try {
+    const rows = await requireDb().prepare(
+      "SELECT c.currency_code,d.iso_numeric_code,d.minor_unit_precision,d.id FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND d.approval_status='approved' ORDER BY c.currency_code ASC",
+    ).all<{ currency_code: string; iso_numeric_code: string; minor_unit_precision: number; id: string }>();
+    if (rows.success !== true || !Array.isArray(rows.results)) return {currencies:[] as Array<{currency_code:string;iso_numeric_code:string;minor_unit_precision:number;id:string}>,readError:true as const};
+    return {currencies:rows.results,readError:false as const};
+  } catch {
+    return {currencies:[] as Array<{currency_code:string;iso_numeric_code:string;minor_unit_precision:number;id:string}>,readError:true as const};
+  }
 });
