@@ -82,11 +82,15 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
       return { ok: false as const, code: "conflict" as const, message: "تغيرت حالة الإعداد بالتزامن أو تعذر تسجيل التدقيق؛ لم يُعتمد التعديل." };
     }
 
-    const saved = await db.prepare(
-      "SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'"
-    ).first<{enabled:number;version:number}>();
-    if (!saved || saved.enabled !== nextEnabled || saved.version !== nextVersion) {
-      return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من حفظ الإعداد؛ يلزم تدقيق الحالة قبل إعادة المحاولة." };
+    const [saved, audit] = await Promise.all([
+      db.prepare("SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'")
+        .first<{enabled:number;version:number}>(),
+      db.prepare("SELECT id FROM owner_policy_audit_events WHERE id=? AND policy_key='project_share_exception' AND actor_user_id=? AND action=? AND previous_enabled=? AND next_enabled=? AND previous_version=? AND next_version=? AND idempotency_key=? AND reason=? LIMIT 1")
+        .bind(eventId,actor.id,action,current.enabled,nextEnabled,current.version,nextVersion,data.idempotencyKey,data.reason)
+        .first<{id:string}>(),
+    ]);
+    if (!saved || saved.enabled !== nextEnabled || saved.version !== nextVersion || !audit) {
+      return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من حفظ الإعداد وسجل التدقيق معًا؛ يلزم تدقيق الحالة قبل إعادة المحاولة." };
     }
     return { ok: true as const, replayed: false, changed: true, enabled: saved.enabled === 1, version: saved.version };
   });
