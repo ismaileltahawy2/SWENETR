@@ -614,6 +614,18 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
             AND d.minor_unit_precision=products.currency_minor_unit_precision
             AND d.id IS NOT products.currency_definition_version_id
         )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM stockout_referral_routes r
+          JOIN merchant_product_stockout_episodes e
+            ON e.merchant_id=r.original_merchant_id
+           AND e.canonical_product_id=r.canonical_product_id
+           AND e.status='open'
+          WHERE r.original_product_id=products.id
+            AND r.original_merchant_id=products.owner_id
+            AND r.canonical_product_id=products.canonical_product_id
+            AND r.route_status IN ('created','restock_notified','listing_hidden')
+        )
     `),
   ];
   try {
