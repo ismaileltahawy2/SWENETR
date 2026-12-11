@@ -245,6 +245,7 @@ export type CommissionLineCancellation = {
   cancelledCommissionMinor: number;
   cancelledBuyerCommissionMinor: number;
   cancelledSellerCommissionMinor: number;
+  cancelledMinorUnitProjectionRemainder: number;
 };
 
 /** Full pre-sale cancellation releases the complete line commission without mutating its audit snapshot. */
