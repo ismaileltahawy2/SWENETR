@@ -72,7 +72,9 @@ test("legacy phone-only orders replay only when the retry omits the optional ema
 });
 
 
-test("order placement fails closed when idempotency, rate-limit, product or route evidence reads fail", () => {
+test("order placement fails closed when identity, database, idempotency, rate-limit, product or route evidence reads fail", () => {
+  expect(orderPlacementSource).toContain("خدمة تسجيل الطلبات غير متاحة حاليًا");
+  expect(orderPlacementSource).toContain("تعذر التحقق من جلسة العميل");
   expect(orderPlacementSource).toContain("let priorLookupFailed = false");
   expect(orderPlacementSource).toContain("if (priorLookupFailed) return");
   expect(orderPlacementSource).toContain("rateCount = await incrementRateLimit(db, rateKey)");
