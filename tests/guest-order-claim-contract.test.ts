@@ -16,6 +16,7 @@ const deliveryConfirmationGuardSource = readFileSync("migrations/0357_guest_orde
 const legacyTokenCompatibilityGuardSource = readFileSync("migrations/0358_preserve_legacy_guest_claim_tokens.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
+const orderPlacementSource = readFileSync("src/lib/api/order.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
 const requestHandlerSource = claimSource.slice(claimSource.indexOf("export const requestGuestOrderClaim"), claimSource.indexOf("export const verifyGuestOrderClaim"));
 const verificationHandlerSource = claimSource.slice(claimSource.indexOf("export const verifyGuestOrderClaim"));
@@ -109,6 +110,15 @@ describe("guest order claim security contract", () => {
     expect(claimSource).toContain("UPDATE orders SET customer_user_id=?");
     expect(verificationHandlerSource).toContain("'guest_claim_guard'");
     expect(verificationHandlerSource).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN guest_order_claim_evidence e");
+  });
+
+  test("guest checkout remains available on stockout routes but verified claim gates fulfillment", () => {
+    expect(orderPlacementSource).toContain("const customerUserId = actor?.role === \"customer\" ? actor.id : null;");
+    expect(orderPlacementSource).toContain("if (data.stockoutRouteId && actor && actor.role !== \"customer\")");
+    expect(orderPlacementSource).not.toContain("if (data.stockoutRouteId && !customerUserId)");
+    expect(orderPlacementSource).toContain("customerUserId,");
+    expect(fulfillmentSource).toContain("if (!order.customer_user_id)");
+    expect(fulfillmentSource).toContain("بعد التحقق من ملكية الهاتف أو البريد");
   });
 
   test("migration retains append-only evidence and restricts identity to a verified one-way claim", () => {
