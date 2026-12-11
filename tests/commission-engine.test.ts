@@ -160,6 +160,9 @@ test("cancellation rejects a forged immutable line snapshot whose fee does not m
   })).toThrow(/canonical gross-sale commission calculation/);
   expect(() => cancelCommissionLine(forged))
     .toThrow(/canonical gross-sale commission calculation/);
+  expect(() => appendCommissionLineForQuantityIncrease({
+    original: forged, additionalQuantity: 1, additionalLineId: "forged-fee-increase",
+  })).toThrow(/canonical gross-sale commission calculation/);
 });
 
 test("partial quantity cancellation carries an odd minor-unit projection remainder without reallocating it", () => {
@@ -265,11 +268,28 @@ test("quantity increases append a new immutable line and never rewrite the origi
   expect(revision.combinedCommissionMinor).toBe(original.commissionMinor + revision.additional.commissionMinor);
   expect(revision.combinedBuyerCommissionMinor).toBe(Math.floor(revision.combinedCommissionMinor / 2));
   expect(revision.combinedSellerCommissionMinor).toBe(Math.floor(revision.combinedCommissionMinor / 2));
+  expect(revision.combinedMinorUnitProjectionRemainder).toBe(revision.combinedCommissionMinor % 2);
+  expect(revision.combinedBuyerCommissionMinor + revision.combinedSellerCommissionMinor + revision.combinedMinorUnitProjectionRemainder).toBe(revision.combinedCommissionMinor);
   expect(Object.isFrozen(revision)).toBe(true);
   expect(Object.isFrozen(revision.additional)).toBe(true);
   expect(() => appendCommissionLineForQuantityIncrease({
     original, additionalQuantity: 1, additionalLineId: original.lineId,
   })).toThrow(/new commission line identity/);
+});
+
+test("quantity increase exposes an indivisible aggregate minor-unit projection remainder", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "increase-odd-original", merchantId: "merchant-1", listedUnitMinor: 40,
+    merchantDiscountUnitMinor: 0, quantity: 2, currency,
+  });
+  const revision = appendCommissionLineForQuantityIncrease({
+    original, additionalQuantity: 1, additionalLineId: "increase-odd-additional",
+  });
+  expect(revision.combinedCommissionMinor).toBe(3);
+  expect(revision.combinedBuyerCommissionMinor).toBe(1);
+  expect(revision.combinedSellerCommissionMinor).toBe(1);
+  expect(revision.combinedMinorUnitProjectionRemainder).toBe(1);
+  expect(revision.combinedBuyerCommissionMinor + revision.combinedSellerCommissionMinor + revision.combinedMinorUnitProjectionRemainder).toBe(revision.combinedCommissionMinor);
 });
 
 test("full pre-sale line cancellation releases all commission shares without mutating the source snapshot", () => {
