@@ -1044,7 +1044,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && expected.length===horizontalEligibilityRows?.count;
           } catch { horizontalEligibilityValid=false; }
           const expectedPayerTahawyLedgerCount=heldVault.payer_commission_tahawy_rule_version==="commission-payer-v3-equal-125bp-tahawy" ? 3 : 0;
-          const canonicalLedgerValid=canonicalLedgerProjection?.vault_currency_count===3
+          const canonicalLedgerValid=!!canonicalLedgerProjection
+            && canonicalLedgerProjection.vault_currency_count===3
             && canonicalLedgerProjection.exact_vault_currency_count===3
             && canonicalLedgerProjection.destination_currency_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
