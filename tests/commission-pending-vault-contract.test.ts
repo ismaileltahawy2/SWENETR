@@ -475,3 +475,15 @@ test("order replay and fulfillment validation distinguish current exact-TAHAWY v
   );
   expect(fulfillment).toContain("commission_payer_tahawy_rule_version:activatedTahawy.payerRuleVersion");
 });
+
+test("fulfilled pending-vault replay reconciles canonical currency and TAHAWY journal projections", () => {
+  expect(fulfillment).toContain("canonicalLedgerProjection");
+  expect(fulfillment).toContain("vault_currency_count===3");
+  expect(fulfillment).toContain("exact_vault_currency_count===3");
+  expect(fulfillment).toContain("destination_currency_count===canonicalLedgerProjection.destination_line_count");
+  expect(fulfillment).toContain("exact_destination_currency_count===canonicalLedgerProjection.destination_line_count");
+  expect(fulfillment).toContain("tahawy_hold_count===1");
+  expect(fulfillment).toContain("payer_tahawy_count===expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("|| !canonicalLedgerValid");
+});
