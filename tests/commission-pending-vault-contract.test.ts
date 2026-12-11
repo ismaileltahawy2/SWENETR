@@ -466,3 +466,12 @@ test("0352 preserves dependent foreign keys and allows only the non-allocating o
   )).toThrow();
   db.close();
 });
+
+test("order replay and fulfillment validation distinguish current exact-TAHAWY v5 snapshots from legacy projections", () => {
+  expect(placement.match(/commissionPayerTahawyRuleVersion:\s*(?:prior|created|concurrent)\.commission_payer_tahawy_rule_version/g) ?? [])
+    .toHaveLength(3);
+  expect(fulfillment).toContain(
+    "commissionPayerTahawyRuleVersion: order.commission_payer_tahawy_rule_version",
+  );
+  expect(fulfillment).toContain("commission_payer_tahawy_rule_version:activatedTahawy.payerRuleVersion");
+});
