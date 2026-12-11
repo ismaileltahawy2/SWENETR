@@ -50,6 +50,11 @@ test("unclaimed guest orders cannot enter any fulfillment or commission path at 
 test("fulfillment API and D1 guards both require a claimed customer identity", () => {
   expect(fulfillment).toContain("if (!order.customer_user_id)");
   expect(fulfillment).toContain("بعد التحقق من ملكية الهاتف أو البريد");
+  expect(fulfillment.indexOf("if (!order.customer_user_id)"))
+    .toBeLessThan(fulfillment.indexOf("if (order.commission_snapshot_required === 0)"));
+  expect(fulfillment.indexOf("if (!order.customer_user_id)"))
+    .toBeLessThan(fulfillment.indexOf("const heldVault = await db.prepare"));
+  expect(fulfillment).not.toContain('"guest-order:" + order.id');
   expect(migration).toContain("trg_orders_unclaimed_guest_fulfillment_guard");
   expect(migration).toContain("trg_commission_pending_vault_requires_claimed_customer");
   expect(migration).toContain("trg_commission_allocations_requires_claimed_customer");
