@@ -152,7 +152,9 @@ test("pending-vault evidence binds the complete ordered adjustment set and effec
   expect(migration).toContain("NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
 });
 
-test("partial cancellation fails closed when rate-limit, order, adjustment, or evidence-hash reads fail", () => {
+test("partial cancellation fails closed when identity, database, rate-limit, order, adjustment, or evidence-hash reads fail", () => {
+  expect(api).toContain("تعذر التحقق من جلسة العميل أو التاجر");
+  expect(api).toContain("خدمة الإلغاء الجزئي غير متاحة حاليًا");
   expect(api).toContain("rateCount=await incrementRateLimit(db,rateKey)");
   expect(api).toContain("تعذر التحقق من حد المحاولات بأمان");
   expect(api).toContain("let order:OrderSnapshot|null");
