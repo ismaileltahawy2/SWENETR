@@ -60,6 +60,11 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(migration0366);
     db.exec(migration0376);
 
+    // A caller cannot insert a route directly into a terminal state.
+    expect(() => db.query(
+      "INSERT INTO stockout_referral_routes VALUES ('forged-route','origin-1','merchant-1','canonical-1','listing_hidden',3)",
+    ).run()).toThrow(/must begin in created status/);
+
     // The terminal-hide transition is the only permitted mutation of the origin.
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
     expect(() => db.query(
