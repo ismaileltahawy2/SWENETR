@@ -33,12 +33,15 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
       return { ok: true as const, replayed: true, changed: true, enabled: prior.next_enabled === 1, version: prior.next_version };
     }
 
-    const ip = requestIp();
-    if (!ip) {
-      return { ok: false as const, code: "unavailable" as const, message: "تعذر التحقق من اتصالك بشكل آمن؛ لم يُعتمد أي تغيير." };
+    let attempts:number;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,code:"unavailable" as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يُعتمد أي تغيير."};
+      const rateKey = await digestKey("owner-policy:" + actor.id + ":" + ip);
+      attempts = await incrementRateLimit(db, rateKey);
+    } catch {
+      return {ok:false as const,code:"unavailable" as const,message:"تعذر تأكيد حد أمان تعديل السياسة؛ لم يُعتمد أي تغيير."};
     }
-    const rateKey = await digestKey("owner-policy:" + actor.id + ":" + ip);
-    const attempts = await incrementRateLimit(db, rateKey);
     if (attempts > 10) {
       return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد محاولات تعديل الإعداد. حاول لاحقًا." };
     }
@@ -57,7 +60,10 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
 
     const nextVersion = current.version + 1;
     const timestamp = new Date().toISOString();
-    const eventId = uuid();
+    let eventId:string;
+    try { eventId=uuid(); } catch {
+      return {ok:false as const,code:"unavailable" as const,message:"تعذر إنشاء معرف آمن لتغيير السياسة؛ لم يُعتمد أي تغيير."};
+    }
     const action = data.enabled ? "enabled" : "disabled";
     try {
       const results = await db.batch([
