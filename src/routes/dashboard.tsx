@@ -74,6 +74,12 @@ function DashboardPage() {
     try {
       const d = await getMerchantDashboard();
       hasLoadedData.current = true;
+      if (d.readError) {
+        setData(null);
+        setLoadError(true);
+        setMessage("تعذر تأكيد قراءة بيانات لوحة التاجر؛ أوقفنا عرض النتائج بدل إظهار أرقام ناقصة.");
+        return;
+      }
       setData(d);
       setLoadError(false);
       try {
