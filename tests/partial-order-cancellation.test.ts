@@ -315,7 +315,7 @@ test("SQLite REPLACE cannot erase append-only partial-cancellation evidence", ()
   expect(replaceProtectionMigration).toContain("existing.idempotency_key=NEW.idempotency_key");
   expect(replaceProtectionMigration).toContain("existing.order_id=NEW.order_id");
   expect(replaceProtectionMigration).toContain("existing.sequence_number=NEW.sequence_number");
-  expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_reject_replacement");
+  expect(replaceProtectionMigration).toContain("trg_order_event_reject_replacement");
   expect(replaceProtectionMigration).toContain("existing.quantity_adjustment_id=NEW.quantity_adjustment_id");
-  expect(replaceProtectionMigration).toContain("partial cancellation order event evidence cannot be replaced");
+  expect(replaceProtectionMigration).toContain("order event evidence is append-only and cannot be replaced");
 });
