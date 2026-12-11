@@ -560,7 +560,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
                     AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
                     AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
-                    AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
+                    AND e.destination_policy_version IS v.destination_policy_version
+                    AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
                 +
                 (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
                   WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
@@ -575,7 +576,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
                     AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
                     AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
-                    AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
+                    AND e.destination_policy_version IS v.destination_policy_version
+                    AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
                 +
                 (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
                   WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
@@ -590,7 +592,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
                     AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
                     AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
-                    AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
+                    AND e.destination_policy_version IS v.destination_policy_version
+                    AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
               ) AS exact_vault_currency_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS destination_line_count,
@@ -602,7 +605,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.source_table='commission_pending_destination_lines'
                   AND e.source_id=l.id AND e.line_id=l.id AND e.order_id=l.order_id
                   AND e.idempotency_key='commission-ledger:entitlement:'||l.id AND e.created_at IS l.created_at
-                  AND e.source_sha256 IS v.payload_sha256
+                  AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL)
                   AND e.entry_kind='entitlement'
                   AND e.account_code=CASE l.destination
                     WHEN 'project' THEN 'swenetr_project'
