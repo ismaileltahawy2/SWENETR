@@ -597,16 +597,28 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
       }
       return {ok:false as const,message:"يوجد طلب تعويض سابق لهذا الاستحقاق أو تعارض في مفتاح التكرار."};
     }
-    const ip = requestIp();
-    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
-    const rateKey = await digestKey("tahawy-compensation-request:" + actor.id + ":" + ip);
-    if (await incrementRateLimit(db, rateKey) > 10) {
+    let rateAllowed: boolean;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+      const rateKey = await digestKey("tahawy-compensation-request:" + actor.id + ":" + ip);
+      rateAllowed = await incrementRateLimit(db, rateKey) <= 10;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد حد أمان طلب تعويض TAHAWY؛ لم يُنشأ طلب."};
+    }
+    if (!rateAllowed) {
       return {ok:false as const,message:"تم تجاوز عدد طلبات مراجعة TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
     }
     const source=await loadTahawyV3CompensationSource(db,data.claimEntryId,actor.id);
     if (!source) return {ok:false as const,message:"الاختيار غير مؤهل للتعويض أو لم تعد بيانات مصدره مطابقة؛ لم يُجرَ أي تعديل مالي."};
-    const caseId=uuid();
-    const eventId=uuid();
+    let caseId: string;
+    let eventId: string;
+    try {
+      caseId=uuid();
+      eventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لطلب تعويض TAHAWY؛ لم يُنشأ طلب."};
+    }
     const statements=[
       db.prepare("INSERT INTO tahawy_aggregation_compensation_cases(id,claim_entry_id,source_entitlement_type,source_entitlement_id,beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,amount_minor,amount_tahawy,source_currency,source_minor_digits,reason_code,evidence_snapshot_json,evidence_snapshot_sha256,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(caseId,source.claimId,source.sourceEntitlementType,source.sourceEntitlementId,
