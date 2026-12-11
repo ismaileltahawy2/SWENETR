@@ -287,8 +287,13 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         cancelledPayerSellerCommissionTahawy:null,
       };
     }
-    const adjustmentId=crypto.randomUUID();
-    const eventId=crypto.randomUUID();
+    let adjustmentId:string,eventId:string;
+    try {
+      adjustmentId=crypto.randomUUID();
+      eventId=crypto.randomUUID();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء هوية آمنة لتعديل الكمية؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     const originalSnapshot={
       orderId:order.id,productId:order.product_id,merchantId:order.merchant_id,customerUserId:order.customer_user_id,
       quantity:order.quantity,unitPriceMinor:order.unit_price_minor,totalMinor:order.total_minor,
