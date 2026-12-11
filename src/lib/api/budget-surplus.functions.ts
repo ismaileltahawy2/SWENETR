@@ -343,12 +343,14 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
         throw new Error("budget surplus correction request batch was not fully confirmed");
       }
     } catch {
-      const replay = await db.prepare(
-        "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? AND EXISTS (SELECT 1 FROM budget_surplus_correction_events re WHERE re.case_id=c.id AND re.event_type='requested' AND re.actor_user_id=c.requester_user_id) LIMIT 1",
-      ).bind(data.idempotencyKey).first<{
-        id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
-        requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
-      }>();
+      let replay: {id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed"}|null;
+      try {
+        replay = await db.prepare(
+          "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? AND EXISTS (SELECT 1 FROM budget_surplus_correction_events re WHERE re.case_id=c.id AND re.event_type='requested' AND re.actor_user_id=c.requester_user_id) LIMIT 1",
+        ).bind(data.idempotencyKey).first<typeof replay>();
+      } catch {
+        return {ok:false as const,code:"request_reconciliation_unconfirmed" as const,message:"تعذر التحقق من نتيجة طلب التصحيح بعد تعثر الحفظ؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل التصحيحات."};
+      }
       if (replay && replay.requester_user_id===actor.id && replay.source_kind===data.sourceKind &&
           replay.source_entry_id===data.sourceEntryId && replay.correction_amount_text===data.correctionAmountText &&
           replay.request_reason===data.requestReason) {
@@ -455,17 +457,27 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
         throw new Error("Budget Surplus correction approval batch was not fully confirmed");
       }
     } catch {
-      const persisted = await db.prepare(
-        "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=? LIMIT 1",
-      ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;approval_idempotency_key:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}>();
+      let persisted: {approver_user_id:string;approval_reason:string;approval_idempotency_key:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}|null;
+      try {
+        persisted = await db.prepare(
+          "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=? LIMIT 1",
+        ).bind(data.caseId).first<typeof persisted>();
+      } catch {
+        return {ok:false as const,code:"approval_reconciliation_unconfirmed" as const,message:"تعذر التحقق من نتيجة اعتماد التصحيح بعد تعثر الدفعة؛ لا تبدأ اعتمادًا جديدًا قبل مراجعة سجل التصحيحات."};
+      }
       if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.approval_idempotency_key===data.idempotencyKey && persisted.terminal_actor===actor.id && persisted.source_kind===correction.source_kind && persisted.source_entry_id===correction.source_entry_id && persisted.allocation_id===correction.allocation_id && persisted.component_key===correction.component_key && persisted.currency===correction.currency && persisted.amount_text===correction.correction_amount_text) {
         return { ok: true as const, replayed: true, caseId: data.caseId, reversalId: persisted.reversal_id };
       }
       return { ok: false as const, code: "approval_conflict" as const, message: "لم يمكن إثبات اكتمال الاعتماد والقيد العكسي؛ أوقف إعادة المحاولة لحين تدقيق السجل." };
     }
-    const verified = await db.prepare(
-      "SELECT r.id FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_approvals a ON a.case_id=r.case_id JOIN budget_surplus_correction_events e ON e.case_id=r.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE r.case_id=? AND a.approver_user_id=? AND r.source_kind=? AND r.source_entry_id=? AND r.allocation_id=? AND r.component_key=? AND r.currency=? AND r.amount_text=? LIMIT 1",
-    ).bind(data.caseId,actor.id,correction.source_kind,correction.source_entry_id,correction.allocation_id,correction.component_key,correction.currency,correction.correction_amount_text).first<{id:string}>();
+    let verified: {id:string}|null;
+    try {
+      verified = await db.prepare(
+        "SELECT r.id FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_approvals a ON a.case_id=r.case_id JOIN budget_surplus_correction_events e ON e.case_id=r.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE r.case_id=? AND a.approver_user_id=? AND r.source_kind=? AND r.source_entry_id=? AND r.allocation_id=? AND r.component_key=? AND r.currency=? AND r.amount_text=? LIMIT 1",
+      ).bind(data.caseId,actor.id,correction.source_kind,correction.source_entry_id,correction.allocation_id,correction.component_key,correction.currency,correction.correction_amount_text).first<{id:string}>();
+    } catch {
+      return {ok:false as const,code:"approval_result_unconfirmed" as const,message:"اكتملت محاولة اعتماد التصحيح لكن تعذر تأكيد قراءة القيد العكسي؛ لا تكرر الاعتماد قبل مراجعة السجل."};
+    }
     if (!verified) {
       return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من اكتمال القيد العكسي؛ يلزم تدقيق السجل قبل إعادة المحاولة." };
     }
