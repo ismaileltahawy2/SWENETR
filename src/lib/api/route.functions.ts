@@ -959,7 +959,7 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
       receiving_product_title:string; receiving_merchant_name:string;
       attempt_no:number; route_status:string; created_at:string;
       direction:"origin"|"recipient";
-    }> };
+    }>,readError:false as const };
   }
   const rows = await requireDb().prepare(
     `SELECT r.id,origin.title AS original_product_title,
