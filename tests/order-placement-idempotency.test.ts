@@ -87,6 +87,15 @@ test("order placement fails closed when identity, database, idempotency, rate-li
 });
 
 
+test("new order placement fails closed when secure order identifiers or route snapshot hashing fail", () => {
+  expect(orderPlacementSource).toContain("let orderId:string,creationEventId:string");
+  expect(orderPlacementSource).toContain("try {");
+  expect(orderPlacementSource).toContain("orderId=uuid();");
+  expect(orderPlacementSource).toContain("creationEventId=uuid();");
+  expect(orderPlacementSource).toContain("journeySnapshotHash=journeySnapshotJson ? await digestHex(journeySnapshotJson) : null;");
+  expect(orderPlacementSource).toContain("تعذر إنشاء معرفات آمنة للطلب أو بصمة رحلة الإحالة؛ لم يتم حجز المخزون.");
+});
+
 test("new order placement fails closed if the protected commission launch binding cannot be read", () => {
   expect(orderPlacementSource).toContain("let commissionLaunchEnabled: boolean");
   expect(orderPlacementSource).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
