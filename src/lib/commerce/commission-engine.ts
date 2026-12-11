@@ -172,6 +172,7 @@ export type CommissionLineQuantityRevision = {
   cancelledCommissionMinor: number;
   cancelledBuyerCommissionMinor: number;
   cancelledSellerCommissionMinor: number;
+  cancelledMinorUnitProjectionRemainder: number;
 };
 
 /**
@@ -203,12 +204,24 @@ export function reviseCommissionLineQuantity(input: {
   const cancelledQuantity = original.quantity - input.remainingQuantity;
   const cancelledGrossMinor = original.grossSaleMinor - remaining.grossSaleMinor;
   const cancelledCommissionMinor = original.commissionMinor - remaining.commissionMinor;
-  const cancelledBuyerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
-  const cancelledSellerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
+  // Preserve the payer projections from the two immutable snapshots. Re-splitting
+  // the cancelled delta independently can move an indivisible minor unit between
+  // payers (or silently lose it); the projection remainder is carried explicitly.
+  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor - remaining.buyerCommissionMinor;
+  const cancelledSellerCommissionMinor = original.sellerCommissionMinor - remaining.sellerCommissionMinor;
+  const cancelledMinorUnitProjectionRemainder = cancelledCommissionMinor
+    - cancelledBuyerCommissionMinor - cancelledSellerCommissionMinor;
   if (cancelledGrossMinor < 0 || cancelledCommissionMinor < 0
     || cancelledBuyerCommissionMinor < 0 || cancelledSellerCommissionMinor < 0
+    || !Number.isSafeInteger(cancelledMinorUnitProjectionRemainder)
+    || cancelledMinorUnitProjectionRemainder < 0 || cancelledMinorUnitProjectionRemainder > 1
+    || original.buyerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.sellerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.minorUnitProjectionRemainder !== original.commissionMinor % 2
     || remaining.buyerCommissionMinor !== Math.floor(remaining.commissionMinor / 2)
     || remaining.sellerCommissionMinor !== Math.floor(remaining.commissionMinor / 2)
+    || remaining.minorUnitProjectionRemainder !== remaining.commissionMinor % 2
+    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor + cancelledMinorUnitProjectionRemainder !== cancelledCommissionMinor
     || remaining.grossSaleMinor + cancelledGrossMinor !== original.grossSaleMinor
     || remaining.commissionMinor + cancelledCommissionMinor !== original.commissionMinor) {
     throw new Error("commission line quantity revision does not conserve the original snapshot");
@@ -221,6 +234,7 @@ export function reviseCommissionLineQuantity(input: {
     cancelledCommissionMinor,
     cancelledBuyerCommissionMinor,
     cancelledSellerCommissionMinor,
+    cancelledMinorUnitProjectionRemainder,
   });
 }
 
@@ -237,6 +251,8 @@ export type CommissionLineCancellation = {
 export function cancelCommissionLine(original: CommissionOrderLineSnapshot): CommissionLineCancellation {
   if (original.buyerCommissionMinor !== Math.floor(original.commissionMinor / 2)
     || original.sellerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.minorUnitProjectionRemainder !== original.commissionMinor % 2
+    || original.buyerCommissionMinor + original.sellerCommissionMinor + original.minorUnitProjectionRemainder !== original.commissionMinor
     || original.commissionBasisMinor !== original.grossSaleMinor) {
     throw new TypeError("cannot cancel a commission line with a non-canonical non-allocating minor projection");
   }
@@ -245,8 +261,9 @@ export function cancelCommissionLine(original: CommissionOrderLineSnapshot): Com
     cancelledQuantity: original.quantity,
     cancelledGrossMinor: original.grossSaleMinor,
     cancelledCommissionMinor: original.commissionMinor,
-    cancelledBuyerCommissionMinor: Math.floor(original.commissionMinor / 2),
-    cancelledSellerCommissionMinor: Math.floor(original.commissionMinor / 2),
+    cancelledBuyerCommissionMinor: original.buyerCommissionMinor,
+    cancelledSellerCommissionMinor: original.sellerCommissionMinor,
+    cancelledMinorUnitProjectionRemainder: original.minorUnitProjectionRemainder,
   });
 }
 
