@@ -76,6 +76,8 @@ function DashboardPage() {
       hasLoadedData.current = true;
       if (d.readError) {
         setData(null);
+        setTahawyStatus(null);
+        setTahawyLoading(false);
         setLoadError(true);
         setMessage("تعذر تأكيد قراءة بيانات لوحة التاجر؛ أوقفنا عرض النتائج بدل إظهار أرقام ناقصة.");
         return;
