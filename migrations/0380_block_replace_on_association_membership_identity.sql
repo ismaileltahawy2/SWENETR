@@ -9,3 +9,9 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'merchant Association membership identity cannot be replaced');
 END;
+
+CREATE TRIGGER trg_merchant_association_membership_reject_delete
+BEFORE DELETE ON merchant_association_memberships
+BEGIN
+  SELECT RAISE(ABORT,'merchant Association membership history is permanent; update membership status instead');
+END;
