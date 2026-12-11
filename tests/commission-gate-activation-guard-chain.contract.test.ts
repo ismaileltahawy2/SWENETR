@@ -2,11 +2,16 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const legacy = readFileSync(new URL("../migrations/0305_existing_order_commission_snapshot_activation.sql", import.meta.url), "utf8");
+const splitGuards = readFileSync(new URL("../migrations/0339_split_commission_snapshot_activation_guard.sql", import.meta.url), "utf8");
 const projection = readFileSync(new URL("../migrations/0364_align_existing_order_activation_with_v5_floor_projection.sql", import.meta.url), "utf8");
 const repair = readFileSync(new URL("../migrations/0365_align_legacy_activation_guard_with_floor_projection.sql", import.meta.url), "utf8");
 
 test("0365 replaces the still-active 0305 ceil/floor guard with the same floor/floor projection as 0364", () => {
   expect(legacy).toContain("CAST((NEW.commission_total_minor+1)/2 AS INTEGER)");
+  expect(splitGuards).toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(splitGuards).toContain("CAST((NEW.commission_total_minor+1)/2 AS INTEGER)");
+  expect(projection).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(projection).toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation_guard_03");
   expect(projection).toContain("CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(repair).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation");
   expect(repair).toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation");
