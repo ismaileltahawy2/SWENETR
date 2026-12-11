@@ -167,6 +167,13 @@ WHEN NEW.route_status='listing_hidden'
       AND origin.status='active'
       AND origin.deleted_at IS NULL
       AND origin.stock=0
+      AND NOT EXISTS (
+        SELECT 1 FROM products inventory
+        WHERE inventory.owner_id=NEW.original_merchant_id
+          AND inventory.canonical_product_id=NEW.canonical_product_id
+          AND inventory.deleted_at IS NULL
+          AND inventory.stock>0
+      )
   )
 BEGIN
   SELECT RAISE(ABORT,'terminal stockout route requires an open episode and active zero-stock origin listing');
