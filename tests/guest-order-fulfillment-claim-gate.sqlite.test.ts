@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync("migrations/0359_guest_fulfillment_requires_verified_claim.sql", "utf8");
+const migration = readFileSync("migrations/0361_guest_fulfillment_requires_verified_claim.sql", "utf8");
 const fulfillment = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 
 test("unclaimed guest orders cannot enter any fulfillment or commission path at the D1 boundary", () => {
