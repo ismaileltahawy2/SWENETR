@@ -86,7 +86,8 @@ test("legacy settlement rejects V5, V2 distribution and destination-versioned or
   expect(source).toContain('reason:"legacy_settlement_incompatible_with_modern_policy"');
   expect(source).toContain("policy.commission_destination_policy_version !== null");
   expect(source).toContain("policy.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2");
-  expect(source).toContain("commission_destination_policy_version,referral_distribution_policy_version");
+  expect(source).toContain("policy.referral_channel_rule_version === REFERRAL_CHANNEL_RULE_VERSION_V2");
+  expect(source).toContain("commission_destination_policy_version,referral_distribution_policy_version,referral_channel_rule_version");
 });
 
 
