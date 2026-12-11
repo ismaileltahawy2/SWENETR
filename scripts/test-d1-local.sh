@@ -2649,6 +2649,7 @@ bun test \
   tests/referral-settlement-read-envelope-contract.test.ts \
   tests/inventory-restock-fail-closed-contract.test.ts \
   tests/identity-and-product-d1-envelope-contract.test.ts \
+  tests/public-platform-stats-read-envelope.test.ts \
   tests/notification-rpc-fail-closed-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
   tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
