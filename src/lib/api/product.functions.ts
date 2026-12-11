@@ -34,7 +34,7 @@ async function hasOpenOriginStockoutRoute(db: ReturnType<typeof requireDb>, prod
       AND e.canonical_product_id=r.canonical_product_id
       AND e.status='open'
      WHERE r.original_product_id=? AND r.original_merchant_id=?
-       AND r.route_status IN ('created','restock_notified')
+       AND r.route_status IN ('created','restock_notified','listing_hidden')
      LIMIT 1`,
   ).bind(productId,merchantId).first<{id:string}>();
   return Boolean(route);
