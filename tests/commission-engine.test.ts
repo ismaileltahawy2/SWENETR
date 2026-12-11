@@ -135,7 +135,44 @@ test("quantity reduction preserves the original snapshot and conserves cancelled
   expect(revision.remaining.commissionMinor + revision.cancelledCommissionMinor).toBe(original.commissionMinor);
   expect(revision.cancelledBuyerCommissionMinor).toBe(Math.floor(revision.cancelledCommissionMinor / 2));
   expect(revision.cancelledSellerCommissionMinor).toBe(Math.floor(revision.cancelledCommissionMinor / 2));
+  expect(revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor % 2);
+  expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor + revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor);
   expect(Object.isFrozen(revision)).toBe(true);
+});
+
+test("partial quantity cancellation carries an odd minor-unit projection remainder without reallocating it", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "odd-cancel-original", merchantId: "merchant-1", listedUnitMinor: 60,
+    merchantDiscountUnitMinor: 0, quantity: 2, currency,
+  });
+  expect(original.commissionMinor).toBe(3);
+  expect(original.minorUnitProjectionRemainder).toBe(1);
+  const revision = reviseCommissionLineQuantity({
+    original, remainingQuantity: 1, revisionLineId: "odd-cancel-remaining",
+  });
+  expect(revision.remaining.commissionMinor).toBe(2);
+  expect(revision.cancelledCommissionMinor).toBe(1);
+  expect(revision.cancelledBuyerCommissionMinor).toBe(0);
+  expect(revision.cancelledSellerCommissionMinor).toBe(0);
+  expect(revision.cancelledMinorUnitProjectionRemainder).toBe(1);
+  expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor + revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor);
+});
+
+test("partial cancellation keeps delta rounding independent when original and remaining fee parity differ", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "even-original", merchantId: "merchant-1", listedUnitMinor: 40,
+    merchantDiscountUnitMinor: 0, quantity: 2, currency,
+  });
+  expect(original.commissionMinor).toBe(2);
+  const revision = reviseCommissionLineQuantity({
+    original, remainingQuantity: 1, revisionLineId: "odd-remaining",
+  });
+  expect(revision.remaining.commissionMinor).toBe(1);
+  expect(revision.cancelledCommissionMinor).toBe(1);
+  expect(revision.cancelledBuyerCommissionMinor).toBe(0);
+  expect(revision.cancelledSellerCommissionMinor).toBe(0);
+  expect(revision.cancelledMinorUnitProjectionRemainder).toBe(1);
+  expect(revision.cancelledBuyerCommissionMinor + revision.cancelledSellerCommissionMinor + revision.cancelledMinorUnitProjectionRemainder).toBe(revision.cancelledCommissionMinor);
 });
 
 test("builds one conserved destination plan under the current 50/10/20/20 policy", () => {
@@ -220,9 +257,23 @@ test("full pre-sale line cancellation releases all commission shares without mut
   expect(cancellation.cancelledQuantity).toBe(3);
   expect(cancellation.cancelledGrossMinor).toBe(original.grossSaleMinor);
   expect(cancellation.cancelledCommissionMinor).toBe(original.commissionMinor);
-  expect(cancellation.cancelledBuyerCommissionMinor).toBe(Math.floor(cancellation.cancelledCommissionMinor / 2));
-  expect(cancellation.cancelledSellerCommissionMinor).toBe(Math.floor(cancellation.cancelledCommissionMinor / 2));
+  expect(cancellation.cancelledBuyerCommissionMinor).toBe(original.buyerCommissionMinor);
+  expect(cancellation.cancelledSellerCommissionMinor).toBe(original.sellerCommissionMinor);
+  expect(cancellation.cancelledMinorUnitProjectionRemainder).toBe(original.minorUnitProjectionRemainder);
+  expect(cancellation.cancelledBuyerCommissionMinor + cancellation.cancelledSellerCommissionMinor + cancellation.cancelledMinorUnitProjectionRemainder).toBe(cancellation.cancelledCommissionMinor);
   expect(Object.isFrozen(cancellation)).toBe(true);
+});
+
+test("full cancellation preserves the indivisible minor-unit projection remainder", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "odd-full-cancel", merchantId: "merchant-1", listedUnitMinor: 20,
+    merchantDiscountUnitMinor: 0, quantity: 1, currency,
+  });
+  const cancellation = cancelCommissionLine(original);
+  expect(cancellation.cancelledCommissionMinor).toBe(1);
+  expect(cancellation.cancelledBuyerCommissionMinor).toBe(0);
+  expect(cancellation.cancelledSellerCommissionMinor).toBe(0);
+  expect(cancellation.cancelledMinorUnitProjectionRemainder).toBe(1);
 });
 
 
