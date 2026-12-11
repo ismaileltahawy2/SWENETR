@@ -22,12 +22,21 @@ function randomSalt() {
 export const registerAccount = createServerFn({ method: "POST" }).validator(registrationInput).handler(async ({ data }) => {
     requireSameOriginRequest();
   setPrivateNoStore();
-  const ip = requestIp();
+  let ip:string|null;
+  try { ip=requestIp(); } catch {
+    return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لإنشاء الحساب؛ لم يتم إنشاء حساب."};
+  }
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
 
   const db = requireDb();
-  const ipKey = await digestKey("register:" + ip);
-  if (await incrementRateLimit(db, ipKey) > 5) {
+  let registrationAllowed:boolean;
+  try {
+    const ipKey = await digestKey("register:" + ip);
+    registrationAllowed = await incrementRateLimit(db, ipKey) <= 5;
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد حد أمان إنشاء الحساب؛ لم يتم إنشاء حساب."};
+  }
+  if (!registrationAllowed) {
     return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   }
 
@@ -106,17 +115,26 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
     requireSameOriginRequest();
   setPrivateNoStore();
-  const ip = requestIp();
+  let ip:string|null;
+  try { ip=requestIp(); } catch {
+    return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتسجيل الدخول؛ لم تُنشأ جلسة."};
+  }
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const db = requireDb();
   // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
   // key lets an attacker bypass throttling by cycling through many email addresses.
-  const ipRateKey = await digestKey("login-ip:" + ip);
-  const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
-  const [ipAttempts, accountAttempts] = await Promise.all([
-    incrementRateLimit(db, ipRateKey),
-    incrementRateLimit(db, accountRateKey),
-  ]);
+  let ipAttempts:number;
+  let accountAttempts:number;
+  try {
+    const ipRateKey = await digestKey("login-ip:" + ip);
+    const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
+    [ipAttempts, accountAttempts] = await Promise.all([
+      incrementRateLimit(db, ipRateKey),
+      incrementRateLimit(db, accountRateKey),
+    ]);
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد حدود أمان تسجيل الدخول؛ لم تُنشأ جلسة."};
+  }
   if (ipAttempts > 30 || accountAttempts > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
   // Perform the same expensive password derivation for unknown emails to reduce
