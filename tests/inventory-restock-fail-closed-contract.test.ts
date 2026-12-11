@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/inventory.functions.ts", import.meta.url), "utf8");
+const productApi = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
 
 test("restock RPC fails closed on identity, database, replay, rate-limit and stock reads", () => {
   expect(api).toContain("تعذر التحقق من جلسة التاجر؛ لم يتم تعديل المخزون");
@@ -23,4 +24,14 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("product.deleted_at !== null");
   expect(api).not.toContain("terminal_hidden_stockout");
   expect(api).toContain("UPDATE products SET stock=stock+?");
+});
+
+
+test("terminal stockout closes only through a fresh listing with positive stock", () => {
+  expect(api).toContain('product.status !== "active"');
+  expect(api).toContain("product.deleted_at !== null");
+  expect(api).not.toContain("terminal_hidden_stockout");
+  expect(productApi).toContain("'new_listing_stock'");
+  expect(productApi).toContain("INSERT INTO merchant_product_restock_events");
+  expect(productApi).toContain("data.stock > 0");
 });
