@@ -2699,6 +2699,20 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
              currency_definition_version_id
       FROM products WHERE id='origin-product'
     `).run();
+    expect(() => db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+      VALUES ('terminal-ordinary-restock-event','merchant-a','origin-product-relisted','canonical-1',
+        'merchant-a','merchant_restock',1,0,1,'terminal-ordinary-restock-key')
+    `).run()).toThrow(/fresh sequenced replenishment event/);
+    expect(db.query(
+      "SELECT status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1'",
+    ).get()).toEqual({status:"open"});
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM merchant_product_restock_events WHERE id='terminal-ordinary-restock-event'",
+    ).get()).toEqual({count:0});
+
     db.query(`
       INSERT INTO merchant_product_restock_events
         (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
