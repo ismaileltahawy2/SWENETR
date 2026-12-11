@@ -2650,6 +2650,7 @@ bun test \
   tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts \
+  tests/customer-order-history-boundary.test.ts \
   tests/order-placement-idempotency.test.ts \
   tests/order-fulfillment-reconciliation-contract.test.ts \
   tests/stockout-route-d1-result-envelope-contract.test.ts \
