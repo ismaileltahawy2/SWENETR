@@ -53,3 +53,7 @@ test("bulk ISO approval verifies the complete active-definition readback and exa
   expect(api).toContain("currency_definition_registry_events WHERE id IN (SELECT value FROM json_each(?))");
   expect(api).toContain("eventEvidence.count !== expectedEventIds.length");
 });
+
+test("bulk ISO approval does not report success with incomplete final summary reads", () => {
+  expect(api).toContain("if (!verified || !finalRows || !withdrawnRows || verified.count < expectedEventIds.length)");
+});
