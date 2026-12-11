@@ -86,10 +86,11 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
 
     // A distinct listing and its explicit new_listing_stock event close the episode.
     db.query(`
-      INSERT INTO products VALUES (
-        'new-listing','merchant-1','New listing','New description','category',
-        1000,'EGP',2,'egp-v1'
-      )
+      INSERT INTO products
+        (id,owner_id,canonical_product_id,status,deleted_at,stock,title,description,
+         category,price_minor,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES ('new-listing','merchant-1','canonical-1','active',NULL,1,
+        'New listing','New description','category',1000,'EGP',2,'egp-v1')
     `).run();
     db.query(`
       INSERT INTO merchant_product_restock_events
