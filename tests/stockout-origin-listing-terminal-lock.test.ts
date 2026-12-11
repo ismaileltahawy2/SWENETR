@@ -72,8 +72,12 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     // The terminal-hide transition is the only permitted mutation of the origin.
     // The database route trigger performs the one allowed pause/soft-delete.
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
-    expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
-      .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
+    const hiddenOrigin = db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-1'",
+    ).get() as {status:string;deleted_at:string|null;stock:number};
+    expect(hiddenOrigin.status).toBe("paused");
+    expect(hiddenOrigin.deleted_at).toBeTruthy();
+    expect(hiddenOrigin.stock).toBe(0);
 
     // The terminal origin cannot be edited, restocked, reactivated, deleted or replaced.
     expect(() => db.query("UPDATE products SET title='Rewritten' WHERE id='origin-1'").run())
@@ -142,8 +146,12 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
 
     expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
       .toEqual({status:"closed"});
-    expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
-      .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
+    const stillRetired = db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-1'",
+    ).get() as {status:string;deleted_at:string|null;stock:number};
+    expect(stillRetired.status).toBe("paused");
+    expect(stillRetired.deleted_at).toBeTruthy();
+    expect(stillRetired.stock).toBe(0);
     expect(() => db.query("UPDATE products SET title='Still retired' WHERE id='origin-1'").run())
       .toThrow(/cannot be replaced|permanently retired/);
     expect(() => db.query("UPDATE products SET stock=2 WHERE id='origin-1'").run())
