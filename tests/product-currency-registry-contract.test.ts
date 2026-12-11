@@ -178,3 +178,10 @@ test("currency registry refresh skips original listings locked by open stockout 
   expect(refresh).toContain("e.status='open'");
   expect(refresh).not.toContain("stockout_referral_routes");
 });
+
+test("canonical identity creation reuses exact keys without replace or ignore conflict semantics", () => {
+  expect(source).not.toContain("INSERT OR IGNORE INTO canonical_product_identities");
+  expect(source).toContain("let identity = await db.prepare(\"SELECT id,verification_status FROM canonical_product_identities WHERE canonical_key=? LIMIT 1\")");
+  expect(source).toContain("const concurrentIdentity = await db.prepare(\"SELECT id FROM canonical_product_identities WHERE canonical_key=? LIMIT 1\")");
+  expect(source).toContain("if (!concurrentIdentity) throw insertError");
+});
