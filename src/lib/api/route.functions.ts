@@ -249,7 +249,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
                WHERE episode.merchant_id=p.owner_id
                  AND episode.canonical_product_id=p.canonical_product_id
-                 AND episode.status='open') AS open_stockout_episode_count
+                 AND episode.status='open') AS open_stockout_episode_count,
+              (SELECT COUNT(*) FROM orders pending_order
+               WHERE pending_order.product_id=p.id
+                 AND pending_order.status IN ('pending','accepted')) AS open_order_count
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
@@ -258,6 +261,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       canonical_product_id:string; verification_status:string;
       manufacturing_year:string|null; fulfilled_sales:number;
       merchant_product_stock:number; open_stockout_episode_count:number;
+      open_order_count:number;
     }>();
 
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
@@ -291,6 +295,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const attemptNo = (previous?.count ?? 0) + 1;
     if (attemptNo < 1 || attemptNo > 3) {
       return { ok: false as const, message: "تم بلوغ الحد الأقصى وهو 3 إحالات لهذا المنتج." };
+    }
+    if (attemptNo === 3 && origin.open_order_count > 0) {
+      return { ok: false as const, message: "لا يمكن إخفاء الإعلان نهائيًا قبل إتمام الطلبات القائمة عليه أو إلغائها؛ أكمل تسوية الطلبات ثم أعد المحاولة." };
     }
 
     const routeId = uuid();
