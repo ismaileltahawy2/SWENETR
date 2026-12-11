@@ -479,6 +479,10 @@ test("order replay and fulfillment validation distinguish current exact-TAHAWY v
 
 test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical journal projections", () => {
   expect(fulfillment).toContain("canonicalLedgerProjection");
+  expect(fulfillment).toContain("ledger_related_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.destination_line_count+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("WHERE e.order_id=v.order_id");
+  expect(fulfillment).toContain("e.source_id=l.id OR e.line_id=l.id");
+  expect(fulfillment).toContain("WHERE a.order_id=v.order_id AND e.source_id=a.id");
   expect(fulfillment).toContain("expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3");
   expect(nonAllocatingVaultRebuildMigration).toContain("WHERE NEW.payer_commission_tahawy_rule_version IS NULL");
   expect(nonAllocatingVaultRebuildMigration).toContain("WHEN NEW.payer_commission_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'");
