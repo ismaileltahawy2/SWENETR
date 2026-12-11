@@ -231,7 +231,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "يجب تحديد المسار الأول للرحلة." };
   }
   if (data.stockoutRouteId) {
-    let routeLookupId = data.stockoutRouteId;
+    try {
+      let routeLookupId = data.stockoutRouteId;
     if (data.journeyId) {
       const journeyStart = await db.prepare(
         "SELECT starting_route_id,status,order_id FROM stockout_route_chain_sessions WHERE id=? LIMIT 1",
@@ -254,8 +255,11 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "مسار الإحالة غير صالح لهذا المنتج أو لم يكتمل إشعار أطرافه؛ لم يتم حجز المخزون." };
     }
     const verifiedIdentity = await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(routeIntent.canonical_product_id).first<{verification_status:string}>();
-    if (verifiedIdentity?.verification_status !== "verified") {
-      return { ok: false as const, message: "هوية المنتج المرتبط بالمسار تحتاج إلى تحقق؛ لم يتم حجز المخزون." };
+      if (verifiedIdentity?.verification_status !== "verified") {
+        return { ok: false as const, message: "هوية المنتج المرتبط بالمسار تحتاج إلى تحقق؛ لم يتم حجز المخزون." };
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من مسار الإحالة والرحلة؛ لم يتم حجز المخزون أو إنشاء الطلب."};
     }
   }
   if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
