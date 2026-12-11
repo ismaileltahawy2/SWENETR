@@ -279,3 +279,14 @@ test("partial cancellation requires all six atomic D1 result envelopes and exact
   ]) expect(handler).toContain(clause);
   expect(handler.indexOf("return {ok:true as const,replayed:false")).toBeGreaterThan(confirmation);
 });
+
+
+test("partial cancellation preflight database and rate-limit failures fail closed before mutation", () => {
+  expect(api).toContain("تعذر التحقق من جلسة المستخدم؛ لم يتم تعديل الطلب أو المخزون");
+  expect(api).toContain("خدمة الإلغاء الجزئي غير متاحة حاليًا");
+  expect(api).toContain("تعذر التحقق من حد محاولات الإلغاء الجزئي");
+  expect(api).toContain("تعذر قراءة لقطة الطلب؛ لم يتم تعديل الطلب أو المخزون");
+  expect(api).toContain("تعذر قراءة سجل الكميات الملغاة");
+  expect(api).toContain("تعذر تحديد تسلسل الإلغاء الجزئي");
+  expect(api).not.toContain("await db.prepare(\"SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?\").bind(order.id).first");
+});
