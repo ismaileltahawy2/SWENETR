@@ -25,6 +25,15 @@ test("route journey append validates hop creation and zero-row rollback sentinel
 });
 
 
+test("public and merchant route listing RPCs fail closed to empty result sets on read errors", () => {
+  expect(routeApi).toContain("export const listPublicStockoutRouteOptions");
+  expect(routeApi).toContain("export const listStockoutReferralCandidates");
+  expect(routeApi).toContain("export const listMyStockoutReferrals");
+  expect(routeApi).toContain("return {routes: [] as Array<{route_id:string;terminal_route_id:string");
+  expect(routeApi).toContain("return {candidates: [] as Array<{id:string;title:string;price_minor:number");
+  expect(routeApi).toContain("return {routes: [] as Array<{id:string;original_product_title:string");
+});
+
 test("route creation and journey preflight failures are normalized instead of escaping as RPC errors", () => {
   expect(routeApi).toContain("تعذر التحقق من هوية التاجر؛ لم تُنشأ إحالة نفاد المخزون");
   expect(routeApi).toContain("تعذر تأكيد نتيجة إنشاء إحالة نفاد المخزون");
