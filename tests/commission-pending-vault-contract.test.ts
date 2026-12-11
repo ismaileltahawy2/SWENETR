@@ -503,6 +503,8 @@ test("rebuilt vault currency journal capture preserves source hashes without dro
   expect(capture).toContain("source_sha256,idempotency_key,created_at");
   expect((capture.match(/NEW\.payload_sha256/g) ?? []).length).toBe(3);
   expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_capture_vault");
+  expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_no_update");
+  expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_no_delete");
   expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_update");
   expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_delete");
 });
