@@ -58,7 +58,42 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
       .bind(token, id),
     ...referral.statements,
   ];
-  await db.batch(statements);
+  let registrationBatchConfirmed = false;
+  try {
+    const results = await db.batch(statements);
+    const expectedChanges = referral.statements.length === 2 ? [1, 1, 1, 0] : [1, 1];
+    registrationBatchConfirmed = Array.isArray(results)
+      && results.length === expectedChanges.length
+      && results.every((result) => result.success === true)
+      && expectedChanges.every((expected, index) => Number(results[index]?.meta?.changes ?? Number.NaN) === expected);
+  } catch {
+    // A lost acknowledgement is reconciled from persisted identity evidence below.
+  }
+
+  if (!registrationBatchConfirmed) {
+    // Never issue a session cookie from an unconfirmed account/session/referral batch.
+    // This readback also handles an acknowledgement failure after an atomic commit.
+    try {
+      const [account, session, referralEdge] = await Promise.all([
+        db.prepare("SELECT id,full_name,email,role FROM users WHERE id=? AND email=? AND role=? LIMIT 2")
+          .bind(id, email, data.role).first<{id:string;full_name:string;email:string;role:PublicUser["role"]}>(),
+        db.prepare("SELECT id FROM sessions WHERE id=? AND user_id=? AND expires_at>datetime('now') LIMIT 2")
+          .bind(token, id).first<{id:string}>(),
+        referral.statements.length === 2
+          ? db.prepare("SELECT COUNT(*) AS count FROM referral_tree_edges WHERE child_user_id=? AND status='verified' AND json_extract(verification_evidence,'$.sessionId')=?")
+              .bind(id, token).first<{count:number}>()
+          : Promise.resolve({count:0}),
+      ]);
+      const referralConfirmed = referral.statements.length === 0
+        ? true
+        : referralEdge?.count === 1;
+      if (!account || !session || !referralConfirmed) {
+        return {ok:false as const,message:"تعذر تأكيد إنشاء الحساب والجلسة وعلاقة الإحالة بصورة ذرية. حاول تسجيل الدخول أو أعد المحاولة لاحقًا."};
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد إنشاء الحساب والجلسة بأمان. حاول تسجيل الدخول لاحقًا."};
+    }
+  }
 
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
