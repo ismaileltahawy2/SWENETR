@@ -18,7 +18,7 @@ describe("order cancellation authority and inventory boundary", () => {
 
   test("merchant acceptance is pending-only and atomically coupled to its audit event", () => {
     expect(fulfillment).toContain('import { acceptMerchantOrderAtomically } from "./order-acceptance.functions"');
-    expect(fulfillment).toContain("const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote)");
+    expect(fulfillment).toContain("const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
     expect(acceptance).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
     expect(acceptance).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
     expect(acceptance).toContain("acceptance_guard");
