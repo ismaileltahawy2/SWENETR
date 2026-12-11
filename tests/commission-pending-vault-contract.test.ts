@@ -540,6 +540,9 @@ test("rebuilt vault currency journal capture preserves source hashes without dro
   expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_capture_vault");
   expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_no_update");
   expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_no_delete");
+  expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_tahawy_source_context_guard");
+  expect(nonAllocatingVaultRebuildMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
+  expect(nonAllocatingVaultRebuildMigration).toContain("CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source");
   expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_update");
   expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_delete");
 });
