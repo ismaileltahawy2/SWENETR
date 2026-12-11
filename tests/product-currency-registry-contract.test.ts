@@ -162,3 +162,20 @@ test("owner currency import and canonical identity review require verified-IP mu
   expect(importer).toContain(", 2)");
   expect(remoteFetch).toBeGreaterThan(importGate);
 });
+
+test("currency registry refresh skips original listings locked by open stockout episodes", () => {
+  const api = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+  const importStart = api.indexOf("export const importAndApproveAllIso4217Currencies");
+  const importer = api.slice(importStart);
+  const productRefreshStart = importer.indexOf("UPDATE products");
+  const productRefreshEnd = importer.indexOf("`),", productRefreshStart);
+  const refresh = importer.slice(productRefreshStart, productRefreshEnd);
+  expect(productRefreshStart).toBeGreaterThan(-1);
+  expect(refresh).toContain("NOT EXISTS");
+  expect(refresh).toContain("FROM stockout_referral_routes r");
+  expect(refresh).toContain("JOIN merchant_product_stockout_episodes e");
+  expect(refresh).toContain("e.status='open'");
+  expect(refresh).toContain("r.route_status IN ('created','restock_notified','listing_hidden')");
+  expect(refresh).toContain("r.original_product_id=products.id");
+  expect(refresh).toContain("r.original_merchant_id=products.owner_id");
+});
