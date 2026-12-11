@@ -18,7 +18,6 @@ SET opened_after_restock_event_rowid = COALESCE((
     AND r.canonical_product_id=merchant_product_stockout_episodes.canonical_product_id
 ),0);
 
-DROP TRIGGER IF EXISTS trg_stockout_episode_update_guard;
 CREATE TRIGGER trg_stockout_episode_update_guard
 BEFORE UPDATE ON merchant_product_stockout_episodes
 WHEN NEW.id IS NOT OLD.id
