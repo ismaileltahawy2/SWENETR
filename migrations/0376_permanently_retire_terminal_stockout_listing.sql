@@ -176,7 +176,6 @@ WHEN NEW.route_status='listing_hidden'
         SELECT 1 FROM products inventory
         WHERE inventory.owner_id=NEW.original_merchant_id
           AND inventory.canonical_product_id=NEW.canonical_product_id
-          AND inventory.status='active'
           AND inventory.deleted_at IS NULL
           AND inventory.stock>0
       )
