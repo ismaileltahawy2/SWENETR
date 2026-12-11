@@ -69,3 +69,11 @@ test("route read envelopes expose success and failure explicitly to the merchant
   expect(dashboard).toContain("if (history.readError)");
   expect(dashboard).toContain("if (result.readError)");
 });
+
+
+test("storefront does not present a failed public route lookup as no alternative routes", () => {
+  const store = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+  expect(store).toContain("stockoutRoutesAvailable: stockoutRoutesResult.status === \"fulfilled\" && stockoutRoutesResult.value.readError !== true");
+  expect(store).toContain("setStockoutRoutesAvailable(false)");
+  expect(store).toContain("Alternative routes could not be verified right now");
+});
