@@ -442,7 +442,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
-    const db = requireDb();
+    let db: ReturnType<typeof requireDb>;
+    try { db = requireDb(); } catch {
+      return {ok:false as const,message:"خدمة بدء رحلة الإحالة غير متاحة حاليًا؛ لم تُنشأ رحلة."};
+    }
     const terminalRouteId = data.terminalRouteId ?? data.routeId;
     const journeyKey = "stockout-journey-start:" + data.idempotencyKey;
     let existing: {id:string;starting_route_id:string;status:string;hop_count:number;terminal_route_id:string|null;resolved_events:number}|null;
