@@ -62,3 +62,9 @@ test("store product listing distinguishes confirmed empty results from failed re
   expect(storeRoute).toContain("catalogResult.value.readError !== true");
   expect(storeRoute).toContain("productsResult.value.readError !== true");
 });
+
+
+test("canonical identity review normalizes session and D1 failures without claiming success", () => {
+  expect(products).toContain("تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق؛ لم نعلن نجاح المراجعة");
+  expect(products).toContain("reviewBatchConfirmed = Array.isArray(results) && results.length === 3");
+});
