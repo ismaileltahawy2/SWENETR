@@ -60,7 +60,7 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
     const eventId = uuid();
     const action = data.enabled ? "enabled" : "disabled";
     try {
-      await db.batch([
+      const results = await db.batch([
         db.prepare(
           "INSERT INTO owner_policy_audit_events (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,previous_version,next_version,idempotency_key,reason,created_at) VALUES (?,'project_share_exception',?,?,?,?,?,?,?,?,?)"
         ).bind(eventId, actor.id, action, current.enabled, nextEnabled, current.version, nextVersion, data.idempotencyKey, data.reason, timestamp),
@@ -68,6 +68,10 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
           "UPDATE owner_policy_settings SET enabled=?,version=?,updated_by=?,updated_at=? WHERE policy_key='project_share_exception' AND enabled=? AND version=? AND EXISTS (SELECT 1 FROM owner_policy_audit_events e WHERE e.id=? AND e.policy_key='project_share_exception' AND e.actor_user_id=? AND e.next_enabled=? AND e.next_version=?)"
         ).bind(nextEnabled, nextVersion, actor.id, timestamp, current.enabled, current.version, eventId, actor.id, nextEnabled, nextVersion),
       ]);
+      if (!Array.isArray(results) || results.length !== 2 || !results.every((result) => result.success === true)
+        || Number(results[0]?.meta?.changes ?? 0) !== 1 || Number(results[1]?.meta?.changes ?? 0) !== 1) {
+        throw new Error("owner policy audit/settings batch result envelope mismatch");
+      }
     } catch {
       const replay = await db.prepare(
         "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
