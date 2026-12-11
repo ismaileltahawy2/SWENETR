@@ -1221,18 +1221,21 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const expectedPayerTahawyLedgerCount=hasExactPayerTahawySnapshot ? 3 : 0;
           // Exact v3 payer responsibility is journaled in TAHAWY units; legacy snapshots retain three currency-domain payer memo rows.
           const expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3;
+          const hasDestinationTahawySnapshot=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2;
+          const expectedTahawyHoldCount=hasDestinationTahawySnapshot ? 1 : 0;
           const canonicalLedgerValid=!!canonicalLedgerProjection
-            && canonicalLedgerProjection.vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount
+            && canonicalLedgerProjection.vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
             && canonicalLedgerProjection.destination_ledger_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count
-            && canonicalLedgerProjection.tahawy_hold_count===1
+            && canonicalLedgerProjection.tahawy_hold_count===expectedTahawyHoldCount
             && canonicalLedgerProjection.payer_tahawy_count===expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.referral_v4_ledger_count===0
             && canonicalLedgerProjection.allocation_count===0
             && canonicalLedgerProjection.allocation_ledger_count===0
-            && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount;
+            && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
+            && (hasDestinationTahawySnapshot || (canonicalLedgerProjection.destination_line_count===0 && canonicalLedgerProjection.tahawy_line_count===0));
           if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid || !canonicalLedgerValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
