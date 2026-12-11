@@ -284,6 +284,23 @@ test("quantity increases append a new immutable line and never rewrite the origi
   })).toThrow(/combined order-line quantity cannot exceed 100/);
 });
 
+test("quantity increase adds per-line projection remainders instead of re-splitting the aggregate", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "two-odd-lines-original", merchantId: "merchant-1", listedUnitMinor: 20,
+    merchantDiscountUnitMinor: 0, quantity: 1, currency,
+  });
+  const revision = appendCommissionLineForQuantityIncrease({
+    original, additionalQuantity: 1, additionalLineId: "two-odd-lines-additional",
+  });
+  expect(original.commissionMinor).toBe(1);
+  expect(revision.additional.commissionMinor).toBe(1);
+  expect(revision.combinedCommissionMinor).toBe(2);
+  expect(revision.combinedBuyerCommissionMinor).toBe(0);
+  expect(revision.combinedSellerCommissionMinor).toBe(0);
+  expect(revision.combinedMinorUnitProjectionRemainder).toBe(2);
+  expect(revision.combinedBuyerCommissionMinor + revision.combinedSellerCommissionMinor + revision.combinedMinorUnitProjectionRemainder).toBe(revision.combinedCommissionMinor);
+});
+
 test("quantity increase exposes an indivisible aggregate minor-unit projection remainder", () => {
   const original = snapshotCommissionOrderLine({
     lineId: "increase-odd-original", merchantId: "merchant-1", listedUnitMinor: 40,
