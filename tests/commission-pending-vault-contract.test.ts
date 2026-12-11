@@ -481,6 +481,11 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("canonicalLedgerProjection");
   expect(fulfillment).toContain("ledger_related_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.destination_line_count+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("WHERE e.order_id=v.order_id");
+  const relatedLedgerStart=fulfillment.indexOf("WHERE e.order_id=v.order_id",fulfillment.indexOf("const canonicalLedgerProjection"));
+  const relatedLedgerEnd=fulfillment.indexOf("AS ledger_related_count",relatedLedgerStart);
+  expect(relatedLedgerStart).toBeGreaterThanOrEqual(0);
+  expect(relatedLedgerEnd).toBeGreaterThan(relatedLedgerStart);
+  expect(fulfillment.slice(relatedLedgerStart,relatedLedgerEnd)).not.toContain("e.source_table=");
   expect(fulfillment).toContain("e.source_id=l.id OR e.line_id=l.id");
   expect(fulfillment).toContain("WHERE a.order_id=v.order_id AND e.source_id=a.id");
   expect(fulfillment).toContain("expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3");
