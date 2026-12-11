@@ -84,10 +84,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      // Guest orders remain fulfillable without inventing an account. The order-scoped
-      // principal is used only for ledger identity and self-referral exclusion; guest
-      // evidence explicitly has no customer ancestry or referral beneficiaries.
-      const customerUserId = order.customer_user_id ?? "guest-order:" + order.id;
+      // Guest checkout is permitted, but fulfillment requires the one-time verified
+      // claim to bind this order to its customer account. Never substitute a synthetic
+      // principal for proof of contact ownership or buyer-side referral attribution.
+      if (!order.customer_user_id) {
+        return { ok: false as const, message: "لا يمكن إتمام طلب الضيف قبل ربطه بحساب العميل بعد التحقق من ملكية الهاتف أو البريد." };
+      }
+      const customerUserId = order.customer_user_id;
       // Reactivate this exact order after the protected gate opens; never create a replacement order.
       if (order.commission_snapshot_required === 0) {
         if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
@@ -1050,7 +1053,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             associationPoolMinor: expected.associationPoolMinor,
             canonicalProductId: order.canonical_product_id ?? null,
             sellerMerchantId: user.id,
-            customerId: order.customer_user_id ?? "guest-order:" + order.id,
+            customerId: order.customer_user_id,
             currency: order.currency,
             ruleVersion: expected.ruleVersion,
             associationTahawy: expectedTahawy.associationTahawy,
@@ -1074,7 +1077,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
           || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
-        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,order.customer_user_id ?? "guest-order:" + order.id);
+        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,order.customer_user_id);
         const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
           i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status,s.path_snapshot_json
           FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
@@ -1148,7 +1151,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           try {
             const commissionEvidence = {
               sellerMerchantId: user.id,
-              customerId: order.customer_user_id ?? "guest-order:" + order.id,
+              customerId: order.customer_user_id,
               associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
               associationState,
               verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
