@@ -119,7 +119,12 @@ function DashboardPage() {
       }
       try {
         const history = await listMyStockoutReferrals();
-        setRouteHistory(history.routes);
+        if (history.readError) {
+          setRouteHistory([]);
+          setMessage("تعذر تأكيد قراءة سجل إحالات نفاد المخزون؛ أوقفنا عرض سجل ناقص.");
+        } else {
+          setRouteHistory(history.routes);
+        }
       } catch {
         setRouteHistory([]);
       }
@@ -308,6 +313,11 @@ function DashboardPage() {
     if (!originalProductId) return;
     try {
       const result = await listStockoutReferralCandidates({ data: { originalProductId } });
+      if (result.readError) {
+        setCandidateProducts([]);
+        setMessage("تعذر تأكيد قراءة المنتجات المطابقة؛ أوقفنا عرض قائمة ناقصة ولم ننشئ إحالة.");
+        return;
+      }
       setCandidateProducts(result.candidates);
     } catch {
       setCandidateProducts([]);
