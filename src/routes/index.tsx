@@ -135,7 +135,7 @@ export const Route = createFileRoute("/")({
       products:
         catalogResult.status === "fulfilled" ? catalogResult.value.products : ([] as Product[]),
       productsAvailable: catalogResult.status === "fulfilled" && catalogResult.value.readError !== true,
-      publicStats: statsResult.status === "fulfilled" ? statsResult.value : null,
+      publicStats: statsResult.status === "fulfilled" && statsResult.value.readError !== true ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
       stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
       stockoutRoutesAvailable: stockoutRoutesResult.status === "fulfilled" && stockoutRoutesResult.value.readError !== true,
