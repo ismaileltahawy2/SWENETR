@@ -85,14 +85,16 @@ BEFORE UPDATE OF owner_id,title,description,category,price_minor,currency,
   currency_minor_unit_precision,currency_definition_version_id,stock,status,
   deleted_at,canonical_product_id
 ON products
-WHEN EXISTS (
-  SELECT 1 FROM stockout_referral_routes terminal
-  WHERE terminal.original_product_id=OLD.id
-    AND terminal.original_merchant_id=OLD.owner_id
-    AND terminal.canonical_product_id=OLD.canonical_product_id
-    AND terminal.attempt_no=3
-    AND terminal.route_status='listing_hidden'
-)
+WHEN OLD.status='paused'
+  AND OLD.deleted_at IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM stockout_referral_routes terminal
+    WHERE terminal.original_product_id=OLD.id
+      AND terminal.original_merchant_id=OLD.owner_id
+      AND terminal.canonical_product_id=OLD.canonical_product_id
+      AND terminal.attempt_no=3
+      AND terminal.route_status='listing_hidden'
+  )
 AND (
   NEW.owner_id IS NOT OLD.owner_id
   OR NEW.title IS NOT OLD.title
@@ -107,37 +109,22 @@ AND (
   OR NEW.deleted_at IS NOT OLD.deleted_at
   OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
 )
-AND NOT (
-  OLD.status='active'
-  AND OLD.deleted_at IS NULL
-  AND OLD.stock=0
-  AND NEW.status='paused'
-  AND NEW.deleted_at IS NOT NULL
-  AND NEW.stock IS OLD.stock
-  AND NEW.owner_id IS OLD.owner_id
-  AND NEW.title IS OLD.title
-  AND NEW.description IS OLD.description
-  AND NEW.category IS OLD.category
-  AND NEW.price_minor IS OLD.price_minor
-  AND NEW.currency IS OLD.currency
-  AND NEW.currency_minor_unit_precision IS OLD.currency_minor_unit_precision
-  AND NEW.currency_definition_version_id IS OLD.currency_definition_version_id
-  AND NEW.canonical_product_id IS OLD.canonical_product_id
-)
 BEGIN
   SELECT RAISE(ABORT,'terminal stockout listing is permanently retired; create a new listing instead');
 END;
 
 CREATE TRIGGER trg_stockout_terminal_hidden_listing_no_delete
 BEFORE DELETE ON products
-WHEN EXISTS (
-  SELECT 1 FROM stockout_referral_routes terminal
-  WHERE terminal.original_product_id=OLD.id
-    AND terminal.original_merchant_id=OLD.owner_id
-    AND terminal.canonical_product_id=OLD.canonical_product_id
-    AND terminal.attempt_no=3
-    AND terminal.route_status='listing_hidden'
-)
+WHEN OLD.status='paused'
+  AND OLD.deleted_at IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM stockout_referral_routes terminal
+    WHERE terminal.original_product_id=OLD.id
+      AND terminal.original_merchant_id=OLD.owner_id
+      AND terminal.canonical_product_id=OLD.canonical_product_id
+      AND terminal.attempt_no=3
+      AND terminal.route_status='listing_hidden'
+  )
 BEGIN
   SELECT RAISE(ABORT,'terminal stockout listing is permanently retired and cannot be deleted');
 END;
@@ -151,6 +138,8 @@ WHEN EXISTS (
    AND terminal.original_merchant_id=existing.owner_id
    AND terminal.canonical_product_id=existing.canonical_product_id
   WHERE existing.id=NEW.id
+    AND existing.status='paused'
+    AND existing.deleted_at IS NOT NULL
     AND terminal.attempt_no=3
     AND terminal.route_status='listing_hidden'
 )
