@@ -2781,3 +2781,32 @@ test("SQLite REPLACE cannot erase route journey sessions, hops or events", () =>
     db.close();
   }
 });
+
+
+test("SQLite REPLACE cannot erase pending-vault route fulfillment evidence", () => {
+  const db = createDatabase();
+  try {
+    db.exec("PRAGMA foreign_keys=OFF");
+    db.exec("DROP TRIGGER trg_stockout_route_vault_fulfilled_evidence_insert_guard");
+    db.query(
+      `INSERT INTO stockout_route_vault_fulfilled_evidence
+        (id,vault_id,route_id,order_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id,journey_id,terminal_hop_id,path_snapshot_sha256)
+       VALUES ('vault-evidence-a','vault-a','route-a','order-a','intent-a','canonical-a',
+         'product-a','merchant-a','journey-a','hop-a',?)`,
+    ).run("a".repeat(64));
+
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO stockout_route_vault_fulfilled_evidence
+        (id,vault_id,route_id,order_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id,journey_id,terminal_hop_id,path_snapshot_sha256)
+       VALUES ('vault-evidence-b','vault-a','route-b','order-b','intent-b','canonical-b',
+         'product-b','merchant-b','journey-b','hop-b',?)`,
+    ).run("b".repeat(64))).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,order_id,path_snapshot_sha256 FROM stockout_route_vault_fulfilled_evidence WHERE vault_id='vault-a'",
+    ).get()).toEqual({id:"vault-evidence-a",order_id:"order-a",path_snapshot_sha256:"a".repeat(64)});
+  } finally {
+    db.close();
+  }
+});
