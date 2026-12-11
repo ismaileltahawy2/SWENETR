@@ -34,17 +34,15 @@ test("current V3 evidence contract cannot silently reinterpret accepted prefligh
   expect(routePreflight).toContain('sessionStatus !== "order_pending"');
 });
 
-test("guest fulfillment uses an order-scoped principal and verified absence evidence without fabricating an account", () => {
+test("guest checkout cannot be fulfilled until a verified one-time claim binds the customer identity", () => {
   expect(v3Evidence).toContain("customerId: string;");
   expect(v3Evidence).toContain("!nonBlank(input.customerId)");
-  expect(fulfillment).toContain('const customerUserId = order.customer_user_id ?? "guest-order:" + order.id');
-  expect(fulfillment).toContain("customerId:order.customer_user_id");
-  expect(fulfillment).toContain("customerId:customerUserId");
-  expect(fulfillment).not.toContain("if (!order.customer_user_id)");
-  expect(fulfillment).toContain("customerPath:originalCustomerId!==null");
+  expect(fulfillment).toContain("if (!order.customer_user_id)");
+  expect(fulfillment).toContain("guest-order-claim");
+  expect(fulfillment).toContain("const customerUserId = order.customer_user_id;");
+  expect(fulfillment).not.toContain('"guest-order:" + order.id');
   expect(fulfillment).toContain("guest_order_claim_evidence WHERE order_id=? AND customer_user_id=?");
-  expect(readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8"))
-    .toContain("orders.customer_user_id.null_guest_order");
+  expect(fulfillment).toContain("customerPath:originalCustomerId!==null");
 });
 
 test("fulfillment stops when quantity, referral, or TAHAWY evidence reads are unconfirmed", () => {
