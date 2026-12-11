@@ -1275,9 +1275,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
       }
       if (order.status === "fulfilled") {
-        // A lost response may cause the client to retry after the original atomic
-        // fulfillment batch committed. Verify the persisted financial and audit
-        // facts; never recreate or mutate any ledger entry on this replay path.
+        // Current v5 orders must replay through their pending-vault evidence above.
+        // Falling through to the legacy allocation reader would accept an incomplete
+        // modern fulfillment footprint when its canonical vault is missing.
+        if (order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION
+          || order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
+          return { ok:false as const, message:"تعذر العثور على مخزن العمولة المعتمد لطلب حديث؛ أوقفنا إعادة التأكيد بدلاً من الرجوع إلى دفتر التخصيص التاريخي." };
+        }
+        // Historical orders retain their read-only legacy replay path. No new
+        // allocation or ledger rows are created by this compatibility branch.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor!);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
         const replayAllocation = await loadFulfilledOrderReplayAllocation(db as never, order.id);
