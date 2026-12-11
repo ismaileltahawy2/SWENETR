@@ -460,6 +460,8 @@ test("durable restock sequence is database-assigned, immutable and closes a fres
        VALUES ('restock-fresh','merchant-a','product-a','canonical-a','merchant-a',
          'merchant_restock',5,0,5,'restock-fresh-key')`,
     ).run();
+    // VACUUM may rewrite implicit rowids; the durable sequence and closure must survive.
+    db.exec("VACUUM");
     const sequence = db.query(
       "SELECT sequence_id FROM merchant_product_restock_event_sequences WHERE restock_event_id='restock-fresh'",
     ).get() as {sequence_id:number};
