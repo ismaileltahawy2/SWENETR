@@ -318,4 +318,9 @@ test("SQLite REPLACE cannot erase append-only partial-cancellation evidence", ()
   expect(replaceProtectionMigration).toContain("trg_order_event_reject_replacement");
   expect(replaceProtectionMigration).toContain("existing.quantity_adjustment_id=NEW.quantity_adjustment_id");
   expect(replaceProtectionMigration).toContain("order event evidence is append-only and cannot be replaced");
+
+  expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_no_update");
+  expect(replaceProtectionMigration).toContain("OLD.quantity_adjustment_id IS NOT NULL OR NEW.quantity_adjustment_id IS NOT NULL");
+  expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_no_delete");
+  expect(replaceProtectionMigration).toContain("OLD.quantity_adjustment_id IS NOT NULL");
 });
