@@ -383,6 +383,7 @@ export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }
     currency_code:string;iso_numeric_code:string;minor_unit_precision:number;
     source_release:string;approved_at:string;
   }>();
+  if (approved.success !== true || !Array.isArray(approved.results)) throw new Error("approved currency list read was not confirmed");
   const pending = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_versions d WHERE d.approval_status='source_verified_pending_owner_approval' AND NOT EXISTS (SELECT 1 FROM currency_definition_registry_current c WHERE c.currency_code=d.currency_code AND c.registry_status='active')",
   ).first<{count:number}>();
@@ -396,6 +397,9 @@ export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }
       AND (c.registry_status IS NULL OR c.registry_status<>'active'
         OR c.definition_version_id IS NOT p.currency_definition_version_id)
   `).first<{count:number}>();
+  if (![pending?.count,withdrawn?.count,staleProducts?.count].every(value=>Number.isSafeInteger(value) && Number(value)>=0)) {
+    throw new Error("currency registry counters were not confirmed");
+  }
   return {
     ok: true as const,
     approvedCurrencies: approved.results ?? [],
