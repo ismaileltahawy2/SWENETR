@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 const migration0362 = readFileSync("migrations/0362_lock_origin_listing_during_stockout_routes.sql", "utf8");
 const migration0363 = readFileSync("migrations/0363_preserve_origin_listing_lock_after_terminal_hide.sql", "utf8");
 const migration0366 = readFileSync("migrations/0366_require_zero_stock_for_terminal_stockout_hide.sql", "utf8");
+const migration0376 = readFileSync("migrations/0376_permanently_retire_terminal_stockout_listing.sql", "utf8");
 
-bunTest("terminal stockout hide does not release the origin listing lock before episode closure", () => {
+bunTest("terminal stockout origin remains retired after a distinct new listing closes the episode", () => {
   const db = new Database(":memory:");
   try {
     db.exec(`
@@ -24,53 +25,96 @@ bunTest("terminal stockout hide does not release the origin listing lock before 
         route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL
       );
       CREATE TABLE merchant_product_stockout_episodes (
-        id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL,
-        canonical_product_id TEXT NOT NULL, status TEXT NOT NULL
+        id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
+        episode_number INTEGER NOT NULL, status TEXT NOT NULL, opening_reason TEXT NOT NULL,
+        opened_at TEXT NOT NULL, closed_at TEXT, closed_by_restock_event_id TEXT,
+        opened_after_restock_event_rowid INTEGER NOT NULL DEFAULT 0,
+        opened_after_restock_event_sequence INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE merchant_product_restock_events (
+        id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, product_id TEXT NOT NULL,
+        canonical_product_id TEXT NOT NULL, actor_user_id TEXT NOT NULL,
+        event_kind TEXT NOT NULL, created_at TEXT NOT NULL, stock_after INTEGER NOT NULL
+      );
+      CREATE TABLE merchant_product_restock_event_sequences (
+        sequence_id INTEGER NOT NULL UNIQUE, restock_event_id TEXT NOT NULL PRIMARY KEY
       );
       INSERT INTO products VALUES (
         'origin-1','merchant-1','canonical-1','active',NULL,0,
         'Original','Original description','category',1000,'EGP',2,'egp-v1'
       );
       INSERT INTO merchant_product_stockout_episodes
-        VALUES ('episode-1','merchant-1','canonical-1','open');
+        (id,merchant_id,canonical_product_id,episode_number,status,opening_reason,
+         opened_at,opened_after_restock_event_rowid,opened_after_restock_event_sequence)
+      VALUES ('episode-1','merchant-1','canonical-1',1,'open','stock_depletion',
+        '2026-12-11T00:00:00.000Z',0,0);
       INSERT INTO stockout_referral_routes
         VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3);
     `);
     db.exec(migration0362);
     db.exec(migration0363);
     db.exec(migration0366);
+    db.exec(migration0376);
 
-    // The terminal-hide exception cannot smuggle a stock increase into the same UPDATE.
+    // The terminal-hide transition is the only permitted mutation of the origin.
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
-    expect(() => db.query(
-      "UPDATE products SET status='paused',deleted_at='2026-12-11',stock=1 WHERE id='origin-1'",
-    ).run()).toThrow(/remains immutable until its stockout referral episode is closed/);
-    expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
-      .toEqual({status:"active",deleted_at:null,stock:0});
-
-    // The third terminal route may perform its one permitted automatic hide.
     expect(() => db.query(
       "UPDATE products SET status='paused',deleted_at='2026-12-11' WHERE id='origin-1'",
     ).run()).not.toThrow();
+    expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
+      .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
 
-    // The hidden terminal state must not become a loophole for merchant edits.
+    // The terminal origin cannot be edited, restocked, reactivated, deleted or replaced.
     expect(() => db.query("UPDATE products SET title='Rewritten' WHERE id='origin-1'").run())
-      .toThrow(/remains immutable until its stockout referral episode is closed/);
+      .toThrow(/permanently retired|remains immutable/);
     expect(() => db.query("UPDATE products SET price_minor=2000 WHERE id='origin-1'").run())
-      .toThrow(/remains immutable until its stockout referral episode is closed/);
+      .toThrow(/permanently retired|remains immutable/);
+    expect(() => db.query("UPDATE products SET stock=1 WHERE id='origin-1'").run())
+      .toThrow(/permanently retired/);
     expect(() => db.query(
       "UPDATE products SET status='active',deleted_at=NULL WHERE id='origin-1'",
-    ).run()).toThrow(/remains immutable until its stockout referral episode is closed/);
+    ).run()).toThrow(/permanently retired|remains immutable/);
     expect(() => db.query("DELETE FROM products WHERE id='origin-1'").run())
-      .toThrow(/cannot be deleted while its stockout referral episode is open/);
+      .toThrow(/cannot be deleted/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO products
+        (id,owner_id,title,description,category,price_minor,currency,stock,status,
+         canonical_product_id,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES ('origin-1','merchant-1','Replacement','description','category',1000,
+        'EGP',0,'active','canonical-1',2,'egp-v1')
+    `).run()).toThrow(/permanently retired/);
 
-    // Inventory-only writes remain possible while the episode is open.
-    expect(() => db.query("UPDATE products SET stock=stock+1 WHERE id='origin-1'").run()).not.toThrow();
+    // A distinct listing and its explicit new_listing_stock event close the episode.
+    db.query(`
+      INSERT INTO products VALUES (
+        'new-listing','merchant-1','New listing','New description','category',
+        1000,'EGP',2,'egp-v1'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,created_at,stock_after)
+      VALUES ('new-listing-event','merchant-1','new-listing','canonical-1','merchant-1',
+        'new_listing_stock','2026-12-11T00:01:00.000Z',1)
+    `).run();
+    db.query(
+      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (1,'new-listing-event')",
+    ).run();
+    expect(() => db.query(`
+      UPDATE merchant_product_stockout_episodes
+      SET status='closed',closed_at='2026-12-11T00:01:00.000Z',
+          closed_by_restock_event_id='new-listing-event'
+      WHERE id='episode-1'
+    `).run()).not.toThrow();
 
-    // Closing the exact episode releases the lock for legitimate later maintenance.
-    db.query("UPDATE merchant_product_stockout_episodes SET status='closed' WHERE id='episode-1'").run();
-    expect(() => db.query("UPDATE products SET title='Restocked listing' WHERE id='origin-1'").run())
-      .not.toThrow();
+    expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
+      .toEqual({status:"closed"});
+    expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
+      .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
+    expect(() => db.query("UPDATE products SET title='Still retired' WHERE id='origin-1'").run())
+      .toThrow(/permanently retired/);
+    expect(db.query("SELECT status,stock FROM products WHERE id='new-listing'").get())
+      .toEqual({status:"active",stock:1});
   } finally {
     db.close();
   }
