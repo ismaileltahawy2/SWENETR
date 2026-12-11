@@ -676,12 +676,19 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
-    const actor = await currentUser();
+    let actor: Awaited<ReturnType<typeof currentUser>>;
+    try { actor = await currentUser(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من هوية التاجر؛ لم تُضف أي مرحلة للمسار."};
+    }
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "إضافة مرحلة للمسار متاحة للتاجر الوسيط الموثق فقط." };
     }
-    const db = requireDb();
+    let db: ReturnType<typeof requireDb>;
+    try { db = requireDb(); } catch {
+      return {ok:false as const,message:"خدمة المسارات غير متاحة حاليًا؛ لم تُضف أي مرحلة."};
+    }
     const appendKey = "stockout-journey-hop:" + data.idempotencyKey;
+    try {
     const replay = await db.prepare(
       "SELECT h.id,h.journey_id,h.route_id,h.predecessor_hop_id,h.hop_index,h.original_merchant_id FROM stockout_route_chain_hops h WHERE h.append_idempotency_key=? LIMIT 1",
     ).bind(appendKey).first<{id:string;journey_id:string;route_id:string;predecessor_hop_id:string|null;hop_index:number;original_merchant_id:string}>();
@@ -798,6 +805,20 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
       return { ok: true as const, hopId: committed.id, hopIndex: committed.hop_index, repeated: false as const };
     }
     return { ok: true as const, hopId, hopIndex: last.hop_index + 1, repeated: false as const };
+    } catch {
+      try {
+        const committed = await db.prepare(
+          "SELECT id,hop_index,journey_id,route_id,predecessor_hop_id,original_merchant_id FROM stockout_route_chain_hops WHERE append_idempotency_key=? LIMIT 1",
+        ).bind(appendKey).first<{id:string;hop_index:number;journey_id:string;route_id:string;predecessor_hop_id:string|null;original_merchant_id:string}>();
+        if (committed && committed.journey_id === data.journeyId && committed.route_id === data.routeId
+          && committed.predecessor_hop_id === data.predecessorHopId && committed.original_merchant_id === actor.id) {
+          return {ok:true as const,hopId:committed.id,hopIndex:committed.hop_index,repeated:true as const};
+        }
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة إضافة مرحلة المسار؛ لا تبدأ محاولة جديدة بمفتاح مختلف قبل مراجعة الرحلة."};
+      }
+      return {ok:false as const,message:"تعذر إضافة مرحلة المسار أو تأكيدها؛ لم يتم اعتماد مرحلة جزئية."};
+    }
   });
 
 /** Return only eligible matching receiver products for an authenticated merchant. */
