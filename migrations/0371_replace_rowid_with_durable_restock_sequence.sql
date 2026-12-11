@@ -31,7 +31,7 @@ DROP TRIGGER IF EXISTS trg_stockout_episode_update_guard;
 
 CREATE TRIGGER trg_restock_sequence_reject_caller_sequence
 BEFORE INSERT ON merchant_product_restock_event_sequences
-WHEN NEW.sequence_id IS NOT NULL
+WHEN NEW.sequence_id IS NOT -1
   OR NOT EXISTS (SELECT 1 FROM merchant_product_restock_events r
     WHERE r.id=NEW.restock_event_id)
 BEGIN
