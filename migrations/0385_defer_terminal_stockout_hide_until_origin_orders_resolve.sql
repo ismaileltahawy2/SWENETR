@@ -34,6 +34,6 @@ WHEN NEW.route_status='listing_hidden'
       )
   )
 BEGIN
-  SELECT RAISE(ABORT,'terminal stockout route requires no active origin orders, an open episode and active zero-stock origin listing');
+  SELECT RAISE(ABORT,'terminal stockout route requires an open episode and active zero-stock origin listing');
 END;
 
