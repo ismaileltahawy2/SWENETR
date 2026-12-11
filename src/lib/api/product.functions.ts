@@ -240,7 +240,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
         .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
     ]);
   } catch {
-    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
+    // Reconcile below in case the batch committed but its acknowledgement was lost.
   }
   const reviewBatchConfirmed = Array.isArray(results) && results.length === 3
     && results.every((result) => result.success === true)
