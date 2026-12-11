@@ -1174,7 +1174,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const hasExactPayerTahawySnapshot=heldVault.payer_commission_tahawy_rule_version==="commission-payer-v3-equal-125bp-tahawy";
           const expectedPayerTahawyLedgerCount=hasExactPayerTahawySnapshot ? 3 : 0;
           // Exact v3 payer responsibility is journaled in TAHAWY units; legacy snapshots retain three currency-domain payer memo rows.
-          const expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 1 : 3;
+          const expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3;
           const canonicalLedgerValid=!!canonicalLedgerProjection
             && canonicalLedgerProjection.vault_currency_count===expectedVaultCurrencyLedgerCount
             && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
