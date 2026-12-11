@@ -39,6 +39,10 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       CREATE TABLE merchant_product_restock_event_sequences (
         sequence_id INTEGER NOT NULL UNIQUE, restock_event_id TEXT NOT NULL PRIMARY KEY
       );
+      CREATE TABLE canonical_product_identities (
+        id TEXT PRIMARY KEY, verification_status TEXT NOT NULL
+      );
+      INSERT INTO canonical_product_identities VALUES ('canonical-1','verified');
       INSERT INTO products VALUES (
         'origin-1','merchant-1','canonical-1','active',NULL,0,
         'Original','Original description','category',1000,'EGP',2,'egp-v1'
@@ -100,6 +104,18 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     `).run();
     db.query(
       "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (1,'new-listing-event')",
+    ).run();
+    db.query(
+      "UPDATE canonical_product_identities SET verification_status='unverified' WHERE id='canonical-1'",
+    ).run();
+    expect(() => db.query(`
+      UPDATE merchant_product_stockout_episodes
+      SET status='closed',closed_at='2026-12-11T00:01:00.000Z',
+          closed_by_restock_event_id='new-listing-event'
+      WHERE id='episode-1'
+    `).run()).toThrow(/fresh sequenced replenishment event/);
+    db.query(
+      "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-1'",
     ).run();
     expect(() => db.query(`
       UPDATE merchant_product_stockout_episodes
