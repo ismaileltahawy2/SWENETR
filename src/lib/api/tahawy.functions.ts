@@ -708,10 +708,16 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
       }
       return {ok:false as const,message:"تم اعتماد هذا الطلب مسبقًا أو أن مفتاح التكرار لا يطابق العملية الأصلية."};
     }
-    const ip = requestIp();
-    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
-    const rateKey = await digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip);
-    if (await incrementRateLimit(db, rateKey) > 10) {
+    let rateAllowed: boolean;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+      const rateKey = await digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip);
+      rateAllowed = await incrementRateLimit(db, rateKey) <= 10;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد حد أمان اعتماد تعويض TAHAWY؛ لم يُعتمد الطلب."};
+    }
+    if (!rateAllowed) {
       return {ok:false as const,message:"تم تجاوز عدد محاولات اعتماد تعويض TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
     }
     const c=await db.prepare(
@@ -742,13 +748,23 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
       || source.sourceCurrency!==c.source_currency || source.sourceMinorDigits!==c.source_minor_digits) {
       return {ok:false as const,message:"تغيرت بيانات المصدر منذ فتح الطلب؛ أُوقف الاعتماد دون أي تعديل مالي."};
     }
-    const approvalId=uuid();
-    const reversalId=uuid();
-    const approvedEventId=uuid();
-    const completedEventId=uuid();
+    let approvalId: string;
+    let reversalId: string;
+    let approvedEventId: string;
+    let completedEventId: string;
+    let cashReturnId: string | null;
+    let tahawyReturnId: string;
+    try {
+      approvalId=uuid();
+      reversalId=uuid();
+      approvedEventId=uuid();
+      completedEventId=uuid();
+      cashReturnId=source.amountMinor>0?uuid():null;
+      tahawyReturnId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لاعتماد تعويض TAHAWY؛ لم يُعتمد الطلب."};
+    }
     const approvedAt=new Date().toISOString();
-    const cashReturnId=source.amountMinor>0?uuid():null;
-    const tahawyReturnId=uuid();
     const reversalKey="tahawy-compensation-reversal:"+c.id;
     const statements=[
       db.prepare("INSERT INTO tahawy_aggregation_compensation_approvals(id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at) VALUES (?,?,?,?,?,?,?)")
