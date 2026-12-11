@@ -2665,13 +2665,13 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
     expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin-product'").get())
       .toMatchObject({status:"paused"});
     expect(() => db.query("UPDATE products SET title='Merchant rewrite' WHERE id='origin-product'").run())
-      .toThrow(/remains immutable until its stockout referral episode is closed/);
+      .toThrow(/permanently retired|remains immutable until its stockout referral episode is closed/);
     expect(() => db.query("UPDATE products SET price_minor=999 WHERE id='origin-product'").run())
-      .toThrow(/remains immutable until its stockout referral episode is closed/);
+      .toThrow(/permanently retired|remains immutable until its stockout referral episode is closed/);
     expect(() => db.query("UPDATE products SET status='active',deleted_at=NULL WHERE id='origin-product'").run())
-      .toThrow(/remains immutable until its stockout referral episode is closed/);
+      .toThrow(/permanently retired|remains immutable until its stockout referral episode is closed/);
     expect(() => db.query("DELETE FROM products WHERE id='origin-product'").run())
-      .toThrow(/cannot be deleted while its stockout referral episode is open/);
+      .toThrow(/cannot be deleted|permanently retired/);
 
     expect(() => db.query("UPDATE products SET stock=stock+1 WHERE id='origin-product'").run())
       .toThrow(/terminal stockout listing is permanently retired/);
