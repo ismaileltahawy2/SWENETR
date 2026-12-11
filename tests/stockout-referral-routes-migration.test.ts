@@ -2854,3 +2854,40 @@ test("SQLite REPLACE cannot erase pending-vault route fulfillment evidence", () 
     db.close();
   }
 });
+
+
+test("a terminal route cannot hide or retire an origin replenished before the hide transition", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db,{id:"pre-restock-route-1",attemptNo:1,idempotencyKey:"pre-restock-key-1"});
+    markRouteNotified(db,"pre-restock-route-1");
+    insertRoute(db,{id:"pre-restock-route-2",receivingProductId:"receiver-product-b",attemptNo:2,idempotencyKey:"pre-restock-key-2"});
+    markRouteNotified(db,"pre-restock-route-2");
+    insertRoute(db,{id:"pre-restock-route-3",receivingProductId:"receiver-product-c",attemptNo:3,idempotencyKey:"pre-restock-key-3"});
+    markRouteNotified(db,"pre-restock-route-3");
+
+    db.query("UPDATE products SET stock=stock+1 WHERE id='origin-product'").run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+      VALUES ('pre-terminal-restock-event','merchant-a','origin-product','canonical-1',
+        'merchant-a','merchant_restock',1,0,1,'pre-terminal-restock-key')
+    `).run();
+
+    expect(db.query(
+      "SELECT status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1'",
+    ).get()).toEqual({status:"closed"});
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='pre-restock-route-3'",
+    ).run()).toThrow(/requires an open episode and active zero-stock origin listing/);
+    expect(db.query(
+      "SELECT route_status FROM stockout_referral_routes WHERE id='pre-restock-route-3'",
+    ).get()).toEqual({route_status:"restock_notified"});
+    expect(db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-product'",
+    ).get()).toMatchObject({status:"active",deleted_at:null,stock:1});
+  } finally {
+    db.close();
+  }
+});
