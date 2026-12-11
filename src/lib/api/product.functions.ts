@@ -94,11 +94,22 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
   const id = crypto.randomUUID();
   let canonicalProductId: string | null = null;
+  let canonicalIdentityStatus: "unverified" | "verified" | "held" | "rejected" | "missing" = "missing";
   if (data.brand && data.model) {
     const canonicalKey = createCanonicalProductKey(data);
-    await db.prepare("INSERT OR IGNORE INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')").bind(crypto.randomUUID(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
-    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
-    canonicalProductId = identity?.id ?? null;
+    try {
+      // INSERT OR IGNORE is intentional for an existing exact canonical key; the
+      // subsequent read is mandatory so a failed insert cannot silently detach a listing.
+      await db.prepare("INSERT OR IGNORE INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')")
+        .bind(crypto.randomUUID(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
+      const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE canonical_key=? LIMIT 1")
+        .bind(canonicalKey).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
+      if (!identity) return {ok:false as const,message:"تعذر تثبيت الهوية المطابقة للمنتج؛ لم ننشئ إعلانًا منفصلًا بهوية ناقصة."};
+      canonicalProductId = identity.id;
+      canonicalIdentityStatus = identity.verification_status;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد هوية المنتج الأساسية؛ لم يتم إنشاء المنتج."};
+    }
   }
   const statements = [
     db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,?,?, 'active',?,?,?)")
@@ -136,7 +147,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
       return { ok: false as const, message: "تعذر التحقق من حفظ المنتج وحركة مخزونه؛ لم نعلن نجاح الإنشاء." };
     }
   }
-  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalIdentityStatus };
 });
 
 /** Merchant explicitly re-prices a stale listing against the currently active ISO precision. */
