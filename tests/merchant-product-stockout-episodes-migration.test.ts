@@ -596,3 +596,32 @@ test("SQLite REPLACE cannot erase stockout episodes or restock evidence", () => 
     db.close();
   }
 });
+
+
+test("SQLite REPLACE cannot bypass the origin listing lock before a route exists", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db,"product-a",1);
+    const episode = openEpisode(db);
+    expect(episode?.status).toBe("open");
+
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO products
+        (id,owner_id,title,description,category,price_minor,currency,stock,status,
+         canonical_product_id,currency_minor_unit_precision,currency_definition_version_id)
+       SELECT id,owner_id,'Replaced origin',description,category,price_minor,currency,stock,status,
+              canonical_product_id,currency_minor_unit_precision,currency_definition_version_id
+       FROM products WHERE id='product-a'`,
+    ).run()).toThrow(/cannot be replaced while its stockout episode is open/);
+
+    expect(db.query(
+      "SELECT id,title,stock,status FROM products WHERE id='product-a'",
+    ).get()).toEqual({id:"product-a",title:"Product",stock:0,status:"active"});
+    expect(db.query(
+      "SELECT id,status FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({id:episode?.id,status:"open"});
+  } finally {
+    db.close();
+  }
+});
