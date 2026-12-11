@@ -1521,3 +1521,13 @@ The two refs do not merely differ by a few forward migrations. The integration t
 
 
 - Owner-policy replay follow-up: the uncertain/malformed batch acknowledgement recovery branch now confirms that the persisted policy setting still matches the replayed audit event's exact version before returning replay success. Added a corresponding contract assertion. Source commit: `671b6f24ec8847ba4bd0c819f3717e309a4341da`; contract commit: `f60714778f42c05840c168f23461396c5b38f0ea`. Static only; no tests or runtime verification were run.
+
+## Guest fulfillment must require verified claim at the D1 boundary — 2026-12-11
+Static review found that the API had begun rejecting unclaimed guest orders, but the database still allowed a direct pending-vault insert or a legacy commission-allocation insert for an order whose `customer_user_id` was NULL. Migration 0322 also accepted either a legacy allocation or a pending vault as the fulfillment anchor, so an alternate/legacy write path could bypass the API-only claim check.
+
+- The approved guest-checkout policy remains: checkout as guest is allowed; fulfillment and commission processing require the later one-time verified claim to bind the immutable order to a customer account. The OTP delivery contract remains disabled until its provider receipt contract and protected secret are configured.
+- `order-fulfillment.functions.ts` now rejects a NULL customer identity before activation, replay or financial writes, uses only the real claimed customer ID for Association and TAHAWY principal exclusion, and requires a non-null customer ancestry snapshot.
+- Forward migration `0359_guest_fulfillment_requires_verified_claim.sql` adds D1 guards on order fulfillment, pending-vault insertion and legacy allocation insertion. A pre-existing legacy allocation does not bypass the order transition guard.
+- Added `tests/guest-order-fulfillment-claim-gate.sqlite.test.ts`; updated both V4 guest integration contracts; added all three effective-trigger assertions and the focused fixture to `scripts/test-d1-local.sh`.
+- Source correction: `88076833b2c10733d10aad5cc2d0e585aa13c242`; customer ancestry non-null follow-up: `f9c55e26da1c945773636c5dca0bda784eca1524`; migration: `a36e356177ae8de818fa700259ce701b2442de4d`; SQLite contract: `8d32e5fd6e01d52d2c249c3f707b996618ec44ca`; D1 harness: `fd322244fdba837a0d967ae48ff354c4601689a9`.
+- Static authoring/review only. No Bun test, D1 migration replay, lint, typecheck, build, Worker, HTTP/RPC or Android verification was run. All verification holds remain active; skipped Actions are not passes.
