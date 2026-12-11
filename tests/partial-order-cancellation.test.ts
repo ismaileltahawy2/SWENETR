@@ -92,7 +92,8 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
-  expect(api).toContain("const actor=await currentUser()");
+  expect(api).toContain("let actor: Awaited<ReturnType<typeof currentUser>>");
+  expect(api).toContain("actor=await currentUser()");
   expect(api).toContain("actor.role!==\"customer\" && actor.role!==\"merchant\"");
   expect(api).toContain("customer_user_id=?");
   expect(api).toContain("merchant_id=?");
@@ -103,7 +104,8 @@ test("customer and merchant identity are derived from the authenticated server s
   expect(api).toContain("e.actor_user_id=a.actor_user_id");
   expect(api).toContain("prior=await findCommittedReplay(db,data.idempotencyKey)");
   expect(api).toContain("تعذر التحقق من سجل الإلغاء السابق");
-  expect(api).not.toContain("findCommittedReplay(db,data.idempotencyKey).catch(()=>null)");
+  expect(api).toContain("تعذر تأكيد نتيجة الإلغاء الجزئي بعد تعثر الدفعة");
+  expect(api).toContain("try { replay=await findCommittedReplay(db,data.idempotencyKey); } catch");
 });
 
 test("fulfillment derives the remaining quantity and commission from immutable adjustments", () => {
