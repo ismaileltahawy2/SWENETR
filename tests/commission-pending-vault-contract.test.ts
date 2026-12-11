@@ -529,6 +529,12 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL");
 });
 
+test("TAHAWY fulfillment replay accepts both supported tree-weighting versions only when they match the immutable vault snapshot", () => {
+  expect(fulfillment).toContain("REGISTRATION_TREE_RULE_V1 || plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V2");
+  expect(fulfillment).toContain("plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version");
+  expect(fulfillment).not.toContain("plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1\n              && plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version");
+});
+
 test("rebuilt vault currency journal capture preserves source hashes without dropping the vault trigger", () => {
   const captureStart = nonAllocatingVaultRebuildMigration.indexOf("CREATE TRIGGER trg_commission_ledger_capture_vault");
   const captureEnd = nonAllocatingVaultRebuildMigration.indexOf("END;", captureStart);
