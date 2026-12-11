@@ -1,14 +1,17 @@
--- Replace implicit SQLite rowid freshness with a durable AUTOINCREMENT ledger.
+-- Replace implicit SQLite rowid freshness with a durable, explicitly stored sequence ledger.
 -- rowid may be rewritten by VACUUM for ordinary rowid tables; episode closure
 -- must instead compare against a persistent sequence allocated independently.
 CREATE TABLE merchant_product_restock_event_sequences (
-  sequence_id INTEGER PRIMARY KEY AUTOINCREMENT,
-  restock_event_id TEXT NOT NULL UNIQUE
+  sequence_id INTEGER NOT NULL UNIQUE
+    CHECK (typeof(sequence_id)='integer' AND sequence_id>0),
+  restock_event_id TEXT NOT NULL PRIMARY KEY
     REFERENCES merchant_product_restock_events(id)
 );
 
-INSERT INTO merchant_product_restock_event_sequences (restock_event_id)
-SELECT id FROM merchant_product_restock_events ORDER BY rowid;
+INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id)
+SELECT ROW_NUMBER() OVER (ORDER BY rowid),id
+FROM merchant_product_restock_events
+ORDER BY rowid;
 
 ALTER TABLE merchant_product_stockout_episodes
   ADD COLUMN opened_after_restock_event_sequence INTEGER NOT NULL DEFAULT 0
@@ -35,9 +38,17 @@ DROP TRIGGER IF EXISTS trg_stockout_episode_capture_restock_cursor;
 
 CREATE TRIGGER trg_restock_sequence_reject_caller_sequence
 BEFORE INSERT ON merchant_product_restock_event_sequences
-WHEN NEW.sequence_id IS NOT -1
+WHEN NEW.sequence_id IS NOT (
+    SELECT COALESCE(MAX(sequence_id),0)+1
+    FROM merchant_product_restock_event_sequences
+  )
   OR NOT EXISTS (SELECT 1 FROM merchant_product_restock_events r
     WHERE r.id=NEW.restock_event_id)
+  OR NEW.restock_event_id IS NOT (
+    SELECT r.id FROM merchant_product_restock_events r ORDER BY r.rowid DESC LIMIT 1
+  )
+  OR EXISTS (SELECT 1 FROM merchant_product_restock_event_sequences s
+    WHERE s.restock_event_id=NEW.restock_event_id)
 BEGIN
   SELECT RAISE(ABORT,'restock event sequence is database-managed');
 END;
@@ -138,8 +149,9 @@ END;
 CREATE TRIGGER trg_merchant_restock_sequence_and_close_episode
 AFTER INSERT ON merchant_product_restock_events
 BEGIN
-  INSERT INTO merchant_product_restock_event_sequences (restock_event_id)
-  VALUES (NEW.id);
+  INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id)
+  SELECT COALESCE(MAX(sequence_id),0)+1,NEW.id
+  FROM merchant_product_restock_event_sequences;
 
   UPDATE merchant_product_stockout_episodes
   SET status='closed',closed_at=NEW.created_at,closed_by_restock_event_id=NEW.id
