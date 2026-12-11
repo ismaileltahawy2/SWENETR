@@ -85,3 +85,10 @@ test("order placement fails closed when identity, database, idempotency, rate-li
   expect(orderPlacementSource).toContain("تعذر قراءة أدلة رحلة الإحالة");
   expect(orderPlacementSource).toContain("تعذر إنشاء بصمة لقطة TAHAWY");
 });
+
+
+test("new order placement fails closed if the protected commission launch binding cannot be read", () => {
+  expect(orderPlacementSource).toContain("let commissionLaunchEnabled: boolean");
+  expect(orderPlacementSource).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
+  expect(orderPlacementSource).toContain("تعذر التحقق من حالة بوابة العمولة المحمية؛ لم يتم إنشاء طلب جديد أو حجز المخزون");
+});
