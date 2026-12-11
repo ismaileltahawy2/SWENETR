@@ -20,3 +20,13 @@ describe("customer display currency preference abuse boundary", () => {
     expect(block.includes("displayCurrency: data.displayCurrency")).toBe(true);
   });
 });
+
+
+test("display currency preference RPCs fail closed and reconcile uncertain writes", () => {
+  const api = readFileSync(new URL("../src/lib/api/fx-display.functions.ts", import.meta.url), "utf8");
+  expect(api).toContain("تعذر التحقق من جلسة العميل؛ لم يتم تغيير تفضيل العملة");
+  expect(api).toContain("تعذر قراءة تفضيل عملة العرض من قاعدة البيانات");
+  expect(api).toContain("تعذر التحقق من حد تغييرات عملة العرض");
+  expect(api).toContain("updateConfirmed=result.success===true && Number(result.meta?.changes ?? 0)===1");
+  expect(api).toContain("تعذر التحقق من نتيجة تغيير عملة العرض؛ لم نعلن نجاح العملية");
+});
