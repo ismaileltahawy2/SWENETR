@@ -64,3 +64,13 @@ test("v5 fulfilled orders fail closed when the canonical pending vault is missin
   expect(replayBranch).toContain("order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2");
   expect(replayBranch).toContain("Historical orders retain their read-only legacy replay path");
 });
+
+test("canonical fulfillment coordinator does not re-enter legacy allocation writers", () => {
+  expect(coordinatorSource).not.toContain("commission-allocation-insert-plan");
+  expect(coordinatorSource).not.toContain("commission-component-accrual-writer");
+  expect(coordinatorSource).not.toContain("referral-commission-reserve-writer");
+  expect(coordinatorSource).not.toContain("buildCommissionAllocationInsertPlan");
+  expect(coordinatorSource).not.toContain("buildCommissionComponentAccrualStatements");
+  expect(coordinatorSource).not.toContain("buildReferralCommissionReserveStatements");
+  expect(coordinatorSource).toContain("تم تعطيل مسار الترحيل المحاسبي القديم");
+});
