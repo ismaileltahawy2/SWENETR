@@ -546,3 +546,53 @@ test("durable sequence migration backfills closed historical episodes without mu
     db.close();
   }
 });
+
+
+test("SQLite REPLACE cannot erase stockout episodes or restock evidence", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const episode = openEpisode(db);
+    expect(episode?.status).toBe("open");
+
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO merchant_product_stockout_episodes
+        (id,merchant_id,canonical_product_id,episode_number,status,opening_reason)
+       VALUES (?, 'merchant-a','canonical-a',2,'open','stock_depletion')`,
+    ).run(episode?.id)).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'",
+    ).all()).toEqual([{id:episode?.id,episode_number:1,status:"open"}]);
+
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-replace','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'restock-replace-key')`,
+    ).run();
+
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-replace','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'restock-replace-key')`,
+    ).run()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,quantity_added,idempotency_key FROM merchant_product_restock_events WHERE id='restock-replace'",
+    ).get()).toEqual({id:"restock-replace",quantity_added:5,idempotency_key:"restock-replace-key"});
+
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO merchant_product_restock_event_sequences
+        (sequence_id,restock_event_id) VALUES (2,'restock-replace')`,
+    ).run()).toThrow(/database-managed|cannot be replaced/);
+    expect(db.query(
+      "SELECT sequence_id FROM merchant_product_restock_event_sequences WHERE restock_event_id='restock-replace'",
+    ).get()).toEqual({sequence_id:1});
+  } finally {
+    db.close();
+  }
+});
