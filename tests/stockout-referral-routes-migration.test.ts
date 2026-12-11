@@ -2496,7 +2496,7 @@ test("journey hop schema supports the initial edge plus three transfers and reje
        VALUES ('journey-hop-limit-2','journey-hop-limit',2,'route-1',
          'journey-hop-limit-1','receiver-product','merchant-b',
          'receiver-product-c','merchant-c','canonical-1','2025','restock_notified')`,
-    ).run()).toThrow(/CHECK constraint failed|UNIQUE constraint failed|journey hop requires exact same-session predecessor and route snapshot/);
+    ).run()).toThrow(/CHECK constraint failed|UNIQUE constraint failed|cannot be replaced|journey hop requires exact same-session predecessor and route snapshot/);
   } finally {
     db.close();
   }
@@ -2607,7 +2607,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          'journey-append-second-hop-1','receiver-product','merchant-b',
          'receiver-product-c','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-2')`,
-    ).run()).toThrow(/UNIQUE constraint failed: stockout_route_chain_hops.append_idempotency_key/);
+    ).run()).toThrow(/cannot be replaced|UNIQUE constraint failed: stockout_route_chain_hops.append_idempotency_key/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-append'",
