@@ -112,7 +112,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   }
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp());
+    let clientIp:string|null;
+    try { clientIp=requestIp(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب؛ لم يتم تعديل الطلب أو المخزون."};
+    }
+    if(!clientIp) return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب؛ لم يتم تعديل الطلب أو المخزون."};
+    const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp);
     if (cancelled === null) return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
     if (!cancelled) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
     return { ok: true as const };
@@ -1545,7 +1550,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return {ok:false as const,message:"تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة؛ لم نؤكد الإتمام أو أي تسوية."};
       }
     }
-    const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp());
+    let clientIp:string|null;
+    try { clientIp=requestIp(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب؛ لم يتم تحديث حالة الطلب."};
+    }
+    if(!clientIp) return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب؛ لم يتم تحديث حالة الطلب."};
+    const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp);
     if (accepted === null) return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
     if (!accepted) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
     return { ok: true as const };
