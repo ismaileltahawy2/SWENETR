@@ -35,6 +35,12 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(cancellation).toContain("return null");
   });
 
+  test("cancellation replay cannot bypass missing route-terminal evidence or a commission allocation", () => {
+    expect(cancellation).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
+    expect(cancellation).toContain("s.status='cancelled' AND je.to_status='cancelled' AND je.order_id=o.id");
+    expect(cancellation).toContain("async function hasCommittedCancellation");
+  });
+
   test("stockout journey cancellation requires persisted order linkage and no prior allocation", () => {
     expect(cancellation).toContain("stockout_route_order_intents i ON i.order_id=o.id AND i.journey_id=s.id");
     expect(cancellation).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
