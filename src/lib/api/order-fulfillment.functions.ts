@@ -962,7 +962,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           && replayV3Enrollment.results.length === 0
           ? await loadReferralV2VerticalEvidenceSnapshot(db, {
               orderId:order.id,allocationId:replayAllocation.id,merchantId:user.id,
-              customerId:order.customer_user_id ?? "",treeRuleVersion:order.referral_tree_rule_version,
+              customerId:customerUserId,treeRuleVersion:order.referral_tree_rule_version,
               distributionPolicyVersion:REFERRAL_DISTRIBUTION_POLICY_V2,
             })
           : null;
@@ -1053,7 +1053,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             associationPoolMinor: expected.associationPoolMinor,
             canonicalProductId: order.canonical_product_id ?? null,
             sellerMerchantId: user.id,
-            customerId: order.customer_user_id,
+            customerId: customerUserId,
             currency: order.currency,
             ruleVersion: expected.ruleVersion,
             associationTahawy: expectedTahawy.associationTahawy,
@@ -1077,7 +1077,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
           || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
-        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,order.customer_user_id);
+        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,customerUserId);
         const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
           i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status,s.path_snapshot_json
           FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
@@ -1099,25 +1099,21 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null;
         try {
           merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
-          customerPath = order.customer_user_id
-            ? await loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")
-            : null;
+          customerPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,customerUserId,"customer","accepted");
           const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
             && merchantPath.evidence.orderId === order.id
             && merchantPath.evidence.subjectId === user.id
             && !!merchantPath.evidence.snapshotDigest;
-          const customerEvidenceComplete = !order.customer_user_id || (
-            customerPath?.evidence.authoritativeComplete === true
+          const customerEvidenceComplete = customerPath.evidence.authoritativeComplete
             && customerPath.evidence.orderId === order.id
-            && customerPath.evidence.subjectId === order.customer_user_id
-            && !!customerPath.evidence.snapshotDigest
-          );
+            && customerPath.evidence.subjectId === customerUserId
+            && !!customerPath.evidence.snapshotDigest;
           if (!merchantEvidenceComplete || !customerEvidenceComplete) {
             return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
           }
           verticalAncestryEvidence = {
             merchant:merchantPath,
-            customer:customerPath ?? {state:"not_applicable",reason:"guest order has no authenticated customer account"},
+            customer:customerPath,
           };
         } catch {
           return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
@@ -1146,17 +1142,17 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             : horizontalRecipients.length > 0 ? "verified_present" as const : "verified_absent" as const;
           const verticalMerchantRecipients = merchantPath.beneficiaryIdsRootToLeaf
             .map((id, depthFromRoot) => ({ id, depthFromRoot }));
-          const verticalCustomerRecipients = customerPath?.beneficiaryIdsRootToLeaf
-            .map((id, depthFromRoot) => ({ id, depthFromRoot })) ?? [];
+          const verticalCustomerRecipients = customerPath.beneficiaryIdsRootToLeaf
+            .map((id, depthFromRoot) => ({ id, depthFromRoot }));
           try {
             const commissionEvidence = {
               sellerMerchantId: user.id,
-              customerId: order.customer_user_id,
+              customerId: customerUserId,
               associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
               associationState,
               verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
               verticalCustomer: {
-                state: customerPath?.evidence.state ?? "verified_absent",
+                state: customerPath.evidence.state,
                 recipients: verticalCustomerRecipients,
               },
               horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
@@ -1210,7 +1206,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const effectivePayerSnapshotSha256=effectivePayerSnapshotJson ? await digestHex(effectivePayerSnapshotJson) : null;
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
-          canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
+          canonicalProductId:order.canonical_product_id,customerUserId,
           originalQuantity:originalOrderQuantity,cancelledQuantity,quantityAdjustmentIds:quantityAdjustments.map(row=>row.id),
           quantityAdjustmentsSha256:quantityAdjustmentEvidenceSha256,
           currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
@@ -1276,7 +1272,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
               orderId:order.id,
               merchantId:user.id,
-              customerId:order.customer_user_id,
+              customerId:customerUserId,
               merchantPath:merchantPath!,
               customerPath,
               routePreflight:referralV3RoutePreflight,
