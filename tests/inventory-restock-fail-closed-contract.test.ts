@@ -23,5 +23,10 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("route.attempt_no=3");
   expect(api).toContain("route.route_status='listing_hidden'");
   expect(api).toContain("status='paused' AND deleted_at IS NOT NULL");
+  expect(api).toContain("UPDATE products SET stock=stock+?");
+  expect(api).toContain("(status='active' AND deleted_at IS NULL)");
+  expect(api).toContain("(status='paused' AND deleted_at IS NOT NULL");
+  expect(api).not.toContain("SET status='active'");
+  expect(api).not.toContain("deleted_at=NULL");
   expect(api).toContain("episode.status='open'");
 });
