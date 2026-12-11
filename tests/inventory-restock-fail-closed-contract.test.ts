@@ -8,6 +8,13 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("خدمة المخزون غير متاحة حاليًا");
   expect(api).toContain("تعذر التحقق من مفتاح إعادة التزويد");
   expect(api).toContain("تعذر التحقق من حد محاولات إعادة التزويد");
+  expect(api).toContain("let ip:string|null");
+  expect(api).toContain("try { ip=requestIp(); } catch");
+  expect(api).toContain("تعذر التحقق من عنوان الاتصال لإعادة التزويد؛ لم يتم تعديل المخزون.");
+  expect(api).toContain("let eventId:string");
+  expect(api).toContain("try { eventId=crypto.randomUUID(); } catch");
+  expect(api).toContain("تعذر إنشاء هوية آمنة لإعادة التزويد؛ لم يتم تعديل المخزون.");
+
   expect(api).toContain("تعذر قراءة لقطة مخزون المنتج");
   expect(api).toContain("تعذر تأكيد نتيجة إعادة التزويد بعد تعثر الدفعة");
   expect(api).toContain("تعذر التحقق من نتيجة إعادة التزويد المتزامنة");
