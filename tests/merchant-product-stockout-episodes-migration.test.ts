@@ -470,6 +470,26 @@ test("durable restock sequence is database-assigned, immutable and closes a fres
       "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
     ).get(episode?.id)).toEqual({status:"closed",closed_by_restock_event_id:"restock-fresh"});
 
+    // A later episode must still reject this historical event after VACUUM.
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    const nextEpisode = db.query(
+      "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
+    ).get() as {id:string};
+    expect(() => db.query(
+      "UPDATE merchant_product_stockout_episodes SET status='closed',closed_at=(SELECT created_at FROM merchant_product_restock_events WHERE id='restock-fresh'),closed_by_restock_event_id='restock-fresh' WHERE id=?",
+    ).run(nextEpisode.id)).toThrow(/fresh sequenced replenishment event/);
+    db.query("UPDATE products SET stock=3 WHERE id='product-a'").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-after-vacuum','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',3,0,3,'restock-after-vacuum-key')`,
+    ).run();
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(nextEpisode.id)).toEqual({status:"closed",closed_by_restock_event_id:"restock-after-vacuum"});
+
     expect(() => db.query(
       "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (999999,'restock-fresh')",
     ).run()).toThrow(/database-managed/);
