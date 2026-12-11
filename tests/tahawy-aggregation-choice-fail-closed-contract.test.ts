@@ -15,6 +15,7 @@ test("TAHAWY aggregation choice fails closed when throttling, ID generation, per
   expect(handler).toContain("result.success !== true || Number(result.meta?.changes ?? 0) !== 1");
   expect(handler).toContain("تعذر تأكيد نتيجة تسجيل اختيار تجميع TAHAWY");
   expect(handler).toContain("retry.idempotency_key === data.idempotencyKey");
+  expect(handler).toContain("لم نعلن نجاح العملية أو تنفيذ أي تسوية.");
 });
 
 test("referral owner request throttling converts every security-helper failure to denial", () => {
@@ -38,6 +39,7 @@ test("commission restatement previews validate immutable source evidence and eve
   expect(handler).toContain("recorded.source_commission_minor !== source.commission_minor");
   expect(handler).toContain("reconciliation.component_count !== preview.components.length");
   expect(handler).toContain("reconciliation.aggregate_delta_minor !== preview.totalDeltaMinor");
+  expect(handler).toContain("لم نعلن نجاح أي كتابة أو إجراء مالي.");
 });
 
 test("stockout journey allocates all durable identifiers before building the write batch", () => {
