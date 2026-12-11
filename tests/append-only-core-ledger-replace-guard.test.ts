@@ -1,0 +1,90 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { applyTestMigration } from "./helpers/apply-test-migration";
+
+test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or identity evidence", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE commission_allocations (
+        id TEXT PRIMARY KEY,order_id TEXT UNIQUE,idempotency_key TEXT UNIQUE
+      );
+      CREATE TABLE commission_reserves (
+        id TEXT PRIMARY KEY,allocation_id TEXT,bucket_key TEXT,reason TEXT,
+        UNIQUE(allocation_id,bucket_key,reason)
+      );
+      CREATE TABLE association_pool_rewards (
+        id TEXT PRIMARY KEY,order_id TEXT,merchant_id TEXT,
+        UNIQUE(order_id,merchant_id)
+      );
+      CREATE TABLE referral_tree_edges (
+        id TEXT PRIMARY KEY,child_user_id TEXT UNIQUE
+      );
+      CREATE TABLE user_referral_codes (
+        user_id TEXT PRIMARY KEY,referral_code TEXT UNIQUE
+      );
+      CREATE TABLE canonical_product_identity_events (
+        id TEXT PRIMARY KEY
+      );
+    `);
+    const migration = readFileSync(
+      new URL("../migrations/0378_block_replace_on_core_financial_and_identity_ledgers.sql",import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0378_block_replace_on_core_financial_and_identity_ledgers.sql",migration);
+
+    const cases = [
+      {
+        insert:"INSERT INTO commission_allocations VALUES ('allocation-a','order-a','allocation-key-a')",
+        replace:"INSERT OR REPLACE INTO commission_allocations VALUES ('allocation-b','order-a','allocation-key-b')",
+        select:"SELECT id FROM commission_allocations WHERE order_id='order-a'",
+      },
+      {
+        insert:"INSERT INTO commission_reserves VALUES ('reserve-a','allocation-a','referral','held_for_review')",
+        replace:"INSERT OR REPLACE INTO commission_reserves VALUES ('reserve-b','allocation-a','referral','held_for_review')",
+        select:"SELECT id FROM commission_reserves WHERE allocation_id='allocation-a'",
+      },
+      {
+        insert:"INSERT INTO association_pool_rewards VALUES ('association-a','order-a','merchant-a')",
+        replace:"INSERT OR REPLACE INTO association_pool_rewards VALUES ('association-b','order-a','merchant-a')",
+        select:"SELECT id FROM association_pool_rewards WHERE order_id='order-a'",
+      },
+      {
+        insert:"INSERT INTO referral_tree_edges VALUES ('edge-a','child-a')",
+        replace:"INSERT OR REPLACE INTO referral_tree_edges VALUES ('edge-b','child-a')",
+        select:"SELECT id FROM referral_tree_edges WHERE child_user_id='child-a'",
+      },
+      {
+        insert:"INSERT INTO user_referral_codes VALUES ('user-a','code-a')",
+        replace:"INSERT OR REPLACE INTO user_referral_codes VALUES ('user-a','code-b')",
+        select:"SELECT referral_code FROM user_referral_codes WHERE user_id='user-a'",
+      },
+      {
+        insert:"INSERT INTO canonical_product_identity_events VALUES ('identity-event-a')",
+        replace:"INSERT OR REPLACE INTO canonical_product_identity_events VALUES ('identity-event-a')",
+        select:"SELECT id FROM canonical_product_identity_events",
+      },
+    ];
+
+    for (const item of cases) {
+      db.exec(item.insert);
+      expect(() => db.exec(item.replace)).toThrow(/cannot be replaced/);
+    }
+
+    expect(db.query("SELECT id FROM commission_allocations WHERE order_id='order-a'").get())
+      .toEqual({id:"allocation-a"});
+    expect(db.query("SELECT id FROM commission_reserves WHERE allocation_id='allocation-a'").get())
+      .toEqual({id:"reserve-a"});
+    expect(db.query("SELECT id FROM association_pool_rewards WHERE order_id='order-a'").get())
+      .toEqual({id:"association-a"});
+    expect(db.query("SELECT id FROM referral_tree_edges WHERE child_user_id='child-a'").get())
+      .toEqual({id:"edge-a"});
+    expect(db.query("SELECT referral_code FROM user_referral_codes WHERE user_id='user-a'").get())
+      .toEqual({referral_code:"code-a"});
+    expect(db.query("SELECT id FROM canonical_product_identity_events").get())
+      .toEqual({id:"identity-event-a"});
+  } finally {
+    db.close();
+  }
+});
