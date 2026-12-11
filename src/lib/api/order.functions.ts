@@ -121,8 +121,14 @@ async function hasValidCommissionPayerTahawyOrderSnapshot(
 
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), commissionLaunchEnabled: z.boolean(), customerEmail: z.preprocess((value) => typeof value === "string" && value.trim() === "" ? undefined : value, z.string().trim().email().max(254).optional()), stockoutRouteId: z.string().trim().min(1).max(120).optional(), journeyId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
     requireSameOriginRequest();
-  const db = requireDb();
-  const actor = await currentUser();
+  let db: ReturnType<typeof requireDb>;
+  try { db = requireDb(); } catch {
+    return {ok:false as const,message:"خدمة تسجيل الطلبات غير متاحة حاليًا؛ لم يتم حجز المخزون."};
+  }
+  let actor: Awaited<ReturnType<typeof currentUser>>;
+  try { actor = await currentUser(); } catch {
+    return {ok:false as const,message:"تعذر التحقق من جلسة العميل؛ لم يتم حجز المخزون أو إنشاء الطلب."};
+  }
   const customerUserId = actor?.role === "customer" ? actor.id : null;
   const customerEmail = data.customerEmail ?? null;
   // Route purchases retain ordinary guest checkout. Authenticated non-customer
