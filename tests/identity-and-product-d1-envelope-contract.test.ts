@@ -53,3 +53,12 @@ test("product mutation RPCs normalize identity, database, rate-limit and reconci
   expect(products).toContain("تعذر تأكيد إيقاف المنتج؛ لم نعلن نجاح العملية");
   expect(products).toContain("requireSameOriginRequest();\n  try {");
 });
+
+
+test("store product listing distinguishes confirmed empty results from failed reads", () => {
+  const storeRoute = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+  expect(products).toContain("products.success !== true || !Array.isArray(products.results)");
+  expect(products).toContain("readError:true as const");
+  expect(storeRoute).toContain("catalogResult.value.readError !== true");
+  expect(storeRoute).toContain("productsResult.value.readError !== true");
+});
