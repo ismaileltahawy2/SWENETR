@@ -273,12 +273,12 @@ done
 # Guest checkout remains open, but fulfillment and either commission path require
 # the immutable order identity to be bound by a verified customer claim.
 for SPEC in \
-  "trg_orders_unclaimed_guest_fulfillment_guard|NEW.status='fulfilled'|NEW.customer_user_id IS NULL" \
-  "trg_commission_pending_vault_requires_claimed_customer|commission_pending_vault|o.customer_user_id IS NOT NULL" \
-  "trg_commission_allocations_requires_claimed_customer|commission_allocations|o.customer_user_id IS NOT NULL"; do
-  IFS='|' read -r TRIGGER REQUIRED_ONE REQUIRED_TWO <<< "$SPEC"
+  "trg_orders_unclaimed_guest_fulfillment_guard|BEFORE UPDATE OF status ON orders|NEW.status='fulfilled'|NEW.customer_user_id IS NULL" \
+  "trg_commission_pending_vault_requires_claimed_customer|BEFORE INSERT ON commission_pending_vault|commission_pending_vault|o.customer_user_id IS NOT NULL" \
+  "trg_commission_allocations_requires_claimed_customer|BEFORE INSERT ON commission_allocations|commission_allocations|o.customer_user_id IS NOT NULL"; do
+  IFS='|' read -r TRIGGER REQUIRED_ONE REQUIRED_TWO REQUIRED_THREE <<< "$SPEC"
   GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  for REQUIRED_SQL in "$REQUIRED_ONE" "$REQUIRED_TWO"; do
+  for REQUIRED_SQL in "$REQUIRED_ONE" "$REQUIRED_TWO" "$REQUIRED_THREE"; do
     contains_sql_fragment "$GUARD_SQL" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: guest-claim boundary $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
