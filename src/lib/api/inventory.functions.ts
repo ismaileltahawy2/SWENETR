@@ -58,7 +58,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     try {
       product = await db.prepare(
         "SELECT id,owner_id,canonical_product_id,stock,status,deleted_at FROM products WHERE id=? LIMIT 1",
-      ).bind(data.productId).first<{id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;status:string;deleted_at:string|null;terminal_hidden_stockout:number}>();
+      ).bind(data.productId).first<{id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;status:string;deleted_at:string|null}>();
     } catch {
       return {ok:false as const,message:"تعذر قراءة لقطة مخزون المنتج؛ لم يتم تعديل المخزون."};
     }
