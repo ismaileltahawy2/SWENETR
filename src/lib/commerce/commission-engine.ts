@@ -86,6 +86,42 @@ function assertCurrencySnapshot(currency: CommissionCurrencySnapshot): void {
   assertIdentity(currency.definitionVersionId, "currency definition version");
 }
 
+function assertCanonicalCommissionOrderLineSnapshot(snapshot: CommissionOrderLineSnapshot): void {
+  if (!snapshot || snapshot.engineVersion !== UNIFIED_COMMISSION_ENGINE_VERSION
+    || snapshot.destinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2) {
+    throw new TypeError("commission line snapshot engine or destination policy version is not canonical");
+  }
+  assertIdentity(snapshot.lineId, "lineId");
+  assertIdentity(snapshot.merchantId, "merchantId");
+  assertCurrencySnapshot(snapshot.currency);
+  if (!Number.isSafeInteger(snapshot.listedUnitMinor) || snapshot.listedUnitMinor < 1
+    || !Number.isSafeInteger(snapshot.merchantDiscountUnitMinor)
+    || snapshot.merchantDiscountUnitMinor < 0
+    || snapshot.merchantDiscountUnitMinor >= snapshot.listedUnitMinor
+    || snapshot.merchantApprovedUnitMinor !== snapshot.listedUnitMinor - snapshot.merchantDiscountUnitMinor) {
+    throw new TypeError("commission line merchant-approved price snapshot is not canonical");
+  }
+  const expected = calculateSharedCommissionOrderPrice(snapshot.merchantApprovedUnitMinor, snapshot.quantity);
+  if (snapshot.baseUnitMinor !== expected.baseUnitMinor
+    || snapshot.quantity !== expected.quantity
+    || snapshot.grossSaleMinor !== expected.grossSaleMinor
+    || snapshot.commissionMinor !== expected.commissionMinor
+    || snapshot.buyerCommissionMinor !== expected.buyerCommissionMinor
+    || snapshot.sellerCommissionMinor !== expected.sellerCommissionMinor
+    || snapshot.minorUnitProjectionRemainder !== expected.minorUnitProjectionRemainder
+    || snapshot.buyerPayableTotalMinor !== expected.buyerPayableTotalMinor
+    || snapshot.sellerNetMinor !== expected.sellerNetMinor
+    || snapshot.commissionTransactionKind !== expected.commissionTransactionKind
+    || snapshot.commissionPolicyVersion !== expected.commissionPolicyVersion
+    || snapshot.commissionRateBasisPoints !== expected.commissionRateBasisPoints
+    || snapshot.commissionRateRuleVersion !== expected.commissionRateRuleVersion
+    || snapshot.commissionSplitRuleVersion !== expected.commissionSplitRuleVersion
+    || snapshot.payerRuleVersion !== expected.payerRuleVersion
+    || snapshot.commissionBasisMinor !== expected.grossSaleMinor) {
+    throw new TypeError("commission line snapshot does not match the canonical gross-sale commission calculation");
+  }
+}
+
 /**
  * Canonical immutable input for a new ordinary-sale order line.
  * The commission basis is the merchant-approved unit price after the merchant's
@@ -187,6 +223,7 @@ export function reviseCommissionLineQuantity(input: {
   revisionLineId: string;
 }): CommissionLineQuantityRevision {
   const original = input.original;
+  assertCanonicalCommissionOrderLineSnapshot(original);
   assertIdentity(input.revisionLineId, "revisionLineId");
   if (!Number.isSafeInteger(input.remainingQuantity)
     || input.remainingQuantity < 1
@@ -249,6 +286,7 @@ export type CommissionLineCancellation = {
 
 /** Full pre-sale cancellation releases the complete line commission without mutating its audit snapshot. */
 export function cancelCommissionLine(original: CommissionOrderLineSnapshot): CommissionLineCancellation {
+  assertCanonicalCommissionOrderLineSnapshot(original);
   if (original.buyerCommissionMinor !== Math.floor(original.commissionMinor / 2)
     || original.sellerCommissionMinor !== Math.floor(original.commissionMinor / 2)
     || original.minorUnitProjectionRemainder !== original.commissionMinor % 2
