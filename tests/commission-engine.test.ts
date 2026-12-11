@@ -140,6 +140,28 @@ test("quantity reduction preserves the original snapshot and conserves cancelled
   expect(Object.isFrozen(revision)).toBe(true);
 });
 
+test("cancellation rejects a forged immutable line snapshot whose fee does not match the approved gross-sale rate", () => {
+  const original = snapshotCommissionOrderLine({
+    lineId: "forged-fee-original", merchantId: "merchant-1", listedUnitMinor: 500,
+    merchantDiscountUnitMinor: 0, quantity: 2, currency,
+  });
+  const forgedCommission = original.commissionMinor + 1;
+  const forged = Object.freeze({
+    ...original,
+    commissionMinor: forgedCommission,
+    buyerCommissionMinor: Math.floor(forgedCommission / 2),
+    sellerCommissionMinor: Math.floor(forgedCommission / 2),
+    minorUnitProjectionRemainder: forgedCommission % 2,
+    buyerPayableTotalMinor: original.grossSaleMinor + Math.floor(forgedCommission / 2),
+    sellerNetMinor: original.grossSaleMinor - Math.floor(forgedCommission / 2),
+  }) as typeof original;
+  expect(() => reviseCommissionLineQuantity({
+    original: forged, remainingQuantity: 1, revisionLineId: "forged-fee-remaining",
+  })).toThrow(/canonical gross-sale commission calculation/);
+  expect(() => cancelCommissionLine(forged))
+    .toThrow(/canonical gross-sale commission calculation/);
+});
+
 test("partial quantity cancellation carries an odd minor-unit projection remainder without reallocating it", () => {
   const original = snapshotCommissionOrderLine({
     lineId: "odd-cancel-original", merchantId: "merchant-1", listedUnitMinor: 60,
