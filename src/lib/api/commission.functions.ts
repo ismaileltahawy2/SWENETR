@@ -257,7 +257,19 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
       aggregate_delta_minor: number;
       reconciliation_state: string;
     }>();
-    if (!reconciliation || reconciliation.reconciliation_state !== "balanced") {
+    if (existing.source_order_id !== source.order_id || existing.currency !== source.currency
+      || existing.gross_minor !== source.gross_minor
+      || existing.source_commission_minor !== source.commission_minor
+      || existing.target_commission_minor !== preview.targetCommissionMinor
+      || existing.total_delta_minor !== preview.totalDeltaMinor
+      || existing.precision_provenance !== "legacy_unknown") {
+      return {ok:false as const,message:"بيانات معاينة إعادة الاحتساب السابقة لا تطابق مصدر العمولة الحالي؛ أوقفنا إعادة استخدامها للمراجعة.",previewId:existing.id};
+    }
+    if (!reconciliation || reconciliation.reconciliation_state !== "balanced"
+      || reconciliation.component_count !== preview.components.length
+      || reconciliation.aggregate_source_minor !== preview.sourceCommissionMinor
+      || reconciliation.aggregate_target_minor !== preview.targetCommissionMinor
+      || reconciliation.aggregate_delta_minor !== preview.totalDeltaMinor) {
       return { ok: false as const, message: "توجد معاينة سابقة غير مكتملة أو غير متوازنة؛ يلزم فحص يدوي ولا يجوز استبدالها.", previewId: existing.id };
     }
     return {
@@ -279,15 +291,24 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
     };
   }
 
-  const ip = requestIp();
-  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
-  const rateKey = await digestKey("owner-commission-restatement-preview:" + actor.id + ":" + ip);
-  if (await incrementRateLimit(db, rateKey) > 10) {
+  let rateAllowed: boolean;
+  try {
+    const ip = requestIp();
+    if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+    const rateKey = await digestKey("owner-commission-restatement-preview:" + actor.id + ":" + ip);
+    rateAllowed = await incrementRateLimit(db, rateKey) <= 10;
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد حد أمان معاينة إعادة احتساب العمولة؛ لم تُسجل معاينة."};
+  }
+  if (!rateAllowed) {
     return { ok: false as const, message: "تم تجاوز عدد معاينات إعادة احتساب العمولة التاريخية مؤقتًا. حاول بعد 15 دقيقة." };
   }
 
-  const previewId = uuid();
-  const statements = [
+  let previewId: string;
+  let statements: ReturnType<typeof db.prepare>[];
+  try {
+    previewId = uuid();
+    statements = [
     db.prepare(
       "INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM commission_rate_restatement_previews WHERE source_allocation_id=? AND target_rate_rule_version=?) AND NOT EXISTS (SELECT 1 FROM commission_rate_restatement_previews WHERE idempotency_key=?)"
     ).bind(
@@ -302,7 +323,10 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
       uuid(),previewId,component.componentKey,component.reconciliationRole,
       component.sourceMinor,component.targetMinor,component.deltaMinor,previewId,idempotencyKey,
     )),
-  ];
+    ];
+  } catch {
+    return {ok:false as const,message:"تعذر تجهيز معرفات وقيود معاينة العمولة؛ لم تُكتب أي معاينة."};
+  }
   try {
     await db.batch(statements);
   } catch {
@@ -321,8 +345,13 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
     total_delta_minor: number;
     precision_provenance: "legacy_unknown";
   }>();
-  if (!recorded) {
-    return { ok: false as const, message: "تعذر حفظ المعاينة أو تأكيدها؛ لم تُنشأ أي مستحقات أو تحصيلات." };
+  if (!recorded || recorded.source_order_id !== source.order_id
+    || recorded.currency !== source.currency || recorded.gross_minor !== source.gross_minor
+    || recorded.source_commission_minor !== source.commission_minor
+    || recorded.target_commission_minor !== preview.targetCommissionMinor
+    || recorded.total_delta_minor !== preview.totalDeltaMinor
+    || recorded.precision_provenance !== "legacy_unknown") {
+    return { ok: false as const, message: "تعذر حفظ معاينة مطابقة لمصدر العمولة أو تأكيدها؛ لم تُنشأ أي مستحقات أو تحصيلات." };
   }
   const reconciliation = await db.prepare(
     "SELECT component_count,aggregate_source_minor,aggregate_target_minor,aggregate_delta_minor,reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE restatement_id=?"
