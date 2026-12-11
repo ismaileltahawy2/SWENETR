@@ -27,6 +27,9 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         original_merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
         route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL
       );
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,product_id TEXT NOT NULL,status TEXT NOT NULL
+      );
       CREATE TABLE merchant_product_stockout_episodes (
         id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
         episode_number INTEGER NOT NULL, status TEXT NOT NULL, opening_reason TEXT NOT NULL,
@@ -54,6 +57,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         '2026-12-11T00:00:00.000Z',0);
       INSERT INTO stockout_referral_routes
         VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3);
+      INSERT INTO orders VALUES ('pending-origin-order','origin-1','pending');
     `);
     db.exec(migration0371);
     db.exec(migration0362);
@@ -63,14 +67,24 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(migration0115);
     db.exec(migration0376);
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
+    db.exec(readFileSync("migrations/0385_defer_terminal_stockout_hide_until_origin_orders_resolve.sql","utf8"));
 
     // A caller cannot insert a route directly into a terminal state.
     expect(() => db.query(
       "INSERT INTO stockout_referral_routes VALUES ('forged-route','origin-1','merchant-1','canonical-1','listing_hidden',3)",
     ).run()).toThrow(/must begin in created status/);
 
-    // The terminal-hide transition is the only permitted mutation of the origin.
-    // The database route trigger performs the one allowed pause/soft-delete.
+    // Do not retire an origin while a pending order still depends on its reserved stock.
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
+    ).run()).toThrow(/no active origin orders/);
+    expect(db.query("SELECT route_status FROM stockout_referral_routes WHERE id='route-3'").get())
+      .toEqual({route_status:"restock_notified"});
+    expect(db.query("SELECT status FROM products WHERE id='origin-1'").get())
+      .toEqual({status:"active"});
+
+    // Once the existing order resolves, the terminal-hide transition may retire the origin.
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='pending-origin-order'").run();
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
     const hiddenOrigin = db.query(
       "SELECT status,deleted_at,stock FROM products WHERE id='origin-1'",
