@@ -114,6 +114,17 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
     expect(() => db.query("UPDATE products SET title='Still retired' WHERE id='origin-1'").run())
       .toThrow(/permanently retired/);
+    expect(() => db.query("UPDATE products SET stock=2 WHERE id='origin-1'").run())
+      .toThrow(/permanently retired/);
+    expect(() => db.query("DELETE FROM products WHERE id='origin-1'").run())
+      .toThrow(/permanently retired/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO products
+        (id,owner_id,title,description,category,price_minor,currency,stock,status,
+         canonical_product_id,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES ('origin-1','merchant-1','Replacement','description','category',1000,
+        'EGP',0,'active','canonical-1',2,'egp-v1')
+    `).run()).toThrow(/permanently retired/);
     expect(db.query("SELECT status,stock FROM products WHERE id='new-listing'").get())
       .toEqual({status:"active",stock:1});
   } finally {
