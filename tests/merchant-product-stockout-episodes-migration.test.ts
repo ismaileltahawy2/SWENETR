@@ -455,9 +455,9 @@ test("durable restock sequence is database-assigned, immutable and closes a fres
     db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
     db.query(
       `INSERT INTO merchant_product_restock_events
-        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+        (rowid,id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
          quantity_added,stock_before,stock_after,idempotency_key)
-       VALUES ('restock-fresh','merchant-a','product-a','canonical-a','merchant-a',
+       VALUES (999999,'restock-fresh','merchant-a','product-a','canonical-a','merchant-a',
          'merchant_restock',5,0,5,'restock-fresh-key')`,
     ).run();
     // VACUUM may rewrite implicit rowids; the durable sequence and closure must survive.
