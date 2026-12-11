@@ -120,12 +120,24 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   if (data.brand && data.model) {
     const canonicalKey = createCanonicalProductKey(data);
     try {
-      // INSERT OR IGNORE is intentional for an existing exact canonical key; the
-      // subsequent read is mandatory so a failed insert cannot silently detach a listing.
-      await db.prepare("INSERT OR IGNORE INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')")
-        .bind(crypto.randomUUID(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
-      const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE canonical_key=? LIMIT 1")
+      // Read first so an existing exact key is reused without REPLACE/IGNORE
+      // conflict semantics that could bypass identity-ledger immutability guards.
+      let identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE canonical_key=? LIMIT 1")
         .bind(canonicalKey).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
+      if (!identity) {
+        try {
+          await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')")
+            .bind(crypto.randomUUID(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
+        } catch (insertError) {
+          // A concurrent exact-key insert is safe to reuse; every other failure
+          // remains fatal and must not create a detached product listing.
+          const concurrentIdentity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=? LIMIT 1")
+            .bind(canonicalKey).first<{id:string}>();
+          if (!concurrentIdentity) throw insertError;
+        }
+        identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE canonical_key=? LIMIT 1")
+          .bind(canonicalKey).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
+      }
       if (!identity) return {ok:false as const,message:"تعذر تثبيت الهوية المطابقة للمنتج؛ لم ننشئ إعلانًا منفصلًا بهوية ناقصة."};
       canonicalProductId = identity.id;
       canonicalIdentityStatus = identity.verification_status;
