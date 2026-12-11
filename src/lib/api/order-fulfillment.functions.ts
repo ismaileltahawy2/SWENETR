@@ -608,7 +608,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
               ) AS exact_vault_currency_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
-                WHERE l.vault_id=? AND l.order_id=?) AS destination_line_count,
+                WHERE l.vault_id=?) AS destination_line_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 JOIN commission_pending_vault v ON v.id=?
                 WHERE e.source_table='commission_pending_destination_lines'
@@ -658,7 +658,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                       )
                     ))) AS vault_tahawy_count,
               (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
-                WHERE l.vault_id=? AND l.order_id=?) AS tahawy_line_count,
+                WHERE l.vault_id=?) AS tahawy_line_count,
               (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
                 JOIN commission_pending_vault v ON v.id=l.vault_id
                 JOIN commission_ledger_entries e ON e.id='commission-tahawy-entry:'||l.id
@@ -755,22 +755,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   ))) AS allocation_ledger_count,
               (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l
                 JOIN commission_pending_vault v ON v.id=?
-                WHERE l.vault_id=v.id AND l.order_id=v.order_id) AS referral_v4_line_count`)
+                WHERE l.vault_id=v.id) AS referral_v4_line_count`)
               .bind(
-                heldVault.id,
-                heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,order.id,heldVault.id,heldVault.id,order.id,
-                heldVault.id,heldVault.id,order.id,heldVault.id,order.id,
-                heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
-                heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,heldVault.id,
-                heldVault.payload_sha256,order.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,order.id,
+                heldVault.id,heldVault.id,heldVault.id,order.id,
+                heldVault.id,order.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.commission_tahawy,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.payload_sha256,order.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_source_count:number;exact_vault_currency_count:number;
