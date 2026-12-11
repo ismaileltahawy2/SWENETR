@@ -1169,10 +1169,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             horizontalEligibilityValid=Array.isArray(expected)
               && expected.length===horizontalEligibilityRows?.count;
           } catch { horizontalEligibilityValid=false; }
-          const expectedPayerTahawyLedgerCount=heldVault.payer_commission_tahawy_rule_version==="commission-payer-v3-equal-125bp-tahawy" ? 3 : 0;
+          const hasExactPayerTahawySnapshot=heldVault.payer_commission_tahawy_rule_version==="commission-payer-v3-equal-125bp-tahawy";
+          const expectedPayerTahawyLedgerCount=hasExactPayerTahawySnapshot ? 3 : 0;
+          // Exact v3 payer responsibility is journaled in TAHAWY units; legacy snapshots retain three currency-domain payer memo rows.
+          const expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 1 : 3;
           const canonicalLedgerValid=!!canonicalLedgerProjection
-            && canonicalLedgerProjection.vault_currency_count===3
-            && canonicalLedgerProjection.exact_vault_currency_count===3
+            && canonicalLedgerProjection.vault_currency_count===expectedVaultCurrencyLedgerCount
+            && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
             && canonicalLedgerProjection.destination_currency_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count
