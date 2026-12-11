@@ -296,6 +296,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   note: z.string().trim().min(5).max(500),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+  try {
   const actor = await currentUser();
   const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
   if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
@@ -349,6 +350,9 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   return { ok: true as const, status: data.status, message: data.status === "verified"
     ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
     : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق؛ لم نعلن نجاح المراجعة."};
+  }
 });
 
 
