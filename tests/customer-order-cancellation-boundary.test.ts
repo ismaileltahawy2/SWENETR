@@ -11,20 +11,29 @@ describe("order cancellation authority and inventory boundary", () => {
   test("merchant cancellation is restricted to the authenticated merchant and owned order", () => {
     expect(fulfillment).toContain('.validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) }))');
     expect(fulfillment).toContain('if (!user || user.role !== "merchant")');
-    expect(fulfillment).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote)");
+    expect(fulfillment).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
     expect(cancellation).toContain("WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
     expect(cancellation).not.toMatch(/customer_user_id\s*=|actor\.id/);
   });
 
   test("merchant acceptance is pending-only and atomically coupled to its audit event", () => {
     expect(fulfillment).toContain('import { acceptMerchantOrderAtomically } from "./order-acceptance.functions"');
-    expect(fulfillment).toContain("const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
+    expect(fulfillment).toContain("const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
     expect(acceptance).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
     expect(acceptance).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
     expect(acceptance).toContain("acceptance_guard");
     expect(acceptance).toContain("hasCommittedAcceptance(db, orderId, merchantId)");
     expect(acceptance).toContain("results.length !== 3");
     expect(acceptance).toContain("return null");
+  });
+
+  test("merchant cancellation and acceptance fail closed when client-IP lookup throws", () => {
+    expect(fulfillment).toContain("let clientIp:string|null;");
+    expect(fulfillment).toContain("clientIp=requestIp()");
+    expect(fulfillment).toContain("تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب");
+    expect(fulfillment).toContain("تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب");
+    expect(fulfillment).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
+    expect(fulfillment).toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
   });
 
   test("stock restoration is coupled to the single successful terminal transition", () => {
@@ -107,7 +116,8 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(customerOrders).toContain("WHERE o.customer_user_id = ?");
     expect(customerOrders).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
     expect(customerOrders).not.toMatch(/UPDATE orders|INSERT INTO orders|DELETE FROM orders/i);
-    expect(partialCancellation).toContain("const actor=await currentUser()");
+    expect(partialCancellation).toContain("actor=await currentUser()");
+    expect(partialCancellation).toContain("try { actor=await currentUser(); } catch");
     expect(partialCancellation).toContain("actor.role!==\"customer\" && actor.role!==\"merchant\"");
     expect(partialCancellation).toContain("order.status!==\"pending\" && order.status!==\"accepted\"");
     expect(partialCancellation).toContain("await db.batch([");
