@@ -23,3 +23,12 @@ test("route journey append validates hop creation and zero-row rollback sentinel
   expect(routeApi).toContain("Number(results[1]?.meta?.changes ?? 0) !== 0");
   expect(routeApi).toContain("stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?");
 });
+
+
+test("route journey preflight and reconciliation reads fail closed instead of escaping as RPC errors", () => {
+  expect(routeApi).toContain("تعذر التحقق من مفتاح رحلة الإحالة");
+  expect(routeApi).toContain("تعذر التحقق من حد محاولات بدء المسار");
+  expect(routeApi).toContain("تعذر التحقق من اتصال مسار الإحالة");
+  expect(routeApi).toContain("تعذر قراءة إحدى حواف مسار الإحالة");
+  expect(routeApi).toContain("تعذر تأكيد نتيجة إنشاء رحلة الإحالة");
+});
