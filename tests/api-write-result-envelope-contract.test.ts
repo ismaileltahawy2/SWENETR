@@ -32,3 +32,8 @@ test("public message submission confirms persisted content before issuing a refe
   expect(publicMessages).toContain("SELECT id FROM public_messages WHERE id=? AND kind=? AND name=? AND email=? AND subject=? AND message=? LIMIT 1");
   expect(publicMessages).toContain("تعذر تأكيد حفظ رسالتك");
 });
+
+test("owner policy replay confirms the persisted setting version before returning success", () => {
+  expect(ownerPolicy).toContain("const replaySetting = await db.prepare(");
+  expect(ownerPolicy).toContain("replaySetting.version === replay.next_version");
+});
