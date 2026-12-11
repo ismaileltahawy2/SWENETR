@@ -56,18 +56,33 @@ async function hasCommittedVaultFulfillment(input: {
   payloadSha256: string;
   fulfilledEventId: string;
   guardEventId: string;
+  destinationPlanRequired: boolean;
+  v4CurrencyPlanRequired: boolean;
+  v4TahawyPlanRequired: boolean;
+  horizontalEligibilityCount: number;
 }): Promise<boolean> {
   const row = await input.db.prepare(
     `SELECT
       EXISTS(SELECT 1 FROM orders o WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled') AS order_fulfilled,
       EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.id=? AND v.order_id=? AND v.merchant_id=? AND v.payload_sha256=? AND v.state='policy_review') AS vault_persisted,
       EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='fulfilled' AND e.actor_user_id=?) AS fulfilled_event_persisted,
-      EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='commission_vault_held' AND e.actor_user_id=?) AS guard_event_persisted`,
+      EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='commission_vault_held' AND e.actor_user_id=?) AS guard_event_persisted,
+      EXISTS(SELECT 1 FROM commission_pending_destination_plan_commits c WHERE c.id=? AND c.vault_id=? AND c.order_id=?) AS destination_plan_committed,
+      EXISTS(SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c.id=? AND c.vault_id=? AND c.order_id=?) AS v4_currency_plan_committed,
+      EXISTS(SELECT 1 FROM commission_pending_referral_v4_tahawy_plan_commits c WHERE c.id=? AND c.vault_id=? AND c.order_id=?) AS v4_tahawy_plan_committed,
+      (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions h WHERE h.vault_id=? AND h.order_id=?) AS horizontal_eligibility_count`,
   ).bind(input.orderId,input.merchantId,input.vaultId,input.orderId,input.merchantId,input.payloadSha256,
-    input.fulfilledEventId,input.orderId,input.merchantId,input.guardEventId,input.orderId,input.merchantId)
-    .first<{order_fulfilled:number;vault_persisted:number;fulfilled_event_persisted:number;guard_event_persisted:number}>();
+    input.fulfilledEventId,input.orderId,input.merchantId,input.guardEventId,input.orderId,input.merchantId,
+    input.vaultId+":destination-plan-commit",input.vaultId,input.orderId,
+    input.vaultId+":referral-v4:currency_minor:commit",input.vaultId,input.orderId,
+    input.vaultId+":referral-v4:tahawy_units:commit",input.vaultId,input.orderId,input.vaultId,input.orderId)
+    .first<{order_fulfilled:number;vault_persisted:number;fulfilled_event_persisted:number;guard_event_persisted:number;destination_plan_committed:number;v4_currency_plan_committed:number;v4_tahawy_plan_committed:number;horizontal_eligibility_count:number}>();
   return row?.order_fulfilled===1 && row.vault_persisted===1
-    && row.fulfilled_event_persisted===1 && row.guard_event_persisted===1;
+    && row.fulfilled_event_persisted===1 && row.guard_event_persisted===1
+    && (!input.destinationPlanRequired || row.destination_plan_committed===1)
+    && (!input.v4CurrencyPlanRequired || row.v4_currency_plan_committed===1)
+    && (!input.v4TahawyPlanRequired || row.v4_tahawy_plan_committed===1)
+    && row.horizontal_eligibility_count===input.horizontalEligibilityCount;
 }
 
 
@@ -1497,7 +1512,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         catch(error){
           console.error("[order-fulfillment] pending-vault atomic batch failed",error instanceof Error ? error.message : String(error),"statementCount="+statements.length);
           try {
-            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId})) {
+            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId,destinationPlanRequired:Boolean(destinationPlan),v4CurrencyPlanRequired:v4CommitIndex>=0,v4TahawyPlanRequired:v4TahawyCommitIndex>=0,horizontalEligibilityCount})) {
               return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
             }
           } catch {
@@ -1514,7 +1529,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || (v4TahawyCommitIndex>=0 && !results[v4TahawyCommitIndex]?.meta?.changes)
           || !results[guardIndex]?.meta?.changes) {
           try {
-            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId})) {
+            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId,destinationPlanRequired:Boolean(destinationPlan),v4CurrencyPlanRequired:v4CommitIndex>=0,v4TahawyPlanRequired:v4TahawyCommitIndex>=0,horizontalEligibilityCount})) {
               return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
             }
           } catch {
