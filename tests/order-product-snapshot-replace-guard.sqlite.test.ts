@@ -33,6 +33,10 @@ test("SQLite REPLACE cannot erase order snapshots or products referenced by orde
     expect(() => db.query(
       "INSERT OR REPLACE INTO products VALUES ('product-a','Replaced',2000)",
     ).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query("DELETE FROM orders WHERE id='order-a'").run())
+      .toThrow(/cancel instead of deleting/);
+    expect(() => db.query("DELETE FROM products WHERE id='product-a'").run())
+      .toThrow(/order history cannot be deleted/);
 
     // Ordinary workflow/status and product-price updates remain distinct from REPLACE.
     db.query("UPDATE orders SET status='accepted' WHERE id='order-a'").run();
