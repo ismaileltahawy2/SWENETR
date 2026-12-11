@@ -25,6 +25,10 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         id TEXT PRIMARY KEY,allocation_id TEXT,beneficiary_user_id TEXT,
         UNIQUE(allocation_id,beneficiary_user_id)
       );
+      CREATE TABLE tahawy_aggregation_book_entries (
+        id TEXT PRIMARY KEY,idempotency_key TEXT UNIQUE,entry_kind TEXT NOT NULL,
+        source_entitlement_type TEXT,source_entitlement_id TEXT,compensates_entry_id TEXT
+      );
       CREATE TABLE user_referral_codes (
         user_id TEXT PRIMARY KEY,referral_code TEXT UNIQUE
       );
@@ -51,6 +55,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       "utf8",
     );
     applyTestMigration(db,"0378_block_replace_on_core_financial_and_identity_ledgers.sql",migration);
+    const tahawyMigration = readFileSync(
+      new URL("../migrations/0272_tahawy_aggregation_no_replace_guard.sql",import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0272_tahawy_aggregation_no_replace_guard.sql",tahawyMigration);
     const membershipMigration = readFileSync(
       new URL("../migrations/0380_block_replace_on_association_membership_identity.sql",import.meta.url),
       "utf8",
@@ -87,6 +96,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         insert:"INSERT INTO referral_tree_rewards VALUES ('tree-reward-a','allocation-a','beneficiary-a')",
         replace:"INSERT OR REPLACE INTO referral_tree_rewards VALUES ('tree-reward-b','allocation-a','beneficiary-a')",
         select:"SELECT id FROM referral_tree_rewards WHERE allocation_id='allocation-a'",
+      },
+      {
+        insert:"INSERT INTO tahawy_aggregation_book_entries VALUES ('claim-a','claim-key-a','claim','order','order-a',NULL)",
+        replace:"INSERT OR REPLACE INTO tahawy_aggregation_book_entries VALUES ('claim-b','claim-key-b','claim','order','order-a',NULL)",
+        select:"SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='claim' AND source_entitlement_id='order-a'",
       },
       {
         insert:"INSERT INTO user_referral_codes VALUES ('user-a','code-a')",
