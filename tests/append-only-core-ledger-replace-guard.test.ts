@@ -24,6 +24,9 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       CREATE TABLE user_referral_codes (
         user_id TEXT PRIMARY KEY,referral_code TEXT UNIQUE
       );
+      CREATE TABLE canonical_product_identities (
+        id TEXT PRIMARY KEY,canonical_key TEXT UNIQUE,verification_status TEXT NOT NULL
+      );
       CREATE TABLE canonical_product_identity_events (
         id TEXT PRIMARY KEY
       );
@@ -45,6 +48,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       "utf8",
     );
     applyTestMigration(db,"0380_block_replace_on_association_membership_identity.sql",membershipMigration);
+    const canonicalIdentityMigration = readFileSync(
+      new URL("../migrations/0382_protect_canonical_product_identity_registry.sql",import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0382_protect_canonical_product_identity_registry.sql",canonicalIdentityMigration);
 
     const cases = [
       {
@@ -106,6 +114,19 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       .toEqual({referral_code:"code-a"});
     expect(db.query("SELECT id FROM canonical_product_identity_events").get())
       .toEqual({id:"identity-event-a"});
+
+    db.query("INSERT INTO canonical_product_identities VALUES ('canonical-a','brand-model','unverified')").run();
+    expect(() => db.query(
+      "INSERT OR REPLACE INTO canonical_product_identities VALUES ('canonical-b','brand-model','verified')",
+    ).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(
+      "DELETE FROM canonical_product_identities WHERE id='canonical-a'",
+    ).run()).toThrow(/identity is permanent/);
+    db.query(
+      "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-a'",
+    ).run();
+    expect(db.query("SELECT id,verification_status FROM canonical_product_identities").get())
+      .toEqual({id:"canonical-a",verification_status:"verified"});
     expect(db.query("SELECT id FROM identity_review_events").get())
       .toEqual({id:"review-event-a"});
     expect(db.query("SELECT merchant_id,status FROM merchant_association_memberships").get())
