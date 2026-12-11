@@ -631,14 +631,19 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
         evidenceSnapshotSha256:source.snapshotSha256,reviewPending:true as const,
         financialBoundary:{reversalCreated:false as const,returnPosted:false as const,payoutEnabled:false as const,liveCurrencyMoved:false as const}};
     } catch {
-      const retry=await db.prepare(
-        "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases c WHERE (claim_entry_id=? OR idempotency_key=?) AND EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.sequence=1 AND e.event_type='opened' AND e.actor_user_id=c.requester_user_id) LIMIT 2"
-      ).bind(data.claimEntryId,data.idempotencyKey).all<{
-        id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;
-        evidence_snapshot_sha256:string;idempotency_key:string;
-      }>();
-      const row=retry.results?.[0];
-      if (retry.results?.length===1 && row?.claim_entry_id===data.claimEntryId
+      let retry: {success:boolean;results?:Array<{id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;evidence_snapshot_sha256:string;idempotency_key:string}>};
+      try {
+        retry=await db.prepare(
+          "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases c WHERE (claim_entry_id=? OR idempotency_key=?) AND EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.sequence=1 AND e.event_type='opened' AND e.actor_user_id=c.requester_user_id) LIMIT 2"
+        ).bind(data.claimEntryId,data.idempotencyKey).all<{id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;evidence_snapshot_sha256:string;idempotency_key:string}>();
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة طلب تعويض TAHAWY بعد تعثر الدفعة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل التعويضات."};
+      }
+      if (retry.success !== true || !Array.isArray(retry.results)) {
+        return {ok:false as const,message:"تعذر تأكيد قراءة طلب التعويض السابق؛ لا تبدأ طلبًا جديدًا قبل مراجعة السجل."};
+      }
+      const row=retry.results[0];
+      if (retry.results.length===1 && row?.claim_entry_id===data.claimEntryId
         && row.requester_user_id===actor.id && row.reason_code===data.reasonCode
         && row.idempotency_key===data.idempotencyKey) {
         return {ok:true as const,repeated:true as const,caseId:row.id,
