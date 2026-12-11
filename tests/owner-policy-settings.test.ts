@@ -117,3 +117,12 @@ test("owner project-share exception mutation requires verified-IP throttling aft
   expect(gate).toBeGreaterThan(replay);
   expect(settingRead).toBeGreaterThan(gate);
 });
+
+
+test("owner project-share exception never reports a change when post-batch audit or setting readback is unavailable", () => {
+  const source = readFileSync(new URL("../src/lib/api/owner-policy.functions.ts", import.meta.url), "utf8");
+  expect(source).toContain("reconciliation_unconfirmed");
+  expect(source).toContain("verification_unconfirmed");
+  expect(source).toContain("لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل السياسة");
+  expect(source).toContain("لا تكرر العملية قبل مراجعة حالة السياسة");
+});
