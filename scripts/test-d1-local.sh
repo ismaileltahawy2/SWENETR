@@ -246,6 +246,9 @@ done
 
 # Pending commission-vault snapshot proofs are split into D1-depth-bounded guards.
 for TRIGGER in \
+  trg_orders_unclaimed_guest_fulfillment_guard \
+  trg_commission_pending_vault_requires_claimed_customer \
+  trg_commission_allocations_requires_claimed_customer \
   trg_commission_pending_vault_insert_guard \
   trg_commission_pending_vault_quantity_adjustment_snapshot_guard \
   trg_commission_pending_vault_payload_identity_guard \
@@ -265,6 +268,22 @@ for TRIGGER in \
     echo "D1 smoke check failed: bounded pending-vault guard $TRIGGER is missing" >&2
     exit 1
   }
+done
+
+# Guest checkout remains open, but fulfillment and either commission path require
+# the immutable order identity to be bound by a verified customer claim.
+for SPEC in \
+  "trg_orders_unclaimed_guest_fulfillment_guard|NEW.status='fulfilled'|NEW.customer_user_id IS NULL" \
+  "trg_commission_pending_vault_requires_claimed_customer|commission_pending_vault|o.customer_user_id IS NOT NULL" \
+  "trg_commission_allocations_requires_claimed_customer|commission_allocations|o.customer_user_id IS NOT NULL"; do
+  IFS='|' read -r TRIGGER REQUIRED_ONE REQUIRED_TWO <<< "$SPEC"
+  GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  for REQUIRED_SQL in "$REQUIRED_ONE" "$REQUIRED_TWO"; do
+    contains_sql_fragment "$GUARD_SQL" "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: guest-claim boundary $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
 done
 
 # Verify the effective SQL bodies, not only trigger names. These are the
@@ -2609,7 +2628,7 @@ contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility, plus 0359 database-level verified-claim fulfillment guards.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2627,7 +2646,8 @@ bun test \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
+  tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, and guest-claim supersession, delivery-failure, and opaque request-token guards are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards are installed."
