@@ -546,6 +546,31 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db.prepare(`SELECT
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 JOIN commission_pending_vault v ON v.id=?
+                WHERE e.order_id=v.order_id
+                  OR e.source_id IN (
+                    v.id,v.id||':buyer',v.id||':seller',v.id||':tahawy:hold',
+                    v.id||':commission-total-tahawy',v.id||':buyer-payer-tahawy',v.id||':seller-payer-tahawy'
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_pending_tahawy_lines l
+                    WHERE l.vault_id=v.id AND (
+                      e.source_id=v.id||':tahawy:line:'||l.id OR e.line_id=l.id
+                    )
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_pending_destination_lines l
+                    WHERE l.vault_id=v.id AND (e.source_id=l.id OR e.line_id=l.id)
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_pending_referral_v4_lines l
+                    WHERE l.vault_id=v.id AND (e.source_id=l.id OR e.line_id=l.id)
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_allocations a
+                    WHERE a.order_id=v.order_id AND e.source_id=a.id
+                  )) AS ledger_related_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
                 WHERE e.source_table='commission_pending_vault'
                   AND (e.order_id=v.order_id
                     OR e.source_id IN (
@@ -757,7 +782,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 JOIN commission_pending_vault v ON v.id=?
                 WHERE l.vault_id=v.id) AS referral_v4_line_count`)
               .bind(
-                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,order.id,
                 heldVault.id,heldVault.id,heldVault.id,order.id,
                 heldVault.id,order.id,heldVault.id,heldVault.id,
@@ -771,7 +796,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
               ).first<{
-                vault_source_count:number;exact_vault_currency_count:number;
+                ledger_related_count:number;vault_source_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
                 vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;allocation_count:number;allocation_ledger_count:number;referral_v4_line_count:number;
               }>(),
@@ -1227,6 +1252,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const hasDestinationTahawySnapshot=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2;
           const expectedTahawyHoldCount=hasDestinationTahawySnapshot ? 1 : 0;
           const canonicalLedgerValid=!!canonicalLedgerProjection
+            && canonicalLedgerProjection.ledger_related_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.destination_line_count+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
             && canonicalLedgerProjection.destination_ledger_count===canonicalLedgerProjection.destination_line_count
