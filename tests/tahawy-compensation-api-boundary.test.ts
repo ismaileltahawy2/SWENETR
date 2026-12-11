@@ -140,7 +140,14 @@ test("TAHAWY compensation request throttles only new cases after idempotent repl
   const limiter = handler.indexOf('digestKey("tahawy-compensation-request:" + actor.id + ":" + ip)');
   const sourceLoad = handler.indexOf("loadTahawyV3CompensationSource(db,data.claimEntryId,actor.id)");
   expect(handler).toContain("requestIp()");
-  expect(handler).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) <= 10");
+  expect(handler).toContain("تعذر تأكيد حد أمان طلب تعويض TAHAWY؛ لم يُنشأ طلب.");
+  expect(handler).toContain("تعذر إنشاء معرفات آمنة لطلب تعويض TAHAWY؛ لم يُنشأ طلب.");
+  expect(handler).toContain("let caseId: string;");
+  expect(handler).toContain("let eventId: string;");
+  expect(handler).toContain("caseId=uuid();");
+  expect(handler).toContain("eventId=uuid();");
+  expect(handler).toContain("تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى.");
   expect(replay).toBeGreaterThanOrEqual(0);
   expect(limiter).toBeGreaterThan(replay);
   expect(sourceLoad).toBeGreaterThan(limiter);
