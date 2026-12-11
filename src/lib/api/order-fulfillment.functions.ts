@@ -48,6 +48,28 @@ type Order = { id: string; product_id: string; product_title?: string; merchant_
 type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
 const uuid = () => crypto.randomUUID();
 
+async function hasCommittedVaultFulfillment(input: {
+  db: ReturnType<typeof requireDb>;
+  orderId: string;
+  merchantId: string;
+  vaultId: string;
+  payloadSha256: string;
+  fulfilledEventId: string;
+  guardEventId: string;
+}): Promise<boolean> {
+  const row = await input.db.prepare(
+    `SELECT
+      EXISTS(SELECT 1 FROM orders o WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled') AS order_fulfilled,
+      EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.id=? AND v.order_id=? AND v.merchant_id=? AND v.payload_sha256=? AND v.state='policy_review') AS vault_persisted,
+      EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='fulfilled' AND e.actor_user_id=?) AS fulfilled_event_persisted,
+      EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='commission_vault_held' AND e.actor_user_id=?) AS guard_event_persisted`,
+  ).bind(input.orderId,input.merchantId,input.vaultId,input.orderId,input.merchantId,input.payloadSha256,
+    input.fulfilledEventId,input.orderId,input.merchantId,input.guardEventId,input.orderId,input.merchantId)
+    .first<{order_fulfilled:number;vault_persisted:number;fulfilled_event_persisted:number;guard_event_persisted:number}>();
+  return row?.order_fulfilled===1 && row.vault_persisted===1
+    && row.fulfilled_event_persisted===1 && row.guard_event_persisted===1;
+}
+
 
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
     requireSameOriginRequest();
