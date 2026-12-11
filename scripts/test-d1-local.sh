@@ -273,6 +273,7 @@ done
 # Guest checkout remains open, but fulfillment and either commission path require
 # the immutable order identity to be bound by a verified customer claim.
 for SPEC in \
+  "trg_orders_unclaimed_guest_fulfillment_insert_guard|BEFORE INSERT ON orders|NEW.status='fulfilled'|NEW.customer_user_id IS NULL" \
   "trg_orders_unclaimed_guest_fulfillment_guard|BEFORE UPDATE OF status ON orders|NEW.status='fulfilled'|NEW.customer_user_id IS NULL" \
   "trg_commission_pending_vault_requires_claimed_customer|BEFORE INSERT ON commission_pending_vault|commission_pending_vault|o.customer_user_id IS NOT NULL" \
   "trg_commission_allocations_requires_claimed_customer|BEFORE INSERT ON commission_allocations|commission_allocations|o.customer_user_id IS NOT NULL"; do
