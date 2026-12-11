@@ -5,6 +5,10 @@ const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.
 
 test("uncertain fulfillment acknowledgements reconcile the complete atomic vault and referral commit set", () => {
   expect(fulfillmentSource).toContain("async function hasCommittedVaultFulfillment");
+  expect(fulfillmentSource).toContain("تعذر التحقق من جلسة التاجر");
+  expect(fulfillmentSource).toContain("خدمة الطلبات غير متاحة حاليًا");
+  expect(fulfillmentSource).toContain("تعذر التحقق من حد محاولات إتمام الطلبات");
+  expect(fulfillmentSource).toContain("تعذر قراءة لقطة الطلب");
   expect(fulfillmentSource).toContain("v.payload_sha256=? AND v.state='policy_review'");
   expect(fulfillmentSource).toContain("e.event_type='fulfilled'");
   expect(fulfillmentSource).toContain("e.event_type='commission_vault_held'");
