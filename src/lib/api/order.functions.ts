@@ -195,7 +195,12 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // Idempotent replays above preserve their original snapshot and are resolved
   // before this stale-page check. New orders must match the protected server gate.
-  const commissionLaunchEnabled = isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
+  let commissionLaunchEnabled: boolean;
+  try {
+    commissionLaunchEnabled = isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED);
+  } catch {
+    return {ok:false as const,message:"تعذر التحقق من حالة بوابة العمولة المحمية؛ لم يتم إنشاء طلب جديد أو حجز المخزون."};
+  }
   if (data.commissionLaunchEnabled !== commissionLaunchEnabled) {
     return { ok: false as const, message: "تغيرت حالة بوابة العمولة منذ فتح الصفحة؛ حدّث الصفحة قبل تسجيل طلب جديد." };
   }
