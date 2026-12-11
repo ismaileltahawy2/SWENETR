@@ -646,6 +646,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             }
             const v4Rows=commits.results;
             const payload=JSON.parse(heldVault.payload_json) as {
+              snapshot?:{customerUserId?:string|null};
               fulfillmentEvidence?:{
                 referralV4OrderEvidence?:unknown;
                 verticalAncestryEvidence?:{merchant?:unknown;customer?:unknown};
@@ -667,12 +668,23 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 const fulfillment=payload.fulfillmentEvidence;
                 const verticalEvidence=fulfillment.verticalAncestryEvidence!;
                 const availability=fulfillment.channelAvailability!;
+                const originalCustomerId=payload.snapshot?.customerUserId;
+                if(originalCustomerId!==null && typeof originalCustomerId!=="string")
+                  throw new Error("immutable fulfillment snapshot is missing its original customer identity");
+                const guestClaimEvidence=originalCustomerId===null && order.customer_user_id!==null
+                  ? await db.prepare("SELECT COUNT(*) AS count FROM guest_order_claim_evidence WHERE order_id=? AND customer_user_id=?")
+                    .bind(order.id,order.customer_user_id).first<{count:number}>()
+                  : null;
+                const customerIdentityMatches=originalCustomerId===order.customer_user_id
+                  || (originalCustomerId===null && order.customer_user_id!==null && guestClaimEvidence?.count===1);
+                if(!customerIdentityMatches)
+                  throw new Error("current order identity is not bound to its immutable fulfillment customer snapshot");
                 const rebuiltEvidence=await buildPendingReferralV4FulfillmentEvidence({
                   orderId:order.id,
                   merchantId:user.id,
-                  customerId:order.customer_user_id,
+                  customerId:originalCustomerId,
                   merchantPath:verticalEvidence.merchant as never,
-                  customerPath:order.customer_user_id
+                  customerPath:originalCustomerId!==null
                     ? verticalEvidence.customer as never
                     : null,
                   routePreflight:fulfillment.referralV3RoutePreflight as never,
