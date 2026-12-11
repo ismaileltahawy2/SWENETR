@@ -738,7 +738,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .bind(
                 heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,order.id,heldVault.id,heldVault.id,order.id,
                 heldVault.id,heldVault.id,order.id,heldVault.id,order.id,
                 heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
@@ -749,7 +749,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,heldVault.id,order.id,
+                heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_source_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
