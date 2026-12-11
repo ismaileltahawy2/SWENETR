@@ -67,7 +67,7 @@ test("legacy V2 materialization refuses V3-enrolled allocations before building 
 });
 
 
-test("legacy V3 preparation and V2 materialization reject V5 or destination-versioned orders before legacy reads", () => {
+test("legacy settlement rejects V5, V2 distribution and destination-versioned orders before legacy reads", () => {
   const prepare = ownerV3Handler();
   const preparePolicyGuard = prepare.indexOf("guardLegacyReferralSettlementPolicy(db,data.orderId)");
   const prepareVaultRead = prepare.indexOf("commission_pending_vault");
@@ -83,8 +83,10 @@ test("legacy V3 preparation and V2 materialization reject V5 or destination-vers
   expect(materializePolicyGuard).toBeLessThan(materializeVaultRead);
 
   expect(source).toContain('const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250bp-shared-payers"');
-  expect(source).toContain('reason:"canonical_commission_engine_owns_v5_order"');
+  expect(source).toContain('reason:"legacy_settlement_incompatible_with_modern_policy"');
   expect(source).toContain("policy.commission_destination_policy_version !== null");
+  expect(source).toContain("policy.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2");
+  expect(source).toContain("commission_destination_policy_version,referral_distribution_policy_version");
 });
 
 
