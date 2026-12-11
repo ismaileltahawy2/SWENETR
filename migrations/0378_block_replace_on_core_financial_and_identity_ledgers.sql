@@ -53,6 +53,20 @@ BEGIN
   SELECT RAISE(ABORT,'referral ancestry edges are append-only and cannot be replaced');
 END;
 
+CREATE TRIGGER trg_referral_tree_reward_reject_replacement
+BEFORE INSERT ON referral_tree_rewards
+WHEN EXISTS (
+  SELECT 1 FROM referral_tree_rewards existing
+  WHERE existing.id=NEW.id
+     OR (
+       existing.allocation_id=NEW.allocation_id
+       AND existing.beneficiary_user_id=NEW.beneficiary_user_id
+     )
+)
+BEGIN
+  SELECT RAISE(ABORT,'referral tree reward evidence is append-only and cannot be replaced');
+END;
+
 CREATE TRIGGER trg_referral_code_reject_replacement
 BEFORE INSERT ON user_referral_codes
 WHEN EXISTS (
