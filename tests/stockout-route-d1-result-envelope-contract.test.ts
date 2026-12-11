@@ -39,6 +39,7 @@ test("route creation and journey preflight failures are normalized instead of es
   expect(routeApi).toContain("تعذر تأكيد نتيجة إنشاء إحالة نفاد المخزون");
   expect(routeApi).toContain("تعذر التحقق من هوية التاجر؛ لم تُضف أي مرحلة للمسار");
   expect(routeApi).toContain("تعذر تأكيد نتيجة إضافة مرحلة المسار");
+  expect(routeApi).toContain("خدمة بدء رحلة الإحالة غير متاحة حاليًا");
   expect(routeApi).toContain("تعذر التحقق من مفتاح رحلة الإحالة");
   expect(routeApi).toContain("تعذر التحقق من حد محاولات بدء المسار");
   expect(routeApi).toContain("تعذر التحقق من اتصال مسار الإحالة");
