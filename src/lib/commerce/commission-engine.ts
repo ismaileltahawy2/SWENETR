@@ -313,6 +313,7 @@ export type CommissionLineQuantityIncrease = {
   combinedCommissionMinor: number;
   combinedBuyerCommissionMinor: number;
   combinedSellerCommissionMinor: number;
+  combinedMinorUnitProjectionRemainder: number;
 };
 
 /**
@@ -325,6 +326,7 @@ export function appendCommissionLineForQuantityIncrease(input: {
   additionalLineId: string;
 }): CommissionLineQuantityIncrease {
   const original = input.original;
+  assertCanonicalCommissionOrderLineSnapshot(original);
   assertIdentity(input.additionalLineId, "additionalLineId");
   if (input.additionalLineId === original.lineId) {
     throw new TypeError("a quantity increase must use a new commission line identity");
@@ -353,6 +355,7 @@ export function appendCommissionLineForQuantityIncrease(input: {
   // liabilities remain the equal TAHAWY snapshots on each immutable line.
   const combinedBuyerCommissionMinor = Math.floor(combinedCommissionMinor / 2);
   const combinedSellerCommissionMinor = Math.floor(combinedCommissionMinor / 2);
+  const combinedMinorUnitProjectionRemainder = combinedCommissionMinor % 2;
   return Object.freeze({
     original,
     additional,
@@ -361,6 +364,7 @@ export function appendCommissionLineForQuantityIncrease(input: {
     combinedCommissionMinor,
     combinedBuyerCommissionMinor,
     combinedSellerCommissionMinor,
+    combinedMinorUnitProjectionRemainder,
   });
 }
 
