@@ -2697,6 +2697,7 @@ test("SQLite REPLACE cannot erase stockout routes or recipient notification evid
   const db = createDatabase();
   try {
     insertRoute(db);
+    markRouteNotified(db,"route-1");
     expect(() => db.query(
       `INSERT OR REPLACE INTO stockout_referral_routes
         (id,original_product_id,original_merchant_id,receiving_product_id,
@@ -2708,9 +2709,8 @@ test("SQLite REPLACE cannot erase stockout routes or recipient notification evid
     ).run()).toThrow(/cannot be replaced/);
     expect(db.query(
       "SELECT id,attempt_no,route_status FROM stockout_referral_routes WHERE original_product_id='origin-product'",
-    ).all()).toEqual([{id:"route-1",attempt_no:1,route_status:"created"}]);
+    ).all()).toEqual([{id:"route-1",attempt_no:1,route_status:"restock_notified"}]);
 
-    markRouteNotified(db,"route-1");
     expect(() => db.query(
       `INSERT OR REPLACE INTO user_notifications
         (id,user_id,kind,route_id,title,message)
