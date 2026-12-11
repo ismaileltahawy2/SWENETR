@@ -58,3 +58,14 @@ test("stockout read models distinguish confirmed empty lists from failed databas
   expect(dashboard).toContain("if (history.readError)");
   expect(dashboard).toContain("if (result.readError)");
 });
+
+
+test("route read envelopes expose success and failure explicitly to the merchant dashboard", () => {
+  expect(routeApi).toContain("rows.success !== true || !Array.isArray(rows.results)");
+  expect(routeApi).toContain("pathResult.success !== true || !Array.isArray(pathResult.results)");
+  expect(routeApi).toContain("readError:false as const");
+  expect(routeApi).toContain("readError:true as const");
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(dashboard).toContain("if (history.readError)");
+  expect(dashboard).toContain("if (result.readError)");
+});
