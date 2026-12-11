@@ -1494,3 +1494,6 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Extended `tests/iso4217-owner-bulk-approval-contract.test.ts` with the read-envelope and event-evidence requirements.
 - Source commit: `43ff4dc03e2672c48dfc45737c3a87f5902495a6`; contract commit: `a62fdbb732fa726368509e117f0bd3fe1fecdaef`.
 - Static review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
+
+
+- Follow-up: the bulk-approval response now also requires successful final summary reads and a source/actor event count at least as large as the exact expected event-ID set. This prevents a successful approval response with missing summary evidence. Source commit: `1ff07136495ebb75fc3f4b648f2e2ebdfa8b2585`; contract commit: `9d39d02d7ad6de8d5897194ca11d07a8beeca6d3`. Static only; no tests or runtime verification were run.
