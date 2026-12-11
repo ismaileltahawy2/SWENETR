@@ -2891,3 +2891,38 @@ test("a terminal route cannot hide or retire an origin replenished before the hi
     db.close();
   }
 });
+
+
+test("terminal hide is blocked while another non-deleted listing still has merchant stock", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db,{id:"stock-check-route-1",attemptNo:1,idempotencyKey:"stock-check-key-1"});
+    markRouteNotified(db,"stock-check-route-1");
+    insertRoute(db,{id:"stock-check-route-2",receivingProductId:"receiver-product-b",attemptNo:2,idempotencyKey:"stock-check-key-2"});
+    markRouteNotified(db,"stock-check-route-2");
+    insertRoute(db,{id:"stock-check-route-3",receivingProductId:"receiver-product-c",attemptNo:3,idempotencyKey:"stock-check-key-3"});
+    markRouteNotified(db,"stock-check-route-3");
+
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,description,category,price_minor,currency,stock,status,
+         canonical_product_id,currency_minor_unit_precision,currency_definition_version_id)
+      SELECT 'same-merchant-stocked-listing',owner_id,'Other listing',description,category,
+             price_minor,currency,1,'active',canonical_product_id,
+             currency_minor_unit_precision,currency_definition_version_id
+      FROM products WHERE id='origin-product'
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='stock-check-route-3'",
+    ).run()).toThrow(/requires an open episode and active zero-stock origin listing/);
+    expect(db.query(
+      "SELECT route_status FROM stockout_referral_routes WHERE id='stock-check-route-3'",
+    ).get()).toEqual({route_status:"restock_notified"});
+    expect(db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-product'",
+    ).get()).toMatchObject({status:"active",deleted_at:null,stock:0});
+  } finally {
+    db.close();
+  }
+});
