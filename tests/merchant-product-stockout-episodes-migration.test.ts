@@ -297,7 +297,16 @@ test("one stockout episode entitlement sequence cannot be reserved by two orders
     insert.run("decision-a","order-a","allocation-a","merchant-a","canonical-a","hop-a","key-a");
     expect(() => insert.run(
       "decision-b","order-b","allocation-b","merchant-a","canonical-a","hop-b","key-b",
-    )).toThrow(/UNIQUE constraint failed: horizontal_referral_eligibility_decisions.stockout_episode_id, horizontal_referral_eligibility_decisions.entitlement_sequence/);
+    )).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO horizontal_referral_eligibility_decisions(
+        id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,
+        policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
+        entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
+      ) VALUES ('decision-replace','order-replace','allocation-replace','merchant-a',
+        'canonical-a','hop-replace','horizontal-referral-eligibility-v1',3,0,'episode-a',
+        0,1,1,'eligible_within_post_stockout_allowance','{}','key-replace')
+    `).run()).toThrow(/cannot be replaced/);
     expect(db.query(
       "SELECT order_id,entitlement_sequence FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-a'",
     ).all()).toEqual([{order_id:"order-a",entitlement_sequence:1}]);
@@ -621,6 +630,39 @@ test("SQLite REPLACE cannot bypass the origin listing lock before a route exists
     expect(db.query(
       "SELECT id,status FROM merchant_product_stockout_episodes WHERE id=?",
     ).get(episode?.id)).toEqual({id:episode?.id,status:"open"});
+  } finally {
+    db.close();
+  }
+});
+
+
+test("SQLite REPLACE cannot erase pending horizontal referral eligibility decisions", () => {
+  const db = createDatabase();
+  try {
+    db.exec("PRAGMA foreign_keys=OFF");
+    db.exec("DROP TRIGGER trg_pending_horizontal_eligibility_insert_guard");
+    db.query(`
+      INSERT INTO commission_pending_horizontal_referral_eligibility_decisions(
+        id,vault_id,order_id,merchant_id,canonical_product_id,route_hop_id,
+        policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
+        entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
+      ) VALUES ('pending-decision-a','vault-a','order-a','merchant-a','canonical-a','hop-a',
+        'horizontal-referral-eligibility-v1',3,0,'episode-pending',0,1,1,
+        'eligible_within_post_stockout_allowance','{}','pending-key-a')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO commission_pending_horizontal_referral_eligibility_decisions(
+        id,vault_id,order_id,merchant_id,canonical_product_id,route_hop_id,
+        policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
+        entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
+      ) VALUES ('pending-decision-b','vault-b','order-b','merchant-a','canonical-a','hop-b',
+        'horizontal-referral-eligibility-v1',3,0,'episode-pending',0,1,1,
+        'eligible_within_post_stockout_allowance','{}','pending-key-b')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,order_id,entitlement_sequence FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-pending'",
+    ).all()).toEqual([{id:"pending-decision-a",order_id:"order-a",entitlement_sequence:1}]);
   } finally {
     db.close();
   }
