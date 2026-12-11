@@ -49,11 +49,12 @@ const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250b
 /** Historical V3 settlement is not a fallback writer for the canonical V5 commission engine. */
 async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof requireDb>, orderId: string) {
   const rows = await db.prepare(
-    "SELECT commission_policy_version,commission_destination_policy_version,referral_distribution_policy_version FROM orders WHERE id=? LIMIT 2",
+    "SELECT commission_policy_version,commission_destination_policy_version,referral_distribution_policy_version,referral_channel_rule_version FROM orders WHERE id=? LIMIT 2",
   ).bind(orderId).all<{
     commission_policy_version:string|null;
     commission_destination_policy_version:string|null;
     referral_distribution_policy_version:string|null;
+    referral_channel_rule_version:string|null;
   }>();
   if (rows.success !== true || !Array.isArray(rows.results) || rows.results.length !== 1) {
     return {ok:false as const,reason:"order_policy_snapshot_ambiguous" as const};
@@ -61,7 +62,8 @@ async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof require
   const policy = rows.results[0];
   if (policy.commission_policy_version === LEGACY_REFERRAL_SETTLEMENT_POLICY_V5
     || policy.commission_destination_policy_version !== null
-    || policy.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
+    || policy.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2
+    || policy.referral_channel_rule_version === REFERRAL_CHANNEL_RULE_VERSION_V2) {
     return {ok:false as const,reason:"legacy_settlement_incompatible_with_modern_policy" as const};
   }
   return {ok:true as const};
