@@ -77,7 +77,12 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
         "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
       ).bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
       if (replay && replay.actor_user_id === actor.id && replay.next_enabled === nextEnabled && replay.reason === data.reason) {
-        return { ok: true as const, replayed: true, changed: true, enabled: replay.next_enabled === 1, version: replay.next_version };
+        const replaySetting = await db.prepare(
+          "SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'",
+        ).first<{enabled:number;version:number}>();
+        if (replaySetting && replaySetting.enabled === nextEnabled && replaySetting.version === replay.next_version) {
+          return { ok: true as const, replayed: true, changed: true, enabled: replay.next_enabled === 1, version: replay.next_version };
+        }
       }
       return { ok: false as const, code: "conflict" as const, message: "تغيرت حالة الإعداد بالتزامن أو تعذر تسجيل التدقيق؛ لم يُعتمد التعديل." };
     }
