@@ -28,6 +28,8 @@ test("route journey append validates hop creation and zero-row rollback sentinel
 test("route creation and journey preflight failures are normalized instead of escaping as RPC errors", () => {
   expect(routeApi).toContain("تعذر التحقق من هوية التاجر؛ لم تُنشأ إحالة نفاد المخزون");
   expect(routeApi).toContain("تعذر تأكيد نتيجة إنشاء إحالة نفاد المخزون");
+  expect(routeApi).toContain("تعذر التحقق من هوية التاجر؛ لم تُضف أي مرحلة للمسار");
+  expect(routeApi).toContain("تعذر تأكيد نتيجة إضافة مرحلة المسار");
   expect(routeApi).toContain("تعذر التحقق من مفتاح رحلة الإحالة");
   expect(routeApi).toContain("تعذر التحقق من حد محاولات بدء المسار");
   expect(routeApi).toContain("تعذر التحقق من اتصال مسار الإحالة");
