@@ -16,6 +16,7 @@ test("V4 evidence is included in the immutable vault payload before its digest i
 test("guest orders use an order-scoped principal and verified absence evidence instead of requiring an account", () => {
   expect(fulfillment).not.toContain('if (!order.customer_user_id)');
   expect(fulfillment).toContain('const customerUserId = order.customer_user_id ?? "guest-order:" + order.id');
+  expect(fulfillment).toContain('customerId:order.customer_user_id');
   expect(fulfillment).toContain('customerId:customerUserId');
   expect(evidence).toContain('guest-customer-absence:');
   expect(evidence).toContain('orders.customer_user_id.null_guest_order');
