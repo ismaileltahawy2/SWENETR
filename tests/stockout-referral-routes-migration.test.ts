@@ -2704,8 +2704,8 @@ test("SQLite REPLACE cannot erase stockout routes or recipient notification evid
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
          attempt_no,idempotency_key)
-       VALUES ('route-1','origin-product','merchant-a','receiver-product',
-         'merchant-b','canonical-1','2025',3,1,0,2,'route-replacement-key')`,
+       VALUES ('route-1','origin-product','merchant-a','receiver-product-c',
+         'merchant-c','canonical-1','2025',3,1,0,2,'route-replacement-key')`,
     ).run()).toThrow(/cannot be replaced/);
     expect(db.query(
       "SELECT id,attempt_no,route_status FROM stockout_referral_routes WHERE original_product_id='origin-product'",
