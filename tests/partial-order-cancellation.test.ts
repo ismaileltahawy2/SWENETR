@@ -152,6 +152,18 @@ test("pending-vault evidence binds the complete ordered adjustment set and effec
   expect(migration).toContain("NOT EXISTS(SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
 });
 
+test("partial cancellation fails closed when rate-limit, order, adjustment, or evidence-hash reads fail", () => {
+  expect(api).toContain("rateCount=await incrementRateLimit(db,rateKey)");
+  expect(api).toContain("تعذر التحقق من حد المحاولات بأمان");
+  expect(api).toContain("let order:OrderSnapshot|null");
+  expect(api).toContain("تعذر قراءة لقطة الطلب بأمان");
+  expect(api).toContain("let existing:{cancelled_quantity:number}|null");
+  expect(api).toContain("تعذر قراءة سجل تعديلات الكمية");
+  expect(api).toContain("originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot))");
+  expect(api).toContain("adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence))");
+  expect(api).toContain("تعذر إنشاء بصمة إثبات الإلغاء الجزئي");
+});
+
 test("partial cancellation writes are atomic and never rewrite the original order snapshot", () => {
   expect(api).toContain("await db.batch([");
   expect(api).toContain("INSERT INTO order_quantity_adjustments");
