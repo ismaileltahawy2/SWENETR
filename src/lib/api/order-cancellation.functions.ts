@@ -7,7 +7,7 @@ async function hasCommittedCancellation(
   merchantId: string,
 ): Promise<boolean> {
   const replay = await db.prepare(
-    "SELECT 1 AS matched FROM orders o JOIN order_events e ON e.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND e.event_type='cancelled' AND e.actor_user_id=? LIMIT 1",
+    "SELECT 1 AS matched FROM orders o JOIN order_events e ON e.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND e.event_type='cancelled' AND e.actor_user_id=? AND NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL) OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_events je ON je.journey_id=s.id WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='cancelled' AND je.to_status='cancelled' AND je.order_id=o.id)) LIMIT 1",
   ).bind(orderId, merchantId, merchantId).first<{ matched: number }>();
   return Boolean(replay?.matched);
 }
