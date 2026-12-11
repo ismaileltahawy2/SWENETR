@@ -140,3 +140,22 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'stockout route journey events are append-only and cannot be replaced');
 END;
+
+-- Product UPDATE/DELETE guards alone do not stop INSERT OR REPLACE: SQLite
+-- may remove the conflicting row without running its ordinary delete trigger.
+-- Protect the origin listing even during the open-episode window before a route
+-- exists, and also after the terminal listing hide.
+CREATE TRIGGER trg_products_reject_replace_open_stockout_origin
+BEFORE INSERT ON products
+WHEN EXISTS (
+  SELECT 1
+  FROM products existing
+  JOIN merchant_product_stockout_episodes episode
+    ON episode.merchant_id=existing.owner_id
+   AND episode.canonical_product_id=existing.canonical_product_id
+   AND episode.status='open'
+  WHERE existing.id=NEW.id
+)
+BEGIN
+  SELECT RAISE(ABORT,'origin product cannot be replaced while its stockout episode is open');
+END;
