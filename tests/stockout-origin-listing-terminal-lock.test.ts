@@ -59,6 +59,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(migration0363);
     db.exec(migration0366);
     db.exec(migration0376);
+    db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
 
     // A caller cannot insert a route directly into a terminal state.
     expect(() => db.query(
@@ -79,7 +80,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     expect(() => db.query("UPDATE products SET price_minor=2000 WHERE id='origin-1'").run())
       .toThrow(/permanently retired|remains immutable/);
     expect(() => db.query("UPDATE products SET stock=1 WHERE id='origin-1'").run())
-      .toThrow(/permanently retired/);
+      .toThrow(/cannot be replaced|permanently retired/);
     expect(() => db.query(
       "UPDATE products SET status='active',deleted_at=NULL WHERE id='origin-1'",
     ).run()).toThrow(/permanently retired|remains immutable/);
@@ -91,7 +92,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
          canonical_product_id,currency_minor_unit_precision,currency_definition_version_id)
       VALUES ('origin-1','merchant-1','Replacement','description','category',1000,
         'EGP',0,'active','canonical-1',2,'egp-v1')
-    `).run()).toThrow(/permanently retired/);
+    `).run()).toThrow(/cannot be replaced|permanently retired/);
 
     // A distinct listing and its explicit new_listing_stock event close the episode.
     db.query(`
@@ -134,18 +135,18 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
       .toEqual({status:"paused",deleted_at:"2026-12-11",stock:0});
     expect(() => db.query("UPDATE products SET title='Still retired' WHERE id='origin-1'").run())
-      .toThrow(/permanently retired/);
+      .toThrow(/cannot be replaced|permanently retired/);
     expect(() => db.query("UPDATE products SET stock=2 WHERE id='origin-1'").run())
-      .toThrow(/permanently retired/);
+      .toThrow(/cannot be replaced|permanently retired/);
     expect(() => db.query("DELETE FROM products WHERE id='origin-1'").run())
-      .toThrow(/permanently retired/);
+      .toThrow(/cannot be replaced|permanently retired/);
     expect(() => db.query(`
       INSERT OR REPLACE INTO products
         (id,owner_id,title,description,category,price_minor,currency,stock,status,
          canonical_product_id,currency_minor_unit_precision,currency_definition_version_id)
       VALUES ('origin-1','merchant-1','Replacement','description','category',1000,
         'EGP',0,'active','canonical-1',2,'egp-v1')
-    `).run()).toThrow(/permanently retired/);
+    `).run()).toThrow(/cannot be replaced|permanently retired/);
     expect(db.query("SELECT status,stock FROM products WHERE id='new-listing'").get())
       .toEqual({status:"active",stock:1});
   } finally {
