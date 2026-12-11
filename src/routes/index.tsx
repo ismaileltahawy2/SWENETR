@@ -137,6 +137,7 @@ export const Route = createFileRoute("/")({
       productsAvailable: catalogResult.status === "fulfilled" && catalogResult.value.readError !== true,
       publicStats: statsResult.status === "fulfilled" && statsResult.value.readError !== true ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
+      merchantsAvailable: merchantsResult.status === "fulfilled" && merchantsResult.value.readError !== true,
       stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
       stockoutRoutesAvailable: stockoutRoutesResult.status === "fulfilled" && stockoutRoutesResult.value.readError !== true,
       commissionPreviewEnabled: commissionStatusResult.status === "fulfilled" && commissionStatusResult.value.enabled === true,
@@ -230,12 +231,14 @@ function HomePage() {
     productsAvailable: initialProductsAvailable,
     publicStats,
     merchants: initialMerchants,
+    merchantsAvailable: initialMerchantsAvailable,
     stockoutRoutes: initialStockoutRoutes,
     stockoutRoutesAvailable: initialStockoutRoutesAvailable,
     commissionPreviewEnabled,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
+  const [merchantsAvailable] = useState(initialMerchantsAvailable);
   const [stockoutRoutes, setStockoutRoutes] = useState<PublicStockoutRoute[]>(initialStockoutRoutes);
   const [stockoutRoutesAvailable, setStockoutRoutesAvailable] = useState(initialStockoutRoutesAvailable);
   const [storeSearch, setStoreSearch] = useState("");
@@ -852,7 +855,7 @@ function HomePage() {
             {productsAvailable ? t("لا توجد منتجات تطابق البحث أو الصنف المحدد.", "No products match this search or category.") : <>{t("تعذر تحميل المنتجات من قاعدة البيانات.", "Products could not be loaded from the database.")} <button type="button" onClick={() => void refreshProducts()}>{t("إعادة المحاولة", "Try again")}</button></>}
           </div>
         ))}
-        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={`${merchant.full_name}:${merchant.product_count}`}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.")}</p>}</section>}
+        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={`${merchant.full_name}:${merchant.product_count}`}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{merchantsAvailable ? t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.") : t("تعذر تأكيد قراءة قائمة التجار.", "The merchant list could not be verified.")}</p>}</section>}
       </section>
 
       <section className="sw-path-section sw-section" id="how">
