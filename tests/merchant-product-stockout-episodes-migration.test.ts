@@ -667,3 +667,53 @@ test("SQLite REPLACE cannot erase pending horizontal referral eligibility decisi
     db.close();
   }
 });
+
+
+test("migration 0381 advances open episode cursors beyond every pre-migration event", () => {
+  const db = createDatabase(380);
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db,"product-a",1);
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+      VALUES ('pre-episode-restock','merchant-a','product-a','canonical-a','merchant-a',
+        'merchant_restock',1,0,1,'pre-episode-restock-key')
+    `).run();
+    const episode = openEpisode(db);
+    expect(episode?.status).toBe("open");
+
+    // Simulate a stale rowid-era cursor after an implicit-rowid rewrite.
+    db.exec("DROP TRIGGER IF EXISTS trg_stockout_episode_update_guard");
+    db.query(
+      "UPDATE merchant_product_stockout_episodes SET opened_after_restock_event_sequence=0 WHERE id=?",
+    ).run(episode?.id);
+    db.exec("VACUUM");
+
+    const migration = readFileSync(
+      join(migrationDirectory,"0381_conservatively_advance_open_stockout_restock_cursors.sql"),
+      "utf8",
+    );
+    applyTestMigration(db,"0381_conservatively_advance_open_stockout_restock_cursors.sql",migration);
+
+    expect(db.query(
+      "SELECT opened_after_restock_event_sequence FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({opened_after_restock_event_sequence:1});
+
+    db.query("UPDATE products SET stock=1 WHERE id='product-a'").run();
+    const oldEvent = db.query(
+      "SELECT created_at FROM merchant_product_restock_events WHERE id='pre-episode-restock'",
+    ).get() as {created_at:string};
+    expect(() => db.query(`
+      UPDATE merchant_product_stockout_episodes
+      SET status='closed',closed_at=?,closed_by_restock_event_id='pre-episode-restock'
+      WHERE id=?
+    `).run(oldEvent.created_at,episode?.id)).toThrow(/fresh sequenced replenishment event/);
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({status:"open",closed_by_restock_event_id:null});
+  } finally {
+    db.close();
+  }
+});
