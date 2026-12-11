@@ -224,3 +224,11 @@ These are authored source and SQLite contracts only. The full D1 migration repla
 
 - The guest-claim token contract additionally rejects cross-order and cross-account token reuse and malformed non-lowercase-hex digests. A source-to-test literal audit found no remaining stale `toContain` expectations in `tests/guest-order-claim-contract.test.ts`; no tests were executed.
 - Static review checkpoint before this documentation update: `00e09e389b6ec71cf21dd827df975cf1510f17bb`. CircleCI's required `build-and-test/verify` job is Needs Approval; the distinct `verify-execution` success status represents only the approval-gate context, not test execution. GitHub source workflow remains skipped. All nine explicit no-test guards remain in place.
+
+## Guest checkout and verified fulfillment claim boundary — 2026-12-11
+The approved policy preserves guest checkout but does not permit an unclaimed guest order to be fulfilled or commission-processed. The customer must first complete the one-time OTP ownership proof and the immutable order identity must be bound to that customer account. The provider delivery contract and protected pepper remain disabled/unconfigured, so this path is not runtime-accepted.
+
+- API boundary: `src/lib/api/order-fulfillment.functions.ts` rejects NULL `customer_user_id` before activation, replay and financial writes; no synthetic guest principal is used for ledger or Association exclusion.
+- D1 boundary: forward migration `0359_guest_fulfillment_requires_verified_claim.sql` rejects fulfillment status transitions for unclaimed orders, pending-vault inserts for unclaimed orders, and legacy commission-allocation inserts for unclaimed orders. Existing legacy allocations cannot authorize a guest fulfillment transition.
+- Regression evidence: `tests/guest-order-fulfillment-claim-gate.sqlite.test.ts`, `tests/referral-v4-fulfillment-integration-gate.test.ts`, `tests/commission-pending-referral-v4-atomic-integration.test.ts`, and the `scripts/test-d1-local.sh` effective-trigger assertions.
+- This is static source and fixture authoring only. No tests or migration replay have run; no runtime acceptance is claimed.
