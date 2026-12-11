@@ -437,7 +437,9 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تم تجاوز عدد محاولات بدء المسار مؤقتًا. حاول لاحقًا." };
     }
 
-    const pathResult = await db.prepare(
+    let pathResult: {results?: Array<{route_ids_json:string;hop_count:number}>};
+    try {
+      pathResult = await db.prepare(
       `WITH RECURSIVE paths AS (
          SELECT r.id AS terminal_route_id,r.receiving_product_id,r.receiving_merchant_id,
                 r.canonical_product_id,r.manufacturing_year,1 AS hop_count,
@@ -545,6 +547,9 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
        WHERE paths.terminal_route_id=?
        LIMIT 2`,
     ).bind(data.routeId,terminalRouteId).all<{route_ids_json:string;hop_count:number}>();
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من اتصال مسار الإحالة؛ لم تُنشأ رحلة."};
+    }
     const matches = pathResult.results ?? [];
     if (matches.length !== 1 || matches[0].hop_count < 1 || matches[0].hop_count > 4) {
       return { ok: false as const, message: "لم يُعثر على مسار متصل وفريد بين مرحلة البداية والمنتج النهائي؛ لم تُنشأ رحلة." };
