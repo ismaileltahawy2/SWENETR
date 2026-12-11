@@ -369,3 +369,38 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
     db.close();
   }
 });
+
+
+test("a prior replenishment event cannot close a later stockout episode", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const first = openEpisode(db);
+    expect(first?.episode_number).toBe(1);
+
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-old','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'restock-old-key')`,
+    ).run();
+
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    const second = db.query(
+      "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
+    ).get() as {id:string;episode_number:number;status:string}|null;
+    expect(second?.episode_number).toBe(2);
+
+    expect(() => db.query(
+      "UPDATE merchant_product_stockout_episodes SET status='closed',closed_at=(SELECT created_at FROM merchant_product_restock_events WHERE id='restock-old'),closed_by_restock_event_id='restock-old' WHERE id=?",
+    ).run(second?.id)).toThrow(/current post-opening replenishment event/);
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(second?.id)).toEqual({status:"open",closed_by_restock_event_id:null});
+  } finally {
+    db.close();
+  }
+});
