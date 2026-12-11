@@ -415,7 +415,10 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const currentRows = await db.prepare(
     "SELECT currency_code,definition_version_id,registry_status FROM currency_definition_registry_current",
   ).all<{currency_code:string;definition_version_id:string|null;registry_status:"active"|"withdrawn"}>();
-  const currentByCode = new Map((currentRows.results ?? []).map((row) => [row.currency_code,row]));
+  if (currentRows.success !== true || !Array.isArray(currentRows.results)) {
+    return {ok:false as const,message:"تعذر قراءة سجل العملات الحالي بصورة مكتملة؛ أوقفنا الاعتماد قبل أي تعديل."};
+  }
+  const currentByCode = new Map(currentRows.results.map((row) => [row.currency_code,row]));
   const timestamp = new Date().toISOString();
   const importRows = [...definitions.values()].map((definition) => ({
     id: "iso4217-" + definition.code + "-" + definition.numeric + "-minor" + definition.precision + "-" + sourceHash.slice(0,24),
@@ -557,7 +560,10 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const persisted = await db.prepare(
     "SELECT c.currency_code,d.id,d.iso_numeric_code,d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND c.currency_code IN (SELECT value FROM json_each(?))",
   ).bind(JSON.stringify(currencyCodes)).all<{currency_code:string;id:string;iso_numeric_code:string;minor_unit_precision:number}>();
-  const persistedByCode = new Map((persisted.results ?? []).map((row) => [row.currency_code,row]));
+  if (persisted.success !== true || !Array.isArray(persisted.results)) {
+    return {ok:false as const,message:"تعذر تأكيد قراءة الإصدارات النشطة بعد الاستيراد؛ لم نعلن اكتمال الاعتماد."};
+  }
+  const persistedByCode = new Map(persisted.results.map((row) => [row.currency_code,row]));
   for (const definition of definitions.values()) {
     const expected = importRows.find((row) => row.currencyCode === definition.code);
     const saved = persistedByCode.get(definition.code);
@@ -571,6 +577,13 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   ).first<{count:number}>();
   if ((activeCount?.count ?? 0) !== definitions.size) {
     return { ok: false as const, message: "عدد العملات النشطة لا يطابق القائمة الرسمية؛ لم نؤكد اكتمال الاعتماد." };
+  }
+  const expectedEventIds = [...eventRows.map((row) => row.id), ...withdrawalRows.map((row) => row.id)];
+  const eventEvidence = await db.prepare(
+    "SELECT COUNT(*) AS count FROM currency_definition_registry_events WHERE id IN (SELECT value FROM json_each(?))",
+  ).bind(JSON.stringify(expectedEventIds)).first<{count:number}>();
+  if (!eventEvidence || eventEvidence.count !== expectedEventIds.length) {
+    return {ok:false as const,message:"تعذر إثبات جميع أحداث اعتماد وسحب العملات؛ لم نؤكد اكتمال الاستيراد."};
   }
   const verified = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_registry_events WHERE source_release=? AND actor_user_id=?",
