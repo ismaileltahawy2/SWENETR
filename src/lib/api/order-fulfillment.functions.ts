@@ -592,7 +592,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 order.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,order.id,order.id,heldVault.id,order.id,
                 order.id,heldVault.id,order.id,heldVault.id,order.id,heldVault.id,
-                heldVault.id+":tahawy:hold",order.id,heldVault.id,heldVault.commission_tahawy,heldVault.payload_sha256,
+                heldVault.commission_tahawy,heldVault.payload_sha256,
                 order.id,heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
