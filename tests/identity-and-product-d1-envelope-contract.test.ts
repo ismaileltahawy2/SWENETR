@@ -39,3 +39,9 @@ test("merchant product removal confirms the persisted paused and deleted state",
   expect(products).toContain("deletionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1");
   expect(products).toContain("SELECT id FROM products WHERE id=? AND owner_id=? AND status='paused' AND deleted_at IS NOT NULL LIMIT 1");
 });
+
+test("a product with supplied brand and model cannot be created without canonical identity readback", () => {
+  expect(products).toContain("if (!identity) return {ok:false as const,message:");
+  expect(products).toContain("canonicalIdentityStatus = identity.verification_status");
+  expect(products).toContain("identityStatus: canonicalIdentityStatus");
+});
