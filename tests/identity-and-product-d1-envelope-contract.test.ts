@@ -45,3 +45,11 @@ test("a product with supplied brand and model cannot be created without canonica
   expect(products).toContain("canonicalIdentityStatus = identity.verification_status");
   expect(products).toContain("identityStatus: canonicalIdentityStatus");
 });
+
+
+test("product mutation RPCs normalize identity, database, rate-limit and reconciliation exceptions", () => {
+  expect(products).toContain("تعذر تأكيد إنشاء المنتج وحركة مخزونه؛ لم نعلن نجاح العملية");
+  expect(products).toContain("تعذر تأكيد إعادة تسعير المنتج؛ لم نعلن نجاح العملية");
+  expect(products).toContain("تعذر تأكيد إيقاف المنتج؛ لم نعلن نجاح العملية");
+  expect(products).toContain("requireSameOriginRequest();\n  try {");
+});
