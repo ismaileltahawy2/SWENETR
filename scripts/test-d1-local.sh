@@ -2629,7 +2629,7 @@ contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility, plus 0361 database-level verified-claim fulfillment guards.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility, plus 0361 database-level verified-claim fulfillment guards and 0362 origin-listing immutability during an open stockout referral episode.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
@@ -2652,4 +2652,4 @@ bun test \
   tests/partial-order-cancellation.test.ts \
   tests/stockout-origin-listing-lock.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout origin-listing locks are installed."
