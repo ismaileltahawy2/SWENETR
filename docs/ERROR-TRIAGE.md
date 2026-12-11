@@ -1463,3 +1463,15 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added `tests/identity-registration-d1-envelope-contract.test.ts` for the result-envelope and persisted-evidence contract.
 - Source commit: `a3e1b862633c3504bb32c41b6812f5089b525639`; contract commit: `5e01f4f9a0dd6a66e7303a1c906e7d7f354b3d8f`.
 - Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run. The verification hold remains active; skipped is not success.
+
+
+## Identity-session and merchant-product D1 confirmation hardening — 2026-12-11
+
+- Login now validates the session INSERT result and reconciles an uncertain acknowledgement against the exact persisted, unexpired session before setting the cookie. Account-rate-limit cleanup is best-effort and no longer blocks a valid login.
+- Logout no longer clears the browser cookie until the server confirms that the session is absent; a failed or unconfirmed revocation preserves the local cookie and returns a failure.
+- Product creation now validates the complete listing/initial-stock batch envelope and reconciles both the owned product snapshot and its idempotent restock event before reporting success.
+- Merchant repricing and product removal now validate the D1 write result and reconcile the exact persisted state after an uncertain acknowledgement.
+- Canonical product identity review now validates all three batch results, including the zero-row rollback sentinel, and reconciles the exact status plus actor-bound audit event if acknowledgement is uncertain.
+- Added `tests/identity-and-product-d1-envelope-contract.test.ts` covering login, logout, product creation, repricing, removal, and identity-review result contracts.
+- Identity source commit: `47b1eb61afe356765a6538ae3cb388bc705f98a6`; product source commits: `c88d6696a3441f291bfc58bfbf6ff2de319df2ad`, `e09b2358c2a9c293cae64a1b9704c000896d0360`, `daf86bc2ffa6b00bdaed5dc408cb66d1d0ba413c`; contract commits: `6059b829c49c35b4457c69632986b143c9531229`, `ccf691810f261659a4928876a86e63f76238dbb5`.
+- Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run. The verification hold remains active; skipped is not success.
