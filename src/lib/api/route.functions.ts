@@ -174,12 +174,19 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
-    const actor = await currentUser();
+    let actor: Awaited<ReturnType<typeof currentUser>>;
+    try { actor = await currentUser(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من هوية التاجر؛ لم تُنشأ إحالة نفاد المخزون."};
+    }
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب تاجر لإنشاء إحالة نفاد المخزون." };
     }
 
-    const db = requireDb();
+    let db: ReturnType<typeof requireDb>;
+    try { db = requireDb(); } catch {
+      return {ok:false as const,message:"خدمة إحالات نفاد المخزون غير متاحة حاليًا."};
+    }
+    try {
     const existing = await db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
               r.attempt_no,r.route_status,
@@ -390,6 +397,33 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       message: finalAttempt
         ? "تم إنشاء الإحالة الثالثة، وإخطار الطرفين، وإخفاء عرض المنتج من لوحة التاجر."
         : "تم إنشاء الإحالة وإخطار التاجرين بنجاح." };
+    } catch {
+      try {
+        const retry = await db.prepare(
+          `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
+                  r.attempt_no,r.route_status,
+                  (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
+                   WHERE n.route_id=r.id AND n.kind='stockout_referral'
+                     AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
+                  (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
+                               THEN 1 ELSE 0 END
+                   FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
+           FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
+        ).bind(data.idempotencyKey).first<{id:string;original_product_id:string;original_merchant_id:string;receiving_product_id:string;attempt_no:number;route_status:string;notification_count:number;origin_listing_hidden:number|null}>();
+        if (retry && retry.original_merchant_id === actor.id
+          && retry.original_product_id === data.originalProductId
+          && retry.receiving_product_id === data.receivingProductId) {
+          const expectedStatus = retry.attempt_no === 3 ? "listing_hidden" : "restock_notified";
+          if (retry.route_status === expectedStatus && retry.notification_count === 2
+            && (retry.attempt_no !== 3 || retry.origin_listing_hidden === 1)) {
+            return {ok:true as const,repeated:true as const,routeId:retry.id,attemptNo:retry.attempt_no,listingHidden:retry.route_status === "listing_hidden",message:"الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها."};
+          }
+        }
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة إنشاء إحالة نفاد المخزون؛ لا تبدأ محاولة بمفتاح جديد قبل مراجعة سجل الإحالة."};
+      }
+      return {ok:false as const,message:"تعذر إنشاء إحالة نفاد المخزون أو تأكيدها؛ لم نعتبر أي سجل غير مكتمل نجاحًا."};
+    }
   });
 
 
