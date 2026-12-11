@@ -14,6 +14,10 @@ test("SQLite REPLACE cannot erase core financial, budget-surplus, TAHAWY or iden
         id TEXT PRIMARY KEY,idempotency_key TEXT UNIQUE,allocation_id TEXT,
         bucket_key TEXT,reason TEXT,UNIQUE(allocation_id,bucket_key,reason)
       );
+      CREATE TABLE budget_surplus_tahawy_entries (
+        id TEXT PRIMARY KEY,idempotency_key TEXT UNIQUE,allocation_id TEXT,
+        component_key TEXT,reason TEXT,UNIQUE(allocation_id,component_key,reason)
+      );
       CREATE TABLE commission_reserves (
         id TEXT PRIMARY KEY,allocation_id TEXT,bucket_key TEXT,reason TEXT,
         UNIQUE(allocation_id,bucket_key,reason)
@@ -60,10 +64,10 @@ test("SQLite REPLACE cannot erase core financial, budget-surplus, TAHAWY or iden
     );
     applyTestMigration(db,"0378_block_replace_on_core_financial_and_identity_ledgers.sql",migration);
     const budgetSurplusMigration = readFileSync(
-      new URL("../migrations/0385_block_replace_on_budget_surplus_ledger.sql",import.meta.url),
+      new URL("../migrations/0260_budget_surplus_source_no_replace_guards.sql",import.meta.url),
       "utf8",
     );
-    applyTestMigration(db,"0385_block_replace_on_budget_surplus_ledger.sql",budgetSurplusMigration);
+    applyTestMigration(db,"0260_budget_surplus_source_no_replace_guards.sql",budgetSurplusMigration);
     const tahawyMigration = readFileSync(
       new URL("../migrations/0272_tahawy_aggregation_no_replace_guard.sql",import.meta.url),
       "utf8",
@@ -90,6 +94,11 @@ test("SQLite REPLACE cannot erase core financial, budget-surplus, TAHAWY or iden
         insert:"INSERT INTO budget_surplus_entries VALUES ('surplus-a','surplus-key-a','allocation-a','horizontal','verified_absent')",
         replace:"INSERT OR REPLACE INTO budget_surplus_entries VALUES ('surplus-b','surplus-key-b','allocation-a','horizontal','verified_absent')",
         select:"SELECT id FROM budget_surplus_entries WHERE allocation_id='allocation-a' AND bucket_key='horizontal'",
+      },
+      {
+        insert:"INSERT INTO budget_surplus_tahawy_entries VALUES ('tahawy-surplus-a','tahawy-surplus-key-a','allocation-a','vertical','verified_absent')",
+        replace:"INSERT OR REPLACE INTO budget_surplus_tahawy_entries VALUES ('tahawy-surplus-b','tahawy-surplus-key-b','allocation-a','vertical','verified_absent')",
+        select:"SELECT id FROM budget_surplus_tahawy_entries WHERE allocation_id='allocation-a' AND component_key='vertical'",
       },
       {
         insert:"INSERT INTO commission_reserves VALUES ('reserve-a','allocation-a','referral','held_for_review')",
