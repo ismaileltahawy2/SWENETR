@@ -620,6 +620,35 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units') AS vault_tahawy_count,
               (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS tahawy_line_count,
+              (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
+                JOIN commission_pending_vault v ON v.id=l.vault_id
+                JOIN commission_ledger_entries e ON e.id='commission-tahawy-entry:'||l.id
+                  AND e.source_table='commission_pending_vault'
+                  AND e.source_id=v.id||':tahawy:line:'||l.id
+                  AND e.order_id=l.order_id AND e.line_id=l.id
+                  AND e.idempotency_key IS l.idempotency_key AND e.created_at IS l.created_at
+                  AND e.entry_kind='entitlement'
+                  AND e.account_code=CASE
+                    WHEN l.disposition='held' THEN 'commission_pending'
+                    WHEN l.destination='project' THEN 'swenetr_project'
+                    WHEN l.destination='association' THEN 'merchant_association'
+                    WHEN l.destination='vertical_merchant' THEN 'vertical_merchant'
+                    WHEN l.destination='vertical_customer' THEN 'vertical_customer'
+                    WHEN l.destination='horizontal_merchant' THEN 'horizontal_merchant'
+                    ELSE 'budget_surplus' END
+                  AND e.component IS l.component AND e.recipient_id IS l.recipient_id
+                  AND e.disposition IS l.disposition AND e.reason IS l.reason
+                  AND e.unit_domain='tahawy_units' AND e.currency IS NULL
+                  AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
+                  AND e.amount_minor IS NULL AND e.amount_tahawy IS l.amount_tahawy
+                  AND e.source_currency IS v.currency
+                  AND e.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+                  AND e.source_currency_definition_version_id IS v.currency_definition_version_id
+                  AND e.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+                  AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                  AND e.destination_policy_version IS v.destination_policy_version
+                  AND e.source_sha256 IS v.payload_sha256
+                WHERE l.vault_id=? AND l.order_id=?) AS exact_tahawy_line_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.id='commission-tahawy-hold:'||? AND e.order_id=?
                   AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
@@ -670,7 +699,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 order.id,
                 heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,order.id,order.id,heldVault.id,order.id,
-                order.id,heldVault.id,order.id,
+                order.id,heldVault.id,order.id,heldVault.id,order.id,
                 heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,
@@ -683,7 +712,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
-                vault_tahawy_count:number;tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;
+                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;
               }>(),
           ]);
           const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
@@ -1135,6 +1164,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             && canonicalLedgerProjection.exact_vault_currency_count===3
             && canonicalLedgerProjection.destination_currency_count===canonicalLedgerProjection.destination_line_count
             && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
+            && canonicalLedgerProjection.exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count
             && canonicalLedgerProjection.tahawy_hold_count===1
             && canonicalLedgerProjection.payer_tahawy_count===expectedPayerTahawyLedgerCount
             && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount;
