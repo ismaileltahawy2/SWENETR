@@ -52,7 +52,8 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   try {
   const db = requireDb();
   const products = await db.prepare("SELECT p.id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,p.stock,p.status,p.created_at FROM products p JOIN currency_definition_registry_current c ON c.currency_code=p.currency AND c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id WHERE p.status='active' AND p.deleted_at IS NULL ORDER BY CASE WHEN p.owner_id IS NULL THEN 0 ELSE 1 END, p.created_at DESC LIMIT 60").all<Product>();
-  const rows = products.results ?? [];
+  if (products.success !== true || !Array.isArray(products.results)) throw new Error("product listing read was not confirmed");
+  const rows = products.results;
 
   // Public visitors, merchants, suppliers, and customers without a foreign
   // display preference always receive the original merchant-listed prices.
@@ -63,14 +64,14 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   ).bind(actor.id).first<{ customer_display_currency: string | null }>();
   const targetCurrency = preference?.customer_display_currency;
   if (!targetCurrency || targetCurrency === "EGP" || !isCustomerDisplayCurrency(targetCurrency)) {
-    return { products: rows };
+    return { products: rows, readError:false as const };
   }
   const hasEligibleEgpPrice = rows.some((product) =>
     product.currency === "EGP"
     && Number.isSafeInteger(product.price_minor)
     && product.price_minor > 0
   );
-  if (!hasEligibleEgpPrice) return { products: rows };
+  if (!hasEligibleEgpPrice) return { products: rows, readError:false as const };
 
   // Customer-specific price output must never be shared by a browser or edge
   // cache. One direct CBE fetch serves all eligible EGP products in this request;
