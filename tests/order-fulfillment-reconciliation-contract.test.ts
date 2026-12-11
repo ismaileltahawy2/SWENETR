@@ -1,0 +1,21 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
+
+test("uncertain fulfillment acknowledgements reconcile the complete atomic vault and referral commit set", () => {
+  expect(fulfillmentSource).toContain("async function hasCommittedVaultFulfillment");
+  expect(fulfillmentSource).toContain("v.payload_sha256=? AND v.state='policy_review'");
+  expect(fulfillmentSource).toContain("e.event_type='fulfilled'");
+  expect(fulfillmentSource).toContain("e.event_type='commission_vault_held'");
+  expect(fulfillmentSource).toContain("commission_pending_destination_plan_commits");
+  expect(fulfillmentSource).toContain("commission_pending_referral_v4_plan_commits");
+  expect(fulfillmentSource).toContain("commission_pending_referral_v4_tahawy_plan_commits");
+  expect(fulfillmentSource).toContain("commission_pending_horizontal_referral_eligibility_decisions");
+  expect(fulfillmentSource).toContain("destinationPlanRequired:Boolean(destinationPlan)");
+  expect(fulfillmentSource).toContain("v4CurrencyPlanRequired:v4CommitIndex>=0");
+  expect(fulfillmentSource).toContain("v4TahawyPlanRequired:v4TahawyCommitIndex>=0");
+  expect(fulfillmentSource).toContain("horizontalEligibilityCount");
+  expect(fulfillmentSource).toContain("تم تأكيد إتمام الطلب من السجل الذري المحفوظ");
+  expect(fulfillmentSource).toContain("لا تبدأ طلبًا بديلًا قبل مراجعة حالة الطلب الأصلي");
+});
