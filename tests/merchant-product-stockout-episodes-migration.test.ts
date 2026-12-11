@@ -429,6 +429,13 @@ test("stockout episode restock cursor is database-managed and cannot be supplied
        VALUES ('forged-episode','merchant-a','canonical-a',1,'open',
          'stock_depletion',999999)`,
     ).run()).toThrow(/database-managed/);
+    expect(() => db.query(
+      `INSERT INTO merchant_product_stockout_episodes
+        (id,merchant_id,canonical_product_id,episode_number,status,opening_reason,
+         opened_after_restock_event_sequence)
+       VALUES ('forged-episode-sequence','merchant-a','canonical-a',1,'open',
+         'stock_depletion',999999)`,
+    ).run()).toThrow(/sequence cursor is database-managed/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM merchant_product_stockout_episodes",
     ).get()).toEqual({count:0});
