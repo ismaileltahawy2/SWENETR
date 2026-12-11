@@ -88,15 +88,15 @@ export function distributeAssociationPool(
 
 
 /**
- * Owner-approved four-component commission split. This is the authoritative
- * 50/20/20/10 target for new commission paths; legacy 50/40/10 allocation
- * remains available only for existing persisted schema until its migration
- * and all consumers are switched atomically.
+ * Historical 50/20/20/10 component projection retained for legacy allocation
+ * replay and audit compatibility only. Do not use it for new pending-vault
+ * destination plans: the active policy is 50/10/20/20 and is implemented by
+ * commission-destination-allocation-v2.ts with its own approved tie order:
+ * project, Association, vertical, horizontal.
  *
- * Amounts are integer minor units. Largest-remainder apportionment conserves
- * every unit; ties are resolved in the fixed order project, referral tree,
- * transaction referral, Association. The project target weight is never edited
- * by runtime policy or automated code.
+ * Amounts are integer minor units. This legacy projection preserves its original
+ * largest-remainder order (project, referral tree, transaction referral,
+ * Association) so persisted historical allocation evidence remains reproducible.
  */
 export const FIXED_COMMISSION_RULE_VERSION = "commission-split-v2-50-20-20-10" as const;
 
