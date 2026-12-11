@@ -1,0 +1,25 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const routeApi = readFileSync(new URL("../src/lib/api/route.functions.ts", import.meta.url), "utf8");
+
+test("stockout referral creation validates every route, notification, terminal-state and sentinel result", () => {
+  expect(routeApi).toContain("const expectedChanges = finalAttempt ? [1,1,1,1,1,0] : [1,1,1,1,0]");
+  expect(routeApi).toContain("results.length !== expectedChanges.length");
+  expect(routeApi).toContain("results.every((result) => result.success === true)");
+  expect(routeApi).toContain("throw new Error(\"stockout referral route batch result envelope mismatch\")");
+});
+
+test("route journey creation validates session, every hop, resolution event and fail-closed sentinel", () => {
+  expect(routeApi).toContain("const expectedChanges = [1,...journeyRoutes.map(() => 1),1,0]");
+  expect(routeApi).toContain("throw new Error(\"stockout route journey batch result envelope mismatch\")");
+  expect(routeApi).toContain("s.status='resolved'");
+  expect(routeApi).toContain("COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=s.id");
+});
+
+test("route journey append validates hop creation and zero-row rollback sentinel", () => {
+  expect(routeApi).toContain("results.length !== 2 || !results.every((result) => result.success === true)");
+  expect(routeApi).toContain("Number(results[0]?.meta?.changes ?? 0) !== 1");
+  expect(routeApi).toContain("Number(results[1]?.meta?.changes ?? 0) !== 0");
+  expect(routeApi).toContain("stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?");
+});
