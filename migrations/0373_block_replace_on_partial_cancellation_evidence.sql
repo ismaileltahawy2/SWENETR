@@ -25,3 +25,19 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'order event evidence is append-only and cannot be replaced');
 END;
+
+-- Protect the linked order event itself, not only its unique adjustment pointer.
+-- An UPDATE could otherwise rewrite the evidence while preserving the link.
+CREATE TRIGGER trg_order_event_quantity_adjustment_no_update
+BEFORE UPDATE ON order_events
+WHEN OLD.quantity_adjustment_id IS NOT NULL OR NEW.quantity_adjustment_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT,'partial cancellation order event evidence is immutable');
+END;
+
+CREATE TRIGGER trg_order_event_quantity_adjustment_no_delete
+BEFORE DELETE ON order_events
+WHEN OLD.quantity_adjustment_id IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT,'partial cancellation order event evidence is append-only');
+END;
