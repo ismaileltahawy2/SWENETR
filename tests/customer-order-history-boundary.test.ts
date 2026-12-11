@@ -162,3 +162,10 @@ test("customer order history and detail reads require independent verified-IP ce
   expect(history).toContain("WHERE o.customer_user_id = ?");
   expect(detail).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
 });
+
+
+test("customer order history RPCs normalize database and session read failures", () => {
+  expect(api).toContain("تعذر قراءة سجل الطلبات بأمان");
+  expect(api).toContain("تعذر قراءة تفاصيل الطلب وسجل أحداثه بأمان");
+  expect(api).toContain("تعذر تأكيد قراءة سجل أحداث الطلب");
+});
