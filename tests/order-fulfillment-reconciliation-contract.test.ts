@@ -18,4 +18,5 @@ test("uncertain fulfillment acknowledgements reconcile the complete atomic vault
   expect(fulfillmentSource).toContain("horizontalEligibilityCount");
   expect(fulfillmentSource).toContain("تم تأكيد إتمام الطلب من السجل الذري المحفوظ");
   expect(fulfillmentSource).toContain("لا تبدأ طلبًا بديلًا قبل مراجعة حالة الطلب الأصلي");
+  expect(fulfillmentSource).toContain("تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة");
 });
