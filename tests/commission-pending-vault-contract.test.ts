@@ -494,6 +494,11 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("payer_tahawy_count===expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("referral_v4_ledger_count===0");
   expect(fulfillment).toContain("SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id");
+  expect(fulfillment).toContain("e.line_id IN (");
+  expect(fulfillment).toContain("canonicalLedgerProjection.allocation_count===0");
+  expect(fulfillment).toContain("canonicalLedgerProjection.allocation_ledger_count===0");
+  expect(fulfillment).toContain("e.source_table='commission_allocations'");
+  expect(fulfillment).toContain("SELECT a.id FROM commission_allocations a WHERE a.order_id=v.order_id");
   expect(fulfillment).toContain("e.source_id=v.id||':tahawy:line:'||l.id");
   expect(fulfillment).toContain("vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("|| !canonicalLedgerValid");
