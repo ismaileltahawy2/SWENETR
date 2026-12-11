@@ -25,6 +25,9 @@ test("SQLite REPLACE cannot reset an existing user account identity", () => {
     expect(() => db.query(
       "INSERT OR REPLACE INTO users VALUES ('user-b','Reset','user@example.invalid','hash-b','salt-b','admin')",
     ).run()).toThrow(/account identity cannot be replaced/);
+    expect(() => db.query(
+      "INSERT OR REPLACE INTO users VALUES ('user-c','Reset','USER@example.invalid','hash-c','salt-c','admin')",
+    ).run()).toThrow(/account identity cannot be replaced/);
 
     db.query("UPDATE users SET full_name='Updated',role='merchant' WHERE id='user-a'").run();
     expect(db.query("SELECT id,full_name,email,password_hash,role FROM users").get())
