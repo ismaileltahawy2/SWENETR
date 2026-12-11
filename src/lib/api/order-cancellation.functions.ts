@@ -38,7 +38,8 @@ export async function cancelMerchantOrderAtomically(
     return null;
   }
 
-  const cancellationEventId = crypto.randomUUID();
+  let cancellationEventId:string;
+  try { cancellationEventId=crypto.randomUUID(); } catch { return null; }
   try {
     const results = await db.batch([
       db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(orderId,merchantId),
