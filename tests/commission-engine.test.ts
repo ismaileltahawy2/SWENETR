@@ -275,6 +275,13 @@ test("quantity increases append a new immutable line and never rewrite the origi
   expect(() => appendCommissionLineForQuantityIncrease({
     original, additionalQuantity: 1, additionalLineId: original.lineId,
   })).toThrow(/new commission line identity/);
+  const maxQuantityOriginal = snapshotCommissionOrderLine({
+    lineId: "max-quantity-original", merchantId: "merchant-1", listedUnitMinor: 100,
+    merchantDiscountUnitMinor: 0, quantity: 100, currency,
+  });
+  expect(() => appendCommissionLineForQuantityIncrease({
+    original: maxQuantityOriginal, additionalQuantity: 1, additionalLineId: "max-quantity-overflow",
+  })).toThrow(/combined order-line quantity cannot exceed 100/);
 });
 
 test("quantity increase exposes an indivisible aggregate minor-unit projection remainder", () => {
