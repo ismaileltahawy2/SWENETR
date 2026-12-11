@@ -10,14 +10,17 @@ type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: num
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, fulfilledOrders: 0 } };
+  let user: Awaited<ReturnType<typeof currentUser>> = null;
+  const emptyStats = { products: 0, orders: 0, pending: 0, fulfilledOrders: 0 };
+  try {
+  user = await currentUser();
+  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: false as const };
   const db = requireDb();
   const ip = requestIp();
-  if (!ip) return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, fulfilledOrders: 0 } };
+  if (!ip) return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: true as const };
   const rateKey = await digestKey("merchant-dashboard-read:" + user.id + ":" + ip);
   if (await incrementRateLimit(db, rateKey) > 60) {
-    return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, fulfilledOrders: 0 } };
+    return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: true as const };
   }
   const [products, orders, stats] = await Promise.all([
     db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,CASE WHEN c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id THEN 1 ELSE 0 END AS currency_definition_is_current,p.stock,p.status,p.created_at,p.canonical_product_id,
@@ -55,10 +58,17 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
       FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50`).bind(user.id).all<MerchantDashboardOrderRow>(),
     db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN 1 ELSE 0 END) AS fulfilledOrders FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;fulfilledOrders:number|null}>()
   ]);
-  const projectedOrders = (orders.results ?? []).map(({ total_minor_text, ...order }) => {
+  if (products.success !== true || !Array.isArray(products.results)
+    || orders.success !== true || !Array.isArray(orders.results) || stats === null) {
+    return {user,products:[] as Product[],orders:[] as Order[],stats:emptyStats,readError:true as const};
+  }
+  const projectedOrders = orders.results.map(({ total_minor_text, ...order }) => {
     const row = { ...order, total_minor: total_minor_text };
     delete row.customer_email;
     return projectMerchantOrderPayerFields(row);
   });
-  return { user, products: products.results ?? [], orders: projectedOrders, stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, fulfilledOrders: stats?.fulfilledOrders ?? 0 } };
+  return { user, products: products.results, orders: projectedOrders, stats: { products: stats.products ?? 0, orders: stats.orders ?? 0, pending: stats.pending ?? 0, fulfilledOrders: stats.fulfilledOrders ?? 0 }, readError:false as const };
+  } catch {
+    return {user,products:[] as Product[],orders:[] as Order[],stats:emptyStats,readError:true as const};
+  }
 });
