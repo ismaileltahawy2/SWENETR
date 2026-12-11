@@ -73,13 +73,21 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
         throw new Error("owner policy audit/settings batch result envelope mismatch");
       }
     } catch {
-      const replay = await db.prepare(
-        "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
-      ).bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
+      let replay: {actor_user_id:string;next_enabled:number;next_version:number;reason:string}|null;
+      try {
+        replay = await db.prepare("SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1")
+          .bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
+      } catch {
+        return {ok:false as const,code:"reconciliation_unconfirmed" as const,message:"تعذر تأكيد نتيجة تعديل استثناء حصة المشروع؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل السياسة."};
+      }
       if (replay && replay.actor_user_id === actor.id && replay.next_enabled === nextEnabled && replay.reason === data.reason) {
-        const replaySetting = await db.prepare(
-          "SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'",
-        ).first<{enabled:number;version:number}>();
+        let replaySetting: {enabled:number;version:number}|null;
+        try {
+          replaySetting = await db.prepare("SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'")
+            .first<{enabled:number;version:number}>();
+        } catch {
+          return {ok:false as const,code:"reconciliation_unconfirmed" as const,message:"تعذر تأكيد قراءة حالة استثناء حصة المشروع بعد تسجيل التدقيق؛ لا تكرر التعديل قبل مراجعة السجل."};
+        }
         if (replaySetting && replaySetting.enabled === nextEnabled && replaySetting.version === replay.next_version) {
           return { ok: true as const, replayed: true, changed: true, enabled: replay.next_enabled === 1, version: replay.next_version };
         }
@@ -87,13 +95,19 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
       return { ok: false as const, code: "conflict" as const, message: "تغيرت حالة الإعداد بالتزامن أو تعذر تسجيل التدقيق؛ لم يُعتمد التعديل." };
     }
 
-    const [saved, audit] = await Promise.all([
-      db.prepare("SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'")
-        .first<{enabled:number;version:number}>(),
-      db.prepare("SELECT id FROM owner_policy_audit_events WHERE id=? AND policy_key='project_share_exception' AND actor_user_id=? AND action=? AND previous_enabled=? AND next_enabled=? AND previous_version=? AND next_version=? AND idempotency_key=? AND reason=? LIMIT 1")
-        .bind(eventId,actor.id,action,current.enabled,nextEnabled,current.version,nextVersion,data.idempotencyKey,data.reason)
-        .first<{id:string}>(),
-    ]);
+    let saved: {enabled:number;version:number}|null;
+    let audit: {id:string}|null;
+    try {
+      [saved,audit] = await Promise.all([
+        db.prepare("SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'")
+          .first<{enabled:number;version:number}>(),
+        db.prepare("SELECT id FROM owner_policy_audit_events WHERE id=? AND policy_key='project_share_exception' AND actor_user_id=? AND action=? AND previous_enabled=? AND next_enabled=? AND previous_version=? AND next_version=? AND idempotency_key=? AND reason=? LIMIT 1")
+          .bind(eventId,actor.id,action,current.enabled,nextEnabled,current.version,nextVersion,data.idempotencyKey,data.reason)
+          .first<{id:string}>(),
+      ]);
+    } catch {
+      return {ok:false as const,code:"verification_unconfirmed" as const,message:"قد يكون التغيير قد سُجل، لكن تعذر تأكيد الإعداد وسجل التدقيق؛ لا تكرر العملية قبل مراجعة حالة السياسة."};
+    }
     if (!saved || saved.enabled !== nextEnabled || saved.version !== nextVersion || !audit) {
       return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من حفظ الإعداد وسجل التدقيق معًا؛ يلزم تدقيق الحالة قبل إعادة المحاولة." };
     }
