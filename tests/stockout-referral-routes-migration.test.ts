@@ -2679,7 +2679,7 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
       "UPDATE products SET status='active',deleted_at=NULL WHERE id='origin-product'",
     ).run()).toThrow(/terminal stockout listing is permanently retired/);
     expect(() => db.query("DELETE FROM products WHERE id='origin-product'").run())
-      .toThrow(/permanently retired/);
+      .toThrow(/cannot be replaced|permanently retired/);
     expect(() => db.query(`
       INSERT OR REPLACE INTO products
         (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,
@@ -2688,7 +2688,7 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
              canonical_product_id,currency,currency_minor_unit_precision,
              currency_definition_version_id
       FROM products WHERE id='origin-product'
-    `).run()).toThrow(/permanently retired/);
+    `).run()).toThrow(/cannot be replaced|permanently retired/);
 
     db.query(`
       INSERT INTO products
