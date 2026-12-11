@@ -63,6 +63,11 @@ WHEN NEW.id IS NOT OLD.id
             )
             OR (
               r.event_kind='new_listing_stock'
+              AND EXISTS (
+                SELECT 1 FROM canonical_product_identities identity
+                WHERE identity.id=OLD.canonical_product_id
+                  AND identity.verification_status='verified'
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM stockout_referral_routes terminal
                 WHERE terminal.original_product_id=r.product_id
