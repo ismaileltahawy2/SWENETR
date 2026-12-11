@@ -40,7 +40,10 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     }
 
     // Resolve committed retries before throttling; only new stock mutations consume capacity.
-    const ip = requestIp();
+    let ip:string|null;
+    try { ip=requestIp(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لإعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
     if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
     try {
       const rateKey = await digestKey("merchant-restock:" + actor.id + ":" + ip);
@@ -65,7 +68,10 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
       return { ok: false as const, message: "المنتج لا يتبع حسابك أو غير متاح لإضافة المخزون أو أن الكمية تتجاوز الحد الآمن." };
     }
 
-    const eventId = crypto.randomUUID();
+    let eventId:string;
+    try { eventId=crypto.randomUUID(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء هوية آمنة لإعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
     try {
       const results = await db.batch([
         db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock=? AND status='active' AND deleted_at IS NULL AND stock<=?")
