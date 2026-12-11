@@ -37,6 +37,15 @@ bunTest("terminal stockout hide does not release the origin listing lock before 
     `);
     db.exec(migration0362);
     db.exec(migration0363);
+    db.exec(migration0366);
+
+    // The terminal-hide exception cannot smuggle a stock increase into the same UPDATE.
+    db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
+    expect(() => db.query(
+      "UPDATE products SET status='paused',deleted_at='2026-12-11',stock=1 WHERE id='origin-1'",
+    ).run()).toThrow(/remains immutable until its stockout referral episode is closed/);
+    expect(db.query("SELECT status,deleted_at,stock FROM products WHERE id='origin-1'").get())
+      .toEqual({status:"active",deleted_at:null,stock:0});
 
     // The third terminal route may perform its one permitted automatic hide.
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'").run();
