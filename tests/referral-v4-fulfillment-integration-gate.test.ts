@@ -38,7 +38,7 @@ test("guest checkout cannot be fulfilled until a verified one-time claim binds t
   expect(v3Evidence).toContain("customerId: string;");
   expect(v3Evidence).toContain("!nonBlank(input.customerId)");
   expect(fulfillment).toContain("if (!order.customer_user_id)");
-  expect(fulfillment).toContain("guest-order-claim");
+  expect(fulfillment).toContain("بعد التحقق من ملكية الهاتف أو البريد");
   expect(fulfillment).toContain("const customerUserId = order.customer_user_id;");
   expect(fulfillment).not.toContain('"guest-order:" + order.id');
   expect(fulfillment).toContain("guest_order_claim_evidence WHERE order_id=? AND customer_user_id=?");
