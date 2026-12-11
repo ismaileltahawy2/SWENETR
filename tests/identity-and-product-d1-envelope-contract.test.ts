@@ -29,3 +29,13 @@ test("canonical product identity review confirms the audit sentinel and reconcil
   expect(products).toContain("Number(results[2]?.meta?.changes ?? 0) === 0");
   expect(products).toContain("canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=? LIMIT 1");
 });
+
+test("merchant repricing confirms the exact persisted price and currency snapshot", () => {
+  expect(products).toContain("priceUpdateConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1");
+  expect(products).toContain("SELECT id FROM products WHERE id=? AND owner_id=? AND price_minor=? AND currency=? AND currency_minor_unit_precision=? AND currency_definition_version_id=? AND deleted_at IS NULL LIMIT 1");
+});
+
+test("merchant product removal confirms the persisted paused and deleted state", () => {
+  expect(products).toContain("deletionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1");
+  expect(products).toContain("SELECT id FROM products WHERE id=? AND owner_id=? AND status='paused' AND deleted_at IS NOT NULL LIMIT 1");
+});
