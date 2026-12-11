@@ -2648,6 +2648,7 @@ bun test \
   tests/commission-pending-vault-contract.test.ts \
   tests/inventory-restock-fail-closed-contract.test.ts \
   tests/identity-and-product-d1-envelope-contract.test.ts \
+  tests/notification-rpc-fail-closed-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
   tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
