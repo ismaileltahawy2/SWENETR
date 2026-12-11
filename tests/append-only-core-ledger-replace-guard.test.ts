@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
-test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or identity evidence", () => {
+test("SQLite REPLACE cannot erase core financial, budget-surplus, TAHAWY or identity evidence", () => {
   const db = new Database(":memory:");
   try {
     db.exec(`
