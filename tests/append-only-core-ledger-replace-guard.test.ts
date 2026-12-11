@@ -27,12 +27,21 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       CREATE TABLE canonical_product_identity_events (
         id TEXT PRIMARY KEY
       );
+      CREATE TABLE merchant_association_memberships (
+        merchant_id TEXT PRIMARY KEY,status TEXT NOT NULL,policy_version TEXT NOT NULL,
+        joined_at TEXT NOT NULL
+      );
     `);
     const migration = readFileSync(
       new URL("../migrations/0378_block_replace_on_core_financial_and_identity_ledgers.sql",import.meta.url),
       "utf8",
     );
     applyTestMigration(db,"0378_block_replace_on_core_financial_and_identity_ledgers.sql",migration);
+    const membershipMigration = readFileSync(
+      new URL("../migrations/0380_block_replace_on_association_membership_identity.sql",import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0380_block_replace_on_association_membership_identity.sql",membershipMigration);
 
     const cases = [
       {
@@ -65,6 +74,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         replace:"INSERT OR REPLACE INTO canonical_product_identity_events VALUES ('identity-event-a')",
         select:"SELECT id FROM canonical_product_identity_events",
       },
+      {
+        insert:"INSERT INTO merchant_association_memberships VALUES ('merchant-a','suspended','association-v1','2026-12-11')",
+        replace:"INSERT OR REPLACE INTO merchant_association_memberships VALUES ('merchant-a','active','association-v2','2026-12-12')",
+        select:"SELECT merchant_id,status FROM merchant_association_memberships",
+      },
     ];
 
     for (const item of cases) {
@@ -84,6 +98,8 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       .toEqual({referral_code:"code-a"});
     expect(db.query("SELECT id FROM canonical_product_identity_events").get())
       .toEqual({id:"identity-event-a"});
+    expect(db.query("SELECT merchant_id,status FROM merchant_association_memberships").get())
+      .toEqual({merchant_id:"merchant-a",status:"suspended"});
   } finally {
     db.close();
   }
