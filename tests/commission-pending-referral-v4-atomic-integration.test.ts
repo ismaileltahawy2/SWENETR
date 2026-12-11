@@ -81,6 +81,14 @@ test("guest fulfillment builds verifiable absence evidence without a customer an
     .toEqual([["vertical", "budget_surplus", "verified_absent", 200], ["horizontal", "budget_surplus", "verified_absent", 100]]);
 });
 
+test("fulfilled guest replay preserves the original null customer identity after a verified later claim", () => {
+  expect(fulfillment).toContain("const originalCustomerId=payload.snapshot?.customerUserId");
+  expect(fulfillment).toContain("FROM guest_order_claim_evidence WHERE order_id=? AND customer_user_id=?");
+  expect(fulfillment).toContain("customerId:originalCustomerId");
+  expect(fulfillment).toContain("customerPath:originalCustomerId!==null");
+  expect(fulfillment).toContain("current order identity is not bound to its immutable fulfillment customer snapshot");
+});
+
 test("V4 plan statements share the order fulfillment D1 batch after route evidence and before the terminal guard", () => {
   const routeEvent = fulfillment.indexOf("buildRouteChainVaultFulfilledEvent");
   const v4Writer = fulfillment.indexOf("buildCommissionReferralV4PendingPlan(db as never");
