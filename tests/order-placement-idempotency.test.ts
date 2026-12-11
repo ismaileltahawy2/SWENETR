@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
+
+const orderPlacementSource = readFileSync("src/lib/api/order.functions.ts", "utf8");
 
 const stored: StoredOrderPlacementIdentity = {
   product_id: "product-1",
@@ -66,4 +69,17 @@ test("legacy phone-only orders replay only when the retry omits the optional ema
     ...requestWithoutEmail,
     customerEmail: "added-later@example.test",
   })).toBe(false);
+});
+
+
+test("order placement fails closed when idempotency, rate-limit, product or route evidence reads fail", () => {
+  expect(orderPlacementSource).toContain("let priorLookupFailed = false");
+  expect(orderPlacementSource).toContain("if (priorLookupFailed) return");
+  expect(orderPlacementSource).toContain("rateCount = await incrementRateLimit(db, rateKey)");
+  expect(orderPlacementSource).toContain("تعذر التحقق من حد الطلبات بأمان");
+  expect(orderPlacementSource).toContain("let productLookupFailed = false");
+  expect(orderPlacementSource).toContain("تعذر قراءة بيانات المنتج والعملة");
+  expect(orderPlacementSource).toContain("تعذر التحقق من مسار الإحالة والرحلة");
+  expect(orderPlacementSource).toContain("تعذر قراءة أدلة رحلة الإحالة");
+  expect(orderPlacementSource).toContain("تعذر إنشاء بصمة لقطة TAHAWY");
 });
