@@ -557,6 +557,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
                     AND e.currency_definition_version_id IS v.currency_definition_version_id
                     AND e.amount_minor IS v.commission_total_minor AND e.amount_tahawy IS NULL
+                    AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                    AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
                     AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
                     AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
                 +
@@ -570,6 +572,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
                     AND e.currency_definition_version_id IS v.currency_definition_version_id
                     AND e.amount_minor IS v.buyer_commission_minor AND e.amount_tahawy IS NULL
+                    AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                    AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
                     AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
                     AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
                 +
@@ -583,6 +587,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
                     AND e.currency_definition_version_id IS v.currency_definition_version_id
                     AND e.amount_minor IS v.seller_commission_minor AND e.amount_tahawy IS NULL
+                    AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                    AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
                     AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
                     AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
               ) AS exact_vault_currency_count,
@@ -694,7 +700,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.source_currency_definition_version_id=(SELECT currency_definition_version_id FROM commission_pending_vault WHERE id=?)
                   AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
                   AND e.direction='memo'
-                  AND e.reason='exact_equal_125bp_tahawy_payer_snapshot') AS payer_tahawy_count`)
+                  AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.reason='exact_equal_125bp_tahawy_payer_snapshot') AS payer_tahawy_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_referral_v4_lines') AS referral_v4_ledger_count`)
               .bind(
                 order.id,
                 heldVault.id,heldVault.id,heldVault.id,
@@ -709,10 +719,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,order.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
-                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;
+                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;
               }>(),
           ]);
           const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
@@ -1167,6 +1178,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             && canonicalLedgerProjection.exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count
             && canonicalLedgerProjection.tahawy_hold_count===1
             && canonicalLedgerProjection.payer_tahawy_count===expectedPayerTahawyLedgerCount
+            && canonicalLedgerProjection.referral_v4_ledger_count===0
             && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount;
           if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid || !canonicalLedgerValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
