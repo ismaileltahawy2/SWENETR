@@ -122,9 +122,26 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
   // Clear only this account's limiter. Keep the IP-wide counter so a successful
   // login cannot reset the shared budget and enable repeated attempts against other accounts.
-  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
+  // Clearing the account limiter is best-effort; it must not prevent a valid login.
+  try { await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run(); } catch {}
   const token = crypto.randomUUID();
-  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
+  let sessionConfirmed = false;
+  try {
+    const result = await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))")
+      .bind(token,row.id).run();
+    sessionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1;
+  } catch {
+    // Reconcile a possible commit whose acknowledgement was lost.
+  }
+  if (!sessionConfirmed) {
+    try {
+      const persisted = await db.prepare("SELECT id FROM sessions WHERE id=? AND user_id=? AND expires_at>datetime('now') LIMIT 1")
+        .bind(token,row.id).first<{id:string}>();
+      if (!persisted) return {ok:false as const,message:"تعذر إنشاء جلسة دخول مؤكدة. حاول مرة أخرى."};
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد جلسة الدخول بأمان. حاول مرة أخرى."};
+    }
+  }
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
 });
@@ -133,7 +150,24 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
     requireSameOriginRequest();
   setPrivateNoStore();
   const token = cookieValue();
-  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+  if (token) {
+    const db = requireDb();
+    let deletionConfirmed = false;
+    try {
+      const result = await db.prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+      deletionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1;
+    } catch {
+      // A missing acknowledgement is resolved by checking whether the session remains.
+    }
+    if (!deletionConfirmed) {
+      try {
+        const remaining = await db.prepare("SELECT id FROM sessions WHERE id=? LIMIT 1").bind(token).first<{id:string}>();
+        if (remaining) return {ok:false as const,message:"تعذر إبطال جلسة الدخول من الخادم. لم ننهِ الجلسة محليًا."};
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد إبطال جلسة الدخول. حاول تسجيل الخروج مرة أخرى."};
+      }
+    }
+  }
   setSessionCookie("", 0);
   return { ok: true };
 });
