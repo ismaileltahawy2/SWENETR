@@ -310,7 +310,11 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "لقطة العمولة لا تطابق إجمالي سعر التاجر؛ أوقفنا إنشاء الطلب." };
     }
     payerTahawySnapshotJson = JSON.stringify(payerTahawyOrderSnapshot);
-    payerTahawySnapshotSha256 = await digestHex(payerTahawySnapshotJson);
+    try {
+      payerTahawySnapshotSha256 = await digestHex(payerTahawySnapshotJson);
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء بصمة لقطة TAHAWY؛ لم يتم حجز المخزون أو إنشاء الطلب."};
+    }
   }
   if (!Number.isSafeInteger(merchantGrossTotalMinor) || merchantGrossTotalMinor < 1
     || (commissionLaunchEnabled && (!Number.isSafeInteger(commissionBasis) || commissionBasis !== merchantGrossTotalMinor))) {
@@ -328,13 +332,17 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     route_status_snapshot:string; current_route_status:string;
   }> = [];
   if (data.journeyId && routeIntent) {
-    existingJourney = await db.prepare(
+    try {
+      existingJourney = await db.prepare(
       "SELECT id,starting_route_id,status,order_id,resolution_policy_version FROM stockout_route_chain_sessions WHERE id=? LIMIT 1",
     ).bind(data.journeyId).first<ExistingJourneyRow>();
     const hopResult = await db.prepare(
       "SELECT h.id,h.hop_index,h.route_id,h.predecessor_hop_id,h.original_product_id,h.original_merchant_id,h.receiving_product_id,h.receiving_merchant_id,h.canonical_product_id,h.manufacturing_year,h.route_status_snapshot,r.route_status AS current_route_status FROM stockout_route_chain_hops h JOIN stockout_referral_routes r ON r.id=h.route_id WHERE h.journey_id=? ORDER BY h.hop_index",
     ).bind(data.journeyId).all<typeof journeyHopRows[number]>();
-    journeyHopRows = hopResult.results ?? [];
+      journeyHopRows = hopResult.results ?? [];
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة أدلة رحلة الإحالة؛ لم يتم حجز المخزون أو إنشاء الطلب."};
+    }
     const lastHop = journeyHopRows[journeyHopRows.length - 1];
     const validPath = !!existingJourney && existingJourney.status === "resolved"
       && existingJourney.order_id === null && journeyHopRows.length >= 1 && journeyHopRows.length <= 4
