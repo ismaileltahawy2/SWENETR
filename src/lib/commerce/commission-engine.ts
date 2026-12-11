@@ -335,6 +335,9 @@ export function appendCommissionLineForQuantityIncrease(input: {
     || input.additionalQuantity < 1 || input.additionalQuantity > 100) {
     throw new RangeError("additionalQuantity must be an integer from 1 through 100");
   }
+  if (original.quantity + input.additionalQuantity > 100) {
+    throw new RangeError("combined order-line quantity cannot exceed 100");
+  }
   const additional = snapshotCommissionOrderLine({
     lineId: input.additionalLineId,
     merchantId: original.merchantId,
