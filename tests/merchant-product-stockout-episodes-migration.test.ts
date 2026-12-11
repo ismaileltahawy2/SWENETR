@@ -920,21 +920,38 @@ test("stockout episode restock cursor is database-managed and cannot be supplied
 });
 
 
-test("restock event sequence rejects caller-selected rowids and preserves append order", () => {
+test("durable restock sequence is database-assigned, immutable and closes a fresh episode", () => {
   const db = createDatabase();
   try {
     insertMerchantAndIdentity(db);
-    insertProduct(db, "product-a", 5);
-    expect(() => db.query(
+    insertProduct(db, "product-a", 1);
+    const episode = openEpisode(db);
+    expect(episode?.status).toBe("open");
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query(
       `INSERT INTO merchant_product_restock_events
-        (rowid,id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
          quantity_added,stock_before,stock_after,idempotency_key)
-       VALUES (999999,'forged-restock','merchant-a','product-a','canonical-a','merchant-a',
-         'merchant_restock',5,0,5,'forged-restock-key')`,
-    ).run()).toThrow(/strictly append-only/);
+       VALUES ('restock-fresh','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'restock-fresh-key')`,
+    ).run();
+    const sequence = db.query(
+      "SELECT sequence_id FROM merchant_product_restock_event_sequences WHERE restock_event_id='restock-fresh'",
+    ).get() as {sequence_id:number};
+    expect(sequence.sequence_id).toBeGreaterThan(0);
     expect(db.query(
-      "SELECT COUNT(*) AS count FROM merchant_product_restock_events",
-    ).get()).toEqual({count:0});
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({status:"closed",closed_by_restock_event_id:"restock-fresh"});
+
+    expect(() => db.query(
+      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (999999,'restock-fresh')",
+    ).run()).toThrow(/database-managed/);
+    expect(() => db.query(
+      "UPDATE merchant_product_restock_event_sequences SET sequence_id=sequence_id+1 WHERE restock_event_id='restock-fresh'",
+    ).run()).toThrow(/immutable/);
+    expect(() => db.query(
+      "DELETE FROM merchant_product_restock_event_sequences WHERE restock_event_id='restock-fresh'",
+    ).run()).toThrow(/append-only/);
   } finally {
     db.close();
   }
