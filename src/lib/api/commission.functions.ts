@@ -193,6 +193,7 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
   allocationId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+  try {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -382,6 +383,9 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
       settlementEnabled: false as const,
     },
   };
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد معاينة إعادة احتساب العمولة؛ لم نعلن نجاح أي كتابة أو إجراء مالي."};
+  }
 });
 
 
