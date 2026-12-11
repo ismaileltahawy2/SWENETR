@@ -113,7 +113,7 @@ test("explicit restock episode closure lifts the listing lock", () => {
 
 test("the merchant product API preflights the same route lock and fails closed on lookup errors", () => {
   expect(productApi).toContain("async function hasOpenOriginStockoutRoute");
-  expect(productApi).toContain("r.route_status IN ('created','restock_notified')");
+  expect(productApi).toContain("r.route_status IN ('created','restock_notified','listing_hidden')");
   expect(productApi).toContain("e.status='open'");
   expect(productApi).toContain("تعذر التحقق من حالة مسار الإحالة");
   expect(productApi).toContain("لا يمكن تعديل المنتج الأصلي أثناء مسار الإحالة المفتوح");
