@@ -1484,3 +1484,13 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Extended `tests/identity-and-product-d1-envelope-contract.test.ts` with the canonical-identity precondition.
 - Source commit: `4295a612c57c0ea4272d07bcd4f1e7ee1a5fb2a8`; contract commit: `c4da62a92e06ab6d5d2dcea662693d81428bc6a1`.
 - Static review only; no tests or runtime verification were executed.
+
+
+## ISO 4217 bulk-approval source and event readback guards — 2026-12-11
+
+- Static review found the owner bulk-approval path could derive withdrawal decisions from an unchecked current-registry read, and its post-write definition readback did not require a successful complete D1 read envelope.
+- The path now fails before writing if the current registry read is unsuccessful or malformed, and fails after writing unless every imported currency's active definition can be read back.
+- It now verifies the exact expected activation/supersession/withdrawal event IDs, rather than returning success based only on active definition rows.
+- Extended `tests/iso4217-owner-bulk-approval-contract.test.ts` with the read-envelope and event-evidence requirements.
+- Source commit: `43ff4dc03e2672c48dfc45737c3a87f5902495a6`; contract commit: `a62fdbb732fa726368509e117f0bd3fe1fecdaef`.
+- Static review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
