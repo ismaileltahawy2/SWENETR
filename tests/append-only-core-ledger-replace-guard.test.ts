@@ -25,7 +25,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         user_id TEXT PRIMARY KEY,referral_code TEXT UNIQUE
       );
       CREATE TABLE canonical_product_identities (
-        id TEXT PRIMARY KEY,canonical_key TEXT UNIQUE,verification_status TEXT NOT NULL
+        id TEXT PRIMARY KEY,brand TEXT NOT NULL,model TEXT NOT NULL,variant TEXT NOT NULL,
+        capacity_spec TEXT NOT NULL,memory_spec TEXT NOT NULL,color TEXT NOT NULL,
+        condition TEXT NOT NULL,region_version TEXT NOT NULL,barcode TEXT NOT NULL,
+        canonical_key TEXT UNIQUE,verification_status TEXT NOT NULL,verified_at TEXT,
+        created_at TEXT NOT NULL
       );
       CREATE TABLE canonical_product_identity_events (
         id TEXT PRIMARY KEY
@@ -115,15 +119,27 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
     expect(db.query("SELECT id FROM canonical_product_identity_events").get())
       .toEqual({id:"identity-event-a"});
 
-    db.query("INSERT INTO canonical_product_identities VALUES ('canonical-a','brand-model','unverified')").run();
+    db.query(`
+      INSERT INTO canonical_product_identities
+        (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,
+         barcode,canonical_key,verification_status,verified_at,created_at)
+      VALUES ('canonical-a','Brand','Model','','','','','new','','','brand-model',
+        'unverified',NULL,'2026-12-11T00:00:00.000Z')
+    `).run();
     expect(() => db.query(
       "INSERT OR REPLACE INTO canonical_product_identities VALUES ('canonical-b','brand-model','verified')",
     ).run()).toThrow(/cannot be replaced/);
     expect(() => db.query(
       "DELETE FROM canonical_product_identities WHERE id='canonical-a'",
     ).run()).toThrow(/identity is permanent/);
+    expect(() => db.query(
+      "UPDATE canonical_product_identities SET brand='Changed' WHERE id='canonical-a'",
+    ).run()).toThrow(/identity facts are immutable/);
+    expect(() => db.query(
+      "UPDATE canonical_product_identities SET verification_status='verified',verified_at=NULL WHERE id='canonical-a'",
+    ).run()).toThrow(/verified_at must match/);
     db.query(
-      "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-a'",
+      "UPDATE canonical_product_identities SET verification_status='verified',verified_at='2026-12-11T00:01:00.000Z' WHERE id='canonical-a'",
     ).run();
     expect(db.query("SELECT id,verification_status FROM canonical_product_identities").get())
       .toEqual({id:"canonical-a",verification_status:"verified"});
