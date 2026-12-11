@@ -86,7 +86,7 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
     const rows = await db.prepare(
       "SELECT a.id AS allocation_id,o.status AS order_status FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN commission_referral_v3_policy_enrollments e ON e.order_id=o.id AND e.allocation_id=a.id WHERE o.id=? LIMIT 2"
     ).bind(data.orderId).all<{ allocation_id:string; order_status:string }>();
-    if (!Array.isArray(rows.results) || rows.results.length !== 1
+    if (rows.success !== true || !Array.isArray(rows.results) || rows.results.length !== 1
       || rows.results[0].order_status !== "fulfilled") {
       return { ok: false as const, reason: "v3_fulfilled_enrollment_not_found" as const };
     }
@@ -690,7 +690,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   const pendingVaults = await db.prepare(
     "SELECT id,state FROM commission_pending_vault WHERE order_id=? LIMIT 2",
   ).bind(data.orderId).all<{id:string;state:string}>();
-  if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+  if (pendingVaults.success !== true || !Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
     return { ok:false as const, reason:"commission_vault_ambiguous" as const };
   }
   if (pendingVaults.results.length === 1) {
@@ -699,7 +699,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   const v3Enrollments = await db.prepare(
     "SELECT id FROM commission_referral_v3_policy_enrollments WHERE order_id=? LIMIT 2",
   ).bind(data.orderId).all<{id:string}>();
-  if (!Array.isArray(v3Enrollments.results) || v3Enrollments.results.length > 1) {
+  if (v3Enrollments.success !== true || !Array.isArray(v3Enrollments.results) || v3Enrollments.results.length > 1) {
     return { ok:false as const, reason:"v3_enrollment_ambiguous" as const };
   }
   if (v3Enrollments.results.length === 1) {
