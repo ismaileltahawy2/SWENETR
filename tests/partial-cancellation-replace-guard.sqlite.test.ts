@@ -51,6 +51,15 @@ test("SQLite REPLACE, UPDATE and DELETE cannot rewrite partial cancellation evid
       .toEqual({id:"adjustment-a",idempotency_key:"adjustment-key-a"});
     expect(db.query("SELECT id,note,quantity_adjustment_id FROM order_events").get())
       .toEqual({id:"event-a",note:"partial cancellation",quantity_adjustment_id:"adjustment-a"});
+
+    // The guard is deliberately scoped to partial-cancellation evidence;
+    // unrelated order-event workflows remain writable.
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note,quantity_adjustment_id) VALUES ('event-normal','order-a','accepted','before',NULL)",
+    ).run();
+    db.query("UPDATE order_events SET note='after' WHERE id='event-normal'").run();
+    expect(db.query("SELECT note FROM order_events WHERE id='event-normal'").get())
+      .toEqual({note:"after"});
   } finally {
     db.close();
   }
