@@ -19,6 +19,8 @@ const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-f
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 const nonAllocatingProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 const nonAllocatingVaultRebuildMigration = readFileSync(new URL("../migrations/0352_pending_vault_nonallocating_payer_projection_rebuild.sql", import.meta.url), "utf8");
+const vaultLedgerHashMigration = readFileSync(new URL("../migrations/0365_restore_vault_ledger_source_hash_capture.sql", import.meta.url), "utf8");
+const canonicalLedgerMigration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
 
 test("D1 harness guard lists never escape whitespace into a phantom trigger name", () => {
   expect(d1Harness).not.toMatch(/\\[ \t]+[A-Za-z_]/);
@@ -476,14 +478,27 @@ test("order replay and fulfillment validation distinguish current exact-TAHAWY v
   expect(fulfillment).toContain("commission_payer_tahawy_rule_version:activatedTahawy.payerRuleVersion");
 });
 
-test("fulfilled pending-vault replay reconciles canonical currency and TAHAWY journal projections", () => {
+test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical journal projections", () => {
   expect(fulfillment).toContain("canonicalLedgerProjection");
-  expect(fulfillment).toContain("vault_currency_count===3");
-  expect(fulfillment).toContain("exact_vault_currency_count===3");
+  expect(fulfillment).toContain("expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 1 : 3");
+  expect(fulfillment).toContain("vault_currency_count===expectedVaultCurrencyLedgerCount");
+  expect(fulfillment).toContain("exact_vault_currency_count===expectedVaultCurrencyLedgerCount");
   expect(fulfillment).toContain("destination_currency_count===canonicalLedgerProjection.destination_line_count");
   expect(fulfillment).toContain("exact_destination_currency_count===canonicalLedgerProjection.destination_line_count");
+  expect(fulfillment).toContain("exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count");
   expect(fulfillment).toContain("tahawy_hold_count===1");
   expect(fulfillment).toContain("payer_tahawy_count===expectedPayerTahawyLedgerCount");
+  expect(fulfillment).toContain("referral_v4_ledger_count===0");
   expect(fulfillment).toContain("vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("|| !canonicalLedgerValid");
+  expect(fulfillment).toContain("e.idempotency_key='commission-ledger:entitlement:'||l.id");
+  expect(fulfillment).toContain("e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL");
+});
+
+test("vault currency journal capture preserves source hashes required by the canonical source guard", () => {
+  expect(vaultLedgerHashMigration).toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_capture_vault");
+  expect(vaultLedgerHashMigration).toContain("source_sha256,idempotency_key,created_at");
+  expect((vaultLedgerHashMigration.match(/NEW\.payload_sha256/g) ?? []).length).toBe(3);
+  expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_update");
+  expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_delete");
 });
