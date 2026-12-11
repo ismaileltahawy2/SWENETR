@@ -10,6 +10,10 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       CREATE TABLE commission_allocations (
         id TEXT PRIMARY KEY,order_id TEXT UNIQUE,idempotency_key TEXT UNIQUE
       );
+      CREATE TABLE budget_surplus_entries (
+        id TEXT PRIMARY KEY,idempotency_key TEXT UNIQUE,allocation_id TEXT,
+        bucket_key TEXT,reason TEXT,UNIQUE(allocation_id,bucket_key,reason)
+      );
       CREATE TABLE commission_reserves (
         id TEXT PRIMARY KEY,allocation_id TEXT,bucket_key TEXT,reason TEXT,
         UNIQUE(allocation_id,bucket_key,reason)
@@ -55,6 +59,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       "utf8",
     );
     applyTestMigration(db,"0378_block_replace_on_core_financial_and_identity_ledgers.sql",migration);
+    const budgetSurplusMigration = readFileSync(
+      new URL("../migrations/0385_block_replace_on_budget_surplus_ledger.sql",import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0385_block_replace_on_budget_surplus_ledger.sql",budgetSurplusMigration);
     const tahawyMigration = readFileSync(
       new URL("../migrations/0272_tahawy_aggregation_no_replace_guard.sql",import.meta.url),
       "utf8",
@@ -76,6 +85,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         insert:"INSERT INTO commission_allocations VALUES ('allocation-a','order-a','allocation-key-a')",
         replace:"INSERT OR REPLACE INTO commission_allocations VALUES ('allocation-b','order-a','allocation-key-b')",
         select:"SELECT id FROM commission_allocations WHERE order_id='order-a'",
+      },
+      {
+        insert:"INSERT INTO budget_surplus_entries VALUES ('surplus-a','surplus-key-a','allocation-a','horizontal','verified_absent')",
+        replace:"INSERT OR REPLACE INTO budget_surplus_entries VALUES ('surplus-b','surplus-key-b','allocation-a','horizontal','verified_absent')",
+        select:"SELECT id FROM budget_surplus_entries WHERE allocation_id='allocation-a' AND bucket_key='horizontal'",
       },
       {
         insert:"INSERT INTO commission_reserves VALUES ('reserve-a','allocation-a','referral','held_for_review')",
@@ -131,6 +145,8 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
 
     expect(db.query("SELECT id FROM commission_allocations WHERE order_id='order-a'").get())
       .toEqual({id:"allocation-a"});
+    expect(db.query("SELECT id FROM budget_surplus_entries WHERE allocation_id='allocation-a' AND bucket_key='horizontal'").get())
+      .toEqual({id:"surplus-a"});
     expect(db.query("SELECT id FROM commission_reserves WHERE allocation_id='allocation-a'").get())
       .toEqual({id:"reserve-a"});
     expect(db.query("SELECT id FROM association_pool_rewards WHERE order_id='order-a'").get())
