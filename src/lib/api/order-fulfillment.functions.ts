@@ -20,7 +20,7 @@ import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RUL
 
 
 
-import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
 
@@ -1218,7 +1218,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && Array.isArray(plan.lines)
               && plan.policyVersion==="referral-settlement-v4-independent-vertical-horizontal-pools"
               && plan.evidenceRuleVersion==="referral-channel-v3-sole-available-mechanism-transfer"
-              && plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1
+              && (plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1 || plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V2)
               && plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
               && plan.orderId===order.id && plan.snapshotCanonicalMaterial===row.evidence_json
               && Array.isArray(plan.poolTransfers) && plan.poolTransfers.length===0
