@@ -84,11 +84,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
       }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      if (!order.customer_user_id) {
-        return { ok: false as const, message: "لا يمكن إتمام طلب ضيف عبر مسار الإحالة والعمولة قبل ربطه بحساب عميل موثق؛ لم ننشئ مخزنًا ماليًا أو قيود إحالة بهوية مصطنعة." };
-      }
-      // Keep the validated customer identity narrowed across later order snapshot reassignment.
-      const customerUserId = order.customer_user_id;
+      // Guest orders remain fulfillable without inventing an account. The order-scoped
+      // principal is used only for ledger identity and self-referral exclusion; guest
+      // evidence explicitly has no customer ancestry or referral beneficiaries.
+      const customerUserId = order.customer_user_id ?? "guest-order:" + order.id;
       // Reactivate this exact order after the protected gate opens; never create a replacement order.
       if (order.commission_snapshot_required === 0) {
         if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
