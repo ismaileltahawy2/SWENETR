@@ -393,6 +393,13 @@ test("a prior replenishment event cannot close a later stockout episode", () => 
       "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
     ).get() as {id:string;episode_number:number;status:string}|null;
     expect(second?.episode_number).toBe(2);
+    const cursor = db.query(
+      "SELECT opened_after_restock_event_rowid FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(second?.id) as {opened_after_restock_event_rowid:number};
+    const oldEvent = db.query(
+      "SELECT rowid FROM merchant_product_restock_events WHERE id='restock-old'",
+    ).get() as {rowid:number};
+    expect(cursor.opened_after_restock_event_rowid).toBe(oldEvent.rowid);
 
     // A cancellation-style restoration may raise stock without creating a restock
     // event. Match the stale event's former stock_after deliberately: freshness,
@@ -400,7 +407,7 @@ test("a prior replenishment event cannot close a later stockout episode", () => 
     db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
     expect(() => db.query(
       "UPDATE merchant_product_stockout_episodes SET status='closed',closed_at=(SELECT created_at FROM merchant_product_restock_events WHERE id='restock-old'),closed_by_restock_event_id='restock-old' WHERE id=?",
-    ).run(second?.id)).toThrow(/current post-opening replenishment event/);
+    ).run(second?.id)).toThrow(/fresh post-opening replenishment event/);
     expect(db.query(
       "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
     ).get(second?.id)).toEqual({status:"open",closed_by_restock_event_id:null});
