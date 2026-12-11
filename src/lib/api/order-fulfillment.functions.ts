@@ -133,6 +133,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }>();}catch{orderLookupFailed=true;return null;}})();
       if(orderLookupFailed) return {ok:false as const,message:"تعذر قراءة لقطة الطلب؛ لم يتم تحديث حالته أو إنشاء قيود مالية."};
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      try {
       // Guest checkout is permitted, but fulfillment requires the one-time verified
       // claim to bind this order to its customer account. Never substitute a synthetic
       // principal for proof of contact ownership or buyer-side referral attribution.
@@ -1540,6 +1541,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return {ok:true as const,message:destinationPlan ? "تم إتمام الطلب. حُفظت لقطة العمولة النقدية وTAHAWY وخطوط الاستحقاق وفائض الميزانية في دفتر العمولة الموحد ذريًا؛ دون تحصيل نقدي أو صرف أو تسوية." : "تم إتمام الطلب مع حجز العمولة في دفتر المراجعة؛ لم تُنشأ توزيعات مستفيدين أو مدفوعات لغياب لقطة سياسة التوزيع المعتمدة."};
       }
       return {ok:false as const,message:"تم تعطيل مسار الترحيل المحاسبي القديم؛ يجب أن تمر كل استحقاقات العمولة عبر دفتر العمولة الموحد قبل أي تسوية."};
+      } catch {
+        return {ok:false as const,message:"تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة؛ لم نؤكد الإتمام أو أي تسوية."};
+      }
     }
     const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp());
     if (accepted === null) return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
