@@ -2649,6 +2649,7 @@ bun test \
   tests/budget-surplus-correction-reconciliation-contract.test.ts \
   tests/budget-surplus-canonical-ledger-read.test.ts \
   tests/tahawy-compensation-api-boundary.test.ts \
+  tests/owner-policy-settings.test.ts \
   tests/referral-settlement-read-envelope-contract.test.ts \
   tests/inventory-restock-fail-closed-contract.test.ts \
   tests/identity-and-product-d1-envelope-contract.test.ts \
