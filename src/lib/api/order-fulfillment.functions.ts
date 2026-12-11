@@ -546,17 +546,57 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db.prepare(`SELECT
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor') AS vault_currency_count,
-              (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
-                  AND e.id IN ('commission-hold:'||?,'commission-buyer-payer:'||?,'commission-seller-payer:'||?)) AS exact_vault_currency_count,
+              (SELECT
+                (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
+                  WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                    AND e.id='commission-hold:'||v.id AND e.source_id=v.id AND e.line_id IS NULL
+                    AND e.idempotency_key='commission-ledger:hold:'||v.id AND e.created_at IS v.created_at
+                    AND e.entry_kind='commission_hold' AND e.account_code='commission_pending'
+                    AND e.component='commission_total' AND e.recipient_id IS NULL
+                    AND e.disposition IS v.state AND e.reason IS NULL
+                    AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
+                    AND e.currency_definition_version_id IS v.currency_definition_version_id
+                    AND e.amount_minor IS v.commission_total_minor AND e.amount_tahawy IS NULL
+                    AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                    AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
+                +
+                (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
+                  WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                    AND e.id='commission-buyer-payer:'||v.id AND e.source_id=v.id||':buyer' AND e.line_id IS NULL
+                    AND e.idempotency_key='commission-ledger:buyer-payer:'||v.id AND e.created_at IS v.created_at
+                    AND e.entry_kind='entitlement' AND e.account_code='buyer_commission'
+                    AND e.component='buyer_payer' AND e.recipient_id IS NULL
+                    AND e.disposition IS v.state AND e.reason IS NULL
+                    AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
+                    AND e.currency_definition_version_id IS v.currency_definition_version_id
+                    AND e.amount_minor IS v.buyer_commission_minor AND e.amount_tahawy IS NULL
+                    AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                    AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
+                +
+                (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
+                  WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                    AND e.id='commission-seller-payer:'||v.id AND e.source_id=v.id||':seller' AND e.line_id IS NULL
+                    AND e.idempotency_key='commission-ledger:seller-payer:'||v.id AND e.created_at IS v.created_at
+                    AND e.entry_kind='entitlement' AND e.account_code='seller_commission'
+                    AND e.component='seller_payer' AND e.recipient_id IS NULL
+                    AND e.disposition IS v.state AND e.reason IS NULL
+                    AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
+                    AND e.currency_definition_version_id IS v.currency_definition_version_id
+                    AND e.amount_minor IS v.seller_commission_minor AND e.amount_tahawy IS NULL
+                    AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                    AND e.destination_policy_version IS v.destination_policy_version AND e.source_sha256 IS v.payload_sha256)
+              ) AS exact_vault_currency_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS destination_line_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_destination_lines' AND e.unit_domain='currency_minor') AS destination_currency_count,
+                WHERE e.order_id=? AND e.source_table='commission_pending_destination_lines') AS destination_currency_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
+                JOIN commission_pending_vault v ON v.id=l.vault_id
                 JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
                   AND e.source_table='commission_pending_destination_lines'
                   AND e.source_id=l.id AND e.line_id=l.id AND e.order_id=l.order_id
+                  AND e.idempotency_key='commission-ledger:entitlement:'||l.id AND e.created_at IS l.created_at
+                  AND e.source_sha256 IS v.payload_sha256
                   AND e.entry_kind='entitlement'
                   AND e.account_code=CASE l.destination
                     WHEN 'project' THEN 'swenetr_project'
@@ -572,7 +612,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.currency_minor_unit_precision IS l.currency_minor_unit_precision
                   AND e.currency_definition_version_id IS l.currency_definition_version_id
                   AND e.amount_minor IS l.amount_minor AND e.amount_tahawy IS NULL
-                  AND e.direction='memo' AND e.destination_policy_version IS l.policy_version
+                  AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                  AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
+                  AND e.direction='memo' AND e.commission_policy_version IS NULL AND e.destination_policy_version IS l.policy_version
                 WHERE l.vault_id=? AND l.order_id=?) AS exact_destination_currency_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units') AS vault_tahawy_count,
@@ -581,19 +623,40 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.id='commission-tahawy-hold:'||? AND e.order_id=?
                   AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
-                  AND e.source_id=?||':tahawy:hold' AND e.entry_kind='commission_hold'
-                  AND e.account_code='commission_pending' AND e.component='tahawy'
-                  AND e.amount_tahawy=? AND e.source_sha256=?) AS tahawy_hold_count,
+                  AND e.source_id=?||':tahawy:hold' AND e.line_id IS NULL
+                  AND e.idempotency_key='commission-ledger:tahawy-hold:'||? AND e.created_at=(SELECT created_at FROM commission_pending_vault WHERE id=?)
+                  AND e.entry_kind='commission_hold' AND e.account_code='commission_pending'
+                  AND e.component='tahawy' AND e.recipient_id IS NULL
+                  AND e.disposition='policy_review' AND e.reason IS NULL
+                  AND e.amount_minor IS NULL AND e.amount_tahawy=?
+                  AND e.currency IS NULL AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
+                  AND e.source_currency=(SELECT currency FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_minor_unit_precision=(SELECT currency_minor_unit_precision FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_definition_version_id=(SELECT currency_definition_version_id FROM commission_pending_vault WHERE id=?)
+                  AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
+                  AND e.direction='memo'
+                  AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.source_sha256=?) AS tahawy_hold_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
                   AND e.id IN ('commission-hold-tahawy:'||?,'commission-buyer-payer-tahawy:'||?,
-                    'commission-seller-payer-tahawy:'||?)) AS payer_tahawy_count`)
+                    'commission-seller-payer-tahawy:'||?)
+                  AND e.source_sha256=(SELECT effective_payer_snapshot_sha256 FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency=(SELECT currency FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_minor_unit_precision=(SELECT currency_minor_unit_precision FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_definition_version_id=(SELECT currency_definition_version_id FROM commission_pending_vault WHERE id=?)
+                  AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
+                  AND e.direction='memo'
+                  AND e.reason='exact_equal_125bp_tahawy_payer_snapshot') AS payer_tahawy_count`)
               .bind(
-                order.id,order.id,heldVault.id,heldVault.id,heldVault.id,
+                order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,order.id,order.id,heldVault.id,order.id,
                 order.id,heldVault.id,order.id,heldVault.id,order.id,heldVault.id,
-                heldVault.commission_tahawy,heldVault.payload_sha256,
-                order.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                order.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
