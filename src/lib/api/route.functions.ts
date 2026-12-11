@@ -5,6 +5,7 @@ import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
+  try {
   const db = requireDb();
   const rows = await db.prepare(
     `WITH RECURSIVE route_paths AS (
@@ -160,6 +161,9 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
     hop_count:number;
   }>();
   return { routes: rows.results ?? [] };
+  } catch {
+    return {routes: [] as Array<{route_id:string;terminal_route_id:string;receiving_product_id:string;original_product_title:string;original_merchant_name:string;attempt_no:number;hop_count:number}>};
+  }
 });
 
 
@@ -861,6 +865,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    try {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
@@ -929,6 +934,9 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
+    } catch {
+      return {candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>};
+    }
   });
 
 
@@ -937,6 +945,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
 
 export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
+  try {
   const actor = await currentUser();
   if (!actor || actor.role !== "merchant") {
     return { routes: [] as Array<{
@@ -967,6 +976,9 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
     direction:"origin"|"recipient";
   }>();
   return { routes: rows.results ?? [] };
+  } catch {
+    return {routes: [] as Array<{id:string;original_product_title:string;original_merchant_name:string;receiving_product_title:string;receiving_merchant_name:string;attempt_no:number;route_status:string;created_at:string;direction:"origin"|"recipient"}>};
+  }
 });
 
 /** Read only the signed-in merchant's own durable notifications. */
