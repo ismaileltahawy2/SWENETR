@@ -160,9 +160,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
     attempt_no:number;
     hop_count:number;
   }>();
-  return { routes: rows.results ?? [] };
+  if (rows.success !== true || !Array.isArray(rows.results)) throw new Error("public route option read was not confirmed");
+  return { routes: rows.results, readError:false as const };
   } catch {
-    return {routes: [] as Array<{route_id:string;terminal_route_id:string;receiving_product_id:string;original_product_title:string;original_merchant_name:string;attempt_no:number;hop_count:number}>};
+    return {routes: [] as Array<{route_id:string;terminal_route_id:string;receiving_product_id:string;original_product_title:string;original_merchant_name:string;attempt_no:number;hop_count:number}>,readError:true as const};
   }
 });
 
@@ -478,7 +479,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تم تجاوز عدد محاولات بدء المسار مؤقتًا. حاول لاحقًا." };
     }
 
-    let pathResult: {results?: Array<{route_ids_json:string;hop_count:number}>};
+    let pathResult: {success?:boolean;results?: Array<{route_ids_json:string;hop_count:number}>};
     try {
       pathResult = await db.prepare(
       `WITH RECURSIVE paths AS (
@@ -591,7 +592,8 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
     } catch {
       return {ok:false as const,message:"تعذر التحقق من اتصال مسار الإحالة؛ لم تُنشأ رحلة."};
     }
-    const matches = pathResult.results ?? [];
+    if (pathResult.success !== true || !Array.isArray(pathResult.results)) return {ok:false as const,message:"تعذر تأكيد قراءة مسار الإحالة؛ لم تُنشأ رحلة."};
+    const matches = pathResult.results;
     if (matches.length !== 1 || matches[0].hop_count < 1 || matches[0].hop_count > 4) {
       return { ok: false as const, message: "لم يُعثر على مسار متصل وفريد بين مرحلة البداية والمنتج النهائي؛ لم تُنشأ رحلة." };
     }
@@ -915,7 +917,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>,readError:false as const };
     }
     const rows = await db.prepare(
       `SELECT p.id,p.title,p.price_minor,p.currency,p.currency_minor_unit_precision,p.stock
@@ -936,9 +938,10 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     ).bind(origin.canonical_product_id,actor.id,origin.id).all<{
       id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number;
     }>();
-    return { candidates: rows.results ?? [] };
+    if (rows.success !== true || !Array.isArray(rows.results)) throw new Error("stockout candidate read was not confirmed");
+    return { candidates: rows.results,readError:false as const };
     } catch {
-      return {candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>};
+      return {candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>,readError:true as const};
     }
   });
 
@@ -978,9 +981,10 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
     attempt_no:number; route_status:string; created_at:string;
     direction:"origin"|"recipient";
   }>();
-  return { routes: rows.results ?? [] };
+  if (rows.success !== true || !Array.isArray(rows.results)) throw new Error("merchant route history read was not confirmed");
+  return { routes: rows.results,readError:false as const };
   } catch {
-    return {routes: [] as Array<{id:string;original_product_title:string;original_merchant_name:string;receiving_product_title:string;receiving_merchant_name:string;attempt_no:number;route_status:string;created_at:string;direction:"origin"|"recipient"}>};
+    return {routes: [] as Array<{id:string;original_product_title:string;original_merchant_name:string;receiving_product_title:string;receiving_merchant_name:string;attempt_no:number;route_status:string;created_at:string;direction:"origin"|"recipient"}>,readError:true as const};
   }
 });
 
