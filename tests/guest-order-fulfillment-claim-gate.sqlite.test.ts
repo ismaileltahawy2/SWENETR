@@ -32,6 +32,8 @@ test("unclaimed guest orders cannot enter any fulfillment or commission path at 
 
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='guest-legacy'").run())
       .toThrow(/verified customer claim/);
+    expect(() => db.query("INSERT INTO orders(id,status,customer_user_id) VALUES ('guest-direct-insert','fulfilled',NULL)").run())
+      .toThrow(/verified customer claim/);
     expect(() => db.query("INSERT INTO commission_pending_vault(id,order_id) VALUES ('guest-vault','guest-new')").run())
       .toThrow(/verified customer claim/);
     expect(() => db.query("INSERT INTO commission_allocations(id,order_id) VALUES ('guest-allocation','guest-new')").run())
@@ -55,6 +57,7 @@ test("fulfillment API and D1 guards both require a claimed customer identity", (
   expect(fulfillment.indexOf("if (!order.customer_user_id)"))
     .toBeLessThan(fulfillment.indexOf("const heldVault = await db.prepare"));
   expect(fulfillment).not.toContain('"guest-order:" + order.id');
+  expect(migration).toContain("trg_orders_unclaimed_guest_fulfillment_insert_guard");
   expect(migration).toContain("trg_orders_unclaimed_guest_fulfillment_guard");
   expect(migration).toContain("trg_commission_pending_vault_requires_claimed_customer");
   expect(migration).toContain("trg_commission_allocations_requires_claimed_customer");
