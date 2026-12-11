@@ -640,8 +640,25 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.source_sha256=?) AS tahawy_hold_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
-                  AND e.id IN ('commission-hold-tahawy:'||?,'commission-buyer-payer-tahawy:'||?,
-                    'commission-seller-payer-tahawy:'||?)
+                  AND (
+                    (e.id='commission-hold-tahawy:'||? AND e.source_id=(SELECT id||':commission-total-tahawy' FROM commission_pending_vault WHERE id=?)
+                      AND e.idempotency_key='commission-ledger:hold-tahawy:'||(SELECT id FROM commission_pending_vault WHERE id=?)
+                      AND e.entry_kind='commission_hold' AND e.account_code='commission_pending'
+                      AND e.component='commission_total' AND e.amount_tahawy=(SELECT effective_payer_commission_total_tahawy FROM commission_pending_vault WHERE id=?))
+                    OR (e.id='commission-buyer-payer-tahawy:'||? AND e.source_id=(SELECT id||':buyer-payer-tahawy' FROM commission_pending_vault WHERE id=?)
+                      AND e.idempotency_key='commission-ledger:buyer-payer-tahawy:'||(SELECT id FROM commission_pending_vault WHERE id=?)
+                      AND e.entry_kind='entitlement' AND e.account_code='buyer_commission'
+                      AND e.component='buyer_payer' AND e.amount_tahawy=(SELECT effective_payer_buyer_commission_tahawy FROM commission_pending_vault WHERE id=?))
+                    OR (e.id='commission-seller-payer-tahawy:'||? AND e.source_id=(SELECT id||':seller-payer-tahawy' FROM commission_pending_vault WHERE id=?)
+                      AND e.idempotency_key='commission-ledger:seller-payer-tahawy:'||(SELECT id FROM commission_pending_vault WHERE id=?)
+                      AND e.entry_kind='entitlement' AND e.account_code='seller_commission'
+                      AND e.component='seller_payer' AND e.amount_tahawy=(SELECT effective_payer_seller_commission_tahawy FROM commission_pending_vault WHERE id=?))
+                  )
+                  AND e.created_at=(SELECT created_at FROM commission_pending_vault WHERE id=?)
+                  AND e.disposition=(SELECT state FROM commission_pending_vault WHERE id=?)
+                  AND e.recipient_id IS NULL AND e.reason='exact_equal_125bp_tahawy_payer_snapshot'
+                  AND e.amount_minor IS NULL AND e.currency IS NULL
+                  AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
                   AND e.source_sha256=(SELECT effective_payer_snapshot_sha256 FROM commission_pending_vault WHERE id=?)
                   AND e.source_currency=(SELECT currency FROM commission_pending_vault WHERE id=?)
                   AND e.source_currency_minor_unit_precision=(SELECT currency_minor_unit_precision FROM commission_pending_vault WHERE id=?)
@@ -657,8 +674,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,
-                order.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.payload_sha256,order.id,
                 heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,
               ).first<{
                 vault_currency_count:number;exact_vault_currency_count:number;
                 destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
