@@ -407,12 +407,14 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
     const db = requireDb();
     const terminalRouteId = data.terminalRouteId ?? data.routeId;
     const journeyKey = "stockout-journey-start:" + data.idempotencyKey;
-    const existing = await db.prepare(
-      "SELECT s.id,s.starting_route_id,s.status,(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id) AS hop_count,(SELECT h.route_id FROM stockout_route_chain_hops h WHERE h.journey_id=s.id ORDER BY h.hop_index DESC LIMIT 1) AS terminal_route_id,(SELECT COUNT(*) FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AS resolved_events FROM stockout_route_chain_sessions s WHERE s.idempotency_key=? LIMIT 1",
-    ).bind(journeyKey).first<{
-      id:string;starting_route_id:string;status:string;hop_count:number;
-      terminal_route_id:string|null;resolved_events:number;
-    }>();
+    let existing: {id:string;starting_route_id:string;status:string;hop_count:number;terminal_route_id:string|null;resolved_events:number}|null;
+    try {
+      existing = await db.prepare(
+        "SELECT s.id,s.starting_route_id,s.status,(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id) AS hop_count,(SELECT h.route_id FROM stockout_route_chain_hops h WHERE h.journey_id=s.id ORDER BY h.hop_index DESC LIMIT 1) AS terminal_route_id,(SELECT COUNT(*) FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AS resolved_events FROM stockout_route_chain_sessions s WHERE s.idempotency_key=? LIMIT 1",
+      ).bind(journeyKey).first<typeof existing>();
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من مفتاح رحلة الإحالة؛ لم تُنشأ رحلة جديدة."};
+    }
     if (existing) {
       if (existing.starting_route_id !== data.routeId || existing.terminal_route_id !== terminalRouteId
         || existing.hop_count < 1 || existing.hop_count > 4 || existing.resolved_events !== 1
@@ -422,10 +424,16 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       return { ok: true as const, journeyId: existing.id, repeated: true as const };
     }
 
-    const ip = requestIp();
-    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
-    const rateKey = await digestKey("stockout-journey-start:" + ip);
-    if (await incrementRateLimit(db, rateKey) > 30) {
+    let rateCount:number;
+    try {
+      const ip = requestIp();
+      if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+      const rateKey = await digestKey("stockout-journey-start:" + ip);
+      rateCount = await incrementRateLimit(db, rateKey);
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من حد محاولات بدء المسار؛ لم تُنشأ رحلة."};
+    }
+    if (rateCount > 30) {
       return { ok: false as const, message: "تم تجاوز عدد محاولات بدء المسار مؤقتًا. حاول لاحقًا." };
     }
 
