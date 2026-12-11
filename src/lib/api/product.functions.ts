@@ -110,8 +110,32 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
         .bind(crypto.randomUUID(),user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
     );
   }
-  const results = await db.batch(statements);
-  if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر حفظ المنتج مع تعريف العملة المعتمد؛ لم يتم تأكيد الإنشاء." };
+  let results;
+  try {
+    results = await db.batch(statements);
+  } catch {
+    // A lost acknowledgement is reconciled against the product and stock evidence below.
+  }
+  const batchConfirmed = Array.isArray(results)
+    && results.length === statements.length
+    && results.every((result) => result.success === true && Number(result.meta?.changes ?? 0) === 1);
+  if (!batchConfirmed) {
+    try {
+      const [persistedProduct, stockEvent] = await Promise.all([
+        db.prepare("SELECT id FROM products WHERE id=? AND owner_id=? AND price_minor=? AND currency=? AND stock=? AND deleted_at IS NULL LIMIT 1")
+          .bind(id,user.id,priceMinor,data.currency,data.stock).first<{id:string}>(),
+        data.stock > 0
+          ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_restock_events WHERE product_id=? AND merchant_id=? AND idempotency_key=?")
+              .bind(id,user.id,"new-listing-stock:"+id).first<{count:number}>()
+          : Promise.resolve({count:0}),
+      ]);
+      if (!persistedProduct || (data.stock > 0 && stockEvent?.count !== 1)) {
+        return { ok: false as const, message: "تعذر تأكيد حفظ المنتج وحركة مخزونه معًا؛ لم نعلن نجاح الإنشاء." };
+      }
+    } catch {
+      return { ok: false as const, message: "تعذر التحقق من حفظ المنتج وحركة مخزونه؛ لم نعلن نجاح الإنشاء." };
+    }
+  }
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
 });
 
@@ -218,8 +242,25 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   } catch {
     return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
   }
-  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
-    return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
+  const reviewBatchConfirmed = Array.isArray(results) && results.length === 3
+    && results.every((result) => result.success === true)
+    && Number(results[0]?.meta?.changes ?? 0) === 1
+    && Number(results[1]?.meta?.changes ?? 0) === 1
+    && Number(results[2]?.meta?.changes ?? 0) === 0;
+  if (!reviewBatchConfirmed) {
+    try {
+      const [persistedIdentity, persistedEvent] = await Promise.all([
+        db.prepare("SELECT id FROM canonical_product_identities WHERE id=? AND verification_status=? LIMIT 1")
+          .bind(data.identityId,data.status).first<{id:string}>(),
+        db.prepare("SELECT id FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=? LIMIT 1")
+          .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status).first<{id:string}>(),
+      ]);
+      if (!persistedIdentity || !persistedEvent) {
+        return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من حفظ مراجعة هوية المنتج وسجل التدقيق."};
+    }
   }
   return { ok: true as const, status: data.status, message: data.status === "verified"
     ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
