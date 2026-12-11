@@ -30,3 +30,12 @@ test("registration reconciles uncertain batch acknowledgement against persisted 
   expect(identity).toContain("if (!account || !session || !referralConfirmed)");
   expect(identity).toContain("setSessionCookie(token, 60 * 60 * 24 * 30)");
 });
+
+test("registration and login fail closed when request-IP, digest, or rate-limit helpers fail", () => {
+  expect(identity).toContain("تعذر التحقق من عنوان الاتصال لإنشاء الحساب");
+  expect(identity).toContain("تعذر تأكيد حد أمان إنشاء الحساب");
+  expect(identity).toContain("تعذر التحقق من عنوان الاتصال لتسجيل الدخول");
+  expect(identity).toContain("تعذر تأكيد حدود أمان تسجيل الدخول");
+  expect(identity).toContain("registrationAllowed = await incrementRateLimit(db, ipKey) <= 5");
+  expect(identity).toContain("[ipAttempts, accountAttempts] = await Promise.all");
+});
