@@ -49,6 +49,7 @@ export const getCommissionLaunchStatus = createServerFn({ method: "GET" }).handl
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_unit_precision?: number | null; currency_definition_version_id?: string | null; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
+  try {
   const db = requireDb();
   const products = await db.prepare("SELECT p.id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,p.stock,p.status,p.created_at FROM products p JOIN currency_definition_registry_current c ON c.currency_code=p.currency AND c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id WHERE p.status='active' AND p.deleted_at IS NULL ORDER BY CASE WHEN p.owner_id IS NULL THEN 0 ELSE 1 END, p.created_at DESC LIMIT 60").all<Product>();
   const rows = products.results ?? [];
@@ -56,7 +57,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   // Public visitors, merchants, suppliers, and customers without a foreign
   // display preference always receive the original merchant-listed prices.
   const actor = await currentUser();
-  if (!actor || actor.role !== "customer") return { products: rows };
+  if (!actor || actor.role !== "customer") return { products: rows, readError:false as const };
   const preference = await db.prepare(
     "SELECT customer_display_currency FROM users WHERE id=? AND role='customer' LIMIT 1",
   ).bind(actor.id).first<{ customer_display_currency: string | null }>();
@@ -79,10 +80,14 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     const observation = await fetchCbeOfficialRates({ fetcher: fetch });
     return {
       products: addCbeIndicativeDisplayPrices(rows, targetCurrency, observation),
+      readError:false as const,
     };
   } catch {
     // FX display is optional. Never hide or replace the merchant's original price.
-    return { products: rows };
+    return { products: rows, readError:false as const };
+  }
+  } catch {
+    return {products:[] as Product[],readError:true as const};
   }
 });
 
