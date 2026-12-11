@@ -436,3 +436,24 @@ test("stockout episode restock cursor is database-managed and cannot be supplied
     db.close();
   }
 });
+
+
+test("restock event sequence rejects caller-selected rowids and preserves append order", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 5);
+    expect(() => db.query(
+      `INSERT INTO merchant_product_restock_events
+        (rowid,id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES (999999,'forged-restock','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'forged-restock-key')`,
+    ).run()).toThrow(/strictly append-only/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM merchant_product_restock_events",
+    ).get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
