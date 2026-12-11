@@ -54,6 +54,7 @@ type CustomerOrderRow = {
  */
 export const getMyOrders = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
+  try {
   const actor = await currentUser();
   if (!actor || actor.role !== "customer") {
     return {
@@ -148,6 +149,9 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
     };
   }
   return { ok: true as const, orders: result.results.map(projectCustomerOrderPayerFields) };
+  } catch {
+    return {ok:false as const,message:"تعذر قراءة سجل الطلبات بأمان؛ لم نعرض نتيجة ناقصة.",orders:[] as CustomerOrderRow[]};
+  }
 });
 
 
@@ -168,6 +172,7 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
     setPrivateNoStore();
+    try {
     const actor = await currentUser();
     if (!actor || actor.role !== "customer") {
       return {
@@ -305,4 +310,7 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
       },
       events: eventResult.results,
     };
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة تفاصيل الطلب وسجل أحداثه بأمان؛ لم نعرض سجلًا ناقصًا."};
+    }
   });
