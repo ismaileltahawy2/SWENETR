@@ -57,30 +57,13 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     let product: {id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;status:string;deleted_at:string|null}|null;
     try {
       product = await db.prepare(
-        `SELECT p.id,p.owner_id,p.canonical_product_id,p.stock,p.status,p.deleted_at,
-          EXISTS (
-            SELECT 1
-            FROM merchant_product_stockout_episodes episode
-            JOIN stockout_referral_routes route
-              ON route.original_merchant_id=episode.merchant_id
-             AND route.canonical_product_id=episode.canonical_product_id
-             AND route.original_product_id=p.id
-            WHERE episode.merchant_id=p.owner_id
-              AND episode.canonical_product_id=p.canonical_product_id
-              AND episode.status='open'
-              AND route.attempt_no=3
-              AND route.route_status='listing_hidden'
-          ) AS terminal_hidden_stockout
-         FROM products p WHERE p.id=? LIMIT 1`,
+        "SELECT id,owner_id,canonical_product_id,stock,status,deleted_at FROM products WHERE id=? LIMIT 1",
       ).bind(data.productId).first<{id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;status:string;deleted_at:string|null;terminal_hidden_stockout:number}>();
     } catch {
       return {ok:false as const,message:"تعذر قراءة لقطة مخزون المنتج؛ لم يتم تعديل المخزون."};
     }
-    const activeListing = product?.status === "active" && product.deleted_at === null;
-    const terminalHiddenStockout = product?.status === "paused" && product.deleted_at !== null
-      && product.terminal_hidden_stockout === 1;
-    if (!product || product.owner_id !== actor.id || (!activeListing && !terminalHiddenStockout)
-      || !Number.isSafeInteger(product.stock)
+    if (!product || product.owner_id !== actor.id || product.status !== "active"
+      || product.deleted_at !== null || !Number.isSafeInteger(product.stock)
       || product.stock < 0 || product.stock > Number.MAX_SAFE_INTEGER - data.quantity) {
       return { ok: false as const, message: "المنتج لا يتبع حسابك أو غير متاح لإضافة المخزون أو أن الكمية تتجاوز الحد الآمن." };
     }
@@ -91,27 +74,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     }
     try {
       const results = await db.batch([
-        db.prepare(`UPDATE products SET stock=stock+?
-          WHERE id=? AND owner_id=? AND stock=? AND stock<=?
-            AND (
-              (status='active' AND deleted_at IS NULL)
-              OR (
-                status='paused' AND deleted_at IS NOT NULL
-                AND EXISTS (
-                  SELECT 1
-                  FROM merchant_product_stockout_episodes episode
-                  JOIN stockout_referral_routes route
-                    ON route.original_merchant_id=episode.merchant_id
-                   AND route.canonical_product_id=episode.canonical_product_id
-                   AND route.original_product_id=products.id
-                  WHERE episode.merchant_id=products.owner_id
-                    AND episode.canonical_product_id=products.canonical_product_id
-                    AND episode.status='open'
-                    AND route.attempt_no=3
-                    AND route.route_status='listing_hidden'
-                )
-              )
-            )`)
+        db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock=? AND status='active' AND deleted_at IS NULL AND stock<=?")
           .bind(data.quantity,product.id,actor.id,product.stock,Number.MAX_SAFE_INTEGER-data.quantity),
         db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT ?,?,?,?,?, 'merchant_restock',?,?,?,? WHERE changes()=1")
           .bind(eventId,actor.id,product.id,product.canonical_product_id,actor.id,data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey),
