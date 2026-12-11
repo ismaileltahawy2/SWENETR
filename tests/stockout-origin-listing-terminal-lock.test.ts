@@ -77,7 +77,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     // Do not retire an origin while a pending order still depends on its reserved stock.
     expect(() => db.query(
       "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
-    ).run()).toThrow(/no active origin orders/);
+    ).run()).toThrow(/open episode and active zero-stock origin listing/);
     expect(db.query("SELECT route_status FROM stockout_referral_routes WHERE id='route-3'").get())
       .toEqual({route_status:"restock_notified"});
     expect(db.query("SELECT status FROM products WHERE id='origin-1'").get())
