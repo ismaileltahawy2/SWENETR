@@ -159,7 +159,15 @@ test("TAHAWY compensation approval throttles new approvals after completed repla
   const limiter = handler.indexOf('digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip)');
   const caseRead = handler.indexOf("WHERE id=? LIMIT 1");
   expect(handler).toContain("requestIp()");
-  expect(handler).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) <= 10");
+  expect(handler).toContain("تعذر تأكيد حد أمان اعتماد تعويض TAHAWY؛ لم يُعتمد الطلب.");
+  expect(handler).toContain("تعذر إنشاء معرفات آمنة لاعتماد تعويض TAHAWY؛ لم يُعتمد الطلب.");
+  expect(handler).toContain("let approvalId: string;");
+  expect(handler).toContain("let reversalId: string;");
+  expect(handler).toContain("let approvedEventId: string;");
+  expect(handler).toContain("let completedEventId: string;");
+  expect(handler).toContain("let cashReturnId: string | null;");
+  expect(handler).toContain("let tahawyReturnId: string;");
   expect(replay).toBeGreaterThanOrEqual(0);
   expect(limiter).toBeGreaterThan(replay);
   expect(caseRead).toBeGreaterThan(limiter);
