@@ -297,7 +297,11 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
     };
     let originalSnapshotSha256:string;
-    let adjustmentSnapshotSha256:string;
+    try {
+      originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء بصمة لقطة الطلب الأصلية؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     const adjustmentEvidence={
       schemaVersion:1,adjustmentId,orderId:order.id,actorUserId:actor.id,actorRole:actor.role,
       requestedQuantity:data.quantity,acceptedQuantity:data.quantity,remainingQuantity:revised.remainingQuantity,
@@ -317,8 +321,8 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       currencyDefinitionVersionId:order.currency_definition_version_id,
       payerAdjustmentFields,
     };
+    let adjustmentSnapshotSha256:string;
     try {
-      originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
       adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
     } catch {
       return {ok:false as const,message:"تعذر إنشاء بصمة إثبات الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
