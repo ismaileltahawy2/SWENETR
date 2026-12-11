@@ -171,13 +171,25 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
   try { priceMinor = majorToMinorUnits(data.price,definition.minor_unit_precision); }
   catch { return { ok: false as const, message: "السعر لا يطابق دقة العملة أو يتجاوز نطاق التخزين الآمن." }; }
   if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
-  const result = await db.prepare(`
-    UPDATE products
-    SET price_minor=?,currency=?,currency_minor_unit_precision=?,currency_definition_version_id=?
-    WHERE id=? AND owner_id=? AND deleted_at IS NULL
-  `).bind(priceMinor,data.currency,definition.minor_unit_precision,definition.id,data.productId,user.id).run();
-  if (!result.meta.changes) {
-    return { ok: false as const, message: "لم يتم تحديث السعر؛ تأكد أن المنتج تابع لحسابك وما زال موجودًا." };
+  let priceUpdateConfirmed = false;
+  try {
+    const result = await db.prepare(`
+      UPDATE products
+      SET price_minor=?,currency=?,currency_minor_unit_precision=?,currency_definition_version_id=?
+      WHERE id=? AND owner_id=? AND deleted_at IS NULL
+    `).bind(priceMinor,data.currency,definition.minor_unit_precision,definition.id,data.productId,user.id).run();
+    priceUpdateConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1;
+  } catch {
+    // Reconcile a possible commit whose acknowledgement was lost.
+  }
+  if (!priceUpdateConfirmed) {
+    try {
+      const persisted = await db.prepare("SELECT id FROM products WHERE id=? AND owner_id=? AND price_minor=? AND currency=? AND currency_minor_unit_precision=? AND currency_definition_version_id=? AND deleted_at IS NULL LIMIT 1")
+        .bind(data.productId,user.id,priceMinor,data.currency,definition.minor_unit_precision,definition.id).first<{id:string}>();
+      if (!persisted) return { ok: false as const, message: "لم يتم تأكيد تحديث السعر؛ تأكد أن المنتج تابع لحسابك وما زال موجودًا." };
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من تحديث السعر؛ لم نعلن نجاح العملية."};
+    }
   }
   return { ok: true as const, priceMinor, currency:data.currency, minorUnitPrecision:definition.minor_unit_precision };
 });
@@ -193,8 +205,23 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
   if (await incrementRateLimit(db, rateKey) > 30) {
     return { ok: false as const, message: "تم تجاوز عدد عمليات إدارة المنتجات مؤقتًا. حاول بعد 15 دقيقة." };
   }
-  const result = await db.prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
-  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
+  let deletionConfirmed = false;
+  try {
+    const result = await db.prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL")
+      .bind(data.productId, user.id).run();
+    deletionConfirmed = result.success === true && Number(result.meta?.changes ?? 0) === 1;
+  } catch {
+    // Reconcile a possible commit whose acknowledgement was lost.
+  }
+  if (!deletionConfirmed) {
+    try {
+      const persisted = await db.prepare("SELECT id FROM products WHERE id=? AND owner_id=? AND status='paused' AND deleted_at IS NOT NULL LIMIT 1")
+        .bind(data.productId,user.id).first<{id:string}>();
+      if (!persisted) return { ok: false as const, message: "لم يتم تأكيد إيقاف المنتج؛ ربما لا يتبع حسابك أو أنه غير موجود." };
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من إيقاف المنتج؛ لم نعلن نجاح العملية."};
+    }
+  }
   return { ok: true as const };
 });
 
