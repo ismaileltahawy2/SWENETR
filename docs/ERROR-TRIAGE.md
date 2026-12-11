@@ -1518,3 +1518,6 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added `tests/stockout-route-d1-result-envelope-contract.test.ts` for all three route mutation envelopes.
 - Source commit: `0695b3f9a5f83c80bb94394b5e590efc7a77aaca`; contract commit: `723009fb79ca25d9331afed015d63f38de6ecf70`.
 - Static review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
+
+
+- Owner-policy replay follow-up: the uncertain/malformed batch acknowledgement recovery branch now confirms that the persisted policy setting still matches the replayed audit event's exact version before returning replay success. Added a corresponding contract assertion. Source commit: `671b6f24ec8847ba4bd0c819f3717e309a4341da`; contract commit: `f60714778f42c05840c168f23461396c5b38f0ea`. Static only; no tests or runtime verification were run.
