@@ -189,3 +189,16 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'pending horizontal referral eligibility decisions are append-only and cannot be replaced');
 END;
+
+CREATE TRIGGER trg_stockout_route_vault_fulfilled_evidence_reject_replacement
+BEFORE INSERT ON stockout_route_vault_fulfilled_evidence
+WHEN EXISTS (
+  SELECT 1 FROM stockout_route_vault_fulfilled_evidence existing
+  WHERE existing.id=NEW.id
+     OR existing.vault_id=NEW.vault_id
+     OR existing.order_id=NEW.order_id
+     OR existing.route_intent_id=NEW.route_intent_id
+)
+BEGIN
+  SELECT RAISE(ABORT,'vault route evidence is append-only and cannot be replaced');
+END;
