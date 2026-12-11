@@ -108,7 +108,12 @@ function DashboardPage() {
       }
       try {
         const inbox = await listMyNotifications();
-        setNotifications(inbox.notifications);
+        if (inbox.readError) {
+          setNotifications([]);
+          setMessage("تعذر تأكيد قراءة الإشعارات؛ أوقفنا عرض قائمة ناقصة.");
+        } else {
+          setNotifications(inbox.notifications);
+        }
       } catch {
         setNotifications([]);
       }
