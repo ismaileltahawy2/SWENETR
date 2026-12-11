@@ -100,6 +100,9 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       .toEqual({id:"identity-event-a"});
     expect(db.query("SELECT merchant_id,status FROM merchant_association_memberships").get())
       .toEqual({merchant_id:"merchant-a",status:"suspended"});
+    expect(() => db.query(
+      "DELETE FROM merchant_association_memberships WHERE merchant_id='merchant-a'",
+    ).run()).toThrow(/membership history is permanent/);
   } finally {
     db.close();
   }
