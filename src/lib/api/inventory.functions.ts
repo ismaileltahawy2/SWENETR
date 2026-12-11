@@ -60,7 +60,12 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE NOT EXISTS (SELECT 1 FROM merchant_product_restock_events WHERE id=? AND idempotency_key=?)")
           .bind(eventId,data.idempotencyKey),
       ]);
-      if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+      const batchConfirmed = Array.isArray(results) && results.length === 3
+        && results.every((result) => result.success === true)
+        && Number(results[0]?.meta?.changes ?? 0) === 1
+        && Number(results[1]?.meta?.changes ?? 0) === 1
+        && Number(results[2]?.meta?.changes ?? 0) === 0;
+      if (!batchConfirmed) {
         // A competing exact request can commit first while this batch's
         // conditional UPDATE/INSERT statements safely affect zero rows.
         // Resolve that lost race through the same idempotency readback used
