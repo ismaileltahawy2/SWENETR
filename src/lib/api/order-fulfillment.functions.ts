@@ -1496,6 +1496,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         try{results=await db.batch(statements as never);}
         catch(error){
           console.error("[order-fulfillment] pending-vault atomic batch failed",error instanceof Error ? error.message : String(error),"statementCount="+statements.length);
+          try {
+            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId})) {
+              return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
+            }
+          } catch {
+            return {ok:false as const,message:"تعذر تأكيد نتيجة إتمام الطلب بعد انقطاع الاتصال؛ لا تبدأ طلبًا بديلًا قبل مراجعة حالة الطلب الأصلي."};
+          }
           return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};
         }
         if(!Array.isArray(results) || results.length !== statements.length
@@ -1505,8 +1512,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
           || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
           || (v4TahawyCommitIndex>=0 && !results[v4TahawyCommitIndex]?.meta?.changes)
-          || !results[guardIndex]?.meta?.changes)
+          || !results[guardIndex]?.meta?.changes) {
+          try {
+            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId})) {
+              return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
+            }
+          } catch {
+            return {ok:false as const,message:"تعذر تأكيد اكتمال أدلة الطلب بعد تنفيذ الدفعة؛ لا تبدأ طلبًا بديلًا قبل مراجعة الطلب الأصلي."};
+          }
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
+        }
         return {ok:true as const,message:destinationPlan ? "تم إتمام الطلب. حُفظت لقطة العمولة النقدية وTAHAWY وخطوط الاستحقاق وفائض الميزانية في دفتر العمولة الموحد ذريًا؛ دون تحصيل نقدي أو صرف أو تسوية." : "تم إتمام الطلب مع حجز العمولة في دفتر المراجعة؛ لم تُنشأ توزيعات مستفيدين أو مدفوعات لغياب لقطة سياسة التوزيع المعتمدة."};
       }
       return {ok:false as const,message:"تم تعطيل مسار الترحيل المحاسبي القديم؛ يجب أن تمر كل استحقاقات العمولة عبر دفتر العمولة الموحد قبل أي تسوية."};
