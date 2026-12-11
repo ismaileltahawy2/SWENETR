@@ -47,11 +47,17 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
   }))
   .handler(async({data})=>{
     requireSameOriginRequest();
-    const actor=await currentUser();
+    let actor: Awaited<ReturnType<typeof currentUser>>;
+    try { actor=await currentUser(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من جلسة المستخدم؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     if(!actor || (actor.role!=="customer" && actor.role!=="merchant")){
       return {ok:false as const,message:"يلزم تسجيل الدخول بحساب عميل أو تاجر لتنفيذ الإلغاء الجزئي."};
     }
-    const db=requireDb();
+    let db: ReturnType<typeof requireDb>;
+    try { db=requireDb(); } catch {
+      return {ok:false as const,message:"خدمة الإلغاء الجزئي غير متاحة حاليًا؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     let prior:AdjustmentReplay|null;
     try {
       prior=await findCommittedReplay(db,data.idempotencyKey);
@@ -70,14 +76,23 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     if(!ip){
       return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يتم تعديل الطلب أو المخزون."};
     }
-    const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
-    if(await incrementRateLimit(db,rateKey)>20){
-      return {ok:false as const,message:"تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا. حاول بعد 15 دقيقة."};
+    try {
+      const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
+      if(await incrementRateLimit(db,rateKey)>20){
+        return {ok:false as const,message:"تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا. حاول بعد 15 دقيقة."};
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من حد محاولات الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
     }
 
-    const order=await db.prepare(
-      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
-    ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
+    let order: OrderSnapshot|null;
+    try {
+      order=await db.prepare(
+        "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
+      ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة لقطة الطلب؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     if(!order) return {ok:false as const,message:"الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها."};
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
@@ -152,11 +167,19 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         return {ok:false as const,message:"لقطة توزيع TAHAWY الأصلية غير مكتملة أو تغيرت؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
       }
     }
-    const existing=await db.prepare(
-      "SELECT COALESCE(SUM(accepted_quantity),0) AS cancelled_quantity FROM order_quantity_adjustments WHERE order_id=?",
-    ).bind(order.id).first<{cancelled_quantity:number}>();
-    const cancelledBefore=existing?.cancelled_quantity ?? 0;
-    const remainingBefore=order.quantity-cancelledBefore;
+    let existing: {cancelled_quantity:number}|null;
+    try {
+      existing=await db.prepare(
+        "SELECT COALESCE(SUM(accepted_quantity),0) AS cancelled_quantity FROM order_quantity_adjustments WHERE order_id=?",
+      ).bind(order.id).first<{cancelled_quantity:number}>();
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة سجل الكميات الملغاة؛ لم يتم تعديل الطلب أو المخزون."};
+    }
+    const cancelledBefore=existing?.cancelled_quantity;
+    if (!Number.isSafeInteger(cancelledBefore) || cancelledBefore! < 0) {
+      return {ok:false as const,message:"سجل الكميات الملغاة غير موثوق؛ أوقفنا العملية دون تعديل الطلب أو المخزون."};
+    }
+    const remainingBefore=order.quantity-cancelledBefore!;
     if(!Number.isSafeInteger(remainingBefore) || remainingBefore<=1 || data.quantity>=remainingBefore){
       return {ok:false as const,message:"يجب أن تبقى قطعة واحدة على الأقل؛ الإلغاء الكامل له مسار منفصل."};
     }
@@ -317,12 +340,22 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       : legacyAsymmetricSharedProjection
         ? previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor
         : Math.floor(adjustmentCancelledCommissionMinor/2);
+    const nextSequence=cancelledBefore===0?1:await (async()=>{
+      try {
+        const row=await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>();
+        if (!Number.isSafeInteger(row?.next_sequence) || row!.next_sequence<1) throw new Error("invalid adjustment sequence");
+        return row!.next_sequence;
+      } catch {
+        throw new Error("unable to resolve adjustment sequence");
+      }
+    })().catch(()=>null);
+    if (nextSequence===null) return {ok:false as const,message:"تعذر تحديد تسلسل الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
     const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
 
     try{
       const results = await db.batch([
         db.prepare("INSERT INTO order_quantity_adjustments (id,order_id,sequence_number,product_id,merchant_id,customer_user_id,actor_user_id,actor_role,requested_quantity,accepted_quantity,remaining_quantity,reason,idempotency_key,original_quantity,original_gross_minor,original_commission_minor,original_buyer_commission_minor,original_seller_commission_minor,remaining_gross_minor,remaining_commission_minor,remaining_buyer_commission_minor,remaining_seller_commission_minor,adjustment_cancelled_gross_minor,adjustment_cancelled_commission_minor,adjustment_cancelled_buyer_commission_minor,adjustment_cancelled_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,currency_minor_unit_precision,currency_definition_version_id,original_snapshot_sha256,adjustment_snapshot_sha256,payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,cancelled_payer_seller_commission_tahawy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-          .bind(adjustmentId,order.id,cancelledBefore===0?1:(await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>())?.next_sequence ?? 1,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,adjustmentCancelledGrossMinor,adjustmentCancelledCommissionMinor,adjustmentCancelledBuyerCommissionMinor,adjustmentCancelledSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256,
+          .bind(adjustmentId,order.id,nextSequence,order.product_id,order.merchant_id,order.customer_user_id,actor.id,actor.role,data.quantity,data.quantity,revised.remainingQuantity,data.reason,data.idempotencyKey,revised.originalQuantity,revised.originalGrossMinor,revised.originalCommissionMinor,revised.originalBuyerCommissionMinor,revised.originalSellerCommissionMinor,revised.remainingGrossMinor,revised.remainingCommissionMinor,revised.remainingBuyerCommissionMinor,revised.remainingSellerCommissionMinor,adjustmentCancelledGrossMinor,adjustmentCancelledCommissionMinor,adjustmentCancelledBuyerCommissionMinor,adjustmentCancelledSellerCommissionMinor,revised.cancelledGrossMinor,revised.cancelledCommissionMinor,revised.cancelledBuyerCommissionMinor,revised.cancelledSellerCommissionMinor,order.currency,order.currency_minor_unit_precision,order.currency_definition_version_id,originalSnapshotSha256,adjustmentSnapshotSha256,
             payerAdjustmentFields.payerRuleVersion,payerAdjustmentFields.originalPayerCommissionTotalTahawy,
             payerAdjustmentFields.originalPayerBuyerCommissionTahawy,payerAdjustmentFields.originalPayerSellerCommissionTahawy,
             payerAdjustmentFields.previousRemainingPayerCommissionTotalTahawy,payerAdjustmentFields.previousRemainingPayerBuyerCommissionTahawy,
