@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildPendingReferralV4FulfillmentEvidence } from "../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence";
 import { validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { buildReferralV4SettlementPlan } from "../src/lib/commerce/referral-v4-settlement-plan";
 
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
@@ -65,6 +66,19 @@ test("guest fulfillment builds verifiable absence evidence without a customer an
   expect(result.orderEvidence.verticalCustomer.state).toBe("verified_absent");
   expect(result.orderEvidence.verticalCustomer.beneficiaryIds).toEqual([]);
   expect(result.verticalCustomerRecipients).toEqual([]);
+  const plan = buildReferralV4SettlementPlan({
+    orderEvidence: result.orderEvidence,
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+    verticalMerchantRecipients: result.verticalMerchantRecipients,
+    verticalCustomerRecipients: result.verticalCustomerRecipients,
+    horizontalMerchantRecipients: result.horizontalMerchantRecipients,
+    verticalPoolMinor: 200,
+    horizontalPoolMinor: 100,
+  });
+  expect(plan.totalAccountedMinor).toBe(300);
+  expect(plan.poolTransfers).toEqual([]);
+  expect(plan.lines.map(line => [line.mechanism, line.disposition, line.dispositionReason, line.amountMinor]))
+    .toEqual([["vertical", "budget_surplus", "verified_absent", 200], ["horizontal", "budget_surplus", "verified_absent", 100]]);
 });
 
 test("V4 plan statements share the order fulfillment D1 batch after route evidence and before the terminal guard", () => {
