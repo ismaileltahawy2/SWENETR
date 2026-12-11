@@ -1027,6 +1027,14 @@ test("route order intent requires the exact receiving product and is append-only
          'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
     ).run();
 
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+       VALUES ('intent-1','route-1','order-route-1','order-route-key-1','origin-product',
+         'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+    ).run()).toThrow(/cannot be replaced/);
+
     expect(() =>
       db.query("UPDATE orders SET idempotency_key='rewritten-order-key' WHERE id='order-route-1'").run(),
     ).toThrow(/order idempotency key is immutable/);
@@ -1267,6 +1275,15 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          'allocation-route-evidence','intent-evidence','canonical-1',
          'receiver-product-b','merchant-b')`,
     ).run();
+
+    expect(() => db.query(
+      `INSERT OR REPLACE INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+       VALUES ('evidence-route-1','route-1','order-route-evidence',
+         'allocation-route-evidence','intent-evidence','canonical-1',
+         'receiver-product-b','merchant-b')`,
+    ).run()).toThrow(/cannot be replaced/);
 
     expect(
       db.query(
