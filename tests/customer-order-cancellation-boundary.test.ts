@@ -36,6 +36,15 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(fulfillment).toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
   });
 
+  test("merchant transition writers fail closed when secure event identity generation fails", () => {
+    expect(cancellation).toContain("let cancellationEventId:string");
+    expect(cancellation).toContain("try { cancellationEventId=crypto.randomUUID(); } catch { return null; }");
+    expect(acceptance).toContain("let acceptanceEventId:string");
+    expect(acceptance).toContain("try { acceptanceEventId=crypto.randomUUID(); } catch { return null; }");
+    expect(partialCancellation).toContain("let adjustmentId:string,eventId:string");
+    expect(partialCancellation).toContain("تعذر إنشاء هوية آمنة لتعديل الكمية؛ لم يتم تعديل الطلب أو المخزون.");
+  });
+
   test("stock restoration is coupled to the single successful terminal transition", () => {
     expect(cancellation).toContain("UPDATE orders SET status='cancelled'");
     expect(cancellation).toContain("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)");
