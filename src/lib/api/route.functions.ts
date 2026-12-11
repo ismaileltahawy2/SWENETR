@@ -297,7 +297,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تم بلوغ الحد الأقصى وهو 3 إحالات لهذا المنتج." };
     }
     if (attemptNo === 3 && origin.open_order_count > 0) {
-      return { ok: false as const, message: "لا يمكن إخفاء الإعلان نهائيًا قبل إتمام الطلبات القائمة عليه أو إلغائها؛ أكمل تسوية الطلبات ثم أعد المحاولة." };
+      return { ok: false as const, message: "لا يمكن إخفاء الإعلان نهائيًا قبل إتمام الطلبات القائمة عليه أو إلغائها؛ أكمل تسويتها، ثم أعد المحاولة بعد تحقق نفاد المخزون مجددًا." };
     }
 
     const routeId = uuid();
