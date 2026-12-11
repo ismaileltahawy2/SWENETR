@@ -156,6 +156,8 @@ test("SQLite REPLACE cannot erase core financial, budget-surplus, TAHAWY or iden
       .toEqual({id:"allocation-a"});
     expect(db.query("SELECT id FROM budget_surplus_entries WHERE allocation_id='allocation-a' AND bucket_key='horizontal'").get())
       .toEqual({id:"surplus-a"});
+    expect(db.query("SELECT id FROM budget_surplus_tahawy_entries WHERE allocation_id='allocation-a' AND component_key='vertical'").get())
+      .toEqual({id:"tahawy-surplus-a"});
     expect(db.query("SELECT id FROM commission_reserves WHERE allocation_id='allocation-a'").get())
       .toEqual({id:"reserve-a"});
     expect(db.query("SELECT id FROM association_pool_rewards WHERE order_id='order-a'").get())
