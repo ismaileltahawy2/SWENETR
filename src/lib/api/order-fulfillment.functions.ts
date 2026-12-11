@@ -545,7 +545,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               .bind(heldVault.id,order.id).first<{count:number}>(),
             db.prepare(`SELECT
               (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor') AS vault_currency_count,
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                  AND (e.order_id=v.order_id OR e.source_id IN (v.id,v.id||':buyer',v.id||':seller'))) AS vault_currency_count,
               (SELECT
                 (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
                   WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
@@ -598,7 +600,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS destination_line_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_destination_lines') AS destination_ledger_count,
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_destination_lines'
+                  AND (e.order_id=v.order_id OR e.source_id IN (
+                    SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
+                  ))) AS destination_ledger_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 JOIN commission_pending_vault v ON v.id=l.vault_id
                 JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
@@ -626,7 +632,17 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.direction='memo' AND e.commission_policy_version IS NULL AND e.destination_policy_version IS l.policy_version
                 WHERE l.vault_id=? AND l.order_id=?) AS exact_destination_currency_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
-                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units') AS vault_tahawy_count,
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
+                  AND (e.order_id=v.order_id
+                    OR e.source_id IN (
+                      v.id||':tahawy:hold',v.id||':commission-total-tahawy',
+                      v.id||':buyer-payer-tahawy',v.id||':seller-payer-tahawy'
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM commission_pending_tahawy_lines l
+                      WHERE l.vault_id=v.id AND e.source_id=v.id||':tahawy:line:'||l.id
+                    ))) AS vault_tahawy_count,
               (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
                 WHERE l.vault_id=? AND l.order_id=?) AS tahawy_line_count,
               (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
@@ -708,10 +724,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 WHERE e.order_id=? AND e.source_table='commission_pending_referral_v4_lines') AS referral_v4_ledger_count`)
               .bind(
-                order.id,
+                heldVault.id,
                 heldVault.id,heldVault.id,heldVault.id,
-                heldVault.id,order.id,order.id,heldVault.id,order.id,
-                order.id,heldVault.id,order.id,heldVault.id,order.id,
+                heldVault.id,order.id,heldVault.id,heldVault.id,order.id,
+                heldVault.id,heldVault.id,order.id,heldVault.id,order.id,
                 heldVault.id,order.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.commission_tahawy,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
                 heldVault.id,heldVault.id,
