@@ -359,6 +359,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
 /** Owner-only status read for the active approved ISO 4217 currency registry. */
 export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }).handler(async () => {
   setPrivateNoStore();
+  try {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !ownerId || actor.id !== ownerId) {
@@ -397,6 +398,9 @@ export const getOwnerCurrencyDefinitionStatus = createServerFn({ method: "GET" }
     withdrawnCount: withdrawn?.count ?? 0,
     staleProductCount: staleProducts?.count ?? 0,
   };
+  } catch {
+    return {ok:false as const,message:"تعذر قراءة حالة سجل العملات والتحقق من بياناته."};
+  }
 });
 
 
@@ -406,6 +410,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   confirmationPhrase: z.literal("اعتماد جميع عملات ISO 4217"),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+  try {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !ownerId || actor.id !== ownerId) {
@@ -657,6 +662,9 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
     sourceSha256: sourceHash,
     message: "تم التحقق من مصدر SIX وتسجيل الاعتماد الموثق للعملات المؤهلة. لم يتم تفعيل أسعار صرف أو أي حركة مالية.",
   };
+  } catch {
+    return {ok:false as const,message:"تعذر تأكيد استيراد واعتماد سجل العملات؛ لم نعلن اكتمال العملية."};
+  }
 });
 
 /** Public list of transaction currencies explicitly approved in the immutable registry. */
