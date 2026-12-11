@@ -616,7 +616,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
                   ) OR e.line_id IN (
                     SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
-                  )) AS destination_ledger_count,
+                  ))) AS destination_ledger_count,
               (SELECT COUNT(*) FROM commission_pending_destination_lines l
                 JOIN commission_pending_vault v ON v.id=l.vault_id
                 JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
@@ -734,7 +734,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
                   AND e.direction='memo'
                   AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
-                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?) AS payer_tahawy_count,
+                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?)) AS payer_tahawy_count,
               (SELECT COUNT(*) FROM commission_ledger_entries e
                 JOIN commission_pending_vault v ON v.id=?
                 WHERE e.source_table='commission_pending_referral_v4_lines'
