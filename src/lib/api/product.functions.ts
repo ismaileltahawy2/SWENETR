@@ -594,6 +594,9 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   const withdrawnRows = await db.prepare(
     "SELECT COUNT(*) AS count FROM currency_definition_registry_current WHERE registry_status='withdrawn'",
   ).first<{count:number}>();
+  if (!verified || !finalRows || !withdrawnRows || verified.count < expectedEventIds.length) {
+    return {ok:false as const,message:"تعذر تأكيد عدادات سجل العملات وأحداثه بعد الاستيراد؛ لم نعلن اكتمال الاعتماد."};
+  }
   return {
     ok: true as const,
     publicationDate: root[1],
