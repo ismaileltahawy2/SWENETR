@@ -15,10 +15,14 @@ async function allowBudgetSurplusOperation(
   scope: string,
   limit: number,
 ): Promise<boolean> {
-  const ip = requestIp();
-  if (!ip) return false;
-  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
-  return (await incrementRateLimit(db, rateKey)) <= limit;
+  try {
+    const ip = requestIp();
+    if (!ip) return false;
+    const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+    return (await incrementRateLimit(db, rateKey)) <= limit;
+  } catch {
+    return false;
+  }
 }
 
 type BudgetSurplusCorrectionSource = {
@@ -330,7 +334,14 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
       return { ok: false as const, code: "invalid_source_or_amount" as const, message: "القيد الأصلي غير موجود أو أن مبلغ التصحيح يتجاوز قيمته الأصلية." };
     }
 
-    const caseId = uuid();
+    let caseId:string;
+    let requestEventId:string;
+    try {
+      caseId=uuid();
+      requestEventId=uuid();
+    } catch {
+      return {ok:false as const,code:"identifier_unavailable" as const,message:"تعذر إنشاء معرفات آمنة لطلب التصحيح؛ لم يُنشأ أي طلب."};
+    }
     try {
       const results = await db.batch([
         db.prepare(
@@ -338,7 +349,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
         ).bind(caseId,data.sourceKind,source.id,source.allocation_id,source.component_key,source.currency,source.amount_text,data.correctionAmountText,actor.id,data.requestReason,data.idempotencyKey),
         db.prepare(
           "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'requested',?)",
-        ).bind(uuid(),caseId,actor.id),
+        ).bind(requestEventId,caseId,actor.id),
       ]);
       if (!Array.isArray(results) || results.length !== 2
         || results.some(result => result.success !== true)
@@ -438,8 +449,18 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
       return { ok: false as const, code: "amount_exceeds_source" as const, message: "مبلغ التصحيح يتجاوز القيمة الأصلية." };
     }
 
-    const approvalId=uuid();
-    const reversalId=uuid();
+    let approvalId:string;
+    let reversalId:string;
+    let approvedEventId:string;
+    let reversedEventId:string;
+    try {
+      approvalId=uuid();
+      reversalId=uuid();
+      approvedEventId=uuid();
+      reversedEventId=uuid();
+    } catch {
+      return {ok:false as const,code:"identifier_unavailable" as const,message:"تعذر إنشاء معرفات آمنة لاعتماد التصحيح؛ لم يُنفذ أي قيد عكسي."};
+    }
     try {
       const results = await db.batch([
         db.prepare(
@@ -447,13 +468,13 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
         ).bind(approvalId,data.caseId,actor.id,data.approvalReason,data.idempotencyKey),
         db.prepare(
           "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'approved',?)",
-        ).bind(uuid(),data.caseId,actor.id),
+        ).bind(approvedEventId,data.caseId,actor.id),
         db.prepare(
           "INSERT INTO budget_surplus_correction_reversal_entries (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
         ).bind(reversalId,data.caseId,correction.source_kind,correction.source_entry_id,correction.allocation_id,correction.component_key,correction.currency,correction.correction_amount_text,"budget-surplus-reversal:"+data.idempotencyKey),
         db.prepare(
           "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'reversed',?)",
-        ).bind(uuid(),data.caseId,actor.id),
+        ).bind(reversedEventId,data.caseId,actor.id),
       ]);
       if (!Array.isArray(results) || results.length !== 4
         || results.some(result => result.success !== true)
