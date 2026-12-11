@@ -1475,3 +1475,12 @@ The two refs do not merely differ by a few forward migrations. The integration t
 - Added `tests/identity-and-product-d1-envelope-contract.test.ts` covering login, logout, product creation, repricing, removal, and identity-review result contracts.
 - Identity source commit: `47b1eb61afe356765a6538ae3cb388bc705f98a6`; product source commits: `c88d6696a3441f291bfc58bfbf6ff2de319df2ad`, `e09b2358c2a9c293cae64a1b9704c000896d0360`, `daf86bc2ffa6b00bdaed5dc408cb66d1d0ba413c`; contract commits: `6059b829c49c35b4457c69632986b143c9531229`, `ccf691810f261659a4928876a86e63f76238dbb5`.
 - Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run. The verification hold remains active; skipped is not success.
+
+
+## Canonical product identity readback gate — 2026-12-11
+
+- Product creation previously treated a missing canonical-identity lookup as an optional identity and could continue creating a listing with a NULL canonical product reference even when brand and model were supplied.
+- The creation path now requires an exact canonical-key readback after `INSERT OR IGNORE`; if the identity cannot be confirmed, product creation stops before listing or stock writes. The response now returns the persisted identity verification status rather than hard-coding `unverified`.
+- Extended `tests/identity-and-product-d1-envelope-contract.test.ts` with the canonical-identity precondition.
+- Source commit: `4295a612c57c0ea4272d07bcd4f1e7ee1a5fb2a8`; contract commit: `c4da62a92e06ab6d5d2dcea662693d81428bc6a1`.
+- Static review only; no tests or runtime verification were executed.
