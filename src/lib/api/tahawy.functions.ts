@@ -136,6 +136,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    try {
     const actor = await currentUser();
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
@@ -279,6 +280,9 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       routeChoice: data.routeChoice, amountTahawy: source.amount_tahawy,
       sourceCurrency: source.currency, sourceMinorDigits,
       issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد تسجيل اختيار تجميع TAHAWY؛ لم نعلن نجاح العملية أو تنفيذ أي تسوية."};
+    }
   });
 
 
