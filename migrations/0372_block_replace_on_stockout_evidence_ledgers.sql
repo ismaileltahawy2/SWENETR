@@ -39,3 +39,104 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'restock event sequences are append-only and cannot be replaced');
 END;
+
+
+CREATE TRIGGER trg_stockout_route_reject_replacement
+BEFORE INSERT ON stockout_referral_routes
+WHEN EXISTS (
+  SELECT 1 FROM stockout_referral_routes existing
+  WHERE existing.id=NEW.id
+     OR existing.idempotency_key=NEW.idempotency_key
+     OR (existing.original_product_id=NEW.original_product_id
+       AND existing.attempt_no=NEW.attempt_no)
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout route records are append-only and cannot be replaced');
+END;
+
+CREATE TRIGGER trg_stockout_notification_reject_replacement
+BEFORE INSERT ON user_notifications
+WHEN EXISTS (
+  SELECT 1 FROM user_notifications existing
+  WHERE (
+    existing.id=NEW.id
+    AND (
+      (existing.kind='stockout_referral' AND existing.route_id IS NOT NULL)
+      OR (NEW.kind='stockout_referral' AND NEW.route_id IS NOT NULL)
+    )
+  )
+  OR (
+    NEW.kind='stockout_referral' AND NEW.route_id IS NOT NULL
+    AND existing.kind=NEW.kind
+    AND existing.route_id=NEW.route_id
+    AND existing.user_id=NEW.user_id
+  )
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout notification audit evidence cannot be replaced');
+END;
+
+CREATE TRIGGER trg_stockout_route_intent_reject_replacement
+BEFORE INSERT ON stockout_route_order_intents
+WHEN EXISTS (
+  SELECT 1 FROM stockout_route_order_intents existing
+  WHERE existing.id=NEW.id
+     OR existing.order_id=NEW.order_id
+     OR existing.idempotency_key=NEW.idempotency_key
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout route order intents are append-only and cannot be replaced');
+END;
+
+CREATE TRIGGER trg_stockout_route_fulfilled_evidence_reject_replacement
+BEFORE INSERT ON stockout_route_fulfilled_evidence
+WHEN EXISTS (
+  SELECT 1 FROM stockout_route_fulfilled_evidence existing
+  WHERE existing.id=NEW.id
+     OR existing.order_id=NEW.order_id
+     OR existing.allocation_id=NEW.allocation_id
+     OR existing.route_intent_id=NEW.route_intent_id
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout fulfilled route evidence is append-only and cannot be replaced');
+END;
+
+CREATE TRIGGER trg_stockout_route_chain_session_reject_replacement
+BEFORE INSERT ON stockout_route_chain_sessions
+WHEN EXISTS (
+  SELECT 1 FROM stockout_route_chain_sessions existing
+  WHERE existing.id=NEW.id
+     OR existing.idempotency_key=NEW.idempotency_key
+     OR (NEW.order_id IS NOT NULL AND existing.order_id=NEW.order_id)
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout route journey sessions are append-only and cannot be replaced');
+END;
+
+CREATE TRIGGER trg_stockout_route_chain_hop_reject_replacement
+BEFORE INSERT ON stockout_route_chain_hops
+WHEN EXISTS (
+  SELECT 1 FROM stockout_route_chain_hops existing
+  WHERE existing.id=NEW.id
+     OR (existing.journey_id=NEW.journey_id AND existing.hop_index=NEW.hop_index)
+     OR (existing.journey_id=NEW.journey_id AND existing.route_id=NEW.route_id)
+     OR (NEW.predecessor_hop_id IS NOT NULL
+       AND existing.journey_id=NEW.journey_id
+       AND existing.predecessor_hop_id=NEW.predecessor_hop_id)
+     OR (NEW.append_idempotency_key IS NOT NULL
+       AND existing.append_idempotency_key=NEW.append_idempotency_key)
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout route journey hops are append-only and cannot be replaced');
+END;
+
+CREATE TRIGGER trg_stockout_route_chain_event_reject_replacement
+BEFORE INSERT ON stockout_route_chain_events
+WHEN EXISTS (
+  SELECT 1 FROM stockout_route_chain_events existing
+  WHERE existing.id=NEW.id
+     OR existing.idempotency_key=NEW.idempotency_key
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout route journey events are append-only and cannot be replaced');
+END;
