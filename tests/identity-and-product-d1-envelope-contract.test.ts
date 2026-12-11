@@ -68,3 +68,9 @@ test("canonical identity review normalizes session and D1 failures without claim
   expect(products).toContain("تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق؛ لم نعلن نجاح المراجعة");
   expect(products).toContain("reviewBatchConfirmed = Array.isArray(results) && results.length === 3");
 });
+
+
+test("owner currency registry RPCs fail closed on database and authorization read errors", () => {
+  expect(products).toContain("تعذر قراءة حالة سجل العملات والتحقق من بياناته");
+  expect(products).toContain("تعذر تأكيد استيراد واعتماد سجل العملات؛ لم نعلن اكتمال العملية");
+});
