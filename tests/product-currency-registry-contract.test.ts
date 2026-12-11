@@ -172,10 +172,9 @@ test("currency registry refresh skips original listings locked by open stockout 
   const refresh = importer.slice(productRefreshStart, productRefreshEnd);
   expect(productRefreshStart).toBeGreaterThan(-1);
   expect(refresh).toContain("NOT EXISTS");
-  expect(refresh).toContain("FROM stockout_referral_routes r");
-  expect(refresh).toContain("JOIN merchant_product_stockout_episodes e");
+  expect(refresh).toContain("FROM merchant_product_stockout_episodes e");
+  expect(refresh).toContain("e.merchant_id=products.owner_id");
+  expect(refresh).toContain("e.canonical_product_id=products.canonical_product_id");
   expect(refresh).toContain("e.status='open'");
-  expect(refresh).toContain("r.route_status IN ('created','restock_notified','listing_hidden')");
-  expect(refresh).toContain("r.original_product_id=products.id");
-  expect(refresh).toContain("r.original_merchant_id=products.owner_id");
+  expect(refresh).not.toContain("stockout_referral_routes");
 });
