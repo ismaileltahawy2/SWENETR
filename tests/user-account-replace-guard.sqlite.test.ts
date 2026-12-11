@@ -29,14 +29,14 @@ test("SQLite REPLACE cannot reset an existing user account identity", () => {
       "INSERT OR REPLACE INTO users VALUES ('user-c','Reset','USER@example.invalid','hash-c','salt-c','admin')",
     ).run()).toThrow(/account identity cannot be replaced/);
 
-    db.query("UPDATE users SET full_name='Updated',role='merchant' WHERE id='user-a'").run();
+    db.query("UPDATE users SET full_name='Updated',role='supplier' WHERE id='user-a'").run();
     expect(db.query("SELECT id,full_name,email,password_hash,role FROM users").get())
       .toEqual({
         id:"user-a",
         full_name:"Updated",
         email:"user@example.invalid",
         password_hash:"hash-a",
-        role:"merchant",
+        role:"supplier",
       });
   } finally {
     db.close();
