@@ -46,3 +46,15 @@ test("route creation and journey preflight failures are normalized instead of es
   expect(routeApi).toContain("تعذر قراءة إحدى حواف مسار الإحالة");
   expect(routeApi).toContain("تعذر تأكيد نتيجة إنشاء رحلة الإحالة");
 });
+
+
+test("stockout read models distinguish confirmed empty lists from failed database reads", () => {
+  expect(routeApi).toContain("public route option read was not confirmed");
+  expect(routeApi).toContain("stockout candidate read was not confirmed");
+  expect(routeApi).toContain("merchant route history read was not confirmed");
+  expect(routeApi).toContain("pathResult.success !== true || !Array.isArray(pathResult.results)");
+  expect(routeApi).toContain("readError:true as const");
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(dashboard).toContain("if (history.readError)");
+  expect(dashboard).toContain("if (result.readError)");
+});
