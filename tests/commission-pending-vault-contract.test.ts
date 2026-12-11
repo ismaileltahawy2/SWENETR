@@ -19,7 +19,6 @@ const terminalGuard = readFileSync(new URL("../src/lib/commerce/terminal-vault-f
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 const nonAllocatingProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 const nonAllocatingVaultRebuildMigration = readFileSync(new URL("../migrations/0352_pending_vault_nonallocating_payer_projection_rebuild.sql", import.meta.url), "utf8");
-const vaultLedgerHashMigration = readFileSync(new URL("../migrations/0365_restore_vault_ledger_source_hash_capture.sql", import.meta.url), "utf8");
 const canonicalLedgerMigration = readFileSync(new URL("../migrations/0286_canonical_commission_ledger.sql", import.meta.url), "utf8");
 
 test("D1 harness guard lists never escape whitespace into a phantom trigger name", () => {
@@ -495,10 +494,15 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL");
 });
 
-test("vault currency journal capture preserves source hashes required by the canonical source guard", () => {
-  expect(vaultLedgerHashMigration).toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_capture_vault");
-  expect(vaultLedgerHashMigration).toContain("source_sha256,idempotency_key,created_at");
-  expect((vaultLedgerHashMigration.match(/NEW\.payload_sha256/g) ?? []).length).toBe(3);
+test("rebuilt vault currency journal capture preserves source hashes without dropping the vault trigger", () => {
+  const captureStart = nonAllocatingVaultRebuildMigration.indexOf("CREATE TRIGGER trg_commission_ledger_capture_vault");
+  const captureEnd = nonAllocatingVaultRebuildMigration.indexOf("END;", captureStart);
+  const capture = nonAllocatingVaultRebuildMigration.slice(captureStart, captureEnd);
+  expect(captureStart).toBeGreaterThanOrEqual(0);
+  expect(captureEnd).toBeGreaterThan(captureStart);
+  expect(capture).toContain("source_sha256,idempotency_key,created_at");
+  expect((capture.match(/NEW\.payload_sha256/g) ?? []).length).toBe(3);
+  expect(nonAllocatingVaultRebuildMigration).not.toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_capture_vault");
   expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_update");
   expect(canonicalLedgerMigration).toContain("CREATE TRIGGER trg_commission_ledger_no_delete");
 });
