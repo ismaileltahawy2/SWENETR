@@ -66,18 +66,28 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       return {ok:true as const,replayed:true,remainingQuantity:prior.remaining_quantity,message:"تم تأكيد نتيجة الإلغاء الجزئي السابق دون إعادة المخزون."};
     }
 
-    const ip=requestIp();
-    if(!ip){
-      return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يتم تعديل الطلب أو المخزون."};
+    let ip:string|null;
+    let rateCount:number;
+    try {
+      ip=requestIp();
+      if(!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يتم تعديل الطلب أو المخزون."};
+      const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
+      rateCount=await incrementRateLimit(db,rateKey);
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من حد المحاولات بأمان؛ لم يتم تعديل الطلب أو المخزون."};
     }
-    const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
-    if(await incrementRateLimit(db,rateKey)>20){
+    if(rateCount>20){
       return {ok:false as const,message:"تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا. حاول بعد 15 دقيقة."};
     }
 
-    const order=await db.prepare(
-      "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
-    ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
+    let order:OrderSnapshot|null;
+    try {
+      order=await db.prepare(
+        "SELECT id,product_id,merchant_id,customer_user_id,status,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,commission_snapshot_required,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND ((?='customer' AND customer_user_id=?) OR (?='merchant' AND merchant_id=?)) LIMIT 1",
+      ).bind(data.orderId,actor.role,actor.id,actor.role,actor.id).first<OrderSnapshot>();
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة لقطة الطلب بأمان؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     if(!order) return {ok:false as const,message:"الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها."};
     if(order.status!=="pending" && order.status!=="accepted"){
       return {ok:false as const,message:"الإلغاء الجزئي متاح قبل بدء تنفيذ الطلب فقط."};
