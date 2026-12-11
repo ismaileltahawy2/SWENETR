@@ -386,7 +386,10 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         throw new Error("partial cancellation D1 batch was not fully confirmed");
       }
     }catch{
-      const replay=await findCommittedReplay(db,data.idempotencyKey).catch(()=>null);
+      let replay:AdjustmentReplay|null;
+      try { replay=await findCommittedReplay(db,data.idempotencyKey); } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة الإلغاء الجزئي بعد تعثر الدفعة؛ لا تبدأ محاولة جديدة بمفتاح مختلف قبل مراجعة سجل الطلب."};
+      }
       if(replay && replay.order_id===data.orderId && replay.actor_user_id===actor.id
         && replay.actor_role===actor.role && replay.requested_quantity===data.quantity && replay.reason===data.reason){
         return {ok:true as const,replayed:true,remainingQuantity:replay.remaining_quantity,message:"تم تأكيد الإلغاء الجزئي السابق دون إعادة المخزون."};
