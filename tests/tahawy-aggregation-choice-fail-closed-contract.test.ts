@@ -39,3 +39,14 @@ test("commission restatement previews validate immutable source evidence and eve
   expect(handler).toContain("reconciliation.component_count !== preview.components.length");
   expect(handler).toContain("reconciliation.aggregate_delta_minor !== preview.totalDeltaMinor");
 });
+
+test("stockout journey allocates all durable identifiers before building the write batch", () => {
+  const route = readFileSync(new URL("../src/lib/api/route.functions.ts", import.meta.url), "utf8");
+  const handler = route.slice(
+    route.indexOf("export const startStockoutRouteJourney"),
+    route.indexOf("export const appendStockoutRouteJourneyHop"),
+  );
+  expect(handler).toContain("تعذر إنشاء معرفات آمنة لرحلة الإحالة");
+  expect(handler).toContain("resolvedEventId=uuid()");
+  expect(handler).not.toContain(".bind(uuid(),journeyId,journeyKey+\":resolved\"");
+});
