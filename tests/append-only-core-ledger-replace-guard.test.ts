@@ -21,6 +21,10 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       CREATE TABLE referral_tree_edges (
         id TEXT PRIMARY KEY,child_user_id TEXT UNIQUE
       );
+      CREATE TABLE referral_tree_rewards (
+        id TEXT PRIMARY KEY,allocation_id TEXT,beneficiary_user_id TEXT,
+        UNIQUE(allocation_id,beneficiary_user_id)
+      );
       CREATE TABLE user_referral_codes (
         user_id TEXT PRIMARY KEY,referral_code TEXT UNIQUE
       );
@@ -80,6 +84,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         select:"SELECT id FROM referral_tree_edges WHERE child_user_id='child-a'",
       },
       {
+        insert:"INSERT INTO referral_tree_rewards VALUES ('tree-reward-a','allocation-a','beneficiary-a')",
+        replace:"INSERT OR REPLACE INTO referral_tree_rewards VALUES ('tree-reward-b','allocation-a','beneficiary-a')",
+        select:"SELECT id FROM referral_tree_rewards WHERE allocation_id='allocation-a'",
+      },
+      {
         insert:"INSERT INTO user_referral_codes VALUES ('user-a','code-a')",
         replace:"INSERT OR REPLACE INTO user_referral_codes VALUES ('user-a','code-b')",
         select:"SELECT referral_code FROM user_referral_codes WHERE user_id='user-a'",
@@ -114,6 +123,8 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       .toEqual({id:"association-a"});
     expect(db.query("SELECT id FROM referral_tree_edges WHERE child_user_id='child-a'").get())
       .toEqual({id:"edge-a"});
+    expect(db.query("SELECT id FROM referral_tree_rewards WHERE allocation_id='allocation-a'").get())
+      .toEqual({id:"tree-reward-a"});
     expect(db.query("SELECT referral_code FROM user_referral_codes WHERE user_id='user-a'").get())
       .toEqual({referral_code:"code-a"});
     expect(db.query("SELECT id FROM canonical_product_identity_events").get())
