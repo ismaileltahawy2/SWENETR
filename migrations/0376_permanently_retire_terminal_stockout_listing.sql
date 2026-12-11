@@ -157,3 +157,28 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'terminal stockout listing is permanently retired and cannot be replaced');
 END;
+
+-- A third route may hide the origin only while its stockout episode is still
+-- open and the original listing remains active with zero stock. If the merchant
+-- replenished first, the route must not hide or permanently retire that listing.
+CREATE TRIGGER trg_stockout_terminal_hide_requires_open_zero_stock_origin
+BEFORE UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status='listing_hidden'
+  AND OLD.route_status<>'listing_hidden'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM products origin
+    JOIN merchant_product_stockout_episodes episode
+      ON episode.merchant_id=NEW.original_merchant_id
+     AND episode.canonical_product_id=NEW.canonical_product_id
+     AND episode.status='open'
+    WHERE origin.id=NEW.original_product_id
+      AND origin.owner_id=NEW.original_merchant_id
+      AND origin.canonical_product_id=NEW.canonical_product_id
+      AND origin.status='active'
+      AND origin.deleted_at IS NULL
+      AND origin.stock=0
+  )
+BEGIN
+  SELECT RAISE(ABORT,'terminal stockout route requires an open episode and active zero-stock origin listing');
+END;
