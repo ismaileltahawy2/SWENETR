@@ -27,6 +27,9 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       CREATE TABLE canonical_product_identity_events (
         id TEXT PRIMARY KEY
       );
+      CREATE TABLE identity_review_events (
+        id TEXT PRIMARY KEY
+      );
       CREATE TABLE merchant_association_memberships (
         merchant_id TEXT PRIMARY KEY,status TEXT NOT NULL,policy_version TEXT NOT NULL,
         joined_at TEXT NOT NULL
@@ -75,6 +78,11 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
         select:"SELECT id FROM canonical_product_identity_events",
       },
       {
+        insert:"INSERT INTO identity_review_events VALUES ('review-event-a')",
+        replace:"INSERT OR REPLACE INTO identity_review_events VALUES ('review-event-a')",
+        select:"SELECT id FROM identity_review_events",
+      },
+      {
         insert:"INSERT INTO merchant_association_memberships VALUES ('merchant-a','suspended','association-v1','2026-12-11')",
         replace:"INSERT OR REPLACE INTO merchant_association_memberships VALUES ('merchant-a','active','association-v2','2026-12-12')",
         select:"SELECT merchant_id,status FROM merchant_association_memberships",
@@ -98,6 +106,8 @@ test("SQLite REPLACE cannot erase commission snapshots, reserves, Association or
       .toEqual({referral_code:"code-a"});
     expect(db.query("SELECT id FROM canonical_product_identity_events").get())
       .toEqual({id:"identity-event-a"});
+    expect(db.query("SELECT id FROM identity_review_events").get())
+      .toEqual({id:"review-event-a"});
     expect(db.query("SELECT merchant_id,status FROM merchant_association_memberships").get())
       .toEqual({merchant_id:"merchant-a",status:"suspended"});
     expect(() => db.query(
