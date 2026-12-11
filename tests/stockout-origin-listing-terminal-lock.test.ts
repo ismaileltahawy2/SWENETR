@@ -94,6 +94,23 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         'EGP',0,'active','canonical-1',2,'egp-v1')
     `).run()).toThrow(/cannot be replaced|permanently retired/);
 
+    // An ordinary restock against the permanently hidden origin must not close it.
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,created_at,stock_after)
+      VALUES ('origin-restock-event','merchant-1','origin-1','canonical-1','merchant-1',
+        'merchant_restock','2026-12-11T00:00:30.000Z',1)
+    `).run();
+    db.query(
+      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (1,'origin-restock-event')",
+    ).run();
+    expect(() => db.query(`
+      UPDATE merchant_product_stockout_episodes
+      SET status='closed',closed_at='2026-12-11T00:00:30.000Z',
+          closed_by_restock_event_id='origin-restock-event'
+      WHERE id='episode-1'
+    `).run()).toThrow(/fresh sequenced replenishment event/);
+
     // A distinct listing and its explicit new_listing_stock event close the episode.
     db.query(`
       INSERT INTO products
@@ -109,7 +126,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         'new_listing_stock','2026-12-11T00:01:00.000Z',1)
     `).run();
     db.query(
-      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (1,'new-listing-event')",
+      "INSERT INTO merchant_product_restock_event_sequences (sequence_id,restock_event_id) VALUES (2,'new-listing-event')",
     ).run();
     db.query(
       "UPDATE canonical_product_identities SET verification_status='unverified' WHERE id='canonical-1'",
