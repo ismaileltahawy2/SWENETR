@@ -2,6 +2,14 @@
 -- become fulfilled or enter either the canonical pending vault or the legacy allocation
 -- path. Guest checkout remains available; the one-time OTP claim must bind the order first.
 
+CREATE TRIGGER trg_orders_unclaimed_guest_fulfillment_insert_guard
+BEFORE INSERT ON orders
+WHEN NEW.status='fulfilled'
+ AND NEW.customer_user_id IS NULL
+BEGIN
+ SELECT RAISE(ABORT,'guest order requires a verified customer claim before fulfillment');
+END;
+
 CREATE TRIGGER trg_orders_unclaimed_guest_fulfillment_guard
 BEFORE UPDATE OF status ON orders
 WHEN NEW.status='fulfilled'
