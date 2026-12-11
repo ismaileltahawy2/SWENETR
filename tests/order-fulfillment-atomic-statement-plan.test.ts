@@ -139,7 +139,7 @@ test("merchant fulfillment API throttles expensive fulfillment attempts before l
   const auth = handler.indexOf('user.role !== "merchant"');
   const fulfillmentGate = handler.indexOf('if (data.status === "fulfilled")');
   const limiter = handler.indexOf('digestKey("merchant-order-fulfillment:" + user.id + ":" + ip)');
-  const orderEvidenceRead = handler.indexOf('let order = await db.prepare("SELECT id,product_id,merchant_id');
+  const orderEvidenceRead = handler.indexOf('let order = await (async()=>{try{return await db.prepare("SELECT id,product_id,merchant_id');
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");
@@ -169,6 +169,10 @@ test("merchant acceptance and cancellation throttle new mutations only after act
     expect(limiter).toBeGreaterThan(ipGate);
     expect(writePlan).toBeGreaterThan(limiter);
   }
-  expect(endpoint).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
-  expect(endpoint).toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
+  expect(endpoint).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
+  expect(endpoint).toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
+  expect(endpoint).toContain("تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب");
+  expect(endpoint).toContain("تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب");
+  expect(endpoint).not.toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
+  expect(endpoint).not.toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
 });
