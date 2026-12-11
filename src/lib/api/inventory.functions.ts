@@ -85,11 +85,14 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         // conditional UPDATE/INSERT statements safely affect zero rows.
         // Resolve that lost race through the same idempotency readback used
         // for thrown batch errors instead of returning a false failure.
-        const concurrentWinner = await db.prepare(
-          "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-        ).bind(data.idempotencyKey).first<{
-          id:string;merchant_id:string;product_id:string;quantity_added:number;
-        }>();
+        let concurrentWinner: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+        try {
+          concurrentWinner = await db.prepare(
+            "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
+          ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+        } catch {
+          return {ok:false as const,message:"تعذر التحقق من نتيجة إعادة التزويد المتزامنة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل المخزون."};
+        }
         if (concurrentWinner && concurrentWinner.merchant_id === actor.id
           && concurrentWinner.product_id === data.productId
           && concurrentWinner.quantity_added === data.quantity) {
