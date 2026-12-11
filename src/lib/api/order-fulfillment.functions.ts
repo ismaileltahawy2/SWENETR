@@ -488,7 +488,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
               && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
           } catch { payloadValid=false; }
-          const [guard,routeEvidence,destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus,horizontalEligibilityRows]=await Promise.all([
+          const [guard,routeEvidence,destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus,horizontalEligibilityRows,canonicalLedgerProjection]=await Promise.all([
             db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
               .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
             db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
@@ -543,6 +543,62 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               }>(),
             db.prepare("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE vault_id=? AND order_id=?")
               .bind(heldVault.id,order.id).first<{count:number}>(),
+            db.prepare(`SELECT
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor') AS vault_currency_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                  AND e.id IN ('commission-hold:'||?,'commission-buyer-payer:'||?,'commission-seller-payer:'||?)) AS exact_vault_currency_count,
+              (SELECT COUNT(*) FROM commission_pending_destination_lines l
+                WHERE l.vault_id=? AND l.order_id=?) AS destination_line_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_destination_lines' AND e.unit_domain='currency_minor') AS destination_currency_count,
+              (SELECT COUNT(*) FROM commission_pending_destination_lines l
+                JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
+                  AND e.source_table='commission_pending_destination_lines'
+                  AND e.source_id=l.id AND e.line_id=l.id AND e.order_id=l.order_id
+                  AND e.entry_kind='entitlement'
+                  AND e.account_code=CASE l.destination
+                    WHEN 'project' THEN 'swenetr_project'
+                    WHEN 'association' THEN 'merchant_association'
+                    WHEN 'vertical_merchant' THEN 'vertical_merchant'
+                    WHEN 'vertical_customer' THEN 'vertical_customer'
+                    WHEN 'horizontal_merchant' THEN 'horizontal_merchant'
+                    ELSE 'budget_surplus' END
+                  AND e.component=CASE WHEN l.destination='budget_surplus' THEN 'budget_surplus' ELSE l.source_component END
+                  AND e.recipient_id IS l.recipient_id AND e.disposition IS l.disposition
+                  AND e.reason IS l.reason AND e.unit_domain='currency_minor'
+                  AND e.currency IS l.currency
+                  AND e.currency_minor_unit_precision IS l.currency_minor_unit_precision
+                  AND e.currency_definition_version_id IS l.currency_definition_version_id
+                  AND e.amount_minor IS l.amount_minor AND e.amount_tahawy IS NULL
+                  AND e.direction='memo' AND e.destination_policy_version IS l.policy_version
+                WHERE l.vault_id=? AND l.order_id=?) AS exact_destination_currency_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units') AS vault_tahawy_count,
+              (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
+                WHERE l.vault_id=? AND l.order_id=?) AS tahawy_line_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.id='commission-tahawy-hold:'||? AND e.order_id=?
+                  AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
+                  AND e.source_id=?||':tahawy:hold' AND e.entry_kind='commission_hold'
+                  AND e.account_code='commission_pending' AND e.component='tahawy'
+                  AND e.amount_tahawy=? AND e.source_sha256=?) AS tahawy_hold_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
+                  AND e.id IN ('commission-hold-tahawy:'||?,'commission-buyer-payer-tahawy:'||?,
+                    'commission-seller-payer-tahawy:'||?)) AS payer_tahawy_count`)
+              .bind(
+                order.id,order.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,order.id,order.id,heldVault.id,order.id,
+                order.id,heldVault.id,order.id,heldVault.id,order.id,heldVault.id,
+                heldVault.id+":tahawy:hold",order.id,heldVault.id,heldVault.commission_tahawy,heldVault.payload_sha256,
+                order.id,heldVault.id,heldVault.id,heldVault.id,
+              ).first<{
+                vault_currency_count:number;exact_vault_currency_count:number;
+                destination_line_count:number;destination_currency_count:number;exact_destination_currency_count:number;
+                vault_tahawy_count:number;tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;
+              }>(),
           ]);
           const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
           if (fulfillmentReadSets.some((result) => result.success !== true || !Array.isArray(result.results))) {
@@ -987,7 +1043,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             horizontalEligibilityValid=Array.isArray(expected)
               && expected.length===horizontalEligibilityRows?.count;
           } catch { horizontalEligibilityValid=false; }
-          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid)
+          const expectedPayerTahawyLedgerCount=heldVault.payer_commission_tahawy_rule_version==="commission-payer-v3-equal-125bp-tahawy" ? 3 : 0;
+          const canonicalLedgerValid=canonicalLedgerProjection?.vault_currency_count===3
+            && canonicalLedgerProjection.exact_vault_currency_count===3
+            && canonicalLedgerProjection.destination_currency_count===canonicalLedgerProjection.destination_line_count
+            && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
+            && canonicalLedgerProjection.tahawy_hold_count===1
+            && canonicalLedgerProjection.payer_tahawy_count===expectedPayerTahawyLedgerCount
+            && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+1+expectedPayerTahawyLedgerCount;
+          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid || !canonicalLedgerValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
