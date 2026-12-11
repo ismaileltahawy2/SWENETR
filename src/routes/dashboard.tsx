@@ -94,7 +94,12 @@ function DashboardPage() {
       }
       try {
         const currencyResult = await listApprovedCurrencyDefinitions();
-        setCurrencyOptions(currencyResult.currencies);
+        if (currencyResult.readError) {
+          setCurrencyOptions([]);
+          setMessage("تعذر تأكيد قراءة سجل العملات المعتمدة؛ أوقفنا اختيار عملة جديدة بدل استخدام قائمة ناقصة.");
+        } else {
+          setCurrencyOptions(currencyResult.currencies);
+        }
         setSelectedCurrency((current) => currencyResult.currencies.some((item) => item.currency_code === current)
           ? current
           : currencyResult.currencies[0]?.currency_code ?? "EGP");
