@@ -41,3 +41,15 @@ test("owner center requires explicit blanket currency approval confirmation", ()
   expect(ownerPage).toContain("منتجات تحتاج مراجعة العملة:");
   expect(ownerPage).not.toContain("تعريف EGP الحالي:");
 });
+
+test("bulk ISO approval requires complete current-registry reads before calculating changes", () => {
+  expect(api).toContain("currentRows.success !== true || !Array.isArray(currentRows.results)");
+  expect(api).toContain("const currentByCode = new Map(currentRows.results.map");
+});
+
+test("bulk ISO approval verifies the complete active-definition readback and exact event IDs", () => {
+  expect(api).toContain("persisted.success !== true || !Array.isArray(persisted.results)");
+  expect(api).toContain("const expectedEventIds = [...eventRows.map((row) => row.id), ...withdrawalRows.map((row) => row.id)]");
+  expect(api).toContain("currency_definition_registry_events WHERE id IN (SELECT value FROM json_each(?))");
+  expect(api).toContain("eventEvidence.count !== expectedEventIds.length");
+});
