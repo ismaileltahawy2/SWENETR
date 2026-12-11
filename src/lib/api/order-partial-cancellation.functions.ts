@@ -162,9 +162,14 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
         return {ok:false as const,message:"لقطة توزيع TAHAWY الأصلية غير مكتملة أو تغيرت؛ أوقفنا الإلغاء دون تغيير المخزون أو الحسابات."};
       }
     }
-    const existing=await db.prepare(
-      "SELECT COALESCE(SUM(accepted_quantity),0) AS cancelled_quantity FROM order_quantity_adjustments WHERE order_id=?",
-    ).bind(order.id).first<{cancelled_quantity:number}>();
+    let existing:{cancelled_quantity:number}|null;
+    try {
+      existing=await db.prepare(
+        "SELECT COALESCE(SUM(accepted_quantity),0) AS cancelled_quantity FROM order_quantity_adjustments WHERE order_id=?",
+      ).bind(order.id).first<{cancelled_quantity:number}>();
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة سجل تعديلات الكمية؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     const cancelledBefore=existing?.cancelled_quantity ?? 0;
     const remainingBefore=order.quantity-cancelledBefore;
     if(!Number.isSafeInteger(remainingBefore) || remainingBefore<=1 || data.quantity>=remainingBefore){
@@ -291,7 +296,8 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       commissionPayerTahawySnapshotJson:order.commission_payer_tahawy_snapshot_json,
       commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
     };
-    const originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
+    let originalSnapshotSha256:string;
+    let adjustmentSnapshotSha256:string;
     const adjustmentEvidence={
       schemaVersion:1,adjustmentId,orderId:order.id,actorUserId:actor.id,actorRole:actor.role,
       requestedQuantity:data.quantity,acceptedQuantity:data.quantity,remainingQuantity:revised.remainingQuantity,
@@ -311,7 +317,12 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       currencyDefinitionVersionId:order.currency_definition_version_id,
       payerAdjustmentFields,
     };
-    const adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
+    try {
+      originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
+      adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء بصمة إثبات الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     const adjustmentCancelledGrossMinor=previousRevision.remainingGrossMinor-revised.remainingGrossMinor;
     const adjustmentCancelledCommissionMinor=previousRevision.remainingCommissionMinor-revised.remainingCommissionMinor;
     const legacyBuyerPaidProjection=order.commission_policy_version==="commission-policy-v4-ordinary-250bp-buyer-pays";
