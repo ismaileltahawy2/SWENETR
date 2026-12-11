@@ -19,4 +19,9 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("تعذر تأكيد نتيجة إعادة التزويد بعد تعثر الدفعة");
   expect(api).toContain("تعذر التحقق من نتيجة إعادة التزويد المتزامنة");
   expect(api).toContain("results.length === 3");
+  expect(api).toContain("terminal_hidden_stockout");
+  expect(api).toContain("route.attempt_no=3");
+  expect(api).toContain("route.route_status='listing_hidden'");
+  expect(api).toContain("status='paused' AND deleted_at IS NOT NULL");
+  expect(api).toContain("episode.status='open'");
 });
