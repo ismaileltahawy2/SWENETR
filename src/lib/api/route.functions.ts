@@ -349,10 +349,11 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       );
 
       const results = await db.batch(statements);
-      if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
-        || !results[2]?.meta?.changes || !results[3]?.meta?.changes
-        || (finalAttempt && !results[4]?.meta?.changes)) {
-        return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
+      const expectedChanges = finalAttempt ? [1,1,1,1,1,0] : [1,1,1,1,0];
+      if (!Array.isArray(results) || results.length !== expectedChanges.length
+        || !results.every((result) => result.success === true)
+        || expectedChanges.some((expected,index) => Number(results[index]?.meta?.changes ?? 0) !== expected)) {
+        throw new Error("stockout referral route batch result envelope mismatch");
       }
     } catch {
       const retry = await db.prepare(
@@ -627,7 +628,13 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       ).bind(journeyId,journeyKey+":guard",journeyId,data.routeId,hopIds[hopIds.length-1],terminalRouteId,journeyRoutes.length),
     );
     try {
-      await db.batch(statements);
+      const results = await db.batch(statements);
+      const expectedChanges = [1,...journeyRoutes.map(() => 1),1,0];
+      if (!Array.isArray(results) || results.length !== expectedChanges.length
+        || !results.every((result) => result.success === true)
+        || expectedChanges.some((expected,index) => Number(results[index]?.meta?.changes ?? 0) !== expected)) {
+        throw new Error("stockout route journey batch result envelope mismatch");
+      }
     } catch {
       const committed = await db.prepare(
         "SELECT s.id FROM stockout_route_chain_sessions s WHERE s.id=? AND s.starting_route_id=? AND s.status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.id=? AND h.route_id=?) AND EXISTS (SELECT 1 FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AND (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=s.id)=?",
@@ -750,7 +757,7 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
 
     const hopId = uuid();
     try {
-      await db.batch([
+      const results = await db.batch([
         db.prepare(
           "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' AND s.order_id IS NULL JOIN stockout_route_chain_hops prior ON prior.id=? AND prior.journey_id=s.id JOIN products source ON source.id=prior.receiving_product_id AND source.owner_id=? AND source.stock=0 AND ((source.status='active' AND source.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM stockout_referral_routes terminal WHERE terminal.original_product_id=source.id AND terminal.original_merchant_id=source.owner_id AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden')) AND source.canonical_product_id=prior.canonical_product_id AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory WHERE inventory.owner_id=source.owner_id AND inventory.canonical_product_id=source.canonical_product_id AND inventory.deleted_at IS NULL)=0 JOIN canonical_product_identities identity ON identity.id=source.canonical_product_id AND identity.verification_status='verified' AND json_extract(identity.canonical_key,'$[2]')=prior.manufacturing_year JOIN products receiving ON receiving.id=r.receiving_product_id AND receiving.owner_id=r.receiving_merchant_id AND receiving.stock>0 AND receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.canonical_product_id=r.canonical_product_id WHERE r.id=? AND r.route_status=? AND prior.hop_index=? AND prior.receiving_product_id=r.original_product_id AND prior.receiving_merchant_id=r.original_merchant_id AND r.original_merchant_id=? AND r.canonical_product_id=prior.canonical_product_id AND r.manufacturing_year=prior.manufacturing_year AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode WHERE episode.merchant_id=r.original_merchant_id AND episode.canonical_product_id=r.canonical_product_id AND episode.status='open')=1 AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=source.owner_id AND eligible.status='fulfilled' AND eligible.canonical_product_id=source.canonical_product_id)>=3",
         ).bind(hopId,data.journeyId,last.hop_index + 1,data.predecessorHopId,appendKey,data.journeyId,data.predecessorHopId,actor.id,data.routeId,route.route_status,last.hop_index,actor.id),
@@ -758,6 +765,10 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
           "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey hop append fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?)",
         ).bind(data.journeyId,appendKey + ":guard",hopId,data.journeyId,data.routeId,data.predecessorHopId,appendKey),
       ]);
+      if (!Array.isArray(results) || results.length !== 2 || !results.every((result) => result.success === true)
+        || Number(results[0]?.meta?.changes ?? 0) !== 1 || Number(results[1]?.meta?.changes ?? 0) !== 0) {
+        throw new Error("stockout route hop append result envelope mismatch");
+      }
     } catch {
       const committed = await db.prepare(
         "SELECT id,hop_index FROM stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?",
