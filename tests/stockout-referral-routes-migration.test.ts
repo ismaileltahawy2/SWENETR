@@ -2674,19 +2674,49 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
       .toThrow(/cannot be deleted while its stockout referral episode is open/);
 
     expect(() => db.query("UPDATE products SET stock=stock+1 WHERE id='origin-product'").run())
-      .not.toThrow();
+      .toThrow(/terminal stockout listing is permanently retired/);
+    expect(() => db.query(
+      "UPDATE products SET status='active',deleted_at=NULL WHERE id='origin-product'",
+    ).run()).toThrow(/terminal stockout listing is permanently retired/);
+    expect(() => db.query("DELETE FROM products WHERE id='origin-product'").run())
+      .toThrow(/permanently retired/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,
+         currency_minor_unit_precision,currency_definition_version_id)
+      SELECT id,owner_id,'Replacement origin',price_minor,stock,'active',
+             canonical_product_id,currency,currency_minor_unit_precision,
+             currency_definition_version_id
+      FROM products WHERE id='origin-product'
+    `).run()).toThrow(/permanently retired/);
+
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,
+         currency_minor_unit_precision,currency_definition_version_id)
+      SELECT 'origin-product-relisted',owner_id,'Origin relisted',price_minor,1,'active',
+             canonical_product_id,currency,currency_minor_unit_precision,
+             currency_definition_version_id
+      FROM products WHERE id='origin-product'
+    `).run();
     db.query(`
       INSERT INTO merchant_product_restock_events
         (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
          quantity_added,stock_before,stock_after,idempotency_key)
-      VALUES ('terminal-restock-event','merchant-a','origin-product','canonical-1',
-        'merchant-a','merchant_restock',1,0,1,'terminal-restock-key')
+      VALUES ('terminal-new-listing-event','merchant-a','origin-product-relisted','canonical-1',
+        'merchant-a','new_listing_stock',1,0,1,'terminal-new-listing-key')
     `).run();
     expect(db.query(
       "SELECT status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1'",
     ).get()).toEqual({status:"closed"});
+    expect(db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-product'",
+    ).get()).toMatchObject({status:"paused",stock:0});
     expect(() => db.query("UPDATE products SET title='Merchant maintenance after restock' WHERE id='origin-product'").run())
-      .not.toThrow();
+      .toThrow(/terminal stockout listing is permanently retired/);
+    expect(db.query(
+      "SELECT status,stock FROM products WHERE id='origin-product-relisted'",
+    ).get()).toEqual({status:"active",stock:1});
   } finally {
     db.close();
   }
