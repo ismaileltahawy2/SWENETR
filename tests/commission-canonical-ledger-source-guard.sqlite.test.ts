@@ -187,28 +187,31 @@ test("canonical journal guard accepts exact vault and destination projections on
 test("canonical commission ledger rejects SQLite REPLACE on every durable identity key", () => {
   const db = createGuardDatabase();
   try {
-    db.query(`
+    const payloadHash = "a".repeat(64);
+    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("vault-replace-a","order-replace-a",payloadHash,"policy_review","EGP",2,"egp-v1",
+        250,125,125,"commission-policy-v5","destination-v2",null,10000,
+        "2026-12-11T00:00:00.000Z");
+    const insertHold = () => db.query(`
       INSERT INTO commission_ledger_entries
-        (id,source_table,source_id,entry_kind,account_code,component,disposition,
-         unit_domain,direction,idempotency_key,created_at)
-      VALUES ('ledger-replace-a','commission_pending_vault','vault-replace-a',
-        'commission_hold','commission_pending','commission_total','policy_review',
-        'currency_minor','memo','ledger-replace-key-a','2026-12-11T00:00:00.000Z')
-    `).run();
+        (id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+         unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+         amount_minor,direction,commission_policy_version,destination_policy_version,
+         source_sha256,idempotency_key,created_at)
+      VALUES ('commission-hold:vault-replace-a','commission_pending_vault','vault-replace-a',
+        'order-replace-a','commission_hold','commission_pending','commission_total','policy_review',
+        'currency_minor','EGP',2,'egp-v1',250,'memo','commission-policy-v5','destination-v2',
+        ?,'commission-ledger:hold:vault-replace-a','2026-12-11T00:00:00.000Z')
+    `).run(payloadHash);
+    insertHold();
 
-    expect(() => db.query(`
-      INSERT OR REPLACE INTO commission_ledger_entries
-        (id,source_table,source_id,entry_kind,account_code,component,disposition,
-         unit_domain,direction,idempotency_key,created_at)
-      VALUES ('ledger-replace-b','commission_pending_vault','vault-replace-a',
-        'commission_hold','commission_pending','commission_total','policy_review',
-        'currency_minor','memo','ledger-replace-key-b','2026-12-11T00:00:01.000Z')
-    `).run()).toThrow(/cannot be replaced/);
-
+    expect(() => insertHold()).toThrow(/cannot be replaced/);
     expect(db.query(
       "SELECT id,source_id,idempotency_key FROM commission_ledger_entries WHERE source_table='commission_pending_vault'",
     ).get()).toEqual({
-      id:"ledger-replace-a",source_id:"vault-replace-a",idempotency_key:"ledger-replace-key-a",
+      id:"commission-hold:vault-replace-a",
+      source_id:"vault-replace-a",
+      idempotency_key:"commission-ledger:hold:vault-replace-a",
     });
   } finally {
     db.close();
