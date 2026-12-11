@@ -72,17 +72,20 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       return {ok:true as const,replayed:true,remainingQuantity:prior.remaining_quantity,message:"تم تأكيد نتيجة الإلغاء الجزئي السابق دون إعادة المخزون."};
     }
 
-    const ip=requestIp();
-    if(!ip){
-      return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يتم تعديل الطلب أو المخزون."};
-    }
+    let ip:string|null;
+    let rateCount:number;
     try {
-      const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
-      if(await incrementRateLimit(db,rateKey)>20){
-        return {ok:false as const,message:"تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا. حاول بعد 15 دقيقة."};
+      ip=requestIp();
+      if(!ip){
+        return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن؛ لم يتم تعديل الطلب أو المخزون."};
       }
+      const rateKey=await digestKey("partial-order-cancellation:"+actor.id+":"+ip);
+      rateCount=await incrementRateLimit(db,rateKey);
     } catch {
-      return {ok:false as const,message:"تعذر التحقق من حد محاولات الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
+      return {ok:false as const,message:"تعذر التحقق من حد محاولات الإلغاء الجزئي بأمان؛ لم يتم تعديل الطلب أو المخزون."};
+    }
+    if(rateCount>20){
+      return {ok:false as const,message:"تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا. حاول بعد 15 دقيقة."};
     }
 
     let order: OrderSnapshot|null;
@@ -304,7 +307,12 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       commissionPayerTahawySnapshotJson:order.commission_payer_tahawy_snapshot_json,
       commissionPayerTahawySnapshotSha256:order.commission_payer_tahawy_snapshot_sha256,
     };
-    const originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
+    let originalSnapshotSha256:string;
+    try {
+      originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot));
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء بصمة لقطة الطلب الأصلية؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     const adjustmentEvidence={
       schemaVersion:1,adjustmentId,orderId:order.id,actorUserId:actor.id,actorRole:actor.role,
       requestedQuantity:data.quantity,acceptedQuantity:data.quantity,remainingQuantity:revised.remainingQuantity,
@@ -324,7 +332,12 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       currencyDefinitionVersionId:order.currency_definition_version_id,
       payerAdjustmentFields,
     };
-    const adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
+    let adjustmentSnapshotSha256:string;
+    try {
+      adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence));
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء بصمة إثبات الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
+    }
     const adjustmentCancelledGrossMinor=previousRevision.remainingGrossMinor-revised.remainingGrossMinor;
     const adjustmentCancelledCommissionMinor=previousRevision.remainingCommissionMinor-revised.remainingCommissionMinor;
     const legacyBuyerPaidProjection=order.commission_policy_version==="commission-policy-v4-ordinary-250bp-buyer-pays";
