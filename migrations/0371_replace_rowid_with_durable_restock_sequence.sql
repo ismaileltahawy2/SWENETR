@@ -15,6 +15,10 @@ ALTER TABLE merchant_product_stockout_episodes
   CHECK (typeof(opened_after_restock_event_sequence)='integer'
     AND opened_after_restock_event_sequence>=0);
 
+-- Existing closure rules reject updates to already-closed episodes; remove the
+-- old guard before backfilling the replacement cursor across all history.
+DROP TRIGGER IF EXISTS trg_stockout_episode_update_guard;
+
 UPDATE merchant_product_stockout_episodes
 SET opened_after_restock_event_sequence=COALESCE((
   SELECT MAX(s.sequence_id)
@@ -27,7 +31,6 @@ SET opened_after_restock_event_sequence=COALESCE((
 DROP TRIGGER IF EXISTS trg_merchant_restock_event_enforce_monotonic_rowid;
 DROP TRIGGER IF EXISTS trg_merchant_restock_closes_stockout_episode;
 DROP TRIGGER IF EXISTS trg_stockout_episode_capture_restock_cursor;
-DROP TRIGGER IF EXISTS trg_stockout_episode_update_guard;
 
 CREATE TRIGGER trg_restock_sequence_reject_caller_sequence
 BEFORE INSERT ON merchant_product_restock_event_sequences
