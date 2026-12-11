@@ -45,7 +45,7 @@ function setup() {
       ('receiver','merchant-receiver','Receiver',1200,'EGP',2,'egp-v1',4,'active','canonical-1');
     INSERT INTO stockout_referral_routes
       (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no)
-    VALUES ('route-1','origin','merchant-origin','canonical-1','restock_notified',1);
+    VALUES ('route-1','origin','merchant-origin','canonical-1','restock_notified',3);
     INSERT INTO merchant_product_stockout_episodes
       (id,merchant_id,canonical_product_id,status)
     VALUES ('episode-1','merchant-origin','canonical-1','open');
@@ -87,16 +87,22 @@ test("inventory restoration remains permitted and does not itself close the stoc
   }
 });
 
-test("terminal third-attempt hiding is allowed and explicit restock closure lifts the listing lock", () => {
+test("terminal third-attempt hiding is allowed", () => {
   const db = setup();
   try {
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-1'").run();
     db.query("UPDATE products SET status='paused',deleted_at=datetime('now') WHERE id='origin'").run();
     expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin'").get())
       .toMatchObject({status:"paused"});
+  } finally {
+    db.close();
+  }
+});
+
+test("explicit restock episode closure lifts the listing lock", () => {
+  const db = setup();
+  try {
     db.query("UPDATE merchant_product_stockout_episodes SET status='closed' WHERE id='episode-1'").run();
-    // A reactivated product would require a separate owner workflow; the DB lock
-    // itself is episode-scoped and no longer blocks commercial edits after closure.
     db.query("UPDATE products SET price_minor=2000 WHERE id='origin'").run();
     expect(db.query("SELECT price_minor FROM products WHERE id='origin'").get())
       .toEqual({price_minor:2000});
