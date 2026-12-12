@@ -2,15 +2,15 @@
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/tree snapshot reviewed:** `430f367af292bdb1e934b779c95b5b2e1f9cc846`  
-**Active integration review:** PR #238, Draft/open/unmerged at the start of this pass; base `fix/shared-commission-payer-split-20261124`.  
+**Exact source/tree snapshot reviewed:** `0fd2f929985d687bac7e351998fd309ca42a9b27`  
+**Active integration review:** PR #238, Draft/open/unmerged at this checkpoint; base `fix/shared-commission-payer-split-20261124`.  
 **Review disposition:** repository-wide static review is still in progress against this exact tree. Nine explicit no-test job guards are active across all seven GitHub Actions workflows. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification may run until the static review is explicitly closed. Earlier workflow failures/skips remain evidence only and are not acceptance.
 
 > Counts below are Git tree facts at the exact SHA above, not runtime coverage or completion. Historical snapshots below are retained as dated provenance and are not current branch status.
 
 ## Current review checkpoint — 2026-12-12
 
-- Exact tree HEAD: `83a514d2a4691381845813ee88c09689d16f1a21`; 1,873 recursive paths (1,735 files, 138 directories), non-truncated.
+- Exact tree HEAD: `0fd2f929985d687bac7e351998fd309ca42a9b27`; 1,873 recursive paths (1,735 files, 138 directories), non-truncated.
 - Current inventory: 371 active numbered SQL migrations through 0386; 304 files in `tests/` (302 `.test.ts` files); 396 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
 - Nine no-test guards are active across the seven workflows. The last earlier source workflow failed at the adaptation contract due to a scanner false positive on a test that inspects the compatibility facade export surface; that scanner was corrected before the guard was reinstated. The Android ARM64 run failed during Bun package download (curl exit 56) before dependency installation, checks or tests. These are environment/harness observations, not product test results.
 - PR #238 remains Draft/open/unmerged; base is `fix/shared-commission-payer-split-20261124`. No D1, production, finance or deployment action is authorized.
@@ -64,7 +64,9 @@ The active numeric-prefix inventory contains these repeated groups: `0116 ×2`, 
 
 Missing numeric prefixes are historical gaps, not automatic defects or permission to renumber: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306` and `0319`. Preserve full filenames and lexical order. The archived 0300 artifact remains outside the active migration glob.
 
-The current tree contains 371 active numbered migrations through 0386, plus the archived 0300 artifact. All eight repeated-prefix groups were enumerated; targeted source review confirmed the known ordered replacements at 0118/0119 and 0218/0218_z, while the remaining duplicate groups were checked for overlapping trigger/table/index names. The 0352–0354 forward sequence preserves non-allocating payer projection, partial-cancellation compatibility and guest-claim supersession state; 0355–0361 extend guest-claim delivery/fulfillment guards; 0362–0386 extend stockout-origin locking, terminal-route/replenishment evidence, product/identity replacement protection and cross-ledger horizontal eligibility cursors. Targeted source review also inspected 0362–0371, 0376, 0381, 0385 and 0386; this is not a claim that every migration has been replayed or runtime-accepted. Preserve full filenames and lexical application order. No D1 migration was applied during static review.
+The current tree contains 371 active numbered migrations through 0386, plus the archived 0300 artifact.
+
+- **Migration 0378 correction:** static review found a `BEFORE INSERT` trigger targeting `identity_review_events`, a table absent from the active migration chain and unused by the current identity API. The existing test had created that table as synthetic fixture state, masking the unresolved dependency. Removed the orphan trigger and removed the synthetic table from the SQLite fixture; the actual `canonical_product_identity_events` replacement guard and its REPLACE regression remain. Source migration commit `3b8fbe08c05aad21271acd1e34523e18e191bea0`; corrected test commit `0fd2f929985d687bac7e351998fd309ca42a9b27`. The SQLite test has **not** been executed because the repository-wide verification hold remains active. All eight repeated-prefix groups were enumerated; targeted source review confirmed the known ordered replacements at 0118/0119 and 0218/0218_z, while the remaining duplicate groups were checked for overlapping trigger/table/index names. The 0352–0354 forward sequence preserves non-allocating payer projection, partial-cancellation compatibility and guest-claim supersession state; 0355–0361 extend guest-claim delivery/fulfillment guards; 0362–0386 extend stockout-origin locking, terminal-route/replenishment evidence, product/identity replacement protection and cross-ledger horizontal eligibility cursors. Targeted source review also inspected 0362–0371, 0376, 0381, 0385 and 0386; this is not a claim that every migration has been replayed or runtime-accepted. Preserve full filenames and lexical application order. No D1 migration was applied during static review.
 
 ### Toolchain and package metadata
 
