@@ -110,8 +110,8 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY, seedRouteSales 
   };
   insertProduct("origin-product", "merchant-a", "Origin", 0);
   insertProduct("receiver-product", "merchant-b", "Receiver", 4);
-  insertProduct("receiver-product-b", "merchant-b", "Receiver B", 4);
-  insertProduct("receiver-product-c", "merchant-c", "Receiver C", 4);
+  insertProduct("receiver-product-b", "merchant-c", "Receiver B", 4);
+  insertProduct("receiver-product-c", "merchant-d", "Receiver C", 4);
   insertProduct("receiver-product-d", "merchant-d", "Receiver D", 4);
 
   if (seedRouteSales && maxMigration >= 312) seedThreeCanonicalFulfilledSales(db);
@@ -275,6 +275,10 @@ function insertRoute(
     idempotencyKey: "route-idempotency-1",
     ...overrides,
   };
+  if (!Object.prototype.hasOwnProperty.call(overrides, "receivingMerchantId")) {
+    const receiver = db.query("SELECT owner_id FROM products WHERE id=?").get(route.receivingProductId) as {owner_id:string}|null;
+    if (receiver?.owner_id) route.receivingMerchantId = receiver.owner_id;
+  }
 
   db.query(
     `INSERT INTO stockout_referral_routes
