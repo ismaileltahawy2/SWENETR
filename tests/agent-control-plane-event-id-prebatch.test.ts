@@ -78,7 +78,7 @@ test("agent and capability lifecycle/grant audit IDs are guarded and passed to c
 test("owner and delegated human approval primary IDs fail closed before approval persistence", () => {
   const cases = [
     ["export const decideOwnerAgentEffectApproval", "let approvalId:string;", "try { approvalId=uuid(); } catch {", "const evidence = JSON.stringify({"],
-    ["export const issueAgentHumanReviewerGrant", "let grantId:string;", "try { grantId=uuid(); } catch {", "const details=JSON.stringify({"],
+    ["export const grantAgentHumanReviewer", "let grantId:string;", "try { grantId=uuid(); } catch {", "const details=JSON.stringify({"],
     ["export const decideAgentHumanEffectApproval", "let approvalId:string;", "try { approvalId=uuid(); } catch {", "const details=JSON.stringify({"],
   ] as const;
   for (const [start, declaration, guard, nextStep] of cases) {
