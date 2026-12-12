@@ -43,6 +43,7 @@ test("a zero-stock distinct listing uses the terminal episode's required first-r
   expect(api).toContain("AS is_terminal_hidden_origin");
   expect(api).toContain("AS canonical_identity_verified");
   expect(api).toContain("eventKind=\"new_listing_stock\"");
+  expect(api).toContain("if (product.stock !== 0)");
   expect(api).toContain("تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون");
   expect(api).toContain("تعذر التحقق من أهلية إعادة التزويد؛ لم يتم تعديل المخزون");
   const eventInsert = api.slice(api.indexOf("INSERT INTO merchant_product_restock_events"));
