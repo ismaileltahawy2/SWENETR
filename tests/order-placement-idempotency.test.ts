@@ -96,6 +96,19 @@ test("new order placement fails closed when secure order identifiers or route sn
   expect(orderPlacementSource).toContain("تعذر إنشاء معرفات آمنة للطلب أو بصمة رحلة الإحالة؛ لم يتم حجز المخزون.");
 });
 
+test("committed idempotent orders replay before stale commission-gate validation and new-attempt throttling", () => {
+  const priorLookup = orderPlacementSource.indexOf("let priorLookupFailed = false");
+  const priorReplay = orderPlacementSource.indexOf("if (prior) {", priorLookup);
+  const launchGateRead = orderPlacementSource.indexOf("let commissionLaunchEnabled: boolean");
+  const staleGateCheck = orderPlacementSource.indexOf("if (data.commissionLaunchEnabled !== commissionLaunchEnabled)");
+  const newOrderRateLimit = orderPlacementSource.indexOf("rateCount = await incrementRateLimit(db, rateKey)", staleGateCheck);
+  expect(priorLookup).toBeGreaterThanOrEqual(0);
+  expect(priorReplay).toBeGreaterThan(priorLookup);
+  expect(launchGateRead).toBeGreaterThan(priorReplay);
+  expect(staleGateCheck).toBeGreaterThan(launchGateRead);
+  expect(newOrderRateLimit).toBeGreaterThan(staleGateCheck);
+});
+
 test("new order placement fails closed if the protected commission launch binding cannot be read", () => {
   expect(orderPlacementSource).toContain("let commissionLaunchEnabled: boolean");
   expect(orderPlacementSource).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
