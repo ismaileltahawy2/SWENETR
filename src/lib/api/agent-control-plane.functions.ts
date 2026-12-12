@@ -487,6 +487,10 @@ export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
+    let auditEventId:string;
+    try { auditEventId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لسجل إلغاء الصلاحية؛ لم تتغير المنحة."};
+    }
     const update = db.prepare(
       "UPDATE agent_capability_grants SET status='revoked',revoked_at_epoch_seconds=? WHERE grant_id=? AND status='active' AND revoked_at_epoch_seconds IS NULL",
     ).bind(now, data.grantId);
@@ -497,6 +501,7 @@ export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
       data.grantId,
       { revokedAtEpochSeconds: String(now) },
       data.idempotencyKey + ":audit",
+      auditEventId,
     );
     const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
       "Capability grant revocation and audit were not confirmed by D1.");
