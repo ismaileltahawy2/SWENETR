@@ -199,7 +199,7 @@ export function installLegacyV4OrderFixtureTrigger(db: Database): void {
       SELECT NEW.id,'test-current-v5-fixture:' || NEW.id,NEW.product_id,NEW.merchant_id,
         NEW.customer_name,NEW.customer_phone,NEW.delivery_address,NEW.quantity,
         NEW.unit_price_minor,NEW.total_minor,NEW.total_minor,NEW.currency,
-        NEW.canonical_product_id,NEW.referral_code,NEW.customer_user_id,NEW.commission_status,
+        NEW.canonical_product_id,NEW.referral_code,COALESCE(NEW.customer_user_id,(SELECT id FROM users WHERE role='customer' ORDER BY id LIMIT 1)),NEW.commission_status,
         p.currency_minor_unit_precision,p.currency_definition_version_id,NEW.status,1,
         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
