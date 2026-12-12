@@ -188,6 +188,8 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-customer", "Channel Customer", "channel-customer@example.invalid", "hash", "salt", "customer");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("channel-customer", "Channel Customer", "channel-customer@example.invalid", "hash", "salt", "customer");
     insertChannelProductFixture(db,"channel-product","channel-merchant","Channel Product",4_000,20);
     insertOrder(db, "channel-historical-order");
     insertAllocation(db, "channel-historical-order", "channel-historical-allocation");

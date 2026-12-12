@@ -466,7 +466,7 @@ test("a later reroute cannot reuse the preceding route's notifications", () => {
     markRouteNotified(db, "route-1");
     insertRoute(db, {
       id: "route-2",
-      receivingProductId: "receiver-product-c",
+      receivingProductId: "receiver-product-b",
       receivingMerchantId: "merchant-c",
       attemptNo: 2,
       idempotencyKey: "route-idempotency-2",
@@ -541,9 +541,14 @@ test(
         attempt_no: 1,
       });
 
+      markRouteNotified(db, "route-1");
+
       expect(() =>
         insertRoute(db, {
           id: "route-stocked",
+          receivingProductId: "receiver-product-b",
+          receivingMerchantId: "merchant-c",
+          attemptNo: 2,
           idempotencyKey: "route-stocked-key",
           originalStockAtRoute: 1,
         }),
@@ -552,6 +557,9 @@ test(
       expect(() =>
         insertRoute(db, {
           id: "route-insufficient-sales",
+          receivingProductId: "receiver-product-b",
+          receivingMerchantId: "merchant-c",
+          attemptNo: 2,
           idempotencyKey: "route-insufficient-sales-key",
           confirmedFulfilledSales: 2,
         }),
@@ -560,6 +568,9 @@ test(
       expect(() =>
         insertRoute(db, {
           id: "route-inflated-sales",
+          receivingProductId: "receiver-product-b",
+          receivingMerchantId: "merchant-c",
+          attemptNo: 2,
           idempotencyKey: "route-inflated-sales-key",
           confirmedFulfilledSales: 4,
         }),
@@ -739,7 +750,7 @@ test("each reroute waits for notification of the preceding attempt", () => {
     expect(() =>
       insertRoute(db, {
         id: "route-attempt-2",
-        receivingProductId: "receiver-product-c",
+        receivingProductId: "receiver-product-b",
         receivingMerchantId: "merchant-c",
         attemptNo: 2,
         idempotencyKey: "route-attempt-2-key",
@@ -751,7 +762,7 @@ test("each reroute waits for notification of the preceding attempt", () => {
     expect(() =>
       insertRoute(db, {
         id: "route-attempt-2",
-        receivingProductId: "receiver-product-c",
+        receivingProductId: "receiver-product-b",
         receivingMerchantId: "merchant-c",
         attemptNo: 2,
         idempotencyKey: "route-attempt-2-key",
@@ -903,7 +914,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
     ).run();
     insertRoute(db, {
       id: "route-2",
-      receivingProductId: "receiver-product-c",
+      receivingProductId: "receiver-product-b",
       receivingMerchantId: "merchant-c",
       attemptNo: 2,
       idempotencyKey: "route-idempotency-2",
@@ -962,7 +973,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
 
     insertRoute(db, {
       id: "route-2",
-      receivingProductId: "receiver-product-c",
+      receivingProductId: "receiver-product-b",
       receivingMerchantId: "merchant-c",
       attemptNo: 2,
       idempotencyKey: "route-idempotency-2",
@@ -1324,7 +1335,7 @@ test("public route options keep earlier alternatives after the third route hides
     markRouteNotified(db, "route-1");
     insertRoute(db, {
       id: "route-2",
-      receivingProductId: "receiver-product-c",
+      receivingProductId: "receiver-product-b",
       receivingMerchantId: "merchant-c",
       attemptNo: 2,
       idempotencyKey: "route-idempotency-2",
@@ -2383,7 +2394,7 @@ test("journey hop insertion requires a contiguous exact predecessor handoff", ()
       id: "route-wrong-handoff",
       originalProductId: "origin-product",
       originalMerchantId: "merchant-a",
-      receivingProductId: "receiver-product-c",
+      receivingProductId: "receiver-product-b",
       receivingMerchantId: "merchant-c",
       attemptNo: 2,
       idempotencyKey: "route-wrong-handoff-key",
@@ -2413,7 +2424,7 @@ test("journey hop insertion requires a contiguous exact predecessor handoff", ()
            route_status_snapshot,append_idempotency_key)
          VALUES ('journey-handoff-hop-2','journey-handoff',2,
            'route-wrong-handoff','journey-handoff-hop-1',
-           'origin-product','merchant-a','receiver-product-c','merchant-c',
+           'origin-product','merchant-a','receiver-product-b','merchant-c',
            'canonical-1','2025','restock_notified','wrong-handoff-key')`,
       ).run(),
     ).toThrow(/exact same-session predecessor and route snapshot/);
@@ -2499,7 +2510,7 @@ test("journey hop schema supports the initial edge plus three transfers and reje
          route_status_snapshot)
        VALUES ('journey-hop-limit-2','journey-hop-limit',2,'route-1',
          'journey-hop-limit-1','receiver-product','merchant-b',
-         'receiver-product-c','merchant-c','canonical-1','2025','restock_notified')`,
+         'receiver-product-b','merchant-c','canonical-1','2025','restock_notified')`,
     ).run()).toThrow(/CHECK constraint failed|UNIQUE constraint failed|cannot be replaced|journey hop requires exact same-session predecessor and route snapshot/);
   } finally {
     db.close();
@@ -2538,7 +2549,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
       id: "route-2",
       originalProductId: "receiver-product",
       originalMerchantId: "merchant-b",
-      receivingProductId: "receiver-product-c",
+      receivingProductId: "receiver-product-b",
       receivingMerchantId: "merchant-c",
       attemptNo: 1,
       idempotencyKey: "route-2-idempotency",
@@ -2569,7 +2580,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          route_status_snapshot,append_idempotency_key)
        VALUES ('journey-append-hop-2','journey-append',2,'route-2',
          'journey-append-hop-1','receiver-product','merchant-b',
-         'receiver-product-c','merchant-c','canonical-1','2025',
+         'receiver-product-b','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-2')`,
     ).run();
 
@@ -2581,7 +2592,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          route_status_snapshot,append_idempotency_key)
        VALUES ('journey-append-fork','journey-append',3,'route-1',
          'journey-append-hop-1','receiver-product','merchant-b',
-         'receiver-product-c','merchant-c','canonical-1','2025',
+         'receiver-product-b','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-3')`,
     ).run()).toThrow(/journey hop requires exact same-session predecessor and route snapshot/);
 
@@ -2609,7 +2620,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          route_status_snapshot,append_idempotency_key)
        VALUES ('journey-append-key-reuse','journey-append-second',2,'route-2',
          'journey-append-second-hop-1','receiver-product','merchant-b',
-         'receiver-product-c','merchant-c','canonical-1','2025',
+         'receiver-product-b','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-2')`,
     ).run()).toThrow(/cannot be replaced|UNIQUE constraint failed: stockout_route_chain_hops.append_idempotency_key/);
 
@@ -2752,8 +2763,7 @@ test("SQLite REPLACE cannot erase stockout routes or recipient notification evid
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
          attempt_no,idempotency_key)
-       VALUES ('route-1','origin-product','merchant-a','receiver-product-c',
-         'merchant-c','canonical-1','2025',3,1,0,2,'route-replacement-key')`,
+       VALUES ('route-1','origin-product','merchant-a','receiver-product-b','merchant-c','canonical-1','2025',3,1,0,2,'route-replacement-key')`,
     ).run()).toThrow(/cannot be replaced/);
     expect(db.query(
       "SELECT id,attempt_no,route_status FROM stockout_referral_routes WHERE original_product_id='origin-product'",
@@ -3030,7 +3040,7 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
     insertRoute(db, { id:"terminal-route-1", idempotencyKey:"terminal-route-key-1" });
     markRouteNotified(db, "terminal-route-1");
     insertRoute(db, {
-      id:"terminal-route-2", receivingProductId:"receiver-product-c",
+      id:"terminal-route-2", receivingProductId: "receiver-product-b",
       receivingMerchantId:"merchant-c", attemptNo:2, idempotencyKey:"terminal-route-key-2",
     });
     markRouteNotified(db, "terminal-route-2");
