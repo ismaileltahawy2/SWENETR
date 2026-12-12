@@ -37,11 +37,14 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   const childUserId = row.account_user_id === "other-user" ? "precision-context-user" : "other-user";
 
   // Seed every referenced principal before product/order/reward rows to respect FKs.
-  for (const userId of new Set(["aggregation-merchant", childUserId])) {
-    db.query(`
-      INSERT OR IGNORE INTO users (id,full_name,email,password_hash,password_salt,role)
-      VALUES (?, ?, ?, 'test-hash', 'test-salt', 'merchant')
-    `).run(userId, userId, `${userId}@example.test`);
+  for (const [userId, role] of [["aggregation-merchant","merchant"],[childUserId,"customer"]] as const) {
+    const existing = db.query("SELECT id FROM users WHERE id=?").get(userId);
+    if (!existing) {
+      db.query(`
+        INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+        VALUES (?, ?, ?, 'test-hash', 'test-salt', ?)
+      `).run(userId, userId, `${userId}@example.test`, role);
+    }
   }
 
   db.query(`
