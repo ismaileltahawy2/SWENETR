@@ -755,7 +755,7 @@ contains_sql_fragment "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_SQL" "FROM order_quanti
 if contains_sql_fragment "$PARTIAL_ADJUSTMENT_EVENT_TRIGGER_SQL" "order_quantity_adjustments_rebuild"; then
   echo "D1 smoke check failed: external order-event guard retained the temporary rebuild table name" >&2
   exit 1
-}
+fi
 
 # Mission-cancellation finalization uses D1-depth-bounded exact-identity guards.
 # The old monolithic insert guard must be absent only after all replacements exist.
