@@ -4,6 +4,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+const d1LocalHarness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
+
+test("local D1 smoke requires both sides of the 0386 horizontal eligibility cursor", () => {
+  expect(d1LocalHarness).toContain("PERMANENT_HORIZONTAL_CURSOR_SQL");
+  expect(d1LocalHarness).toContain("PENDING_HORIZONTAL_CURSOR_SQL");
+  expect(d1LocalHarness).toContain("commission_pending_horizontal_referral_eligibility_decisions");
+  expect(d1LocalHarness).toContain("prior.entitlement_sequence=NEW.entitlement_sequence");
+  expect(d1LocalHarness).toContain("trg_pending_horizontal_eligibility_insert_guard");
+  expect(d1LocalHarness).toContain("trg_horizontal_referral_eligibility_decision_insert_guard");
+});
 
 function createDatabase() {
   const db = new Database(":memory:");
