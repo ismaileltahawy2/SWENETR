@@ -114,7 +114,16 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   try { priceMinor = majorToMinorUnits(data.price, currencyDefinition.minor_unit_precision); }
   catch { return { ok: false as const, message: "السعر يتجاوز نطاق الدقة أو التخزين الآمن للعملة المختارة." }; }
   if (priceMinor < 1) return { ok: false as const, message: "السعر يجب أن يساوي وحدة صغرى واحدة على الأقل." };
-  const id = crypto.randomUUID();
+  let id:string;
+  let canonicalIdentityCandidateId:string|null;
+  let initialRestockEventId:string|null;
+  try {
+    id=uuid();
+    canonicalIdentityCandidateId=data.brand && data.model ? uuid() : null;
+    initialRestockEventId=data.stock>0 ? uuid() : null;
+  } catch {
+    return {ok:false as const,message:"تعذر إنشاء معرفات آمنة للمنتج أو المخزون الأولي؛ لم يتم إنشاء الإعلان."};
+  }
   let canonicalProductId: string | null = null;
   let canonicalIdentityStatus: "unverified" | "verified" | "held" | "rejected" | "missing" = "missing";
   if (data.brand && data.model) {
@@ -127,7 +136,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
       if (!identity) {
         try {
           await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')")
-            .bind(crypto.randomUUID(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
+            .bind(canonicalIdentityCandidateId!,data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
         } catch (insertError) {
           // A concurrent exact-key insert is safe to reuse; every other failure
           // remains fatal and must not create a detached product listing.
@@ -152,7 +161,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   if (data.stock > 0) {
     statements.push(
       db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) VALUES (?,?,?,?,?,'new_listing_stock',?,0,?,?)")
-        .bind(crypto.randomUUID(),user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
+        .bind(initialRestockEventId!,user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
     );
   }
   let results;
@@ -328,7 +337,13 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
   const verifiedAt = data.status === "verified";
-  const reviewEventId = uuid();
+  let reviewEventId:string,reviewGuardEventId:string;
+  try {
+    reviewEventId=uuid();
+    reviewGuardEventId=uuid();
+  } catch {
+    return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمراجعة الهوية؛ لم يتغير سجل الهوية."};
+  }
   let results;
   try {
     results = await db.batch([
@@ -340,7 +355,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
       // A NULL note deliberately violates NOT NULL unless this exact review event exists,
       // forcing the status change and audit evidence to commit or roll back together.
       db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)")
-        .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
+        .bind(reviewGuardEventId,data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
     ]);
   } catch {
     // Reconcile below in case the batch committed but its acknowledgement was lost.
