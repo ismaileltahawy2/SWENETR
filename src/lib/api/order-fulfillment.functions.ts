@@ -133,6 +133,23 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "لا يمكن إتمام طلب الضيف قبل ربطه بحساب العميل بعد التحقق من ملكية الهاتف أو البريد." };
       }
       const customerUserId = order.customer_user_id;
+      // A completed-order replay reads multiple immutable ledgers. Apply its
+      // read-only budget before quantity-adjustment, vault, route, or journal reads.
+      // This budget is independent from the quota for new fulfillment writes.
+      if (order.status === "fulfilled") {
+        try {
+          const replayIp = requestIp();
+          if (!replayIp) {
+            return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لمراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
+          }
+          const replayRateKey = await digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp);
+          if (await incrementRateLimit(db, replayRateKey) > 300) {
+            return {ok:false as const,message:"تم تجاوز عدد مراجعات الطلبات المكتملة مؤقتًا؛ أعد المحاولة لاحقًا."};
+          }
+        } catch {
+          return {ok:false as const,message:"تعذر التحقق من حد مراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
+        }
+      }
       // Reactivate this exact order after the protected gate opens; never create a replacement order.
       if (order.commission_snapshot_required === 0) {
         if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
@@ -373,21 +390,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         };
       }
       if (order.status === "fulfilled") {
-        // A completed-order replay is read-only, but it still performs bounded ledger
-        // reconciliation. Keep its read quota separate from the new fulfillment quota
-        // so a lost acknowledgement remains replayable without allowing unbounded D1 reads.
-        try {
-          const replayIp = requestIp();
-          if (!replayIp) {
-            return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لمراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
-          }
-          const replayRateKey = await digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp);
-          if (await incrementRateLimit(db, replayRateKey) > 300) {
-            return {ok:false as const,message:"تم تجاوز عدد مراجعات الطلبات المكتملة مؤقتًا؛ أعد المحاولة لاحقًا."};
-          }
-        } catch {
-          return {ok:false as const,message:"تعذر التحقق من حد مراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
-        }
         const heldVault = await db.prepare("SELECT id,payload_json,payload_sha256,snapshot_sha256,fulfillment_guard_event_id,destination_policy_version,destination_plan_sha256,destination_plan_status,currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version,payer_commission_tahawy_rule_version,payer_commission_total_tahawy,payer_buyer_commission_tahawy,payer_seller_commission_tahawy,payer_budget_surplus_remainder_tahawy,payer_snapshot_json,payer_snapshot_sha256,effective_payer_commission_total_tahawy,effective_payer_buyer_commission_tahawy,effective_payer_seller_commission_tahawy,effective_payer_budget_surplus_remainder_tahawy,effective_payer_snapshot_json,effective_payer_snapshot_sha256 FROM commission_pending_vault WHERE order_id=?")
           .bind(order.id).first<{
             id:string;payload_json:string;payload_sha256:string;snapshot_sha256:string;fulfillment_guard_event_id:string;
