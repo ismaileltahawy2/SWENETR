@@ -10,6 +10,29 @@ test("stockout referral creation validates every route, notification, terminal-s
   expect(routeApi).toContain("throw new Error(\"stockout referral route batch result envelope mismatch\")");
 });
 
+test("third stockout referral is blocked by open origin orders and rechecked atomically before permanent hide", () => {
+  const start = routeApi.indexOf("export const createStockoutReferral");
+  const end = routeApi.indexOf("export const startStockoutRouteJourney", start);
+  const handler = routeApi.slice(start, end);
+  const openOrderCount = handler.indexOf("AS open_order_count");
+  const thirdAttempt = handler.indexOf("if (attemptNo === 3 && origin.open_order_count > 0)");
+  const statementBatch = handler.indexOf("const statements = [", thirdAttempt);
+  const terminalTransition = handler.indexOf("UPDATE stockout_referral_routes SET route_status='listing_hidden'", statementBatch);
+  const batchCommit = handler.indexOf("await db.batch(statements)", statementBatch);
+  const retryReadback = handler.indexOf("const retry = await db.prepare", batchCommit);
+  expect(openOrderCount).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("pending_order.status IN ('pending','accepted')");
+  expect(thirdAttempt).toBeGreaterThan(openOrderCount);
+  expect(statementBatch).toBeGreaterThan(thirdAttempt);
+  expect(terminalTransition).toBeGreaterThan(statementBatch);
+  expect(batchCommit).toBeGreaterThan(terminalTransition);
+  expect(retryReadback).toBeGreaterThan(batchCommit);
+  expect(handler).toContain("stockout referral route batch result envelope mismatch");
+  expect(handler).toContain("retry.notification_count !== 2");
+  expect(handler).toContain("retry.origin_listing_hidden !== 1");
+  expect(handler).toContain("لا يمكن إخفاء الإعلان نهائيًا قبل إتمام الطلبات القائمة عليه أو إلغائها");
+});
+
 test("route journey creation validates session, every hop, resolution event and fail-closed sentinel", () => {
   expect(routeApi).toContain("const expectedChanges = [1,...journeyRoutes.map(() => 1),1,0]");
   expect(routeApi).toContain("throw new Error(\"stockout route journey batch result envelope mismatch\")");
