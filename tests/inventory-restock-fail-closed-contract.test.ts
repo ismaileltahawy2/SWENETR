@@ -24,6 +24,14 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("event.canonical_product_id IS ?");
   expect(api).toContain("event.event_kind=? AND event.quantity_added=?");
   expect(api).toContain("sequence.restock_event_id=event.id");
+  expect(api).toContain("const readRestockReplay = async ()");
+  expect(api).toContain("LEFT JOIN merchant_product_restock_event_sequences restock_sequence");
+  expect(api).toContain("COALESCE(open_episode.opened_after_restock_event_sequence,0)<restock_sequence.sequence_id");
+  expect(api).toContain("const isDurableRestockReplay");
+  expect(api).toContain("isDurableRestockReplay(existing)");
+  expect(api).toContain("isDurableRestockReplay(concurrentWinner)");
+  expect(api).toContain("isDurableRestockReplay(retry)");
+
   expect(api).toContain("closed_episode.closed_by_restock_event_id=?");
   expect(api).toContain("open_episode.status='open'");
   expect(api).toContain("classification.has_open_stockout_episode");

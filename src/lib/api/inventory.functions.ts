@@ -23,18 +23,49 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     try { db=requireDb(); } catch {
       return {ok:false as const,message:"خدمة المخزون غير متاحة حاليًا؛ لم يتم تعديل المخزون."};
     }
-    let existing: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+    type RestockReplayEvidence = {
+      id:string;merchant_id:string;product_id:string;quantity_added:number;
+      actor_user_id:string;event_kind:string;stock_before:number;stock_after:number;
+      durable_sequence:number;episode_reconciled:number;
+    };
+    const readRestockReplay = async (): Promise<RestockReplayEvidence|null> => db.prepare(`
+      SELECT event.id,event.merchant_id,event.product_id,event.quantity_added,
+             event.actor_user_id,event.event_kind,event.stock_before,event.stock_after,
+             CASE WHEN restock_sequence.sequence_id IS NULL THEN 0 ELSE 1 END AS durable_sequence,
+             CASE WHEN restock_sequence.sequence_id IS NOT NULL AND NOT EXISTS (
+               SELECT 1 FROM merchant_product_stockout_episodes open_episode
+               WHERE open_episode.merchant_id=event.merchant_id
+                 AND open_episode.canonical_product_id=event.canonical_product_id
+                 AND open_episode.status='open'
+                 AND COALESCE(open_episode.opened_after_restock_event_sequence,0)<restock_sequence.sequence_id
+             ) THEN 1 ELSE 0 END AS episode_reconciled
+      FROM merchant_product_restock_events event
+      LEFT JOIN merchant_product_restock_event_sequences restock_sequence
+        ON restock_sequence.restock_event_id=event.id
+      WHERE event.idempotency_key=? LIMIT 1
+    `).bind(data.idempotencyKey).first<RestockReplayEvidence>();
+    const isSameRestockRequest = (event:RestockReplayEvidence|null): event is RestockReplayEvidence =>
+      event !== null && event.merchant_id===actor.id && event.actor_user_id===actor.id
+        && event.product_id===data.productId && event.quantity_added===data.quantity;
+    const isDurableRestockReplay = (event:RestockReplayEvidence|null): event is RestockReplayEvidence =>
+      isSameRestockRequest(event)
+        && (event.event_kind==="merchant_restock" || event.event_kind==="new_listing_stock")
+        && event.durable_sequence===1 && event.episode_reconciled===1
+        && Number.isSafeInteger(event.stock_before) && event.stock_before>=0
+        && Number.isSafeInteger(event.stock_after) && event.stock_after===event.stock_before+event.quantity_added
+        && event.stock_after<=Number.MAX_SAFE_INTEGER;
+    let existing: RestockReplayEvidence|null;
     try {
-      existing = await db.prepare(
-        "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-      ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+      existing = await readRestockReplay();
     } catch {
       return {ok:false as const,message:"تعذر التحقق من مفتاح إعادة التزويد؛ لم يتم تعديل المخزون."};
     }
     if (existing) {
-      if (existing.merchant_id !== actor.id || existing.product_id !== data.productId
-        || existing.quantity_added !== data.quantity) {
+      if (!isSameRestockRequest(existing)) {
         return { ok: false as const, message: "مفتاح العملية مستخدم لإعادة تخزين مختلفة؛ استخدم مفتاحًا جديدًا." };
+      }
+      if (!isDurableRestockReplay(existing)) {
+        return {ok:false as const,message:"سجل إعادة التزويد السابق لا يملك تسلسلًا دائمًا أو تسوية مكتملة لدورة النفاد؛ لم نعتبر الإعادة نجاحًا."};
       }
       return { ok: true as const, repeated: true as const, eventId: existing.id };
     }
@@ -192,32 +223,25 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         // conditional UPDATE/INSERT statements safely affect zero rows.
         // Resolve that lost race through the same idempotency readback used
         // for thrown batch errors instead of returning a false failure.
-        let concurrentWinner: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+        let concurrentWinner: RestockReplayEvidence|null;
         try {
-          concurrentWinner = await db.prepare(
-            "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-          ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+          concurrentWinner = await readRestockReplay();
         } catch {
           return {ok:false as const,message:"تعذر التحقق من نتيجة إعادة التزويد المتزامنة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل المخزون."};
         }
-        if (concurrentWinner && concurrentWinner.merchant_id === actor.id
-          && concurrentWinner.product_id === data.productId
-          && concurrentWinner.quantity_added === data.quantity) {
+        if (isDurableRestockReplay(concurrentWinner)) {
           return { ok: true as const, repeated: true as const, eventId: concurrentWinner.id };
         }
         return { ok: false as const, message: "لم يتم تسجيل إضافة المخزون وسجل إعادة التزويد معًا؛ لم نعتبر العملية ناجحة." };
       }
     } catch {
-      let retry: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+      let retry: RestockReplayEvidence|null;
       try {
-        retry = await db.prepare(
-          "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-        ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+        retry = await readRestockReplay();
       } catch {
         return {ok:false as const,message:"تعذر تأكيد نتيجة إعادة التزويد بعد تعثر الدفعة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل المخزون."};
       }
-      if (retry && retry.merchant_id === actor.id && retry.product_id === data.productId
-        && retry.quantity_added === data.quantity) {
+      if (isDurableRestockReplay(retry)) {
         return { ok: true as const, repeated: true as const, eventId: retry.id };
       }
       return { ok: false as const, message: "تعذر تأكيد إضافة المخزون؛ راجع المخزون وسجل إعادة التزويد قبل إعادة المحاولة." };
