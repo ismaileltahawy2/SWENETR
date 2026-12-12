@@ -133,17 +133,20 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_event_sequences").get())
       .toEqual({count:0});
 
-    // A distinct listing and its explicit new_listing_stock event close the episode.
+    // A distinct listing created with zero stock has no creation-time restock
+    // event. Its first merchant restock must be recorded as new_listing_stock
+    // while the terminal stockout episode remains open.
     db.query(`
       INSERT INTO products
         (id,owner_id,canonical_product_id,status,deleted_at,stock,title,description,
          category,price_minor,currency,currency_minor_unit_precision,currency_definition_version_id)
-      VALUES ('new-listing','merchant-1','canonical-1','active',NULL,1,
+      VALUES ('new-listing','merchant-1','canonical-1','active',NULL,0,
         'New listing','New description','category',1000,'EGP',2,'egp-v1')
     `).run();
     db.query(
       "UPDATE canonical_product_identities SET verification_status='unverified' WHERE id='canonical-1'",
     ).run();
+    db.query("UPDATE products SET stock=1 WHERE id='new-listing'").run();
     expect(() => db.query(`
       INSERT INTO merchant_product_restock_events
         (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
@@ -153,19 +156,74 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     `).run()).toThrow(/fresh sequenced replenishment event/);
     expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_events").get())
       .toEqual({count:0});
+    db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
     db.query(
       "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-1'",
     ).run();
+
+    const classification = db.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM stockout_referral_routes terminal
+          JOIN merchant_product_stockout_episodes episode
+            ON episode.merchant_id=terminal.original_merchant_id
+           AND episode.canonical_product_id=terminal.canonical_product_id
+           AND episode.status='open'
+          WHERE terminal.original_merchant_id='merchant-1'
+            AND terminal.canonical_product_id='canonical-1'
+            AND terminal.attempt_no=3
+            AND terminal.route_status='listing_hidden'
+        ) AS has_terminal_hidden_open_episode,
+        EXISTS (
+          SELECT 1 FROM stockout_referral_routes terminal
+          WHERE terminal.original_merchant_id='merchant-1'
+            AND terminal.canonical_product_id='canonical-1'
+            AND terminal.original_product_id='new-listing'
+            AND terminal.attempt_no=3
+            AND terminal.route_status='listing_hidden'
+        ) AS is_terminal_hidden_origin,
+        EXISTS (
+          SELECT 1 FROM canonical_product_identities identity
+          WHERE identity.id='canonical-1' AND identity.verification_status='verified'
+        ) AS canonical_identity_verified
+    `).get() as {
+      has_terminal_hidden_open_episode:number;
+      is_terminal_hidden_origin:number;
+      canonical_identity_verified:number;
+    };
+    expect(classification).toEqual({
+      has_terminal_hidden_open_episode:1,
+      is_terminal_hidden_origin:0,
+      canonical_identity_verified:1,
+    });
+    const eventKind = classification.has_terminal_hidden_open_episode === 1
+      && classification.is_terminal_hidden_origin === 0
+      && classification.canonical_identity_verified === 1
+      ? "new_listing_stock"
+      : "merchant_restock";
+    expect(eventKind).toBe("new_listing_stock");
+
+    db.query("UPDATE products SET stock=1 WHERE id='new-listing'").run();
     db.query(`
       INSERT INTO merchant_product_restock_events
         (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
          quantity_added,stock_before,stock_after,idempotency_key,created_at)
       VALUES ('new-listing-event','merchant-1','new-listing','canonical-1','merchant-1',
-        'new_listing_stock',1,0,1,'new-listing-restock-key','2026-12-11T00:01:00.000Z')
-    `).run();
+        ?,1,0,1,'new-listing-restock-key','2026-12-11T00:01:00.000Z')
+    `).run(eventKind);
 
     expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
       .toEqual({status:"closed"});
+
+    // After the episode closes, ordinary replenishment resumes on that listing.
+    db.query("UPDATE products SET stock=2 WHERE id='new-listing'").run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('new-listing-followup-event','merchant-1','new-listing','canonical-1','merchant-1',
+        'merchant_restock',1,1,2,'new-listing-followup-key','2026-12-11T00:02:00.000Z')
+    `).run();
     const stillRetired = db.query(
       "SELECT status,deleted_at,stock FROM products WHERE id='origin-1'",
     ).get() as {status:string;deleted_at:string|null;stock:number};
