@@ -379,7 +379,8 @@ test("owner historical commission preview preserves idempotent replay before thr
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");
-  expect(handler).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(handler).toContain("rateAllowed = await incrementRateLimit(db, rateKey) <= 10");
+  expect(handler).toContain("if (!rateAllowed)");
   expect(auth).toBeGreaterThanOrEqual(0);
   expect(replay).toBeGreaterThan(auth);
   expect(limiter).toBeGreaterThan(replay);

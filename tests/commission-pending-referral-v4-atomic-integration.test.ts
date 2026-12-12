@@ -101,8 +101,8 @@ test("V4 plan statements share the order fulfillment D1 batch after route eviden
   expect(v4TahawyWriter).toBeGreaterThan(v4Writer);
   expect(terminalGuard).toBeGreaterThan(v4TahawyWriter);
   expect(batch).toBeGreaterThan(terminalGuard);
-  expect(fulfillment).toContain("(v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)");
-  expect(fulfillment).toContain("(v4TahawyCommitIndex>=0 && !results[v4TahawyCommitIndex]?.meta?.changes)");
+  expect(fulfillment).toContain("(v4CommitIndex>=0 && Number(results[v4CommitIndex]?.meta?.changes ?? Number.NaN) !== 1)");
+  expect(fulfillment).toContain("(v4TahawyCommitIndex>=0 && Number(results[v4TahawyCommitIndex]?.meta?.changes ?? Number.NaN) !== 1)");
   expect(fulfillment).toContain("verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy)");
   expect(fulfillment).toContain("horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy)");
 });

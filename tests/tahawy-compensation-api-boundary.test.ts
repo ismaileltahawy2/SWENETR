@@ -61,7 +61,8 @@ test("compensation approval requires the configured owner and a requester distin
 
 test("cashless compensation returns only the exact TAHAWY source pool and never creates a zero cash return", () => {
   const handler = approvalHandler();
-  expect(handler).toContain("const cashReturnId=source.amountMinor>0?uuid():null");
+  expect(handler).toContain("let cashReturnId: string | null;");
+  expect(handler).toContain("cashReturnId=source.amountMinor>0?uuid():null");
   expect(handler).toContain("if (cashReturnId)");
   expect(handler).toContain("'cash_entitlement'");
   expect(handler).toContain("'tahawy_source_pool'");
@@ -73,7 +74,7 @@ test("cashless compensation returns only the exact TAHAWY source pool and never 
 
 test("owner compensation queue is read-only and revalidates every pending evidence snapshot", () => {
   const handler = queueHandler();
-  expect(handler).toContain('setResponseHeader("Cache-Control","private, no-store")');
+  expect(handler).toContain("setPrivateNoStore()");
   expect(handler).toContain("canReadBudgetSurplus(actor.id,ownerId)");
   expect(handler).toContain("NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_approvals");
   expect(handler).toContain("loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id)");
@@ -181,7 +182,8 @@ test("TAHAWY aggregation choice throttles new source claims after idempotent rep
   const limiter = handler.indexOf('digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip)');
   const sourceRead = handler.indexOf("let source: Source | null");
   expect(handler).toContain("requestIp()");
-  expect(handler).toContain("incrementRateLimit(db, rateKey) > 20");
+  expect(handler).toContain("rateAllowed = await incrementRateLimit(db, rateKey) <= 20");
+  expect(handler).toContain("if (!rateAllowed)");
   expect(replay).toBeGreaterThanOrEqual(0);
   expect(limiter).toBeGreaterThan(replay);
   expect(sourceRead).toBeGreaterThan(limiter);

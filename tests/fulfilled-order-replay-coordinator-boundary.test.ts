@@ -5,8 +5,8 @@ const coordinatorSource = await Bun.file(
 ).text();
 
 function fulfilledReplayBranch() {
-  const end = coordinatorSource.indexOf('if (order.status !== "accepted")');
-  const start = coordinatorSource.lastIndexOf('if (order.status === "fulfilled") {', end);
+  const start = coordinatorSource.indexOf("const replayAllocation = await loadFulfilledOrderReplayAllocation");
+  const end = coordinatorSource.indexOf('if (order.status !== "accepted")', start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   return coordinatorSource.slice(start, end);
@@ -44,9 +44,9 @@ test("invalid fulfilled financial or Association replay fails closed without ent
 });
 
 test("new allocation and atomic batch construction occur only after replay handling", () => {
-  const replayStart = coordinatorSource.indexOf('if (order.status === "fulfilled") {');
+  const replayStart = coordinatorSource.indexOf("const replayAllocation = await loadFulfilledOrderReplayAllocation");
   const replayEnd = coordinatorSource.indexOf('if (order.status !== "accepted")', replayStart);
-  const allocationStart = coordinatorSource.indexOf("const vaultId=uuid();", replayEnd);
+  const allocationStart = coordinatorSource.indexOf("let vaultId:string;", replayEnd);
   const batchStart = coordinatorSource.indexOf("await db.batch(statements as never)", allocationStart);
 
   expect(replayStart).toBeGreaterThanOrEqual(0);

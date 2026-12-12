@@ -106,9 +106,9 @@ describe("agent control-plane API boundary", () => {
       "utf8",
     );
     expect(identityContext).toContain('getRequestHeader("origin")');
-    expect(identityContext).toContain('getRequestHeader("host")');
-    expect(identityContext).toContain("originHost !== host.toLowerCase()");
-    expect(api).toContain("if (!origin || !host)");
+    expect(identityContext).toContain('getRequestHeader("referer")');
+    expect(identityContext).toContain('getRequestHeader("sec-fetch-site")');
+    expect(identityContext).toContain("isSameOriginRequest(");
   });
 
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
@@ -142,9 +142,8 @@ describe("agent control-plane API boundary", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(handler).toContain("requireSameOriginRequest()");
     expect(handler).toContain("await requireConfiguredOwner()");
-    expect(api).toContain('getRequestHeader("origin")');
-    expect(api).toContain('getRequestHeader("host")');
-    expect(api).toContain("originHost !== host.toLowerCase()");
+    const identityContext = readFileSync(join(import.meta.dir, "../src/lib/server/identity-context.server.ts"), "utf8");
+    expect(identityContext).toContain("isSameOriginRequest(");
     expect(handler).toContain("new D1AgentWorkloadSecretEnvelopeDeleter(db)");
     expect(handler).toContain("actorUserId,");
     expect(handler).not.toContain("data.actorUserId");
@@ -271,7 +270,7 @@ describe("agent control-plane API boundary", () => {
     expect(api).toContain("WHERE changes()=1");
     expect(api).toContain("agent.lifecycle_changed");
     expect(api).toContain("agent.capability_status_changed");
-    expect(api).toContain("db.batch([update, audit])");
+    expect(api).toContain("db.batch([update,audit])");
   });
 
   test("exposes aggregate runtime health only after configured-owner authentication", () => {
