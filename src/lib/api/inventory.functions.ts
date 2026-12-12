@@ -117,10 +117,13 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         if (classification.canonical_identity_verified !== 1) {
           return {ok:false as const,message:"لا يمكن استئناف دورة نفاد المخزون بإعلان غير موثق الهوية؛ لم يتم تعديل المخزون."};
         }
-        // Migration 0376 allows an episode after a terminal hide to close only
-        // through a distinct listing's new_listing_stock evidence. A listing
-        // created with zero initial stock has no creation-time event, so its
-        // first (and subsequent) replenishment must retain that event kind too.
+        // Migration 0376 allows an open episode after a terminal hide to close
+        // only through a distinct listing's new_listing_stock evidence. A listing
+        // created with zero initial stock has no creation-time event, so its first
+        // restock must carry that evidence while the episode is still open.
+        if (product.stock !== 0) {
+          return {ok:false as const,message:"توجد دورة نفاد مفتوحة رغم وجود مخزون في الإعلان البديل؛ أوقفنا العملية لحين مراجعة سجل المخزون."};
+        }
         eventKind="new_listing_stock";
       }
     } catch {
