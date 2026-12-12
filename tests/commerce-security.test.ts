@@ -843,6 +843,9 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(handler).toContain("results.length !== expectedChanges.length");
   expect(handler).toContain("expectedChanges.some((expected,index) => Number(results[index]?.meta?.changes ?? 0) !== expected)");
   expect(handler).toContain("!results.every((result) => result.success === true)");
+  expect(handler).toContain("p.status='paused' AND p.stock=0");
+  expect(handler).not.toContain("p.deleted_at IS NOT NULL");
+
 });
 
 

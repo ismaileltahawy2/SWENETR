@@ -198,7 +198,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                WHERE n.route_id=r.id AND n.kind='stockout_referral'
                  AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
-              (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
+              (SELECT CASE WHEN p.status='paused' AND p.stock=0
                            THEN 1 ELSE 0 END
                FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
        FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
@@ -364,8 +364,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                       AND n.user_id IN (?,?))=2
                AND (?=0 OR EXISTS (
                  SELECT 1 FROM products p
-                 WHERE p.id=r.original_product_id AND p.status='paused'
-                   AND p.deleted_at IS NOT NULL AND p.stock=0
+                 WHERE p.id=r.original_product_id AND p.status='paused' AND p.stock=0
                ))
            )`,
         ).bind(routeCommitGuardId,routeId,routeId,finalAttempt ? "listing_hidden" : "restock_notified",
@@ -386,7 +385,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                 (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                  WHERE n.route_id=r.id AND n.kind='stockout_referral'
                    AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
-                (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
+                (SELECT CASE WHEN p.status='paused' AND p.stock=0
                              THEN 1 ELSE 0 END
                  FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
          FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
@@ -423,7 +422,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                   (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                    WHERE n.route_id=r.id AND n.kind='stockout_referral'
                      AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
-                  (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
+                  (SELECT CASE WHEN p.status='paused' AND p.stock=0
                                THEN 1 ELSE 0 END
                    FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
            FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
