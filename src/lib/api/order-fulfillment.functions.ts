@@ -151,7 +151,29 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return {ok:false as const,message:"تعذر التحقق من حد مراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
         }
       }
-      // Reactivate this exact order after the protected gate opens; never create a replacement order.
+      if (order.status !== "accepted" && order.status !== "fulfilled") {
+        return {ok:false as const,message:"لا يمكن تنفيذ الإتمام إلا لطلب مقبول أو مراجعة طلب مكتمل؛ لم تتغير أي بيانات."};
+      }
+      // Reconcile fulfilled-order retries above before charging the new-attempt budget.
+      // Accepted orders are throttled before activation, quantity, vault, route or ledger evidence reads.
+      if (order.status === "accepted") {
+        try {
+          const ip = requestIp();
+          if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+          const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
+          if (await incrementRateLimit(db, rateKey) > 20) {
+            return {ok:false as const,message:"تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة."};
+          }
+        } catch {
+          return {ok:false as const,message:"تعذر التحقق من حد محاولات إتمام الطلبات؛ لم تتغير حالة الطلب."};
+        }
+      }
+      // A fulfilled snapshotless order is an inconsistent historical state. Never
+      // retroactively activate commission on an already-completed order.
+      if (order.status === "fulfilled" && order.commission_snapshot_required === 0) {
+        return {ok:false as const,message:"الطلب المكتمل لا يحمل لقطة عمولة أصلية؛ أوقفنا إعادة التنشيط للمراجعة دون تغيير أي سجل."};
+      }
+      // Reactivate this exact accepted order after the protected gate opens; never create a replacement order.
       if (order.commission_snapshot_required === 0) {
         if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
           return { ok: false as const, message: "الطلب محفوظ كما هو، وسيُعاد تنشيط الطلب نفسه بعد فتح بوابة العمولة دون إنشاء طلب جديد." };
@@ -1418,18 +1440,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      // Reconcile an already-fulfilled order above before charging the new-attempt
-      // throttle. Lost acknowledgements must remain replayable under the same state.
-      try {
-        const ip = requestIp();
-        if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
-        const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
-        if (await incrementRateLimit(db, rateKey) > 20) {
-          return { ok: false as const, message: "تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة." };
-        }
-      } catch {
-        return {ok:false as const,message:"تعذر التحقق من حد محاولات إتمام الطلبات؛ لم تتغير حالة الطلب."};
-      }
       if (order.commission_snapshot_required !== 1) {
         return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
       }
