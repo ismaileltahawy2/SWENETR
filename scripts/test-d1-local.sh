@@ -1535,7 +1535,7 @@ done
 # the shared per-episode cursor. Trigger-name presence alone would miss a stale
 # pre-0386 definition that silently permits cross-ledger sequence reuse.
 PERMANENT_HORIZONTAL_CURSOR_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_horizontal_referral_eligibility_decision_insert_guard';")"
-printf '%s\\n' "$PERMANENT_HORIZONTAL_CURSOR_SQL"
+printf '%s\n' "$PERMANENT_HORIZONTAL_CURSOR_SQL"
 printf '%s' "$PERMANENT_HORIZONTAL_CURSOR_SQL" | grep -Fq 'commission_pending_horizontal_referral_eligibility_decisions' || {
   echo "D1 smoke check failed: permanent horizontal eligibility guard lacks the pending-vault cursor" >&2
   exit 1
@@ -1546,7 +1546,7 @@ printf '%s' "$PERMANENT_HORIZONTAL_CURSOR_SQL" | grep -Fq 'prior.entitlement_seq
 }
 
 PENDING_HORIZONTAL_CURSOR_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_pending_horizontal_eligibility_insert_guard';")"
-printf '%s\\n' "$PENDING_HORIZONTAL_CURSOR_SQL"
+printf '%s\n' "$PENDING_HORIZONTAL_CURSOR_SQL"
 printf '%s' "$PENDING_HORIZONTAL_CURSOR_SQL" | grep -Fq 'horizontal_referral_eligibility_decisions' || {
   echo "D1 smoke check failed: pending horizontal eligibility guard lacks the permanent-ledger cursor" >&2
   exit 1
