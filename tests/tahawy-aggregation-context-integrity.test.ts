@@ -55,7 +55,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   if (sourceCurrency === "EGP") {
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         commission_basis_minor, status, commission_snapshot_required,
         commission_policy_version, commission_transaction_kind,
@@ -66,7 +66,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
         buyer_payable_total_minor, seller_net_minor,
         referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,
         currency_minor_unit_precision, currency_definition_version_id
-      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+      ) VALUES (?, ?, 'aggregation-merchant', 'test-order-customer', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
         1000000, 'accepted', 1,
         'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
@@ -181,6 +181,7 @@ function insertClaim(id: string, overrides: Record<string, string | null> = {}) 
 }
 
 beforeEach(() => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('test-order-customer','Test Order Customer','test-order-customer@example.test','hash','salt','customer')").run();
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
