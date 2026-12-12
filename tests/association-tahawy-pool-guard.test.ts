@@ -189,7 +189,7 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
     const orderId = `${prefix}-sale-${index}`;
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, commission_basis_minor, currency,
       currency_minor_unit_precision, currency_definition_version_id,
         status, canonical_product_id, commission_snapshot_required,commission_policy_version,
