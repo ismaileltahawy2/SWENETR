@@ -101,3 +101,28 @@ test("V4 canonical audit fetches journal rows by immutable V4 projection identit
   expect(endpoint).toContain("...tahawyV4SurplusRows.results.map(row => row.id)");
 });
 
+
+test("V4 journal audit scans known projection tables even when order, source, and line identities are corrupted", () => {
+  const queryStart = endpoint.indexOf("FROM commission_ledger_entries AS entry");
+  const queryEnd = endpoint.indexOf(").all<{", queryStart);
+  const journalRead = endpoint.slice(queryStart, queryEnd);
+  const bindStart = journalRead.indexOf(").bind(");
+  const journalBind = journalRead.slice(bindStart);
+
+  expect(queryStart).toBeGreaterThanOrEqual(0);
+  expect(journalRead).toContain("WHERE entry.order_id=?");
+  expect(journalRead).toContain("entry.source_table=v4_source_table.source_table");
+  for (const table of [
+    "commission_pending_referral_v4_lines",
+    "commission_pending_referral_v4_tahawy_lines",
+    "commission_pending_referral_v4_budget_surplus_entries",
+    "commission_pending_referral_v4_tahawy_budget_surplus_entries",
+  ]) {
+    expect(journalRead).toContain("SELECT '" + table + "' AS source_table");
+    expect(journalRead).toContain("FROM " + table + "\\n                WHERE vault_id=? AND order_id=?");
+  }
+  expect((journalRead.match(/\\?/g) ?? []).length).toBe(23);
+  expect((journalBind.match(/vault\\.id,vault\\.order_id/g) ?? []).length).toBe(11);
+  expect(journalBind).toContain("vault.order_id");
+});
+
