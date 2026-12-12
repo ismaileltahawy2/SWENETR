@@ -440,7 +440,7 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
     } catch {
       return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمنح الصلاحية وسجل التدقيق؛ لم يتم إنشاء المنحة."};
     }
-    const details = [
+    const details = {
       workloadId: data.workloadId,
       capabilityId: data.capabilityId,
       tenantId: data.tenantId,
