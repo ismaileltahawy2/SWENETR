@@ -215,15 +215,33 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
       .toEqual({status:"closed"});
 
-    // After the episode closes, ordinary replenishment resumes on that listing.
+    // Once the episode is closed, the terminal route remains historical evidence
+    // but must no longer force the first-restock event kind.
+    const closedEpisodeClassification = db.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM stockout_referral_routes terminal
+        JOIN merchant_product_stockout_episodes episode
+          ON episode.merchant_id=terminal.original_merchant_id
+         AND episode.canonical_product_id=terminal.canonical_product_id
+         AND episode.status='open'
+        WHERE terminal.original_merchant_id='merchant-1'
+          AND terminal.canonical_product_id='canonical-1'
+          AND terminal.attempt_no=3
+          AND terminal.route_status='listing_hidden'
+      ) AS has_terminal_hidden_open_episode
+    `).get() as {has_terminal_hidden_open_episode:number};
+    const followUpEventKind = closedEpisodeClassification.has_terminal_hidden_open_episode === 1
+      ? "new_listing_stock"
+      : "merchant_restock";
+    expect(followUpEventKind).toBe("merchant_restock");
     db.query("UPDATE products SET stock=2 WHERE id='new-listing'").run();
     db.query(`
       INSERT INTO merchant_product_restock_events
         (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
          quantity_added,stock_before,stock_after,idempotency_key,created_at)
       VALUES ('new-listing-followup-event','merchant-1','new-listing','canonical-1','merchant-1',
-        'merchant_restock',1,1,2,'new-listing-followup-key','2026-12-11T00:02:00.000Z')
-    `).run();
+        ?,1,1,2,'new-listing-followup-key','2026-12-11T00:02:00.000Z')
+    `).run(followUpEventKind);
     const stillRetired = db.query(
       "SELECT status,deleted_at,stock FROM products WHERE id='origin-1'",
     ).get() as {status:string;deleted_at:string|null;stock:number};
