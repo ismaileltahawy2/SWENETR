@@ -119,6 +119,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   try { ip=requestIp(); } catch {
     return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتسجيل الدخول؛ لم تُنشأ جلسة."};
   }
+  let accountRateKey:string;
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const db = requireDb();
   // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
@@ -127,7 +128,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   let accountAttempts:number;
   try {
     const ipRateKey = await digestKey("login-ip:" + ip);
-    const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
+    accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
     [ipAttempts, accountAttempts] = await Promise.all([
       incrementRateLimit(db, ipRateKey),
       incrementRateLimit(db, accountRateKey),
