@@ -485,6 +485,14 @@ export function auditPendingReferralV4CanonicalProjection(
     isReferralJournalCandidate(entry, currencySourceIds, tahawySourceIds, v4ProjectionSourceIds,
       nonReferralCurrencySourceIds, nonReferralTahawyJournalSourceIds),
   );
+  // Do not silently drop a positively identified referral journal row whose
+  // unit-domain discriminator is malformed. Exact-domain partitioning below
+  // would otherwise exclude it from both audits and could hide an extra entry.
+  for (const entry of referralJournalCandidates) {
+    if (entry.unit_domain !== "currency_minor" && entry.unit_domain !== "tahawy_units") {
+      reasons.push("journal_candidate_unknown_unit_domain:" + entry.id);
+    }
+  }
   const currencyJournal = referralJournalCandidates.filter(row => row.unit_domain === "currency_minor");
   const tahawyJournal = referralJournalCandidates.filter(row => row.unit_domain === "tahawy_units");
   const currencyJournalCount = auditDomain(
