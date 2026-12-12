@@ -24,3 +24,12 @@ test("uncertain fulfillment acknowledgements reconcile the complete atomic vault
   expect(fulfillmentSource).toContain("لا تبدأ طلبًا بديلًا قبل مراجعة حالة الطلب الأصلي");
   expect(fulfillmentSource).toContain("تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة");
 });
+
+test("completed fulfillment retries are reconciled before the new-attempt rate limit", () => {
+  const fulfilledReplay = fulfillmentSource.indexOf('if (order.status === "fulfilled")');
+  const acceptedStateGate = fulfillmentSource.indexOf('if (order.status !== "accepted")');
+  const rateLimit = fulfillmentSource.indexOf('incrementRateLimit(db, rateKey) > 20');
+  expect(fulfilledReplay).toBeGreaterThanOrEqual(0);
+  expect(acceptedStateGate).toBeGreaterThan(fulfilledReplay);
+  expect(rateLimit).toBeGreaterThan(acceptedStateGate);
+});
