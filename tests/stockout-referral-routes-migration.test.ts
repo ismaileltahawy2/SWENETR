@@ -2491,6 +2491,10 @@ test("journey hop schema supports the initial edge plus three transfers and reje
          'canonical-1','2025','restock_notified')`,
     ).run();
 
+    // Exercise the SQL table CHECK independently of the preceding business
+    // guard and append-only key guard; the persisted schema must reject hop 5.
+    db.exec("DROP TRIGGER trg_stockout_route_chain_hop_insert_guard");
+    db.exec("DROP TRIGGER trg_stockout_route_chain_hop_reject_replacement");
     expect(() => db.query(
       `INSERT INTO stockout_route_chain_hops
         (id,journey_id,hop_index,route_id,predecessor_hop_id,
@@ -2500,7 +2504,7 @@ test("journey hop schema supports the initial edge plus three transfers and reje
        VALUES ('journey-hop-limit-5','journey-hop-limit',5,'route-1',
          'journey-hop-limit-1','origin-product','merchant-a',
          'receiver-product','merchant-b','canonical-1','2025','restock_notified')`,
-    ).run()).toThrow(/CHECK constraint failed|journey hop requires exact same-session predecessor and route snapshot/);
+    ).run()).toThrow(/CHECK constraint failed/);
 
     expect(() => db.query(
       `INSERT INTO stockout_route_chain_hops
