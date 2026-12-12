@@ -35,3 +35,18 @@ test("terminal stockout closes only through a fresh listing with positive stock"
   expect(productApi).toContain("INSERT INTO merchant_product_restock_events");
   expect(productApi).toContain("data.stock > 0");
 });
+
+test("a zero-stock distinct listing uses the terminal episode's required first-restock evidence", () => {
+  expect(api).toContain('let eventKind:"merchant_restock"|"new_listing_stock"="merchant_restock"');
+  expect(api).toContain("AS has_terminal_hidden_open_episode");
+  expect(api).toContain("episode.status='open'");
+  expect(api).toContain("AS is_terminal_hidden_origin");
+  expect(api).toContain("AS canonical_identity_verified");
+  expect(api).toContain("eventKind=\"new_listing_stock\"");
+  expect(api).toContain("تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون");
+  expect(api).toContain("تعذر التحقق من أهلية إعادة التزويد؛ لم يتم تعديل المخزون");
+  const eventInsert = api.slice(api.indexOf("INSERT INTO merchant_product_restock_events"));
+  expect(eventInsert).toContain("SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=1");
+  expect(eventInsert).toContain("eventKind,data.quantity,product.stock,product.stock+data.quantity");
+});
+
