@@ -80,10 +80,10 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   } else {
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         currency_minor_unit_precision, currency_definition_version_id, status
-      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+      ) VALUES (?, ?, 'aggregation-merchant', 'test-order-customer', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?, ?, 'accepted')
     `).run(orderId, productId, sourceCurrency, currencyDefinition.minor_unit_precision, currencyDefinition.id);
   }
