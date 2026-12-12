@@ -239,7 +239,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     let payerAdjustmentFields: Record<string,string|null>;
     if (originalPayerSnapshot) {
       try {
-        const previous = cancelledBefore > 0
+        const previous = cancelledQuantityBefore > 0
           ? reviseCommissionPayerTahawyOrderLine({original:originalPayerSnapshot,remainingQuantity:remainingBefore}).remaining
           : originalPayerSnapshot;
         const next = reviseCommissionPayerTahawyOrderLine({
@@ -359,7 +359,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
       : legacyAsymmetricSharedProjection
         ? previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor
         : Math.floor(adjustmentCancelledCommissionMinor/2);
-    const nextSequence=cancelledBefore===0?1:await (async()=>{
+    const nextSequence=cancelledQuantityBefore===0?1:await (async()=>{
       try {
         const row=await db.prepare("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?").bind(order.id).first<{next_sequence:number}>();
         if (!Number.isSafeInteger(row?.next_sequence) || row!.next_sequence<1) throw new Error("invalid adjustment sequence");
