@@ -86,7 +86,8 @@ export async function recoverExpiredAgentTask(
       input.taskId,nextStatus,input.leaseId,input.leaseId,now),
   ]);
 
-  if (batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
+  if (!Array.isArray(batch) || batch.length!==3 ||
+      batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
     return { status: "not_recoverable" };
   }
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);

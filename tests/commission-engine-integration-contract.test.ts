@@ -7,10 +7,10 @@ const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", 
 
 test("new order placement enters the unified commission engine and does not call the legacy pricing helper", () => {
   expect(placement).toContain('from "../commerce/commission-engine"');
-  expect(placement).toContain("snapshotCommissionOrderLine({");
+  expect(placement).toContain("snapshotCommissionOrderPayers({");
   expect(placement).not.toContain("calculateBuyerPaidCommissionOrderPrice(");
-  expect(placement).toContain("const commissionSnapshotRequired = 1");
-  expect(placement).not.toContain("isCommissionLaunchEnabled");
+  expect(placement).toContain("const commissionSnapshotRequired = commissionLaunchEnabled ? 1 : 0");
+  expect(placement).toContain("isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)");
 });
 
 test("all commission fulfillment is routed through the canonical pending-vault path, never the legacy posting gate", () => {
@@ -62,10 +62,13 @@ test("V5 cash and TAHAWY entitlements are snapshotted and committed in the same 
   expect(fulfillment).toContain("commissionTahawy:tahawyPlan?.commissionTahawy ?? null");
   expect(fulfillment).toContain("tahawyRateRuleVersion:tahawyPlan?.rateRuleVersion ?? null");
   expect(fulfillment).toContain("buildCommissionPendingTahawyStatements({");
+  expect(fulfillment).toContain("let destinationCommitValid:boolean;");
+  expect(fulfillment).toContain("let tahawyCommitValid:boolean;");
   expect(fulfillment).toContain("const guardIndex=statements.length");
-  expect(fulfillment).toContain("if (tahawyPlan && tahawyPlanSha256 && destinationEvidenceSha256)");
-  expect(fulfillment).toContain("tahawyPlanSha256");
-  expect(fulfillment).toContain("await db.batch(statements as never)");
+  expect(fulfillment).toContain("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
+  expect(fulfillment).toContain("tahawyCommitValid");
+  expect(fulfillment).toContain("commit.line_count===commit.actual_ledger_count");
+  expect(fulfillment).toContain("commit.actual_ledger_count");
 
   expect(fulfillment).toContain("لقطة العمولة المشتركة الجديدة تتطلب إصدار توزيع V2");
   expect(engine).toContain("export function buildCommissionPendingTahawyStatements(");

@@ -50,7 +50,7 @@ test("V4 keeps an absent vertical pool in Budget Surplus instead of transferring
 test("V4 keeps an absent horizontal pool in Budget Surplus instead of transferring it to vertical", () => {
   const data = input();
   data.orderEvidence.horizontalMerchant = { state: "verified_absent", orderId: "order-v4",
-    subjectId: "merchant-executor", source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    subjectId: "merchant-executor", source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["complete-no-horizontal-route"], beneficiaryIds: [], snapshotDigest: digest("f"), authoritativeComplete: true };
   const plan = buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [] });
   expect(plan.poolTransfers).toEqual([]);
@@ -82,17 +82,45 @@ test("V4 holds an unverified mechanism without blocking the independently verifi
   expect(plan.totalAccountedMinor).toBe(790);
 });
 
+test("V4 customer vertical path receives full pool when merchant path is authoritatively absent", () => {
+  const data = input();
+  data.orderEvidence.verticalMerchant = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "merchant-executor", source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["complete-no-merchant-ancestry"], beneficiaryIds: [], snapshotDigest: digest("d"), authoritativeComplete: true };
+  const minor = buildReferralV4SettlementPlan({ ...data, verticalMerchantRecipients: [] });
+  expect(minor.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountMinor)).toEqual([233, 467]);
+  expect(minor.lines.some(line => line.subpath === "vertical_merchant")).toBe(false);
+  expect(minor.lines.some(line => line.mechanism === "vertical" && line.disposition === "budget_surplus")).toBe(false);
+  const tahawy = buildReferralV4SettlementPlanTahawy({ ...data, verticalMerchantRecipients: [], verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(tahawy.lines.filter(line => line.subpath === "vertical_customer").map(line => line.amountTahawy)).toEqual(["233", "467"]);
+  expect(tahawy.lines.some(line => line.subpath === "vertical_merchant")).toBe(false);
+  expect(tahawy.lines.some(line => line.mechanism === "vertical" && line.disposition === "budget_surplus")).toBe(false);
+});
+
+test("V4 holds the entire vertical pool when customer-side evidence is unverified", () => {
+  const data = input();
+  data.orderEvidence.verticalCustomer = { state: "unverified", orderId: "order-v4",
+    subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.accepted_preflight",
+    evidenceIds: ["incomplete-customer-ancestry"], beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false };
+  const minor = buildReferralV4SettlementPlan({ ...data, verticalCustomerRecipients: [] });
+  expect(minor.lines).toContainEqual(expect.objectContaining({ mechanism: "vertical", disposition: "held", dispositionReason: "evidence_unverified", amountMinor: 700 }));
+  expect(minor.lines.some(line => line.subpath?.startsWith("vertical_"))).toBe(false);
+  const tahawy = buildReferralV4SettlementPlanTahawy({ ...data, verticalCustomerRecipients: [], verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(tahawy.lines).toContainEqual(expect.objectContaining({ mechanism: "vertical", disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: "700" }));
+  expect(tahawy.lines.some(line => line.subpath?.startsWith("vertical_"))).toBe(false);
+});
+
 test("V4 excludes both transaction principals and rejects legacy 4:2:1 weighting", () => {
   const data = input();
   expect(() => buildReferralV4SettlementPlan({ ...data, treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never }))
-    .toThrow("approved root-to-leaf 1:2:4 weighting version");
+    .toThrow("approved root-to-leaf 1:2:4:8 geometric weighting version");
   data.orderEvidence.horizontalMerchant = { ...data.orderEvidence.horizontalMerchant,
     beneficiaryIds: ["customer-executor"] };
   expect(() => buildReferralV4SettlementPlan({ ...data, horizontalMerchantRecipients: [{ id: "customer-executor" }] }))
     .toThrow("neither order principal may receive a vertical or horizontal referral reward");
 });
 
-test("V4 routes the indivisible minor unit from an equal two-sided vertical split to Budget Surplus", () => {
+test("V4 currency-minor vertical remainder remains in Budget Surplus", () => {
   const data = input();
   const plan = buildReferralV4SettlementPlan({ ...data, verticalPoolMinor: 701 });
   expect(plan.lines.filter(line => line.subpath === "vertical_merchant").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(350);
@@ -120,7 +148,7 @@ test("V4 TAHAWY keeps the vertical and horizontal pools independent and routes a
   expect(plan.totalAccountedTahawy).toBe("790");
 });
 
-test("V4 TAHAWY routes an indivisible unit from the equal two-sided vertical split to Budget Surplus", () => {
+test("V4 TAHAWY sends an indivisible unit from an equal two-sided vertical split to Budget Surplus", () => {
   const data = input();
   const plan = buildReferralV4SettlementPlanTahawy({ ...data, verticalPoolTahawy: 701n, horizontalPoolTahawy: 90n });
   expect(plan.lines.filter(line => line.subpath === "vertical_merchant").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(350n);
@@ -136,13 +164,13 @@ test("V4 TAHAWY rejects historical reverse weighting", () => {
   expect(() => buildReferralV4SettlementPlanTahawy({ ...data,
     treeWeightingRuleVersion: "registration-tree-v2-parent-double-child" as never,
     verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n,
-  })).toThrow("approved root-to-leaf 1:2:4 weighting version");
+  })).toThrow("approved root-to-leaf 1:2:4:8 geometric weighting version");
 });
 
 test("V4 TAHAWY keeps an absent horizontal pool in horizontal Budget Surplus", () => {
   const data = input();
   data.orderEvidence.horizontalMerchant = { state: "verified_absent", orderId: "order-v4",
-    subjectId: "merchant-executor", source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    subjectId: "merchant-executor", source: "stockout_route_order_intents.accepted_order_preflight",
     evidenceIds: ["complete-no-horizontal-route"], beneficiaryIds: [], snapshotDigest: digest("f"), authoritativeComplete: true };
   const plan = buildReferralV4SettlementPlanTahawy({ ...data, horizontalMerchantRecipients: [],
     verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
@@ -173,4 +201,23 @@ test("V4 TAHAWY planners omit zero-value weighted and equal-share reward rows", 
   expect(horizontal.lines).toEqual([expect.objectContaining({
     mechanism: "horizontal", disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1",
   })]);
+});
+
+
+test("V4 redistributes a missing customer vertical side only to the merchant vertical side in minor units and TAHAWY", () => {
+  const data = input();
+  data.orderEvidence.verticalCustomer = { state: "verified_absent", orderId: "order-v4",
+    subjectId: "customer-executor", source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["complete-no-customer-ancestry"], beneficiaryIds: [], snapshotDigest: digest("e"), authoritativeComplete: true };
+
+  const minor = buildReferralV4SettlementPlan({ ...data, verticalCustomerRecipients: [] });
+  expect(minor.lines.filter(line => line.subpath === "vertical_merchant").map(line => line.amountMinor)).toEqual([233, 467]);
+  expect(minor.lines.some(line => line.subpath === "vertical_customer")).toBe(false);
+  expect(minor.totalAccountedMinor).toBe(790);
+
+  const tahawy = buildReferralV4SettlementPlanTahawy({ ...data, verticalCustomerRecipients: [],
+    verticalPoolTahawy: 700n, horizontalPoolTahawy: 90n });
+  expect(tahawy.lines.filter(line => line.subpath === "vertical_merchant").map(line => line.amountTahawy)).toEqual(["233", "467"]);
+  expect(tahawy.lines.some(line => line.subpath === "vertical_customer")).toBe(false);
+  expect(tahawy.totalAccountedTahawy).toBe("790");
 });

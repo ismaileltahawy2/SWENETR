@@ -154,7 +154,8 @@ export async function persistAgentTaskReconciliationEvidence(
         nextVersion,snapshot.evidenceSha256,snapshotId,snapshot.aggregateClassification,
         `snapshot-event:${idempotencyKey}`,nowEpochSeconds,caseId,taskId,nextVersion,snapshot.evidenceSha256),
     ]);
-    if (results.some(result => result.success !== true) ||
+    if (!Array.isArray(results) || results.length !== 4 ||
+        results.some(result => result.success !== true) ||
         (results[2].meta?.changes ?? 0) !== 1 ||
         (results[3].meta?.changes ?? 0) !== 1) {
       return { status: "conflict" };

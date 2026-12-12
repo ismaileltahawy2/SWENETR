@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { z } from "zod";
-import { digestHex } from "../server/request-security.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
+import { bindings } from "../bindings.server";
+import { isCommissionLaunchEnabled } from "../commerce/commission-launch-gate";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
@@ -14,14 +16,13 @@ import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-e
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION, reviseCommissionPayerTahawyOrderLine, snapshotCommissionPayerTahawyOrderLine } from "../commerce/commission-payer-tahawy";
-
-import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION } from "../commerce/buyer-paid-commission-pricing";
 
 
-import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
-import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
+
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
+
+import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2, type ReferralDistributionPolicyVersion } from "../commerce/referral-channel-allocation";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 
@@ -30,7 +31,7 @@ import { loadOrderReferralChannelAvailability } from "../commerce/order-referral
 import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
-import { planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
+import { hasValidBuyerPaidCommissionOrderSnapshot, reviseBuyerPaidCommissionOrderSnapshot, SHARED_COMMISSION_POLICY_VERSION, planCommissionEntitlements, planCommissionTahawyEntitlements, assertCommissionEntitlementConservation, snapshotCommissionOrderLine, snapshotCommissionOrderPayers, snapshotCommissionPayerTahawyOrderLine, reviseCommissionPayerTahawyOrderLine, COMMISSION_PAYER_TAHAWY_RULE_VERSION, buildCommissionPendingVaultAnchorStatement, buildCommissionPendingDestinationStatements, buildCommissionPendingTahawyStatements, buildCommissionReferralV4PendingPlan, buildCommissionReferralV4PendingTahawyPlan, COMMISSION_DESTINATION_POLICY_V2 } from "../commerce/commission-engine";
 import { buildOrderVaultFulfillmentTransition } from "../commerce/order-vault-fulfillment-transition-writer";
 import { buildRouteVaultFulfilledEvidence } from "../commerce/route-vault-fulfilled-evidence-writer";
 import { buildRouteChainVaultFulfillment } from "../commerce/route-chain-vault-fulfillment-writer";
@@ -47,36 +48,195 @@ type Order = { id: string; product_id: string; product_title?: string; merchant_
 type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
 const uuid = () => crypto.randomUUID();
 
+async function hasCommittedVaultFulfillment(input: {
+  db: ReturnType<typeof requireDb>;
+  orderId: string;
+  merchantId: string;
+  vaultId: string;
+  payloadSha256: string;
+  fulfilledEventId: string;
+  guardEventId: string;
+  destinationPlanRequired: boolean;
+  v4CurrencyPlanRequired: boolean;
+  v4TahawyPlanRequired: boolean;
+  horizontalEligibilityCount: number;
+}): Promise<boolean> {
+  const row = await input.db.prepare(
+    `SELECT
+      EXISTS(SELECT 1 FROM orders o WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled') AS order_fulfilled,
+      EXISTS(SELECT 1 FROM commission_pending_vault v WHERE v.id=? AND v.order_id=? AND v.merchant_id=? AND v.payload_sha256=? AND v.state='policy_review') AS vault_persisted,
+      EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='fulfilled' AND e.actor_user_id=?) AS fulfilled_event_persisted,
+      EXISTS(SELECT 1 FROM order_events e WHERE e.id=? AND e.order_id=? AND e.event_type='commission_vault_held' AND e.actor_user_id=?) AS guard_event_persisted,
+      EXISTS(SELECT 1 FROM commission_pending_destination_plan_commits c WHERE c.id=? AND c.vault_id=? AND c.order_id=?) AS destination_plan_committed,
+      EXISTS(SELECT 1 FROM commission_pending_referral_v4_plan_commits c WHERE c.id=? AND c.vault_id=? AND c.order_id=?) AS v4_currency_plan_committed,
+      EXISTS(SELECT 1 FROM commission_pending_referral_v4_tahawy_plan_commits c WHERE c.id=? AND c.vault_id=? AND c.order_id=?) AS v4_tahawy_plan_committed,
+      (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions h WHERE h.vault_id=? AND h.order_id=?) AS horizontal_eligibility_count`,
+  ).bind(input.orderId,input.merchantId,input.vaultId,input.orderId,input.merchantId,input.payloadSha256,
+    input.fulfilledEventId,input.orderId,input.merchantId,input.guardEventId,input.orderId,input.merchantId,
+    input.vaultId+":destination-plan-commit",input.vaultId,input.orderId,
+    input.vaultId+":referral-v4:currency_minor:commit",input.vaultId,input.orderId,
+    input.vaultId+":referral-v4:tahawy_units:commit",input.vaultId,input.orderId,input.vaultId,input.orderId)
+    .first<{order_fulfilled:number;vault_persisted:number;fulfilled_event_persisted:number;guard_event_persisted:number;destination_plan_committed:number;v4_currency_plan_committed:number;v4_tahawy_plan_committed:number;horizontal_eligibility_count:number}>();
+  return row?.order_fulfilled===1 && row.vault_persisted===1
+    && row.fulfilled_event_persisted===1 && row.guard_event_persisted===1
+    && (!input.destinationPlanRequired || row.destination_plan_committed===1)
+    && (!input.v4CurrencyPlanRequired || row.v4_currency_plan_committed===1)
+    && (!input.v4TahawyPlanRequired || row.v4_tahawy_plan_committed===1)
+    && row.horizontal_eligibility_count===input.horizontalEligibilityCount;
+}
+
 
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
-  const user = await currentUser();
+    requireSameOriginRequest();
+  let user: Awaited<ReturnType<typeof currentUser>>;
+  try { user = await currentUser(); } catch {
+    return {ok:false as const,message:"تعذر التحقق من جلسة التاجر؛ لم يتم تحديث حالة الطلب."};
+  }
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const db = requireDb();
+  let db: ReturnType<typeof requireDb>;
+  try { db = requireDb(); } catch {
+    return {ok:false as const,message:"خدمة الطلبات غير متاحة حاليًا؛ لم يتم تحديث حالة الطلب."};
+  }
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote);
+    let clientIp:string|null;
+    try { clientIp=requestIp(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب؛ لم يتم تعديل الطلب أو المخزون."};
+    }
+    if(!clientIp) return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب؛ لم يتم تعديل الطلب أو المخزون."};
+    const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp);
     if (cancelled === null) return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
     if (!cancelled) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
     return { ok: true as const };
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      let order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
-        id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
+      let orderLookupFailed=false;
+      let order = await (async()=>{try{return await db.prepare("SELECT id,product_id,merchant_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,idempotency_key,commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy,budget_surplus_remainder_tahawy,commission_payer_tahawy_snapshot_json,commission_payer_tahawy_snapshot_sha256 FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+        id:string;product_id:string;merchant_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number|null;currency:string;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
         commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
-        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:ReferralDistributionPolicyVersion;commission_destination_policy_version:string|null;
+        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;referral_tree_rule_version:RegistrationTreeRuleVersion|null;referral_distribution_policy_version:ReferralDistributionPolicyVersion|null;commission_destination_policy_version:string|null;
         idempotency_key:string;commission_payer_tahawy_rule_version:string|null;commission_total_tahawy:string|null;
         buyer_commission_tahawy:string|null;seller_commission_tahawy:string|null;budget_surplus_remainder_tahawy:string|null;
         commission_payer_tahawy_snapshot_json:string|null;commission_payer_tahawy_snapshot_sha256:string|null;
-      }>();
+      }>();}catch{orderLookupFailed=true;return null;}})();
+      if(orderLookupFailed) return {ok:false as const,message:"تعذر قراءة لقطة الطلب؛ لم يتم تحديث حالته أو إنشاء قيود مالية."};
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      const fulfilledOrderId = order.id;
+      try {
+      // Guest checkout is permitted, but fulfillment requires the one-time verified
+      // claim to bind this order to its customer account. Never substitute a synthetic
+      // principal for proof of contact ownership or buyer-side referral attribution.
+      if (!order.customer_user_id) {
+        return { ok: false as const, message: "لا يمكن إتمام طلب الضيف قبل ربطه بحساب العميل بعد التحقق من ملكية الهاتف أو البريد." };
+      }
+      const customerUserId = order.customer_user_id;
+      // A completed-order replay reads multiple immutable ledgers. Apply its
+      // read-only budget before quantity-adjustment, vault, route, or journal reads.
+      // This budget is independent from the quota for new fulfillment writes.
+      if (order.status === "fulfilled") {
+        try {
+          const replayIp = requestIp();
+          if (!replayIp) {
+            return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لمراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
+          }
+          const replayRateKey = await digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp);
+          if (await incrementRateLimit(db, replayRateKey) > 300) {
+            return {ok:false as const,message:"تم تجاوز عدد مراجعات الطلبات المكتملة مؤقتًا؛ أعد المحاولة لاحقًا."};
+          }
+        } catch {
+          return {ok:false as const,message:"تعذر التحقق من حد مراجعة الطلب المكتمل؛ لم يتم تغيير أي بيانات."};
+        }
+      }
+      if (order.status !== "accepted" && order.status !== "fulfilled") {
+        return {ok:false as const,message:"لا يمكن تنفيذ الإتمام إلا لطلب مقبول أو مراجعة طلب مكتمل؛ لم تتغير أي بيانات."};
+      }
+      // Reconcile fulfilled-order retries above before charging the new-attempt budget.
+      // Accepted orders are throttled before activation, quantity, vault, route or ledger evidence reads.
+      if (order.status === "accepted") {
+        try {
+          const ip = requestIp();
+          if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+          const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
+          if (await incrementRateLimit(db, rateKey) > 20) {
+            return {ok:false as const,message:"تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة."};
+          }
+        } catch {
+          return {ok:false as const,message:"تعذر التحقق من حد محاولات إتمام الطلبات؛ لم تتغير حالة الطلب."};
+        }
+      }
+      // A fulfilled snapshotless order is an inconsistent historical state. Never
+      // retroactively activate commission on an already-completed order.
+      if (order.status === "fulfilled" && order.commission_snapshot_required === 0) {
+        return {ok:false as const,message:"الطلب المكتمل لا يحمل لقطة عمولة أصلية؛ أوقفنا إعادة التنشيط للمراجعة دون تغيير أي سجل."};
+      }
+      // Reactivate this exact accepted order after the protected gate opens; never create a replacement order.
+      if (order.commission_snapshot_required === 0) {
+        if (!isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)) {
+          return { ok: false as const, message: "الطلب محفوظ كما هو، وسيُعاد تنشيط الطلب نفسه بعد فتح بوابة العمولة دون إنشاء طلب جديد." };
+        }
+        if (order.commission_basis_minor !== 0 || order.commission_policy_version !== null
+          || order.commission_transaction_kind !== null || order.commission_rate_rule_version !== null
+          || order.commission_rate_basis_points !== null || order.commission_payer_rule_version !== null
+          || order.commission_payer !== null || order.commission_split_rule_version !== null
+          || order.commission_total_minor !== null || order.buyer_commission_minor !== null
+          || order.seller_commission_minor !== null || order.buyer_payable_total_minor !== null
+          || order.seller_net_minor !== null || order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1
+          || order.referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V1 || order.commission_destination_policy_version !== null
+          || order.commission_payer_tahawy_rule_version !== null || order.commission_total_tahawy !== null
+          || order.buyer_commission_tahawy !== null || order.seller_commission_tahawy !== null
+          || order.budget_surplus_remainder_tahawy !== null || order.commission_payer_tahawy_snapshot_json !== null
+          || order.commission_payer_tahawy_snapshot_sha256 !== null) {
+          return { ok:false as const,message:"حالة لقطة العمولة للطلب غير متسقة؛ أوقفنا التنشيط للمراجعة دون استبدال الطلب." };
+        }
+        if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id || !order.merchant_id || !Number.isSafeInteger(order.total_minor) || order.total_minor <= 0) {
+          return { ok: false as const, message: "تعذر إثبات لقطة السعر والعملة الأصلية؛ أوقفنا تنشيط الطلب للمراجعة." };
+        }
+        let activatedPayers: ReturnType<typeof snapshotCommissionOrderPayers>;
+        try {
+          activatedPayers = snapshotCommissionOrderPayers({
+            lineId:order.idempotency_key,
+            merchantId:order.merchant_id,
+            listedUnitMinor:order.unit_price_minor,
+            merchantDiscountUnitMinor:0,
+            quantity:order.quantity,
+            currency:{currency:order.currency,minorUnitPrecision:order.currency_minor_unit_precision!,definitionVersionId:order.currency_definition_version_id!},
+          });
+        } catch { return { ok:false as const,message:"تعذر إنشاء لقطة العمولة الموحدة من بيانات الطلب الأصلية؛ لم يتغير الطلب." }; }
+        const activatedPrice = activatedPayers.orderLine;
+        const activatedTahawy = activatedPayers.tahawyPayer;
+        if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة الموحدة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
+        const tahawyJson=JSON.stringify(activatedTahawy);
+        const tahawySha=await digestHex(tahawyJson);
+        let eventId:string;
+        try { eventId=uuid(); } catch {
+          return {ok:false as const,message:"تعذر إنشاء معرف آمن لتفعيل لقطة الطلب؛ لم تتغير حالة الطلب."};
+        }
+        const activationResults=await db.batch([
+          db.prepare("UPDATE orders SET commission_basis_minor=?,commission_snapshot_required=1,commission_status=CASE WHEN referral_code IS NOT NULL THEN 'pending' ELSE 'not_applicable' END,commission_policy_version=?,commission_transaction_kind=?,commission_rate_rule_version=?,commission_rate_basis_points=?,commission_payer_rule_version=?,commission_payer='shared',commission_split_rule_version=?,commission_total_minor=?,buyer_commission_minor=?,seller_commission_minor=?,buyer_payable_total_minor=?,seller_net_minor=?,referral_tree_rule_version=?,referral_distribution_policy_version=?,commission_destination_policy_version=?,commission_payer_tahawy_rule_version=?,commission_total_tahawy=?,buyer_commission_tahawy=?,seller_commission_tahawy=?,budget_surplus_remainder_tahawy=?,commission_payer_tahawy_snapshot_json=?,commission_payer_tahawy_snapshot_sha256=? WHERE id=? AND merchant_id=? AND status='accepted' AND commission_snapshot_required=0 AND commission_basis_minor=0 AND commission_policy_version IS NULL AND commission_transaction_kind IS NULL AND commission_rate_rule_version IS NULL AND commission_rate_basis_points IS NULL AND commission_payer_rule_version IS NULL AND commission_payer IS NULL AND commission_split_rule_version IS NULL AND commission_total_minor IS NULL AND buyer_commission_minor IS NULL AND seller_commission_minor IS NULL AND buyer_payable_total_minor IS NULL AND seller_net_minor IS NULL AND referral_tree_rule_version=? AND referral_distribution_policy_version=? AND commission_destination_policy_version IS NULL AND commission_payer_tahawy_rule_version IS NULL AND commission_total_tahawy IS NULL AND buyer_commission_tahawy IS NULL AND seller_commission_tahawy IS NULL AND budget_surplus_remainder_tahawy IS NULL AND commission_payer_tahawy_snapshot_json IS NULL AND commission_payer_tahawy_snapshot_sha256 IS NULL").bind(order.total_minor,activatedPrice.commissionPolicyVersion,activatedPrice.commissionTransactionKind,activatedPrice.commissionRateRuleVersion,activatedPrice.commissionRateBasisPoints,activatedPrice.payerRuleVersion,activatedPrice.commissionSplitRuleVersion,activatedPrice.commissionMinor,activatedPrice.buyerCommissionMinor,activatedPrice.sellerCommissionMinor,activatedPrice.buyerPayableTotalMinor,activatedPrice.sellerNetMinor,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2,COMMISSION_DESTINATION_POLICY_V2,activatedTahawy.payerRuleVersion,activatedTahawy.commissionTahawy,activatedTahawy.buyerCommissionTahawy,activatedTahawy.sellerCommissionTahawy,activatedTahawy.budgetSurplusRemainderTahawy,tahawyJson,tahawySha,order.id,user.id,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V1),
+          db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_snapshot_activated',?,? WHERE changes()=1").bind(eventId,order.id,"Activated the original order after the protected commission gate opened; commercial snapshots were preserved; TAHAWY snapshot SHA-256="+tahawySha,user.id),
+        ]);
+        if (!Array.isArray(activationResults) || activationResults.length !== 2
+          || activationResults.some(result => result.success !== true)
+          || Number(activationResults[0]?.meta?.changes ?? 0) !== 1
+          || Number(activationResults[1]?.meta?.changes ?? 0) !== 1) {
+          return { ok:false as const,message:"تعارضت محاولة تنشيط الطلب مع تحديث متزامن؛ أعد محاولة تنفيذ الطلب الأصلي دون إنشاء طلب بديل." };
+        }
+        Object.assign(order,{commission_basis_minor:order.total_minor,commission_snapshot_required:1,commission_policy_version:activatedPrice.commissionPolicyVersion,commission_transaction_kind:activatedPrice.commissionTransactionKind,commission_rate_rule_version:activatedPrice.commissionRateRuleVersion,commission_rate_basis_points:activatedPrice.commissionRateBasisPoints,commission_payer_rule_version:activatedPrice.payerRuleVersion,commission_payer:"shared",commission_split_rule_version:activatedPrice.commissionSplitRuleVersion,commission_total_minor:activatedPrice.commissionMinor,buyer_commission_minor:activatedPrice.buyerCommissionMinor,seller_commission_minor:activatedPrice.sellerCommissionMinor,buyer_payable_total_minor:activatedPrice.buyerPayableTotalMinor,seller_net_minor:activatedPrice.sellerNetMinor,referral_tree_rule_version:REGISTRATION_TREE_RULE_V1,referral_distribution_policy_version:REFERRAL_DISTRIBUTION_POLICY_V2,commission_destination_policy_version:COMMISSION_DESTINATION_POLICY_V2,commission_payer_tahawy_rule_version:activatedTahawy.payerRuleVersion,commission_total_tahawy:activatedTahawy.commissionTahawy,buyer_commission_tahawy:activatedTahawy.buyerCommissionTahawy,seller_commission_tahawy:activatedTahawy.sellerCommissionTahawy,budget_surplus_remainder_tahawy:activatedTahawy.budgetSurplusRemainderTahawy,commission_payer_tahawy_snapshot_json:tahawyJson,commission_payer_tahawy_snapshot_sha256:tahawySha});
+      }
+      const activationEvent = await db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE order_id=? AND event_type='commission_snapshot_activated'")
+        .bind(order.id).first<{count:number}>();
+      const snapshotlessActivationExists = activationEvent?.count === 1;
+      if ((activationEvent?.count ?? 0) > 1) {
+        return {ok:false as const,message:"يوجد أكثر من حدث لتنشيط لقطة العمولة للطلب نفسه؛ أوقفنا إعادة التأكيد للمراجعة."};
+      }
       if (!Number.isInteger(order.currency_minor_unit_precision) || order.currency_minor_unit_precision! < 0 || order.currency_minor_unit_precision! > 4 || !order.currency_definition_version_id) {
         return { ok: false as const, message: "الطلب لا يحتوي على لقطة دقة عملة موثقة؛ تم إبقاؤه للمراجعة دون إعادة تفسير الطلب القديم أو إنشاء قيود مالية." };
       }
-      if (!hasValidBuyerPaidCommissionOrderSnapshot({
+      if (order.commission_basis_minor === null || !hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor: order.unit_price_minor,
         quantity: order.quantity,
         currency: order.currency,
@@ -88,6 +248,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         commissionRateRuleVersion: order.commission_rate_rule_version,
         commissionRateBasisPoints: order.commission_rate_basis_points,
         commissionPayerRuleVersion: order.commission_payer_rule_version,
+        commissionPayerTahawyRuleVersion: order.commission_payer_tahawy_rule_version,
         commissionPayer: order.commission_payer,
         commissionSplitRuleVersion: order.commission_split_rule_version,
         commissionTotalMinor: order.commission_total_minor,
@@ -100,6 +261,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           ok: false as const,
           message: "لا يمكن إكمال الطلب ماليًا لأن لقطة العمولة المشتركة غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
         };
+      }
+      const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null
+        && [order.commission_total_tahawy,order.buyer_commission_tahawy,order.seller_commission_tahawy,
+          order.budget_surplus_remainder_tahawy,order.commission_payer_tahawy_snapshot_json,
+          order.commission_payer_tahawy_snapshot_sha256].some(value => value !== null);
+      if (hasUnversionedTahawyPayerData) {
+        return {ok:false as const,message:"بيانات توزيع TAHAWY موجودة دون إصدار أو لقطة أصلية موثقة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
       }
       let originalPayerTahawySnapshot: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine> | null = null;
       if (order.commission_payer_tahawy_rule_version !== null) {
@@ -139,7 +307,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         adjustment_cancelled_payer_seller_commission_tahawy:string|null;cancelled_payer_commission_total_tahawy:string|null;
         cancelled_payer_buyer_commission_tahawy:string|null;cancelled_payer_seller_commission_tahawy:string|null;
       }>();
-      const quantityAdjustments = adjustmentResult.results ?? [];
+      if (adjustmentResult.success !== true || !Array.isArray(adjustmentResult.results)) {
+        return {ok:false as const,message:"تعذر تأكيد قراءة سجل تعديلات الكمية؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+      }
+      const quantityAdjustments = adjustmentResult.results;
       const cancelledQuantity = quantityAdjustments.reduce((sum,row)=>sum+row.accepted_quantity,0);
       if (!Number.isSafeInteger(cancelledQuantity) || cancelledQuantity < 0 || cancelledQuantity >= originalOrderQuantity
         || quantityAdjustments.some((row,index)=>row.remaining_quantity !== originalOrderQuantity
@@ -159,7 +330,25 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             const deltaTotal=BigInt(previousPayerSnapshot.commissionTahawy)-BigInt(revisedPayer.remaining.commissionTahawy);
             const deltaBuyer=BigInt(previousPayerSnapshot.buyerCommissionTahawy)-BigInt(revisedPayer.remaining.buyerCommissionTahawy);
             const deltaSeller=BigInt(previousPayerSnapshot.sellerCommissionTahawy)-BigInt(revisedPayer.remaining.sellerCommissionTahawy);
-            if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
+            const hasPersistedTahawyAdjustment = [
+              adjustment.payer_rule_version,adjustment.original_payer_commission_total_tahawy,
+              adjustment.original_payer_buyer_commission_tahawy,adjustment.original_payer_seller_commission_tahawy,
+              adjustment.previous_remaining_payer_commission_total_tahawy,adjustment.previous_remaining_payer_buyer_commission_tahawy,
+              adjustment.previous_remaining_payer_seller_commission_tahawy,adjustment.remaining_payer_commission_total_tahawy,
+              adjustment.remaining_payer_buyer_commission_tahawy,adjustment.remaining_payer_seller_commission_tahawy,
+              adjustment.adjustment_cancelled_payer_commission_total_tahawy,adjustment.adjustment_cancelled_payer_buyer_commission_tahawy,
+              adjustment.adjustment_cancelled_payer_seller_commission_tahawy,adjustment.cancelled_payer_commission_total_tahawy,
+              adjustment.cancelled_payer_buyer_commission_tahawy,adjustment.cancelled_payer_seller_commission_tahawy,
+            ].some(value=>value!==null);
+            if (deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n
+              || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
+              throw new Error("TAHAWY quantity-adjustment deltas do not conserve the derived snapshot");
+            }
+            if (!hasPersistedTahawyAdjustment) {
+              // Pre-activation snapshotless adjustments remain immutable and keep
+              // NULL TAHAWY fields even after this order is activated in place.
+              if (!snapshotlessActivationExists) throw new Error("TAHAWY adjustment evidence is missing without a snapshotless activation event");
+            } else if (adjustment.payer_rule_version!==COMMISSION_PAYER_TAHAWY_RULE_VERSION
               || adjustment.original_payer_commission_total_tahawy!==originalPayerTahawySnapshot.commissionTahawy
               || adjustment.original_payer_buyer_commission_tahawy!==originalPayerTahawySnapshot.buyerCommissionTahawy
               || adjustment.original_payer_seller_commission_tahawy!==originalPayerTahawySnapshot.sellerCommissionTahawy
@@ -174,9 +363,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               || adjustment.adjustment_cancelled_payer_seller_commission_tahawy!==deltaSeller.toString()
               || adjustment.cancelled_payer_commission_total_tahawy!==revisedPayer.cancelledCommissionTahawy
               || adjustment.cancelled_payer_buyer_commission_tahawy!==revisedPayer.cancelledBuyerCommissionTahawy
-              || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy
-              || deltaTotal<=0n || deltaBuyer<=0n || deltaSeller<=0n
-              || deltaBuyer!==deltaSeller || deltaBuyer+deltaSeller!==deltaTotal) {
+              || adjustment.cancelled_payer_seller_commission_tahawy!==revisedPayer.cancelledSellerCommissionTahawy) {
               throw new Error("TAHAWY quantity-adjustment evidence does not match deterministic reconstruction");
             }
             previousPayerSnapshot=revisedPayer.remaining;
@@ -202,6 +389,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               commissionRateRuleVersion:order.commission_rate_rule_version,
               commissionRateBasisPoints:order.commission_rate_basis_points,
               commissionPayerRuleVersion:order.commission_payer_rule_version,
+              commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version,
               commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
               commissionTotalMinor:order.commission_total_minor,buyerCommissionMinor:order.buyer_commission_minor,
               sellerCommissionMinor:order.seller_commission_minor,buyerPayableTotalMinor:order.buyer_payable_total_minor,
@@ -241,7 +429,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             effective_payer_snapshot_json:string|null;effective_payer_snapshot_sha256:string|null;
           }>();
         if (heldVault) {
-          let payloadValid: boolean;
+          let payloadValid:boolean;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
               schemaVersion?:number;snapshot?:Record<string,unknown>;
@@ -330,7 +518,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && parsed.snapshot.buyerPayableTotalMinor===order.buyer_payable_total_minor
               && parsed.snapshot.sellerNetMinor===order.seller_net_minor;
           } catch { payloadValid=false; }
-          const [guard,routeEvidence,destinationCommit,tahawyCommit,horizontalEligibilityRows]=await Promise.all([
+          const [guard,routeEvidence,destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus,horizontalEligibilityRows,canonicalLedgerProjection]=await Promise.all([
             db.prepare("SELECT COUNT(*) AS count FROM order_events WHERE id=? AND order_id=? AND event_type='commission_vault_held'")
               .bind(heldVault.fulfillment_guard_event_id,order.id).first<{count:number}>(),
             db.prepare("SELECT (SELECT COUNT(*) FROM stockout_route_order_intents WHERE order_id=?) AS intent_count,(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id=?) AS evidence_count,(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=? AND status='fulfilled') AS session_count,(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=? AND to_status='fulfilled' AND idempotency_key='journey-fulfilled:' || ?) AS event_count")
@@ -344,9 +532,309 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 project_total_tahawy:string;association_total_tahawy:string;vertical_total_tahawy:string;horizontal_total_tahawy:string;
                 actual_line_count:number;actual_ledger_count:number;
               }>(),
+            db.prepare(`SELECT p.source_destination_commit_id,p.source_currency,p.source_currency_minor_unit_precision,
+              p.source_currency_definition_version_id,p.vertical_pool_tahawy,p.horizontal_pool_tahawy,
+              p.total_input_tahawy,p.total_accounted_tahawy,p.evidence_json,p.evidence_sha256,
+              p.source_fulfillment_evidence_sha256,p.plan_json,p.plan_sha256,p.line_count,
+              c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+              c.line_count AS committed_line_count,c.total_input_tahawy AS committed_total_input_tahawy,
+              c.vertical_pool_tahawy AS committed_vertical_pool_tahawy,
+              c.horizontal_pool_tahawy AS committed_horizontal_pool_tahawy,
+              c.surplus_line_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id) AS actual_line_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_lines l WHERE l.plan_id=p.id AND l.disposition='budget_surplus') AS actual_surplus_line_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_tahawy_budget_surplus_entries b WHERE b.plan_id=p.id) AS actual_surplus_count
+              FROM commission_pending_referral_v4_tahawy_plans p
+              JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
+              JOIN commission_pending_referral_v4_plans cp ON cp.vault_id=p.vault_id AND cp.order_id=p.order_id
+              JOIN commission_pending_referral_v4_plan_commits cc ON cc.plan_id=cp.id
+              JOIN commission_pending_destination_plan_commits dc ON dc.vault_id=p.vault_id AND dc.order_id=p.order_id
+              WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(heldVault.id,order.id).all<{
+                source_destination_commit_id:string;source_currency:string;source_currency_minor_unit_precision:number;
+                source_currency_definition_version_id:string;vertical_pool_tahawy:string;horizontal_pool_tahawy:string;
+                total_input_tahawy:string;total_accounted_tahawy:string;evidence_json:string;evidence_sha256:string;
+                source_fulfillment_evidence_sha256:string;plan_json:string;plan_sha256:string;line_count:number;
+                committed_plan_sha256:string;committed_evidence_sha256:string;committed_line_count:number;
+                committed_total_input_tahawy:string;committed_vertical_pool_tahawy:string;committed_horizontal_pool_tahawy:string;
+                surplus_line_count:number;actual_line_count:number;actual_surplus_line_count:number;actual_surplus_count:number;
+              }>(),
+            db.prepare(`SELECT line_index,mechanism,subpath,recipient_id,disposition,disposition_reason,
+              amount_tahawy,depth_from_root FROM commission_pending_referral_v4_tahawy_lines
+              WHERE vault_id=? AND order_id=? ORDER BY line_index ASC`)
+              .bind(heldVault.id,order.id).all<{
+                line_index:number;mechanism:string;subpath:string|null;recipient_id:string|null;
+                disposition:string;disposition_reason:string;amount_tahawy:string;depth_from_root:number|null;
+              }>(),
+            db.prepare(`SELECT mechanism,amount_tahawy,reason,line_id
+              FROM commission_pending_referral_v4_tahawy_budget_surplus_entries
+              WHERE vault_id=? AND order_id=? ORDER BY line_id ASC`)
+              .bind(heldVault.id,order.id).all<{
+                mechanism:string;amount_tahawy:string;reason:string;line_id:string;
+              }>(),
             db.prepare("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE vault_id=? AND order_id=?")
               .bind(heldVault.id,order.id).first<{count:number}>(),
+            db.prepare(`SELECT
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.order_id=v.order_id
+                  OR e.source_id IN (
+                    v.id,v.id||':buyer',v.id||':seller',v.id||':tahawy:hold',
+                    v.id||':commission-total-tahawy',v.id||':buyer-payer-tahawy',v.id||':seller-payer-tahawy'
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_pending_tahawy_lines l
+                    WHERE l.vault_id=v.id AND (
+                      e.source_id=v.id||':tahawy:line:'||l.id OR e.line_id=l.id
+                    )
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_pending_destination_lines l
+                    WHERE l.vault_id=v.id AND (e.source_id=l.id OR e.line_id=l.id)
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_pending_referral_v4_lines l
+                    WHERE l.vault_id=v.id AND (e.source_id=l.id OR e.line_id=l.id)
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM commission_allocations a
+                    WHERE a.order_id=v.order_id AND e.source_id=a.id
+                  )) AS ledger_related_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_vault'
+                  AND (e.order_id=v.order_id
+                    OR e.source_id IN (
+                      v.id,v.id||':buyer',v.id||':seller',v.id||':tahawy:hold',
+                      v.id||':commission-total-tahawy',v.id||':buyer-payer-tahawy',v.id||':seller-payer-tahawy'
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM commission_pending_tahawy_lines l
+                      WHERE l.vault_id=v.id AND (
+                        e.source_id=v.id||':tahawy:line:'||l.id OR e.line_id=l.id
+                      )
+                    ))) AS vault_source_count,
+              (SELECT
+                (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
+                  WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                    AND e.id='commission-hold:'||v.id AND e.source_id=v.id AND e.line_id IS NULL
+                    AND e.idempotency_key='commission-ledger:hold:'||v.id AND e.created_at IS v.created_at
+                    AND e.entry_kind='commission_hold' AND e.account_code='commission_pending'
+                    AND e.component='commission_total' AND e.recipient_id IS NULL
+                    AND e.disposition IS v.state AND e.reason IS NULL
+                    AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
+                    AND e.currency_definition_version_id IS v.currency_definition_version_id
+                    AND e.amount_minor IS v.commission_total_minor AND e.amount_tahawy IS NULL
+                    AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                    AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
+                    AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                    AND e.destination_policy_version IS v.destination_policy_version
+                    AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
+                +
+                (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
+                  WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                    AND e.id='commission-buyer-payer:'||v.id AND e.source_id=v.id||':buyer' AND e.line_id IS NULL
+                    AND e.idempotency_key='commission-ledger:buyer-payer:'||v.id AND e.created_at IS v.created_at
+                    AND e.entry_kind='entitlement' AND e.account_code='buyer_commission'
+                    AND e.component='buyer_payer' AND e.recipient_id IS NULL
+                    AND e.disposition IS v.state AND e.reason IS NULL
+                    AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
+                    AND e.currency_definition_version_id IS v.currency_definition_version_id
+                    AND e.amount_minor IS v.buyer_commission_minor AND e.amount_tahawy IS NULL
+                    AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                    AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
+                    AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                    AND e.destination_policy_version IS v.destination_policy_version
+                    AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
+                +
+                (SELECT COUNT(*) FROM commission_ledger_entries e JOIN commission_pending_vault v ON v.id=?
+                  WHERE e.order_id=v.order_id AND e.source_table='commission_pending_vault' AND e.unit_domain='currency_minor'
+                    AND e.id='commission-seller-payer:'||v.id AND e.source_id=v.id||':seller' AND e.line_id IS NULL
+                    AND e.idempotency_key='commission-ledger:seller-payer:'||v.id AND e.created_at IS v.created_at
+                    AND e.entry_kind='entitlement' AND e.account_code='seller_commission'
+                    AND e.component='seller_payer' AND e.recipient_id IS NULL
+                    AND e.disposition IS v.state AND e.reason IS NULL
+                    AND e.currency IS v.currency AND e.currency_minor_unit_precision IS v.currency_minor_unit_precision
+                    AND e.currency_definition_version_id IS v.currency_definition_version_id
+                    AND e.amount_minor IS v.seller_commission_minor AND e.amount_tahawy IS NULL
+                    AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                    AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
+                    AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                    AND e.destination_policy_version IS v.destination_policy_version
+                    AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL))
+              ) AS exact_vault_currency_count,
+              (SELECT COUNT(*) FROM commission_pending_destination_lines l
+                WHERE l.vault_id=?) AS destination_line_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_destination_lines'
+                  AND (e.order_id=v.order_id OR e.source_id IN (
+                    SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
+                  ) OR e.line_id IN (
+                    SELECT l.id FROM commission_pending_destination_lines l WHERE l.vault_id=v.id
+                  ))) AS destination_ledger_count,
+              (SELECT COUNT(*) FROM commission_pending_destination_lines l
+                JOIN commission_pending_vault v ON v.id=l.vault_id
+                JOIN commission_ledger_entries e ON e.id='commission-entry:'||l.id
+                  AND e.source_table='commission_pending_destination_lines'
+                  AND e.source_id=l.id AND e.line_id=l.id AND e.order_id=l.order_id
+                  AND e.idempotency_key='commission-ledger:entitlement:'||l.id AND e.created_at IS l.created_at
+                  AND (e.source_sha256 IS v.payload_sha256 OR e.source_sha256 IS NULL)
+                  AND e.entry_kind='entitlement'
+                  AND e.account_code=CASE l.destination
+                    WHEN 'project' THEN 'swenetr_project'
+                    WHEN 'association' THEN 'merchant_association'
+                    WHEN 'vertical_merchant' THEN 'vertical_merchant'
+                    WHEN 'vertical_customer' THEN 'vertical_customer'
+                    WHEN 'horizontal_merchant' THEN 'horizontal_merchant'
+                    ELSE 'budget_surplus' END
+                  AND e.component=CASE WHEN l.destination='budget_surplus' THEN 'budget_surplus' ELSE l.source_component END
+                  AND e.recipient_id IS l.recipient_id AND e.disposition IS l.disposition
+                  AND e.reason IS l.reason AND e.unit_domain='currency_minor'
+                  AND e.currency IS l.currency
+                  AND e.currency_minor_unit_precision IS l.currency_minor_unit_precision
+                  AND e.currency_definition_version_id IS l.currency_definition_version_id
+                  AND e.amount_minor IS l.amount_minor AND e.amount_tahawy IS NULL
+                  AND e.source_currency IS NULL AND e.source_currency_minor_unit_precision IS NULL
+                  AND e.source_currency_definition_version_id IS NULL AND e.source_amount_minor IS NULL
+                  AND e.direction='memo' AND e.commission_policy_version IS NULL AND e.destination_policy_version IS l.policy_version
+                WHERE l.vault_id=? AND l.order_id=?) AS exact_destination_currency_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
+                  AND (e.order_id=v.order_id
+                    OR e.source_id IN (
+                      v.id||':tahawy:hold',v.id||':commission-total-tahawy',
+                      v.id||':buyer-payer-tahawy',v.id||':seller-payer-tahawy'
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM commission_pending_tahawy_lines l
+                      WHERE l.vault_id=v.id AND (
+                        e.source_id=v.id||':tahawy:line:'||l.id OR e.line_id=l.id
+                      )
+                    ))) AS vault_tahawy_count,
+              (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
+                WHERE l.vault_id=?) AS tahawy_line_count,
+              (SELECT COUNT(*) FROM commission_pending_tahawy_lines l
+                JOIN commission_pending_vault v ON v.id=l.vault_id
+                JOIN commission_ledger_entries e ON e.id='commission-tahawy-entry:'||l.id
+                  AND e.source_table='commission_pending_vault'
+                  AND e.source_id=v.id||':tahawy:line:'||l.id
+                  AND e.order_id=l.order_id AND e.line_id=l.id
+                  AND e.idempotency_key IS l.idempotency_key AND e.created_at IS l.created_at
+                  AND e.entry_kind='entitlement'
+                  AND e.account_code=CASE
+                    WHEN l.disposition='held' THEN 'commission_pending'
+                    WHEN l.destination='project' THEN 'swenetr_project'
+                    WHEN l.destination='association' THEN 'merchant_association'
+                    WHEN l.destination='vertical_merchant' THEN 'vertical_merchant'
+                    WHEN l.destination='vertical_customer' THEN 'vertical_customer'
+                    WHEN l.destination='horizontal_merchant' THEN 'horizontal_merchant'
+                    ELSE 'budget_surplus' END
+                  AND e.component IS l.component AND e.recipient_id IS l.recipient_id
+                  AND e.disposition IS l.disposition AND e.reason IS l.reason
+                  AND e.unit_domain='tahawy_units' AND e.currency IS NULL
+                  AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
+                  AND e.amount_minor IS NULL AND e.amount_tahawy IS l.amount_tahawy
+                  AND e.source_currency IS v.currency
+                  AND e.source_currency_minor_unit_precision IS v.currency_minor_unit_precision
+                  AND e.source_currency_definition_version_id IS v.currency_definition_version_id
+                  AND e.source_amount_minor IS CAST(v.gross_minor AS TEXT)
+                  AND e.direction='memo' AND e.commission_policy_version IS v.commission_policy_version
+                  AND e.destination_policy_version IS v.destination_policy_version
+                  AND e.source_sha256 IS v.payload_sha256
+                WHERE l.vault_id=? AND l.order_id=?) AS exact_tahawy_line_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.id='commission-tahawy-hold:'||? AND e.order_id=?
+                  AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
+                  AND e.source_id=?||':tahawy:hold' AND e.line_id IS NULL
+                  AND e.idempotency_key='commission-ledger:tahawy-hold:'||? AND e.created_at=(SELECT created_at FROM commission_pending_vault WHERE id=?)
+                  AND e.entry_kind='commission_hold' AND e.account_code='commission_pending'
+                  AND e.component='tahawy' AND e.recipient_id IS NULL
+                  AND e.disposition='policy_review' AND e.reason IS NULL
+                  AND e.amount_minor IS NULL AND e.amount_tahawy=?
+                  AND e.currency IS NULL AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
+                  AND e.source_currency=(SELECT currency FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_minor_unit_precision=(SELECT currency_minor_unit_precision FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_definition_version_id=(SELECT currency_definition_version_id FROM commission_pending_vault WHERE id=?)
+                  AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
+                  AND e.direction='memo'
+                  AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.source_sha256=?) AS tahawy_hold_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                WHERE e.order_id=? AND e.source_table='commission_pending_vault' AND e.unit_domain='tahawy_units'
+                  AND (
+                    (e.id='commission-hold-tahawy:'||? AND e.source_id=(SELECT id||':commission-total-tahawy' FROM commission_pending_vault WHERE id=?)
+                      AND e.idempotency_key='commission-ledger:hold-tahawy:'||(SELECT id FROM commission_pending_vault WHERE id=?)
+                      AND e.entry_kind='commission_hold' AND e.account_code='commission_pending'
+                      AND e.component='commission_total' AND e.amount_tahawy=(SELECT effective_payer_commission_total_tahawy FROM commission_pending_vault WHERE id=?))
+                    OR (e.id='commission-buyer-payer-tahawy:'||? AND e.source_id=(SELECT id||':buyer-payer-tahawy' FROM commission_pending_vault WHERE id=?)
+                      AND e.idempotency_key='commission-ledger:buyer-payer-tahawy:'||(SELECT id FROM commission_pending_vault WHERE id=?)
+                      AND e.entry_kind='entitlement' AND e.account_code='buyer_commission'
+                      AND e.component='buyer_payer' AND e.amount_tahawy=(SELECT effective_payer_buyer_commission_tahawy FROM commission_pending_vault WHERE id=?))
+                    OR (e.id='commission-seller-payer-tahawy:'||? AND e.source_id=(SELECT id||':seller-payer-tahawy' FROM commission_pending_vault WHERE id=?)
+                      AND e.idempotency_key='commission-ledger:seller-payer-tahawy:'||(SELECT id FROM commission_pending_vault WHERE id=?)
+                      AND e.entry_kind='entitlement' AND e.account_code='seller_commission'
+                      AND e.component='seller_payer' AND e.amount_tahawy=(SELECT effective_payer_seller_commission_tahawy FROM commission_pending_vault WHERE id=?))
+                  )
+                  AND e.created_at=(SELECT created_at FROM commission_pending_vault WHERE id=?)
+                  AND e.disposition=(SELECT state FROM commission_pending_vault WHERE id=?)
+                  AND e.line_id IS NULL
+                  AND e.recipient_id IS NULL AND e.reason='exact_equal_125bp_tahawy_payer_snapshot'
+                  AND e.amount_minor IS NULL AND e.currency IS NULL
+                  AND e.currency_minor_unit_precision IS NULL AND e.currency_definition_version_id IS NULL
+                  AND e.source_sha256=(SELECT effective_payer_snapshot_sha256 FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency=(SELECT currency FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_minor_unit_precision=(SELECT currency_minor_unit_precision FROM commission_pending_vault WHERE id=?)
+                  AND e.source_currency_definition_version_id=(SELECT currency_definition_version_id FROM commission_pending_vault WHERE id=?)
+                  AND e.source_amount_minor=CAST((SELECT gross_minor FROM commission_pending_vault WHERE id=?) AS TEXT)
+                  AND e.direction='memo'
+                  AND e.commission_policy_version=(SELECT commission_policy_version FROM commission_pending_vault WHERE id=?)
+                  AND e.destination_policy_version=(SELECT destination_policy_version FROM commission_pending_vault WHERE id=?)) AS payer_tahawy_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_pending_referral_v4_lines'
+                  AND (e.order_id=v.order_id OR e.source_id IN (
+                    SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id
+                  ) OR e.line_id IN (
+                    SELECT l.id FROM commission_pending_referral_v4_lines l WHERE l.vault_id=v.id
+                  ))) AS referral_v4_ledger_count,
+              (SELECT COUNT(*) FROM commission_allocations a
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE a.order_id=v.order_id) AS allocation_count,
+              (SELECT COUNT(*) FROM commission_ledger_entries e
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE e.source_table='commission_allocations'
+                  AND (e.order_id=v.order_id OR e.source_id IN (
+                    SELECT a.id FROM commission_allocations a WHERE a.order_id=v.order_id
+                  ))) AS allocation_ledger_count,
+              (SELECT COUNT(*) FROM commission_pending_referral_v4_lines l
+                JOIN commission_pending_vault v ON v.id=?
+                WHERE l.vault_id=v.id) AS referral_v4_line_count`)
+              .bind(
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,order.id,
+                heldVault.id,heldVault.id,heldVault.id,order.id,
+                heldVault.id,order.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.commission_tahawy,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.payload_sha256,order.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,heldVault.id,
+                heldVault.id,heldVault.id,heldVault.id,
+              ).first<{
+                ledger_related_count:number;vault_source_count:number;exact_vault_currency_count:number;
+                destination_line_count:number;destination_ledger_count:number;exact_destination_currency_count:number;
+                vault_tahawy_count:number;tahawy_line_count:number;exact_tahawy_line_count:number;tahawy_hold_count:number;payer_tahawy_count:number;referral_v4_ledger_count:number;allocation_count:number;allocation_ledger_count:number;referral_v4_line_count:number;
+              }>(),
           ]);
+          const fulfillmentReadSets = [destinationCommit,tahawyCommit,v4TahawyCommit,v4TahawyLines,v4TahawySurplus];
+          if (fulfillmentReadSets.some((result) => result.success !== true || !Array.isArray(result.results))) {
+            return {ok:false as const,message:"تعذر تأكيد قراءة أدلة العمولة وTAHAWY؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
+          }
           let routeValid=routeEvidence?.intent_count===0
             ? routeEvidence.evidence_count===0 && routeEvidence.session_count===0 && routeEvidence.event_count===0
             : routeEvidence?.intent_count===1 && routeEvidence.evidence_count===1 && routeEvidence.session_count===1 && routeEvidence.event_count===1;
@@ -396,7 +884,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                       original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;
                       canonical_product_id:string;manufacturing_year:string;route_status_snapshot:string}>(),
                 ]);
-                const persistedHops=exactHops.results ?? [];
+                if (exactHops.success !== true || !Array.isArray(exactHops.results)) {
+                  throw new Error("route hop evidence read was not confirmed");
+                }
+                const persistedHops=exactHops.results;
                 const expectedHopMaterial=(expectedHops ?? []).map((hop)=>[
                   hop.hopId,hop.journeyId,hop.predecessorHopId,hop.routeId,hop.hopIndex,
                   hop.originalProductId,hop.originalMerchantId,hop.receivingProductId,hop.receivingMerchantId,
@@ -416,7 +907,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               }
             }
           } catch { routeValid=false; }
-          let destinationCommitValid: boolean;
+          let destinationCommitValid:boolean;
           try {
             const parsed=JSON.parse(heldVault.payload_json) as {
               destinationPolicy?:{
@@ -496,8 +987,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 actual_surplus_line_count:number;actual_surplus_total_minor:number;actual_surplus_count:number;actual_surplus_mirror_total_minor:number;
                 actual_eligibility_count:number;
               }>());
-            const v4Rows=commits.results ?? [];
+            if (commits.success !== true || !Array.isArray(commits.results)) {
+              throw new Error("V4 referral plan read was not confirmed");
+            }
+            const v4Rows=commits.results;
             const payload=JSON.parse(heldVault.payload_json) as {
+              snapshot?:{customerUserId?:string|null};
               fulfillmentEvidence?:{
                 referralV4OrderEvidence?:unknown;
                 verticalAncestryEvidence?:{merchant?:unknown;customer?:unknown};
@@ -519,19 +1014,30 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 const fulfillment=payload.fulfillmentEvidence;
                 const verticalEvidence=fulfillment.verticalAncestryEvidence!;
                 const availability=fulfillment.channelAvailability!;
+                const originalCustomerId=payload.snapshot?.customerUserId;
+                if(originalCustomerId!==null && typeof originalCustomerId!=="string")
+                  throw new Error("immutable fulfillment snapshot is missing its original customer identity");
+                const guestClaimEvidence=originalCustomerId===null && order.customer_user_id!==null
+                  ? await db.prepare("SELECT COUNT(*) AS count FROM guest_order_claim_evidence WHERE order_id=? AND customer_user_id=?")
+                    .bind(order.id,order.customer_user_id).first<{count:number}>()
+                  : null;
+                const customerIdentityMatches=originalCustomerId===order.customer_user_id
+                  || (originalCustomerId===null && order.customer_user_id!==null && guestClaimEvidence?.count===1);
+                if(!customerIdentityMatches)
+                  throw new Error("current order identity is not bound to its immutable fulfillment customer snapshot");
                 const rebuiltEvidence=await buildPendingReferralV4FulfillmentEvidence({
                   orderId:order.id,
                   merchantId:user.id,
-                  customerId:order.customer_user_id,
+                  customerId:originalCustomerId,
                   merchantPath:verticalEvidence.merchant as never,
-                  customerPath:order.customer_user_id
+                  customerPath:originalCustomerId!==null
                     ? verticalEvidence.customer as never
                     : null,
                   routePreflight:fulfillment.referralV3RoutePreflight as never,
                   eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
                   eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
                     ...decision,
-                    id:"horizontal-referral-eligibility-preflight:"+order.id+":"+String(decision.routeHopId ?? ""),
+                    id:"horizontal-referral-eligibility-preflight:"+fulfilledOrderId+":"+String(decision.routeHopId ?? ""),
                   })) as never,
                   fulfilledEvidenceId:fulfillment.routeFulfilledEvidenceId ?? null,
                   fulfilledEventId:fulfillment.routeFulfilledEventId ?? null,
@@ -582,7 +1088,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               referralV4CommitValid=(count?.count ?? 0)===0 && v4Rows.length===0;
             }
           } catch { referralV4CommitValid=false; }
-          let tahawyCommitValid: boolean;
+          let tahawyCommitValid:boolean;
           try {
             const payload=JSON.parse(heldVault.payload_json) as {
               destinationPolicy?:{evidenceSha256?:string};
@@ -600,12 +1106,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               const commit=commits.length===1?commits[0]:null;
               const policy=payload.tahawyPolicy;
               const plan=policy?.plan;
-              const expectedTahawy=splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+              const expectedTahawy=splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor!)));
               tahawyCommitValid=!!commit && !!policy && !!plan && Array.isArray(plan.lines)
                 && !!policy.planSha256 && await digestHex(JSON.stringify(plan))===policy.planSha256
                 && policy.evidenceSha256===payload.destinationPolicy?.evidenceSha256
                 && policy.evidenceSha256===commit.evidence_sha256
-                && plan.commissionTahawy===calculateCommissionTahawy(BigInt(order.commission_basis_minor)).toString()
+                && plan.commissionTahawy===calculateCommissionTahawy(BigInt(order.commission_basis_minor!)).toString()
                 && plan.totalAccountedTahawy===plan.commissionTahawy
                 && plan.projectTahawy===expectedTahawy.projectTahawy.toString()
                 && plan.associationTahawy===expectedTahawy.associationTahawy.toString()
@@ -642,7 +1148,124 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && payload.tahawyPolicy?.status==="not_snapshotted";
             }
           } catch { tahawyCommitValid=false; }
-          let horizontalEligibilityValid: boolean;
+          let v4TahawyCommitValid:boolean;
+          try {
+            if (v4TahawyCommit.success !== true || !Array.isArray(v4TahawyCommit.results)) {
+              throw new Error("V4 TAHAWY plan read was not confirmed");
+            }
+            const rows=v4TahawyCommit.results;
+            const row=rows.length===1?rows[0]:null;
+            const payload=JSON.parse(heldVault.payload_json) as {
+              snapshot?:{tahawyComponents?:{referralTree?:string;transactionReferral?:string}};
+              destinationPolicy?:{evidenceSha256?:string};
+              fulfillmentEvidence?:{referralV4OrderEvidence?:unknown};
+            };
+            const currencyRows=await db.prepare("SELECT evidence_json,evidence_sha256,source_fulfillment_evidence_sha256 FROM commission_pending_referral_v4_plans WHERE vault_id=? AND order_id=? LIMIT 2")
+              .bind(heldVault.id,order.id).all<{evidence_json:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string}>();
+            if (currencyRows.success !== true || !Array.isArray(currencyRows.results)) {
+                throw new Error("V4 currency plan read was not confirmed");
+              }
+              const currencyRow=currencyRows.results.length===1?currencyRows.results[0]:null;
+            const plan=row?JSON.parse(row.plan_json) as {
+              policyVersion?:string;evidenceRuleVersion?:string;treeWeightingRuleVersion?:string;
+              orderId?:string;snapshotCanonicalMaterial?:string;poolTransfers?:unknown[];
+              totalInputTahawy?:string;totalAccountedTahawy?:string;
+              lines?:Array<{mechanism:string;subpath:string|null;recipientId:string|null;disposition:string;
+                dispositionReason:string;amountTahawy:string;depthFromRoot:number|null}>;
+            }:null;
+            if (v4TahawyLines.success !== true || !Array.isArray(v4TahawyLines.results)) {
+              throw new Error("V4 TAHAWY line read was not confirmed");
+            }
+            const lines=v4TahawyLines.results;
+            const expectedLines=plan?.lines ?? [];
+            const canonicalRows=lines.map(line=>({
+              line_index:line.line_index,mechanism:line.mechanism,subpath:line.subpath,
+              recipient_id:line.recipient_id,disposition:line.disposition,
+              disposition_reason:line.disposition_reason,amount_tahawy:line.amount_tahawy,
+              depth_from_root:line.depth_from_root,
+            }));
+            const expectedRows=expectedLines.map((line,index)=>({
+              line_index:index,mechanism:line.mechanism,subpath:line.subpath,
+              recipient_id:line.recipientId,disposition:line.disposition,
+              disposition_reason:line.dispositionReason,amount_tahawy:line.amountTahawy,
+              depth_from_root:line.depthFromRoot,
+            }));
+            const sumByMechanism=(mechanism:string)=>expectedLines
+              .filter(line=>line.mechanism===mechanism)
+              .reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
+            const total=expectedLines.reduce((sum,line)=>sum+BigInt(line.amountTahawy),0n).toString();
+            const canonicalTahawy=(value:unknown)=>typeof value==="string" && /^(0|[1-9][0-9]*)$/.test(value);
+            if (v4TahawySurplus.success !== true || !Array.isArray(v4TahawySurplus.results)) {
+              throw new Error("V4 TAHAWY surplus read was not confirmed");
+            }
+            const surplusRows=v4TahawySurplus.results;
+            const expectedSurplus=expectedLines.map((line,index)=>({line,index}))
+              .filter(item=>item.line.disposition==="budget_surplus")
+              .map(({line,index})=>({
+                line_id:heldVault.id+":referral-v4:tahawy_units:line:"+index,
+                mechanism:line.mechanism,amount_tahawy:line.amountTahawy,reason:line.dispositionReason,
+              }))
+              .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            const actualSurplus=surplusRows.map(line=>({
+              line_id:line.line_id,mechanism:line.mechanism,amount_tahawy:line.amount_tahawy,reason:line.reason,
+            })).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+            const verified=plan?.snapshotCanonicalMaterial && currencyRow
+              ? validateReferralV3OrderEvidence(payload.fulfillmentEvidence?.referralV4OrderEvidence as never)
+              : null;
+            const recomputedEvidenceSha=verified?await digestReferralV3OrderEvidenceSnapshot(verified):null;
+            v4TahawyCommitValid=!!row && !!plan && !!currencyRow
+              && row.source_destination_commit_id===heldVault.id+":destination-plan-commit"
+              && row.source_currency===order.currency
+              && row.source_currency_minor_unit_precision===order.currency_minor_unit_precision
+              && row.source_currency_definition_version_id===order.currency_definition_version_id
+              && canonicalTahawy(row.vertical_pool_tahawy) && canonicalTahawy(row.horizontal_pool_tahawy)
+              && canonicalTahawy(row.total_input_tahawy) && canonicalTahawy(row.total_accounted_tahawy)
+              && expectedLines.every(line=>canonicalTahawy(line.amountTahawy))
+              && row.vertical_pool_tahawy===heldVault.referral_tree_share_tahawy
+              && row.horizontal_pool_tahawy===heldVault.transaction_referral_share_tahawy
+              && row.vertical_pool_tahawy===payload.snapshot?.tahawyComponents?.referralTree
+              && row.horizontal_pool_tahawy===payload.snapshot?.tahawyComponents?.transactionReferral
+              && row.source_fulfillment_evidence_sha256===destinationCommit.results?.[0]?.evidence_sha256
+              && row.evidence_json===currencyRow.evidence_json
+              && row.evidence_sha256===currencyRow.evidence_sha256
+              && row.evidence_sha256===recomputedEvidenceSha
+              && row.plan_sha256===row.committed_plan_sha256
+              && await digestHex(row.plan_json)===row.plan_sha256
+              && row.plan_sha256===row.committed_plan_sha256
+              && row.evidence_sha256===row.committed_evidence_sha256
+              && row.line_count===row.committed_line_count
+              && row.line_count===row.actual_line_count
+              && row.line_count===expectedLines.length
+              && row.total_input_tahawy===row.total_accounted_tahawy
+              && row.total_input_tahawy===row.committed_total_input_tahawy
+              && row.vertical_pool_tahawy===row.committed_vertical_pool_tahawy
+              && row.horizontal_pool_tahawy===row.committed_horizontal_pool_tahawy
+              && row.total_input_tahawy===plan.totalInputTahawy
+              && row.total_accounted_tahawy===plan.totalAccountedTahawy
+              && total===row.total_input_tahawy
+              && sumByMechanism("vertical")===row.vertical_pool_tahawy
+              && sumByMechanism("horizontal")===row.horizontal_pool_tahawy
+              && Array.isArray(plan.lines)
+              && plan.policyVersion==="referral-settlement-v4-independent-vertical-horizontal-pools"
+              && plan.evidenceRuleVersion==="referral-channel-v3-sole-available-mechanism-transfer"
+              && (plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V1 || plan.treeWeightingRuleVersion===REGISTRATION_TREE_RULE_V2)
+              && plan.treeWeightingRuleVersion===heldVault.tahawy_tree_weighting_rule_version
+              && plan.orderId===order.id && plan.snapshotCanonicalMaterial===row.evidence_json
+              && Array.isArray(plan.poolTransfers) && plan.poolTransfers.length===0
+              && JSON.stringify(canonicalRows)===JSON.stringify(expectedRows)
+              && row.actual_surplus_line_count===row.surplus_line_count
+              && row.surplus_line_count===expectedSurplus.length
+              && row.actual_surplus_count===row.surplus_line_count
+              && JSON.stringify(actualSurplus)===JSON.stringify(expectedSurplus);
+            if(order.commission_destination_policy_version===null){
+              const count=await db.prepare("SELECT COUNT(*) AS count FROM commission_pending_referral_v4_tahawy_plans WHERE vault_id=?")
+                .bind(heldVault.id).first<{count:number}>();
+              v4TahawyCommitValid=(count?.count ?? 0)===0 && rows.length===0
+                && (v4TahawyLines.results?.length ?? 0)===0
+                && (v4TahawySurplus.results?.length ?? 0)===0;
+            }
+          } catch { v4TahawyCommitValid=false; }
+          let horizontalEligibilityValid:boolean;
           try {
             const envelope=JSON.parse(heldVault.payload_json) as {fulfillmentEvidence?:{
               channelAvailability?:{horizontalReferralEligibilityDecisions?:unknown[]};
@@ -651,16 +1274,47 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             horizontalEligibilityValid=Array.isArray(expected)
               && expected.length===horizontalEligibilityRows?.count;
           } catch { horizontalEligibilityValid=false; }
-          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid)
+          const hasExactPayerTahawySnapshot=heldVault.payer_commission_tahawy_rule_version==="commission-payer-v3-equal-125bp-tahawy";
+          const expectedPayerTahawyLedgerCount=hasExactPayerTahawySnapshot ? 3 : 0;
+          // Exact v3 payer responsibility is journaled in TAHAWY units; legacy snapshots retain three currency-domain payer memo rows.
+          const expectedVaultCurrencyLedgerCount=hasExactPayerTahawySnapshot ? 0 : 3;
+          // Exact payer snapshots predate destination-policy V2 in some orders; only V2 creates the separate commission TAHAWY hold.
+          const hasDestinationTahawySnapshot=heldVault.destination_policy_version===COMMISSION_DESTINATION_POLICY_V2;
+          const expectedTahawyHoldCount=hasDestinationTahawySnapshot ? 1 : 0;
+          const canonicalLedgerValid=!!canonicalLedgerProjection
+            && canonicalLedgerProjection.ledger_related_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.destination_line_count+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
+            && canonicalLedgerProjection.vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
+            && canonicalLedgerProjection.exact_vault_currency_count===expectedVaultCurrencyLedgerCount
+            && canonicalLedgerProjection.destination_ledger_count===canonicalLedgerProjection.destination_line_count
+            && canonicalLedgerProjection.exact_destination_currency_count===canonicalLedgerProjection.destination_line_count
+            && canonicalLedgerProjection.exact_tahawy_line_count===canonicalLedgerProjection.tahawy_line_count
+            && canonicalLedgerProjection.tahawy_hold_count===expectedTahawyHoldCount
+            && canonicalLedgerProjection.payer_tahawy_count===expectedPayerTahawyLedgerCount
+            && canonicalLedgerProjection.referral_v4_ledger_count===0
+            && canonicalLedgerProjection.allocation_count===0
+            && canonicalLedgerProjection.allocation_ledger_count===0
+            && canonicalLedgerProjection.vault_tahawy_count===canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount
+            && (hasDestinationTahawySnapshot || (
+              canonicalLedgerProjection.destination_line_count===0
+              && canonicalLedgerProjection.tahawy_line_count===0
+              && canonicalLedgerProjection.referral_v4_line_count===0
+            ));
+          if(!payloadValid || guard?.count!==1 || !horizontalEligibilityValid || !routeValid || !destinationCommitValid || !referralV4CommitValid || !tahawyCommitValid || !v4TahawyCommitValid || !canonicalLedgerValid)
             return {ok:false as const,message:"الطلب مكتمل مع مخزن عمولة معلقة، لكن تعذر إثبات سلامة بصمة المخزن أو خطة التوزيع أو أدلة المسار؛ أوقفنا إعادة التأكيد للمراجعة."};
           return {ok:true as const,message:"الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."};
         }
       }
       if (order.status === "fulfilled") {
-        // A lost response may cause the client to retry after the original atomic
-        // fulfillment batch committed. Verify the persisted financial and audit
-        // facts; never recreate or mutate any ledger entry on this replay path.
-        const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
+        // Current v5 orders must replay through their pending-vault evidence above.
+        // Falling through to the legacy allocation reader would accept an incomplete
+        // modern fulfillment footprint when its canonical vault is missing.
+        if (order.commission_policy_version === SHARED_COMMISSION_POLICY_VERSION
+          || order.commission_destination_policy_version === COMMISSION_DESTINATION_POLICY_V2) {
+          return { ok:false as const, message:"تعذر العثور على مخزن العمولة المعتمد لطلب حديث؛ أوقفنا إعادة التأكيد بدلاً من الرجوع إلى دفتر التخصيص التاريخي." };
+        }
+        // Historical orders retain their read-only legacy replay path. No new
+        // allocation or ledger rows are created by this compatibility branch.
+        const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor!);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
         const replayAllocation = await loadFulfilledOrderReplayAllocation(db as never, order.id);
         if (!replayAllocation || ![
@@ -682,7 +1336,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           && replayV3Enrollment.results.length === 0
           ? await loadReferralV2VerticalEvidenceSnapshot(db, {
               orderId:order.id,allocationId:replayAllocation.id,merchantId:user.id,
-              customerId:order.customer_user_id ?? "",treeRuleVersion:order.referral_tree_rule_version,
+              customerId:customerUserId,treeRuleVersion:order.referral_tree_rule_version,
               distributionPolicyVersion:REFERRAL_DISTRIBUTION_POLICY_V2,
             })
           : null;
@@ -691,13 +1345,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return { ok:false as const, message:"لقطة أدلة V2 الرأسية غير موجودة أو غير صالحة؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
         const channelAvailability = await loadOrderReferralChannelAvailability(
-          db,order,user.id,"fulfilled",replayAllocation.id,replayVerticalSnapshot ?? undefined,
+          db,{...order,referral_distribution_policy_version:order.referral_distribution_policy_version!},user.id,"fulfilled",replayAllocation.id,replayVerticalSnapshot ?? undefined,
           replayV3Enrollment.results.length === 1,
         );
         if (!channelAvailability.routeValid) {
           return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
         }
-        const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+        const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor!)));
         const v3Enrollment = replayV3Enrollment.results.length === 1
           ? await loadReferralV3ReplayEnrollment(db as never, replayAllocation.id, order.id)
           : null;
@@ -709,7 +1363,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (v3Enrollment) {
           const v3Pools = resolveAndValidateReferralV3ReplayAllocation(v3Enrollment, {
             currency: order.currency,
-            treeWeightingRuleVersion: order.referral_tree_rule_version,
+            treeWeightingRuleVersion: order.referral_tree_rule_version!,
             verticalSourcePoolMinor: baseExpected.referralTreeShareMinor,
             horizontalSourcePoolMinor: baseExpected.transactionReferralShareMinor,
             verticalSourcePoolTahawy: baseExpectedTahawy.referralTreeTahawy.toString(),
@@ -736,7 +1390,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           };
         } else {
           const legacyReplayAllocation = resolveLegacyFulfilledReplayAllocation({
-            policyVersion: order.referral_distribution_policy_version,
+            policyVersion: order.referral_distribution_policy_version!,
             baseExpected,
             baseExpectedTahawy,
             availability: channelAvailability,
@@ -756,8 +1410,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
           commissionRuleVersion: expected.ruleVersion,
           referralChannelRuleVersion: replayAllocation.referral_channel_rule_version,
-          referralTreeRuleVersion: order.referral_tree_rule_version,
-          referralDistributionPolicyVersion: order.referral_distribution_policy_version,
+          referralTreeRuleVersion: order.referral_tree_rule_version!,
+          referralDistributionPolicyVersion: order.referral_distribution_policy_version!,
           commissionTahawy: expectedTahawy.commissionTahawy.toString(),
           projectTahawy: expectedTahawy.projectTahawy.toString(),
           referralTreeTahawy: expectedTahawy.referralTreeTahawy.toString(),
@@ -773,6 +1427,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             associationPoolMinor: expected.associationPoolMinor,
             canonicalProductId: order.canonical_product_id ?? null,
             sellerMerchantId: user.id,
+            customerId: customerUserId,
             currency: order.currency,
             ruleVersion: expected.ruleVersion,
             associationTahawy: expectedTahawy.associationTahawy,
@@ -785,15 +1440,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (order.commission_snapshot_required !== 1) {
+        return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
+      }
       // All new commission writes go through the pending vault and canonical journal.
       // Legacy allocation writers remain unreachable compatibility code for historical review only.
       const mustHoldCommission = true;
       if(mustHoldCommission){
-        const channelAvailability=await loadOrderReferralChannelAvailability(db,order,user.id,"order_pending");
+        const channelAvailability=await loadOrderReferralChannelAvailability(db,{...order,referral_distribution_policy_version:order.referral_distribution_policy_version!},user.id,"order_pending");
         if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
           || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
-        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id);
+        const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,customerUserId);
         const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
           i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,s.status AS session_status,s.path_snapshot_json
           FROM stockout_route_order_intents i LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
@@ -811,29 +1469,25 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
         type RoleAncestryResult = Awaited<ReturnType<typeof loadVerifiedReferralV3RoleAncestry>>;
         let merchantPath: RoleAncestryResult | null;
-        let customerPath: RoleAncestryResult | null;
+        let customerPath: RoleAncestryResult;
         let verticalAncestryEvidence: { merchant: unknown; customer: unknown } | null;
         try {
           merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
-          customerPath = order.customer_user_id
-            ? await loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")
-            : null;
+          customerPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,customerUserId,"customer","accepted");
           const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
             && merchantPath.evidence.orderId === order.id
             && merchantPath.evidence.subjectId === user.id
             && !!merchantPath.evidence.snapshotDigest;
-          const customerEvidenceComplete = !order.customer_user_id || (
-            customerPath?.evidence.authoritativeComplete === true
+          const customerEvidenceComplete = customerPath.evidence.authoritativeComplete
             && customerPath.evidence.orderId === order.id
-            && customerPath.evidence.subjectId === order.customer_user_id
-            && !!customerPath.evidence.snapshotDigest
-          );
+            && customerPath.evidence.subjectId === customerUserId
+            && !!customerPath.evidence.snapshotDigest;
           if (!merchantEvidenceComplete || !customerEvidenceComplete) {
             return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
           }
           verticalAncestryEvidence = {
             merchant:merchantPath,
-            customer:customerPath ?? {state:"not_applicable",reason:"guest order has no authenticated customer account"},
+            customer:customerPath,
           };
         } catch {
           return {ok:false as const,message:"تعذر تثبيت دليل سلسلة الإحالة الرأسية عند إتمام الطلب؛ أوقفنا العملية للمراجعة دون إنشاء قيود مالية."};
@@ -862,21 +1516,21 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             : horizontalRecipients.length > 0 ? "verified_present" as const : "verified_absent" as const;
           const verticalMerchantRecipients = merchantPath.beneficiaryIdsRootToLeaf
             .map((id, depthFromRoot) => ({ id, depthFromRoot }));
-          const verticalCustomerRecipients = customerPath?.beneficiaryIdsRootToLeaf
-            .map((id, depthFromRoot) => ({ id, depthFromRoot })) ?? [];
+          const verticalCustomerRecipients = customerPath.beneficiaryIdsRootToLeaf
+            .map((id, depthFromRoot) => ({ id, depthFromRoot }));
           try {
             const commissionEvidence = {
               sellerMerchantId: user.id,
-              customerId: order.customer_user_id ?? "guest-order:" + order.id,
+              customerId: customerUserId,
               associationMerchantIds: associationCandidates.candidates.map((candidate) => candidate.merchant_id),
               associationState,
               verticalMerchant: { state: merchantPath.evidence.state, recipients: verticalMerchantRecipients },
               verticalCustomer: {
-                state: customerPath?.evidence.state ?? "verified_absent",
+                state: customerPath.evidence.state,
                 recipients: verticalCustomerRecipients,
               },
               horizontalMerchant: { state: horizontalState, recipients: horizontalRecipients.map((id) => ({ id })) },
-              treeWeightingRuleVersion: order.referral_tree_rule_version,
+              treeWeightingRuleVersion: order.referral_tree_rule_version!,
             };
             destinationPlan = planCommissionEntitlements({
               commissionMinor: order.commission_total_minor!,
@@ -899,7 +1553,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               destinationPlans: [destinationPlan],
             });
             tahawyPlan = planCommissionTahawyEntitlements({
-              grossMinor: order.commission_basis_minor,
+              grossMinor: order.commission_basis_minor!,
               evidence: commissionEvidence,
             });
             if (destinationPlan.policyVersion !== order.commission_destination_policy_version) {
@@ -926,11 +1580,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const effectivePayerSnapshotSha256=effectivePayerSnapshotJson ? await digestHex(effectivePayerSnapshotJson) : null;
         const snapshot={
           schemaVersion:1,orderId:order.id,merchantId:user.id,productId:order.product_id,
-          canonicalProductId:order.canonical_product_id,customerUserId:order.customer_user_id,
+          canonicalProductId:order.canonical_product_id,customerUserId,
           originalQuantity:originalOrderQuantity,cancelledQuantity,quantityAdjustmentIds:quantityAdjustments.map(row=>row.id),
           quantityAdjustmentsSha256:quantityAdjustmentEvidenceSha256,
           currency:order.currency,currencyMinorUnitPrecision:order.currency_minor_unit_precision,currencyDefinitionVersionId:order.currency_definition_version_id,unitPriceMinor:order.unit_price_minor,quantity:order.quantity,
-          grossMinor:order.commission_basis_minor,commissionPolicyVersion:order.commission_policy_version,
+          grossMinor:order.commission_basis_minor!,commissionPolicyVersion:order.commission_policy_version,
           commissionTransactionKind:order.commission_transaction_kind,commissionRateRuleVersion:order.commission_rate_rule_version,
           commissionRateBasisPoints:order.commission_rate_basis_points,commissionPayerRuleVersion:order.commission_payer_rule_version,
           commissionPayer:order.commission_payer,commissionSplitRuleVersion:order.commission_split_rule_version,
@@ -959,9 +1613,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           } : null,
         };
         const snapshotSha256=await digestHex(JSON.stringify(snapshot));
-        const routeFulfilledEvidenceId=routeIntent ? uuid() : null;
-        const routeFulfilledEventId=routeIntent ? uuid() : null;
-        const vaultId=uuid();
+        let routeFulfilledEvidenceId:string|null;
+        let routeFulfilledEventId:string|null;
+        let vaultId:string;
+        try {
+          routeFulfilledEvidenceId=routeIntent ? uuid() : null;
+          routeFulfilledEventId=routeIntent ? uuid() : null;
+          vaultId=uuid();
+        } catch {
+          return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لأدلة إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
+        }
         let referralV4Evidence: Awaited<ReturnType<typeof buildPendingReferralV4FulfillmentEvidence>> | null = null;
         if (destinationPlan && destinationEvidenceSha256) {
           if (!referralV3RoutePreflight) {
@@ -992,14 +1653,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
               orderId:order.id,
               merchantId:user.id,
-              customerId:order.customer_user_id,
+              customerId:customerUserId,
               merchantPath:merchantPath!,
               customerPath,
               routePreflight:referralV3RoutePreflight,
               eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
               eligibilityDecisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
                 ...decision,
-                id:"horizontal-referral-eligibility-preflight:"+order.id+":"+decision.routeHopId,
+                id:"horizontal-referral-eligibility-preflight:"+fulfilledOrderId+":"+decision.routeHopId,
               })),
               fulfilledEvidenceId:routeFulfilledEvidenceId,
               fulfilledEventId:routeFulfilledEventId,
@@ -1029,12 +1690,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             planSha256:tahawyPlanSha256,evidenceSha256:destinationEvidenceSha256,
           } : {status:"not_snapshotted",reason:"historical order has no canonical V2 destination evidence"},
         });
-        const payloadSha256=await digestHex(payloadJson),guardEventId=uuid(),fulfilledEventId=uuid();
+        const payloadSha256=await digestHex(payloadJson);
+        let guardEventId:string,fulfilledEventId:string,fulfilledEventGuardId:string;
+        try {
+          guardEventId=uuid();
+          fulfilledEventId=uuid();
+          fulfilledEventGuardId=uuid();
+        } catch {
+          return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لحفظ دليل الإتمام؛ لم تتغير حالة الطلب أو القيود."};
+        }
         const statements:unknown[]=[];
         const vaultInput={
           id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
           currencyMinorUnitPrecision:order.currency_minor_unit_precision!,currencyDefinitionVersionId:order.currency_definition_version_id!,
-          grossMinor:order.commission_basis_minor,commissionTotalMinor:order.commission_total_minor!,
+          grossMinor:order.commission_basis_minor!,commissionTotalMinor:order.commission_total_minor!,
           buyerCommissionMinor:order.buyer_commission_minor!,sellerCommissionMinor:order.seller_commission_minor!,
           buyerPayableTotalMinor:order.buyer_payable_total_minor!,sellerNetMinor:order.seller_net_minor!,
           commissionPolicyVersion:order.commission_policy_version!,commissionRateRuleVersion:order.commission_rate_rule_version!,
@@ -1062,6 +1731,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
            effectivePayerBudgetSurplusRemainderTahawy:effectivePayerTahawySnapshot?.budgetSurplusRemainderTahawy ?? null,
            effectivePayerSnapshotJson,effectivePayerSnapshotSha256,
           snapshotSha256,payloadJson,payloadSha256,destinationPlanSha256,
+          destinationEvidenceSha256:destinationEvidenceSha256!,
           destinationPlanStatus,fulfillmentGuardEventId:guardEventId,
         };
         statements.push(buildCommissionPendingVaultAnchorStatement({db,...vaultInput}));
@@ -1073,7 +1743,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // sentinel makes a missing customer-visible event roll back the entire
         // vault, order transition, destination, and fulfillment evidence batch.
         statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfilled_event_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=? WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled')")
-          .bind(uuid(),user.id,fulfilledEventId,user.id,order.id,user.id));
+          .bind(fulfilledEventGuardId,user.id,fulfilledEventId,user.id,order.id,user.id));
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
           statements.push(...buildCommissionPendingDestinationStatements({
             db,
@@ -1091,6 +1761,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db,
             vault:vaultInput,
             plan:tahawyPlan,
+            sellerMerchantId:user.id,
+            customerId:customerUserId,
             planSha256:tahawyPlanSha256,
             evidenceSha256:destinationEvidenceSha256,
           }));
@@ -1122,7 +1794,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           horizontalEligibilityCount=horizontalEligibilityStatements.length;
           statements.push(...horizontalEligibilityStatements);
         }
-        let v4CommitIndex=-1;
+        let v4CommitIndex=-1,v4TahawyCommitIndex=-1;
         if (destinationPlan && destinationEvidenceSha256 && referralV4Evidence) {
           try {
             if (order.referral_tree_rule_version !== REGISTRATION_TREE_RULE_V1) {
@@ -1146,6 +1818,29 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             },destinationPlan);
             v4CommitIndex=statements.length+v4Persistence.statements.length-1;
             statements.push(...v4Persistence.statements);
+            if (!tahawyPlan) throw new Error("V4 TAHAWY source pools are missing from the immutable vault snapshot");
+            const v4TahawyPersistence = await buildCommissionReferralV4PendingTahawyPlan(db as never,{
+              vaultId,
+              orderId:order.id,
+              sourceDestinationCommitId:vaultId+":destination-plan-commit",
+              sourceFulfillmentEvidenceSha256:destinationEvidenceSha256,
+              sourceCurrency:order.currency,
+              sourceCurrencyMinorUnitPrecision:order.currency_minor_unit_precision!,
+              sourceCurrencyDefinitionVersionId:order.currency_definition_version_id!,
+              verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy),
+              horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy),
+              orderEvidence:referralV4Evidence.orderEvidence,
+              treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+              verticalMerchantRecipients:referralV4Evidence.verticalMerchantRecipients,
+              verticalCustomerRecipients:referralV4Evidence.verticalCustomerRecipients,
+              horizontalMerchantRecipients:referralV4Evidence.horizontalMerchantRecipients,
+            },vaultInput);
+            if (v4Persistence.evidenceJson !== v4TahawyPersistence.evidenceJson
+              || v4Persistence.evidenceSha256 !== v4TahawyPersistence.evidenceSha256) {
+              throw new Error("V4 currency and TAHAWY plans do not share one canonical referral evidence snapshot");
+            }
+            v4TahawyCommitIndex=statements.length+v4TahawyPersistence.statements.length-1;
+            statements.push(...v4TahawyPersistence.statements);
           } catch {
             return {ok:false as const,message:"تعذر إنشاء خطة إحالات V4 المتطابقة مع لقطة العمولة؛ أوقفنا الإتمام دون إنشاء قيود مالية."};
           }
@@ -1154,18 +1849,46 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         statements.push(buildVaultFulfillmentGuard({db,eventId:guardEventId,orderId:order.id,merchantId:user.id,vaultId,payloadSha256}));
         let results;
         try{results=await db.batch(statements as never);}
-        catch{return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};}
-        if(!results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[fulfilledEventIndex]?.meta?.changes
-          || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
-          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
-          || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
-          || !results[guardIndex]?.meta?.changes)
+        catch(error){
+          console.error("[order-fulfillment] pending-vault atomic batch failed",error instanceof Error ? error.message : String(error),"statementCount="+statements.length);
+          try {
+            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId,destinationPlanRequired:Boolean(destinationPlan),v4CurrencyPlanRequired:v4CommitIndex>=0,v4TahawyPlanRequired:v4TahawyCommitIndex>=0,horizontalEligibilityCount})) {
+              return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
+            }
+          } catch {
+            return {ok:false as const,message:"تعذر تأكيد نتيجة إتمام الطلب بعد انقطاع الاتصال؛ لا تبدأ طلبًا بديلًا قبل مراجعة حالة الطلب الأصلي."};
+          }
+          return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};
+        }
+        if(!Array.isArray(results) || results.length !== statements.length
+          || results.some(result => result.success !== true)
+          || [0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)
+          || (routeEvidenceIndex>=0 && [routeEvidenceIndex,routeSessionIndex,routeEventIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1))
+          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>Number(result?.meta?.changes ?? Number.NaN) !== 1))
+          || (v4CommitIndex>=0 && Number(results[v4CommitIndex]?.meta?.changes ?? Number.NaN) !== 1)
+          || (v4TahawyCommitIndex>=0 && Number(results[v4TahawyCommitIndex]?.meta?.changes ?? Number.NaN) !== 1)) {
+          try {
+            if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId,destinationPlanRequired:Boolean(destinationPlan),v4CurrencyPlanRequired:v4CommitIndex>=0,v4TahawyPlanRequired:v4TahawyCommitIndex>=0,horizontalEligibilityCount})) {
+              return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
+            }
+          } catch {
+            return {ok:false as const,message:"تعذر تأكيد اكتمال أدلة الطلب بعد تنفيذ الدفعة؛ لا تبدأ طلبًا بديلًا قبل مراجعة الطلب الأصلي."};
+          }
           return {ok:false as const,message:"لم تكتمل جميع أدلة إتمام الطلب ومخزن العمولة؛ أوقفنا التأكيد للمراجعة."};
+        }
         return {ok:true as const,message:destinationPlan ? "تم إتمام الطلب. حُفظت لقطة العمولة النقدية وTAHAWY وخطوط الاستحقاق وفائض الميزانية في دفتر العمولة الموحد ذريًا؛ دون تحصيل نقدي أو صرف أو تسوية." : "تم إتمام الطلب مع حجز العمولة في دفتر المراجعة؛ لم تُنشأ توزيعات مستفيدين أو مدفوعات لغياب لقطة سياسة التوزيع المعتمدة."};
       }
       return {ok:false as const,message:"تم تعطيل مسار الترحيل المحاسبي القديم؛ يجب أن تمر كل استحقاقات العمولة عبر دفتر العمولة الموحد قبل أي تسوية."};
+      } catch {
+        return {ok:false as const,message:"تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة؛ لم نؤكد الإتمام أو أي تسوية."};
+      }
     }
-    const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote);
+    let clientIp:string|null;
+    try { clientIp=requestIp(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب؛ لم يتم تحديث حالة الطلب."};
+    }
+    if(!clientIp) return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب؛ لم يتم تحديث حالة الطلب."};
+    const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp);
     if (accepted === null) return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
     if (!accepted) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
     return { ok: true as const };

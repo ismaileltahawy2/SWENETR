@@ -1,4 +1,6 @@
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -9,6 +11,12 @@ const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
 let db: Database;
+
+const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
+const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
+const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
+const tahawyAggregationApi = readFileSync(join(import.meta.dir, "../src/lib/api/tahawy.functions.ts"), "utf8");
+
 
 describe("migration inventory", () => {
   test("uses unique migration filenames and preserves known historical duplicate prefixes", () => {
@@ -25,6 +33,7 @@ describe("migration inventory", () => {
       ["0119", 2],
       ["0122", 2],
       ["0123", 2],
+      ["0218", 2],
       ["0268", 2],
     ]);
 
@@ -44,47 +53,100 @@ const TEST_CURRENCY_DEFINITIONS = {
 } as const;
 
 function currencySnapshot(currency: string) {
-  const snapshot = TEST_CURRENCY_DEFINITIONS[currency as keyof typeof TEST_CURRENCY_DEFINITIONS];
-  if (!snapshot) throw new Error(`Missing approved test currency fixture for ${currency}`);
-  return snapshot;
+  const snapshot = db.query(`
+    SELECT d.iso_numeric_code,d.minor_unit_precision,d.id
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+  `).get(currency) as { iso_numeric_code: string; minor_unit_precision: number; id: string } | null;
+  if (!snapshot) throw new Error(`Missing current approved test currency definition for ${currency}`);
+  return { numeric: snapshot.iso_numeric_code, precision: snapshot.minor_unit_precision, versionId: snapshot.id };
 }
 
 function seedApprovedCurrencyFixtures() {
   const sourceRelease = "SIX-LIST-ONE-TEST-FIXTURE-2026-11-27";
   const sourceSha256 = "0".repeat(64);
   const approvedAt = "2026-11-27T00:00:00Z";
-  const reason = "Synthetic test fixture for the explicitly approved ISO currency scope";
+  const reason = "Synthetic fixture for an explicitly approved ISO currency definition";
   for (const [code, definition] of Object.entries(TEST_CURRENCY_DEFINITIONS)) {
-    db.query(`
-      INSERT INTO currency_definition_versions (
-        id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
-        source_release,source_evidence_reference,approval_status,effective_at,
-        approved_by,approved_at,approval_reason
-      ) VALUES (
-        ?,?,?,?,'SIX_ISO_4217_MAINTENANCE_AGENCY',
-        'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml',
-        ?,'Synthetic fixture only; not production source evidence','approved',?,
-        'test-owner',?,?
-      )
-    `).run(definition.versionId, code, definition.numeric, definition.precision,
-      sourceRelease, approvedAt, approvedAt, reason);
-    db.query(`
-      INSERT INTO currency_definition_registry_events (
-        id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
-        source_release,source_sha256,actor_user_id,reason,created_at
-      ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
-    `).run(`test-currency-activation-${code}`, code, definition.versionId,
-      sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
-    db.query(`
-      INSERT INTO currency_definition_registry_current (
-        currency_code,definition_version_id,registry_status,source_release,source_sha256,
-        changed_by,change_reason,changed_at
-      ) VALUES (?,?,'active',?,?,?,?,?)
-    `).run(code, definition.versionId, sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+    const current = db.query(`
+      SELECT c.definition_version_id,c.registry_status,d.minor_unit_precision
+      FROM currency_definition_registry_current c
+      LEFT JOIN currency_definition_versions d ON d.id=c.definition_version_id
+      WHERE c.currency_code=?
+    `).get(code) as { definition_version_id: string | null; registry_status: string; minor_unit_precision: number | null } | null;
+    if (current?.registry_status === "active" && current.minor_unit_precision === definition.precision
+      && current.definition_version_id) continue;
+
+    let approved = db.query(`
+      SELECT id FROM currency_definition_versions
+      WHERE currency_code=? AND approval_status='approved' AND minor_unit_precision=?
+      ORDER BY approved_at DESC,id LIMIT 1
+    `).get(code, definition.precision) as { id: string } | null;
+    if (!approved) {
+      db.query(`
+        INSERT OR IGNORE INTO currency_definition_versions (
+          id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+          source_release,source_evidence_reference,approval_status,effective_at,
+          approved_by,approved_at,approval_reason
+        ) VALUES (
+          ?,?,?,?,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+          'https://www.six-group.com/dam/download/financial-information/data-center/iso-currency/lists/list-one.xml',
+          ?,'Synthetic fixture only; not production source evidence','approved',?,
+          'test-owner',?,?
+        )
+      `).run(definition.versionId, code, definition.numeric, definition.precision,
+        sourceRelease, approvedAt, approvedAt, reason);
+      approved = db.query(`
+        SELECT id FROM currency_definition_versions
+        WHERE id=? AND currency_code=? AND approval_status='approved' AND minor_unit_precision=?
+      `).get(definition.versionId, code, definition.precision) as { id: string } | null;
+    }
+    if (!approved) throw new Error(`No approved test currency version exists for ${code}`);
+
+    if (!current) {
+      db.query(`
+        INSERT INTO currency_definition_registry_events (
+          id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+          source_release,source_sha256,actor_user_id,reason,created_at
+        ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+      `).run(`test-currency-activation-${code}`, code, approved.id,
+        sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+      db.query(`
+        INSERT OR IGNORE INTO currency_definition_registry_current (
+          currency_code,definition_version_id,registry_status,source_release,source_sha256,
+          changed_by,change_reason,changed_at
+        ) VALUES (?,?,'active',?,?,?,?,?)
+      `).run(code, approved.id, sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+    } else if (current.registry_status === "withdrawn") {
+      db.query(`
+        INSERT INTO currency_definition_registry_events (
+          id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+          source_release,source_sha256,actor_user_id,reason,created_at
+        ) VALUES (?,?, 'activated',NULL,?,?,?,?,?,?)
+      `).run(`test-currency-reactivation-${code}`, code, approved.id,
+        sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+      db.query(`
+        UPDATE currency_definition_registry_current SET definition_version_id=?,registry_status='active',
+          source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=? WHERE currency_code=?
+      `).run(approved.id, sourceRelease, sourceSha256, "test-owner", reason, approvedAt, code);
+    } else {
+      db.query(`
+        INSERT INTO currency_definition_registry_events (
+          id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+          source_release,source_sha256,actor_user_id,reason,created_at
+        ) VALUES (?,?, 'superseded',?,?,?,?,?,?,?)
+      `).run(`test-currency-superseded-${code}`, code, current.definition_version_id, approved.id,
+        sourceRelease, sourceSha256, "test-owner", reason, approvedAt);
+      db.query(`
+        UPDATE currency_definition_registry_current SET definition_version_id=?,registry_status='active',
+          source_release=?,source_sha256=?,changed_by=?,change_reason=?,changed_at=? WHERE currency_code=?
+      `).run(approved.id, sourceRelease, sourceSha256, "test-owner", reason, approvedAt, code);
+    }
     db.query(`
       UPDATE products SET currency_minor_unit_precision=?,currency_definition_version_id=?
       WHERE currency=?
-    `).run(definition.precision, definition.versionId, code);
+    `).run(definition.precision, approved.id, code);
   }
 }
 
@@ -140,7 +202,7 @@ function seedReferralEntitlement(
 
   db.query(`
     INSERT INTO orders (
-      id, product_id, merchant_id, customer_name, customer_phone,
+      id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency,
       currency_minor_unit_precision, currency_definition_version_id,
       commission_basis_minor, status, commission_snapshot_required,
@@ -149,25 +211,27 @@ function seedReferralEntitlement(
       commission_payer_rule_version, commission_payer,
       commission_split_rule_version, commission_total_minor,
       buyer_commission_minor, seller_commission_minor,
-      buyer_payable_total_minor, seller_net_minor
-    ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+      buyer_payable_total_minor, seller_net_minor,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
+    ) VALUES (?, ?, 'aggregation-merchant', 'aggregation-customer', 'Test Customer',
       '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?, ?,
       1000000, 'accepted', 1,
-      'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-      'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000)
-  `).run(orderId, productId, sourceCurrency, currency.precision, currency.versionId);
+      'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
+      'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
+      'shared', 'commission-split-v2-50-20-20-10', 25000, 12500, 12500, 1012500, 987500, ?, ?, ?)
+  `).run(orderId, productId, sourceCurrency, currency.precision, currency.versionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
 
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       commission_rate_rule_version, project_share_minor, referral_share_minor,
       association_pool_minor, referral_tree_share_minor,
-      transaction_referral_share_minor, rule_version, referral_channel_rule_version
+      transaction_referral_share_minor, rule_version, referral_channel_rule_version,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
     ) VALUES (?, ?, ?, ?, 1000000, 25000, 'commission-rate-v2-250bp',
       12500, 10000, 2500, 5000, 5000,
       'commission-split-v2-50-20-20-10',
-      'referral-channel-v2-full-share-to-sole-verified-path')
+      'referral-channel-v2-full-share-to-sole-verified-path', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
   `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
 
   if (orderStatus === "fulfilled") {
@@ -207,26 +271,52 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     ) VALUES ('association-match-product', ?, 'Matching Association Product',
       1000000, 'EGP', ?, ?, 10, 'association-canonical')
   `).run(beneficiaryUserId, currency.precision, currency.versionId);
-  db.query(`
-    INSERT INTO orders (
-      id, product_id, merchant_id, customer_name, customer_phone,
-      delivery_address, quantity, unit_price_minor, total_minor, currency,
-      currency_minor_unit_precision, currency_definition_version_id,
-      commission_basis_minor, status, canonical_product_id,
-      commission_snapshot_required, commission_policy_version,
-      commission_transaction_kind, commission_rate_rule_version,
-      commission_rate_basis_points, commission_payer_rule_version,
-      commission_payer, commission_split_rule_version,
-      commission_total_minor, buyer_commission_minor, seller_commission_minor,
-      buyer_payable_total_minor, seller_net_minor
-    ) VALUES ('association-source-order', 'association-sold-product',
-      'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
-      1, 1000000, 1000000, 'EGP', ?, ?, 1000000, 'accepted', 'association-canonical',
-      1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-      'buyer', 'commission-split-v2-50-20-20-10',
-      25000, 25000, 0, 1025000, 1000000)
-  `).run(currency.precision, currency.versionId);
+
+  const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+    lineId: "association-source-order-key",
+    merchantId: "aggregation-merchant",
+    unitPriceMinor: 1000000,
+    quantity: 1,
+    currency: "EGP",
+    currencyMinorUnitPrecision: currency.precision,
+    currencyDefinitionVersionId: currency.versionId,
+  });
+  const payerSnapshotJson = JSON.stringify(payerSnapshot);
+  const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
+  const commissionTahawy = BigInt(payerSnapshot.commissionTahawy);
+  const projectShareTahawy = (commissionTahawy * 50n / 100n).toString();
+  const referralTreeShareTahawy = (commissionTahawy * 20n / 100n).toString();
+  const transactionReferralShareTahawy = (commissionTahawy * 20n / 100n).toString();
+  const associationShareTahawy = (commissionTahawy * 10n / 100n).toString();
+
+  const orderColumns = [
+    "id", "idempotency_key", "product_id", "merchant_id", "customer_user_id", "customer_name", "customer_phone",
+    "delivery_address", "quantity", "unit_price_minor", "total_minor", "currency",
+    "currency_minor_unit_precision", "currency_definition_version_id", "commission_basis_minor",
+    "status", "canonical_product_id", "commission_snapshot_required", "commission_policy_version",
+    "commission_transaction_kind", "commission_rate_rule_version", "commission_rate_basis_points",
+    "commission_payer_rule_version", "commission_payer", "commission_split_rule_version",
+    "commission_total_minor", "buyer_commission_minor", "seller_commission_minor",
+    "buyer_payable_total_minor", "seller_net_minor", "referral_tree_rule_version",
+    "referral_distribution_policy_version", "commission_destination_policy_version",
+    "commission_payer_tahawy_rule_version", "commission_total_tahawy", "buyer_commission_tahawy",
+    "seller_commission_tahawy", "budget_surplus_remainder_tahawy",
+    "commission_payer_tahawy_snapshot_json", "commission_payer_tahawy_snapshot_sha256",
+  ];
+  const orderValues = [
+    "association-source-order", "association-source-order-key", "association-sold-product",
+    "aggregation-merchant", "aggregation-customer", "Test Customer", "0000000000", "Test Address", 1, 1000000, 1000000,
+    "EGP", currency.precision, currency.versionId, 1000000, "accepted", "association-canonical",
+    1, "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale",
+    "commission-rate-v2-250bp", 250, "commission-payer-v2-shared-125bp", "shared",
+    "commission-split-v2-50-20-20-10", 25000, 12500, 12500, 1012500, 987500,
+    TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY,
+    payerSnapshot.payerRuleVersion, payerSnapshot.commissionTahawy, payerSnapshot.buyerCommissionTahawy,
+    payerSnapshot.sellerCommissionTahawy, payerSnapshot.budgetSurplusRemainderTahawy,
+    payerSnapshotJson, payerSnapshotSha256,
+  ];
+  db.query(`INSERT INTO orders (${orderColumns.join(",")}) VALUES (${orderColumns.map(() => "?").join(",")})`).run(...orderValues);
+
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
@@ -235,14 +325,19 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       transaction_referral_share_minor, referral_channel_rule_version,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
-      tahawy_rule_version, rule_version
+      tahawy_rule_version, rule_version,
+      referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
     ) VALUES ('association-source-allocation', 'association-source-order',
       'association-source-allocation-key', 'EGP', 1000000, 25000,
       'commission-rate-v2-250bp', 12500, 10000, 2500, 5000, 5000,
       'referral-channel-v2-full-share-to-sole-verified-path',
-      '25000', '12500', '5000', '5000', '2500',
-      'tahawy-v1', 'commission-split-v2-50-20-20-10')
-  `).run();
+      ?, ?, ?, ?, ?,
+      'tahawy-v1', 'commission-split-v2-50-20-20-10',
+      'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
+  `).run(
+    payerSnapshot.commissionTahawy, projectShareTahawy, referralTreeShareTahawy,
+    transactionReferralShareTahawy, associationShareTahawy,
+  );
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
 
   // Eligibility is based on three completed sales by the receiving merchant,
@@ -252,7 +347,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     const saleAllocationId = `association-beneficiary-allocation-${sourceId}-${index}`;
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         currency_minor_unit_precision, currency_definition_version_id,
         commission_basis_minor, status, canonical_product_id,
@@ -261,25 +356,27 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         commission_rate_basis_points, commission_payer_rule_version,
         commission_payer, commission_split_rule_version,
         commission_total_minor, buyer_commission_minor, seller_commission_minor,
-        buyer_payable_total_minor, seller_net_minor
-      ) VALUES (?, 'association-match-product', ?, 'Test Customer',
+        buyer_payable_total_minor, seller_net_minor,
+        referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
+      ) VALUES (?, 'association-match-product', ?, 'aggregation-customer', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP', ?, ?,
         1000000, 'accepted', 'association-canonical',
-        1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-        'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-        'buyer', 'commission-split-v2-50-20-20-10',
-        25000, 25000, 0, 1025000, 1000000)
-    `).run(saleOrderId, beneficiaryUserId, currency.precision, currency.versionId);
+        1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
+        'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
+        'shared', 'commission-split-v2-50-20-20-10',
+        25000, 12500, 12500, 1012500, 987500, ?, ?, ?)
+    `).run(saleOrderId, beneficiaryUserId, currency.precision, currency.versionId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
         commission_rate_rule_version, project_share_minor, referral_share_minor,
         association_pool_minor, referral_tree_share_minor,
-        transaction_referral_share_minor, referral_channel_rule_version, rule_version
+        transaction_referral_share_minor, referral_channel_rule_version, rule_version,
+        referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
       ) VALUES (?, ?, ?, 'EGP', 1000000, 25000, 'commission-rate-v2-250bp',
         12500, 10000, 2500, 5000, 5000,
         'referral-channel-v2-full-share-to-sole-verified-path',
-        'commission-split-v2-50-20-20-10')
+        'commission-split-v2-50-20-20-10', 'registration-tree-v1-child-double-parent', 'referral-distribution-v2-dual-vertical-independent-channels', 'commission-destination-v2-project50-association10-horizontal20-vertical20')
     `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
   }
@@ -290,7 +387,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         id, allocation_id, order_id, merchant_id, matched_product_id,
         amount_minor, currency, status, eligibility_snapshot
       ) VALUES (?, 'association-source-allocation', 'association-source-order',
-        ?, 'association-match-product', 1000, 'EGP', 'held', 'verified-product-and-membership')
+        ?, 'association-match-product', 2500, 'EGP', 'held', 'verified-product-and-membership')
     `).run("association-legacy-reward-" + sourceId, beneficiaryUserId);
   }
   db.query(`
@@ -298,11 +395,10 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       id, allocation_id, order_id, merchant_id, matched_product_id,
       amount_tahawy, currency, rule_version, eligibility_snapshot, status
     ) VALUES (?, 'association-source-allocation', 'association-source-order',
-      ?, 'association-match-product', '1000', 'EGP',
+      ?, 'association-match-product', ?, 'EGP',
       'commission-split-v2-50-20-20-10', 'verified-product-and-membership', 'held')
-  `).run(sourceId, beneficiaryUserId);
+  `).run(sourceId, beneficiaryUserId, associationShareTahawy);
 }
-
 function insertEntry(row: ReturnType<typeof claim>, seedSource = true) {
   if (seedSource && row.entry_kind === "claim" && row.source_entitlement_type === "referral_tree_reward") {
     const existing = db.query("SELECT id FROM referral_tree_rewards WHERE id = ?").get(row.source_entitlement_id);
@@ -335,6 +431,7 @@ beforeEach(() => {
   }
   seedApprovedCurrencyFixtures();
   insertUser("aggregation-user");
+  insertUser("aggregation-customer");
   insertUser("other-user");
   insertUser("aggregation-merchant", "merchant");
 });
@@ -472,7 +569,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "source-entitlement-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency|Association rewards remain in the independent Association ledger/);
 
     const wrongAmountSource = claim({
       id: "source-entitlement-wrong-amount",
@@ -509,7 +606,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_type: "association_reward_tahawy",
       source_entitlement_id: "missing-association-entitlement",
       idempotency_key: "aggregate:missing-association-entitlement",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 1 });
   });
@@ -534,7 +631,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "association-source-reward",
       amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
@@ -732,11 +829,11 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
-  test("allows a positive TAHAWY Association claim when no live-currency minor reward exists", () => {
+  test("rejects Association rewards from TAHAWY aggregation even when no live-currency minor reward exists", () => {
     const sourceId = "fractional-association-source";
     seedAssociationEntitlement(sourceId, "association-beneficiary", false);
 
-    insertEntry(claim({
+    expect(() => insertEntry(claim({
       id: "fractional-association-claim",
       account_user_id: "association-beneficiary",
       source_entitlement_type: "association_reward_tahawy",
@@ -744,105 +841,27 @@ describe("isolated TAHAWY aggregation book", () => {
       amount_tahawy: "1000",
       source_amount_minor: "0",
       idempotency_key: "aggregate:fractional-association-source",
-    }), false);
+    }), false)).toThrow(/Association rewards remain in the independent Association ledger/);
 
-    expect(db.query(`
-      SELECT source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor
-      FROM tahawy_aggregation_book_entries WHERE id='fractional-association-claim'
-    `).get()).toEqual({
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: sourceId,
-      amount_tahawy: "1000",
-      source_amount_minor: "0",
-    });
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = ?").get(sourceId))
+      .toEqual({ status: "held" });
   });
 
-  test("rejects claiming a reversed Association entitlement", () => {
-    seedAssociationEntitlement("reversed-association-source");
-    db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("reversed-association-source");
-
-    expect(() => insertEntry(claim({
-      id: "reversed-association-claim",
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: "reversed-association-source",
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:reversed-association-source",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
-
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
-    ).get()).toEqual({ count: 0 });
-  });
-
-
-  test("requires a compensating ledger reversal before reversing a claimed Association entitlement", () => {
-    seedAssociationEntitlement("claimed-association-source");
-    insertEntry(claim({
-      id: "claimed-association-source-claim",
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: "claimed-association-source",
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:claimed-association-source",
-    }), false);
-
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("claimed-association-source")).toThrow(
-      /requires a compensating reversal before source reversal/,
-    );
-
-    expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get("claimed-association-source")).toEqual({ status: "held" });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'claim'",
-    ).get()).toEqual({ count: 1 });
-  });
-
-
-  test("allows Association source reversal after an exact compensating ledger entry", () => {
-    const sourceId = "compensated-association-source";
-    const claimId = "compensated-association-claim";
+  test("Association rewards can reverse in their own ledger without a TAHAWY aggregation reversal", () => {
+    const sourceId = "independent-association-source";
     seedAssociationEntitlement(sourceId);
-    const original = claim({
-      id: claimId,
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: sourceId,
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:compensated-association-source",
-    });
-    insertEntry(original, false);
-    insertEntry({
-      ...original,
-      id: "compensated-association-reversal",
-      entry_kind: "reversal",
-      idempotency_key: "reverse:compensated-association-source",
-      compensates_entry_id: claimId,
-    }, false);
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
     ).run(sourceId)).not.toThrow();
 
-    expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get(sourceId)).toEqual({ status: "reversed" });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
-    ).get(claimId)).toEqual({ count: 1 });
+    expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = ?").get(sourceId))
+      .toEqual({ status: "reversed" });
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
   });
-
 
   test("a reversed Association TAHAWY entitlement cannot be reopened", () => {
     seedAssociationEntitlement("terminal-association-source");
@@ -924,4 +943,9 @@ describe("TAHAWY aggregation REPLACE protection", () => {
         compensates_entry_id: original.id,
       });
   });
+});
+
+test("Association rewards stay outside the TAHAWY aggregation API", () => {
+  expect(tahawyAggregationApi).not.toContain('"association_reward_tahawy"');
+  expect(tahawyAggregationApi).toContain("e.component IN ('vertical','horizontal')");
 });

@@ -1,10 +1,28 @@
-import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import {
+  getRequest,
+  getRequestHeader,
+  setResponseHeader,
+  setResponseStatus,
+} from "@tanstack/react-start/server";
 import { bindings } from "../bindings.server";
+import { isSameOriginRequest } from "./same-origin.server";
 
 export type UserRole = "customer" | "merchant" | "supplier";
 export type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
 
 const COOKIE = "swenetr_session";
+
+/** Reject cross-origin browser POSTs before session-backed state changes. */
+export function requireSameOriginRequest() {
+  const origin = getRequestHeader("origin") ?? null;
+  const referer = getRequestHeader("referer") ?? null;
+  const secFetchSite = getRequestHeader("sec-fetch-site") ?? null;
+  const requestUrl = getRequest().url ?? null;
+  if (!isSameOriginRequest(origin, referer, secFetchSite, requestUrl)) {
+    setResponseStatus(403, "Forbidden");
+    throw new Error("Same-origin request is required.");
+  }
+}
 
 export function cookieValue() {
   const cookie = getRequestHeader("cookie") ?? "";

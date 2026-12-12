@@ -1,11 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
 
-import { digestHex } from "../server/request-security.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy } from "../commerce/commission-tahawy";
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
@@ -26,6 +27,23 @@ import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-jo
 import { toVerifiedRoleAncestry } from "../commerce/referral-role-ancestry";
 import { resolveHorizontalReferralEligibilityEvidence } from "../commerce/horizontal-referral-eligibility-evidence";
 
+
+async function allowOwnerReferralRequest(
+  db: ReturnType<typeof requireDb>,
+  actorId: string,
+  scope: string,
+  limit: number,
+): Promise<boolean> {
+  try {
+    const ip = requestIp();
+    if (!ip) return false;
+    const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+    return (await incrementRateLimit(db, rateKey)) <= limit;
+  } catch {
+    return false;
+  }
+}
+
 const LEGACY_REFERRAL_SETTLEMENT_POLICY_V5 = "commission-policy-v5-ordinary-250bp-shared-payers";
 
 /** Historical V3 settlement is not a fallback writer for the canonical V5 commission engine. */
@@ -33,7 +51,7 @@ async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof require
   const rows = await db.prepare(
     "SELECT commission_policy_version,commission_destination_policy_version FROM orders WHERE id=? LIMIT 2",
   ).bind(orderId).all<{commission_policy_version:string|null;commission_destination_policy_version:string|null}>();
-  if (!Array.isArray(rows.results) || rows.results.length !== 1) {
+  if (rows.success !== true || !Array.isArray(rows.results) || rows.results.length !== 1) {
     return {ok:false as const,reason:"order_policy_snapshot_ambiguous" as const};
   }
   const policy = rows.results[0];
@@ -47,18 +65,23 @@ async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof require
 export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
+    setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
       return { ok: false as const, message: "إعداد خطة إحالة V3 متاح لصاحب المشروع فقط." };
     }
     const db = requireDb();
+    if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-v3-prepare", 10)) {
+      return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد تجهيز تسويات الإحالة مؤقتًا."};
+    }
     const policyGuard = await guardLegacyReferralSettlementPolicy(db,data.orderId);
     if (!policyGuard.ok) return policyGuard;
     const pendingVaults = await db.prepare(
       "SELECT id FROM commission_pending_vault WHERE order_id=? LIMIT 2",
     ).bind(data.orderId).all<{id:string}>();
-    if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+    if (pendingVaults.success !== true || !Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
       return { ok:false as const, reason:"commission_vault_ambiguous" as const };
     }
     if (pendingVaults.results.length === 1) {
@@ -67,7 +90,7 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
     const rows = await db.prepare(
       "SELECT a.id AS allocation_id,o.status AS order_status FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN commission_referral_v3_policy_enrollments e ON e.order_id=o.id AND e.allocation_id=a.id WHERE o.id=? LIMIT 2"
     ).bind(data.orderId).all<{ allocation_id:string; order_status:string }>();
-    if (!Array.isArray(rows.results) || rows.results.length !== 1
+    if (rows.success !== true || !Array.isArray(rows.results) || rows.results.length !== 1
       || rows.results[0].order_status !== "fulfilled") {
       return { ok: false as const, reason: "v3_fulfilled_enrollment_not_found" as const };
     }
@@ -209,7 +232,7 @@ async function loadReferralSettlementPreviewEvidence(
         const v3EnrollmentRows = await db.prepare(
           "SELECT id FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 2",
         ).bind(source.allocation_id!,source.order_id).all<{id:string}>();
-        if (!Array.isArray(v3EnrollmentRows.results) || v3EnrollmentRows.results.length > 1) {
+        if (v3EnrollmentRows.success !== true || !Array.isArray(v3EnrollmentRows.results) || v3EnrollmentRows.results.length > 1) {
           throw new TypeError("V3 enrollment identity is ambiguous");
         }
         if (v3EnrollmentRows.results.length === 1) {
@@ -261,7 +284,10 @@ async function loadReferralSettlementPreviewEvidence(
     })(),
   ]);
 
-  const accrualRows = accrualResult.results ?? [];
+  if ([accrualResult,reserveResult,journeyResult].some((result) => result.success !== true || !Array.isArray(result.results))) {
+    return { ok:false as const, reason:"settlement_source_read_unconfirmed" as const };
+  }
+  const accrualRows = accrualResult.results;
   const expectedAccrualAmounts = new Map<string, string | null>([
     ["project", source.project_share_tahawy],
     ["referral_tree", source.referral_tree_share_tahawy],
@@ -281,9 +307,9 @@ async function loadReferralSettlementPreviewEvidence(
         || !/^(0|[1-9][0-9]*)$/.test(expectedAmount)
         || row.amount_tahawy !== expectedAmount;
     })) return { ok: false as const, reason: "component_accrual_mismatch" as const };
-  const reserves = reserveResult.results ?? [];
+  const reserves = reserveResult.results;
   if (reserves.length > 1 || (source.referral_share_minor === 0 ? reserves.length !== 0 : reserves.length !== 1)) return { ok: false as const, reason: "reserve_mismatch" as const };
-  const journeys = journeyResult.results ?? [];
+  const journeys = journeyResult.results;
   if (journeys.length > 1 || (source.route_intent_count === 1 && journeys.length !== 1)
     || (source.route_intent_count === 0 && journeys.length !== 0)) {
     return { ok: false as const, reason: "journey_mismatch" as const };
@@ -323,7 +349,10 @@ async function loadReferralSettlementPreviewEvidence(
         receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
         route_status_snapshot:"restock_notified"|"listing_hidden";
       }>();
-    const rows = hopRows.results ?? [];
+    if (hopRows.success !== true || !Array.isArray(hopRows.results)) {
+      return { ok:false as const, reason:"journey_read_unconfirmed" as const };
+    }
+    const rows = hopRows.results;
     if (rows.length < 1 || rows.length > 4 || rows[0]?.route_id !== j.starting_route_id
       || rows[rows.length-1]?.id !== j.session_terminal_hop_id
       || rows[rows.length-1]?.route_id !== j.intent_route_id
@@ -649,18 +678,23 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
 export const materializeOwnerReferralEntitlements = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+    requireSameOriginRequest();
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
     return { ok:false as const, message:"إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-v2-materialize", 10)) {
+    return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد إنشاء مستحقات الإحالة مؤقتًا."};
+  }
   const policyGuard = await guardLegacyReferralSettlementPolicy(db,data.orderId);
   if (!policyGuard.ok) return policyGuard;
   const pendingVaults = await db.prepare(
     "SELECT id,state FROM commission_pending_vault WHERE order_id=? LIMIT 2",
   ).bind(data.orderId).all<{id:string;state:string}>();
-  if (!Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
+  if (pendingVaults.success !== true || !Array.isArray(pendingVaults.results) || pendingVaults.results.length > 1) {
     return { ok:false as const, reason:"commission_vault_ambiguous" as const };
   }
   if (pendingVaults.results.length === 1) {
@@ -669,7 +703,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   const v3Enrollments = await db.prepare(
     "SELECT id FROM commission_referral_v3_policy_enrollments WHERE order_id=? LIMIT 2",
   ).bind(data.orderId).all<{id:string}>();
-  if (!Array.isArray(v3Enrollments.results) || v3Enrollments.results.length > 1) {
+  if (v3Enrollments.success !== true || !Array.isArray(v3Enrollments.results) || v3Enrollments.results.length > 1) {
     return { ok:false as const, reason:"v3_enrollment_ambiguous" as const };
   }
   if (v3Enrollments.results.length === 1) {
@@ -740,12 +774,17 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
 export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
+    setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
       return { ok:false as const, message:"مراجعة تسوية الإحالات متاحة لصاحب المشروع فقط." };
     }
     const db = requireDb();
+    if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-settlement-audit", 30)) {
+      return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد مراجعة تسويات الإحالة مؤقتًا."};
+    }
     const header = await db.prepare(
       "SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
     ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string}>();
@@ -804,12 +843,16 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
           id:string;amount_minor:number;currency:string;reason:string;
         }>(),
     ]);
+    if ([reclassifications,heldComponents,treeRewards,transactionRewards,surplus]
+      .some((result) => result.success !== true || !Array.isArray(result.results))) {
+      return { ok:false as const, reason:"settlement_readback_unconfirmed" as const };
+    }
     if (!committedHeader || !reserve) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
-    const reclassificationRows = reclassifications.results ?? [];
-    const heldComponentRows = heldComponents.results ?? [];
-    const treeRows = treeRewards.results ?? [];
-    const transactionRows = transactionRewards.results ?? [];
-    const surplusRows = surplus.results ?? [];
+    const reclassificationRows = reclassifications.results;
+    const heldComponentRows = heldComponents.results;
+    const treeRows = treeRewards.results;
+    const transactionRows = transactionRewards.results;
+    const surplusRows = surplus.results;
     const expectedReferralShareMinor = preview.internal.source.referral_share_minor;
     const expectedReferralTreeShareMinor = preview.internal.source.referral_tree_share_minor;
     const expectedTransactionReferralShareMinor = preview.internal.source.transaction_referral_share_minor;
@@ -865,12 +908,18 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
 export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+    requireSameOriginRequest();
+  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
     return { ok: false as const, message: "معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط." };
   }
-  const result = await loadReferralSettlementPreviewEvidence(requireDb(), data.orderId);
+  const db = requireDb();
+  if (!await allowOwnerReferralRequest(db, actor.id, "owner-referral-evidence-preview", 30)) {
+    return {ok:false as const,message:"تعذر التحقق من اتصالك أو تجاوزت حد معاينة أدلة الإحالة مؤقتًا."};
+  }
+  const result = await loadReferralSettlementPreviewEvidence(db, data.orderId);
   if (!result.ok) return result;
   return {
     ok: true as const,

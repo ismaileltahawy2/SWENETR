@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionRequests, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection } from "@/lib/api/budget-surplus.functions";
 import { updateOwnerProjectShareException } from "@/lib/api/owner-policy.functions";
-import { getOwnerCommissionLedgerAudit } from "@/lib/api/commission.functions";
+import { getOwnerCommissionLedgerAudit, getOwnerPendingReferralV4CanonicalAudit } from "@/lib/api/commission.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
 import { getOwnerCurrencyDefinitionStatus, importAndApproveAllIso4217Currencies } from "@/lib/api/product.functions";
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/developer")({ component: DeveloperBudgetS
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
 type CommissionLedgerAuditResult = Awaited<ReturnType<typeof getOwnerCommissionLedgerAudit>>;
+type PendingReferralV4CanonicalAuditResult = Awaited<ReturnType<typeof getOwnerPendingReferralV4CanonicalAudit>>;
 type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
 type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
 type V3SettlementResult = Awaited<ReturnType<typeof prepareOwnerReferralV3Settlement>>;
@@ -61,6 +62,9 @@ function DeveloperBudgetSurplusPage() {
   const [loading, setLoading] = useState(true);
   const [commissionLedgerAudit, setCommissionLedgerAudit] = useState<CommissionLedgerAuditResult | null>(null);
   const [commissionLedgerAuditLoading, setCommissionLedgerAuditLoading] = useState(true);
+  const [v4AuditOrderId, setV4AuditOrderId] = useState("");
+  const [v4AuditLoading, setV4AuditLoading] = useState(false);
+  const [v4AuditResult, setV4AuditResult] = useState<PendingReferralV4CanonicalAuditResult | null>(null);
   const [projectShareDraft, setProjectShareDraft] = useState<boolean | null>(null);
   const [projectShareReason, setProjectShareReason] = useState("");
   const [projectShareConfirmation, setProjectShareConfirmation] = useState("");
@@ -187,6 +191,20 @@ function DeveloperBudgetSurplusPage() {
       }
     } finally {
       setTahawyApprovalBusy(null);
+    }
+  }
+
+  async function auditV4ReferralOrder() {
+    const orderId = v4AuditOrderId.trim();
+    if (!orderId || v4AuditLoading) return;
+    setV4AuditLoading(true);
+    setV4AuditResult(null);
+    try {
+      setV4AuditResult(await getOwnerPendingReferralV4CanonicalAudit({ data: { orderId } }));
+    } catch {
+      setV4AuditResult(null);
+    } finally {
+      setV4AuditLoading(false);
     }
   }
 
@@ -1053,6 +1071,25 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
+          <div className="sw-panel" aria-labelledby="v4-canonical-audit-title">
+            <h3 id="v4-canonical-audit-title">مطابقة إحالات V4 مع دفتر العمولة المركزي</h3>
+            <p>فحص قراءة فقط يطابق أسطر V4 بالعملة الصغرى وTAHAWY مع مصادرها الأصلية وقيود memo الموجودة. لا ينشئ قيودًا ولا يغيّر الاحتياطيات أو حالة الأموال.</p>
+            <label htmlFor="v4-audit-order-id">معرّف الطلب</label>
+            <input id="v4-audit-order-id" value={v4AuditOrderId} onChange={(event) => setV4AuditOrderId(event.target.value)} placeholder="Order ID" />
+            <button type="button" disabled={!v4AuditOrderId.trim() || v4AuditLoading} onClick={() => void auditV4ReferralOrder()}>
+              {v4AuditLoading ? "جارٍ فحص المطابقة…" : "فحص مطابقة V4"}
+            </button>
+            {v4AuditResult?.ok === true ? (
+              <p role="status">
+                {v4AuditResult.audit.ok ? "المطابقة مكتملة." : "المطابقة غير مكتملة؛ يلزم مراجعة الأدلة."}
+                {" "}العملة الصغرى: {v4AuditResult.audit.counts.currencyV4Lines} / {v4AuditResult.audit.counts.currencyDestinationLines} / {v4AuditResult.audit.counts.currencyJournalEntries}
+                {" "}· TAHAWY: {v4AuditResult.audit.counts.tahawyV4Lines} / {v4AuditResult.audit.counts.tahawySourceLines} / {v4AuditResult.audit.counts.tahawyJournalEntries}
+                {v4AuditResult.audit.reasons.length > 0 ? <small>{v4AuditResult.audit.reasons.join(" · ")}</small> : null}
+              </p>
+            ) : v4AuditResult?.ok === false ? (
+              <p role="status">{"reason" in v4AuditResult ? v4AuditResult.reason : v4AuditResult.message}</p>
+            ) : null}
+          </div>
           <h2>سجل القيود النقدية التفصيلي — أحدث 500 قيد</h2>
           {result.entries.length === 0 ? <p>لا توجد قيود ضمن آخر 500 سجل.</p> : (
             <div className="sw-table-wrap">

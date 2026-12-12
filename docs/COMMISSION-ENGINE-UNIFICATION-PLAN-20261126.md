@@ -1,3 +1,11 @@
+> **CURRENT POLICY AUTHORITY — 2026-12-07:** This dated technical plan/inventory is retained for implementation provenance only. The canonical new-write policy is `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`; current acceptance and sequencing are controlled by `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md` and `docs/COMMISSION-LAUNCH-GATE.md`. Do not treat historical branch/CI status or embedded policy summaries as current evidence.
+
+---
+
+> **Execution amendment — 2026-11-28:** Resolve source, migration, policy, and fixture contradictions in one coherent correction pass before intentionally triggering further test runs. The earlier successful CircleCI status on PR #213 head `d3d37cc08e7a5a27f4e05d68d06f78d262f1881b` is historical evidence only and does not establish success for later commits. Every new commit requires verification against that exact current head; no prior-head status may be reused. The commission gate is default-OFF: ordinary commercial order creation/acceptance continues with commercial snapshots only; commission preview/basis/snapshots remain absent and fulfillment is blocked. After ON, the same accepted order is activated in place from its original commercial snapshot with complete v5 + exact TAHAWY snapshots; no replacement order is created. Full/partial cancellation remains available while OFF, with zero commission deltas on append-only partial adjustments; activation reconciles only the remaining quantity. A passing result must be evidenced at the exact final head with exit code 0; no skipped suite or bypass counts as success. See [COMMISSION-LAUNCH-GATE.md](./COMMISSION-LAUNCH-GATE.md).
+
+> **Owner-confirmed payer and referral policy — 2026-11-28:** New ordinary-sale commission is 2.50% of gross, with 1.25% borne by the buyer and 1.25% by the seller. The exact equal shares are recorded in TAHAWY; integer minor-unit projection uses deterministic buyer-ceil / seller-floor apportionment. Historical v4 buyer-paid snapshots remain immutable. Destination allocation is independent: 50% project / 10% Association / 20% vertical / 20% horizontal. Vertical and horizontal are separate mechanisms with no cross-transfer; verified unclaimable amounts go to their own Budget Surplus line and unverified evidence stays held. Horizontal referrals are merchant-only. Vertical registration referrals are available to both customers and merchants: split the 20% vertical pool 10%/10% when both sides are verified present; when one side is authoritatively absent, the other receives the full 20%; when both are absent, route the pool to vertical Budget Surplus; if either side is unverified, hold the entire vertical pool. This vertical-side rule never transfers funds to/from the separate horizontal pool.
+
 # Unified Commission Engine — Implementation Plan
 **Date:** 2026-11-26  
 **Parent design:** docs/COMMISSION-ENGINE-UNIFICATION-DESIGN-20261126.md  
@@ -31,7 +39,7 @@
 
 ## Task 5 — One destination planner
 - Use only the current 50/10/20/20 destination policy for new entitlements.
-- Reconcile the two-sided vertical 10%/10% allocation, absent-side reallocation, 1:2:4 ancestry, merchant-only horizontal path and Association eligibility.
+- Reconcile customer-and-merchant vertical registration paths: 10%/10% when both are verified present, full 20% to the sole verified-present side when the other is authoritatively absent, full vertical Budget Surplus when both are absent, and hold the full vertical pool when either side is unverified. Preserve root-to-leaf 1:2:4 ancestry, merchant-only horizontal referrals, and Association eligibility; never cross-transfer between vertical and horizontal pools.
 - Route every unclaimable amount and equal-share remainder to the separate Budget Surplus component with provenance.
 - Preserve unverified evidence as held; never treat unknown as absent.
 - Enforce total and per-component conservation in both minor units and TAHAWY.

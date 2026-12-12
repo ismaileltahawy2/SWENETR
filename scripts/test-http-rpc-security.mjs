@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,13 +16,614 @@ const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
 const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
+let approvedCurrencySnapshots = new Map();
+
+function splitSqlList(source) {
+  const values = [];
+  let start = 0, depth = 0, quote = null;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === quote && source[i + 1] === quote) { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) { values.push(source.slice(start, i).trim()); start = i + 1; }
+  }
+  values.push(source.slice(start).trim());
+  return values;
+}
+
+function assertAuthenticatedFulfillmentOrderFixtures(sql) {
+  const expectedOrderIds = [
+    "rpc-order-fulfill-failure",
+    "rpc-order-fulfill-concurrent",
+    "rpc-order-race",
+    "rpc-order-association-valid",
+    "rpc-order-association-remainder",
+    "rpc-order-association-no-eligible",
+    "rpc-order-association-race",
+  ];
+  const expected = new Set(expectedOrderIds);
+  const found = new Set();
+  const source = String(sql);
+  const insertPattern = /INSERT\s+INTO\s+orders\s*\(/ig;
+  let match;
+
+  function matchingParen(text, openIndex) {
+    let depth = 0, quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  while ((match = insertPattern.exec(source))) {
+    const columnsOpen = source.indexOf("(", match.index);
+    const columnsClose = matchingParen(source, columnsOpen);
+    if (columnsClose < 0) throw new Error("Could not parse an orders fixture column list.");
+    const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
+      .map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(columnsClose + 1));
+    if (!valuesMatch) continue;
+    const idIndex = columns.indexOf("id");
+    const customerIndex = columns.indexOf("customer_user_id");
+    if (idIndex < 0) throw new Error("An orders fixture insert has no explicit id column.");
+    let cursor = columnsClose + 1 + valuesMatch[0].length;
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      const tupleClose = matchingParen(source, cursor);
+      if (tupleClose < 0) throw new Error("Could not parse an orders fixture values tuple.");
+      const values = splitSqlList(source.slice(cursor + 1, tupleClose));
+      if (values.length !== columns.length) {
+        throw new Error("Orders fixture column/value count mismatch before HTTP/RPC startup.");
+      }
+      const orderId = values[idIndex].replace(/^['"]|['"]$/g, "");
+      if (expected.has(orderId)) {
+        if (customerIndex < 0 || values[customerIndex].replace(/^['"]|['"]$/g, "") !== "rpc-customer-a") {
+          throw new Error("Fulfillment scenario " + orderId + " must be bound to authenticated fixture customer rpc-customer-a before the HTTP/RPC Worker starts.");
+        }
+        found.add(orderId);
+      }
+      cursor = tupleClose + 1;
+      let next = cursor;
+      while (/\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    insertPattern.lastIndex = columnsClose + 1;
+  }
+
+  const missing = expectedOrderIds.filter((orderId) => !found.has(orderId));
+  if (missing.length) {
+    throw new Error("Missing authenticated customer identity in fulfillment fixtures: " + missing.join(", "));
+  }
+  console.log("[http-rpc-security] preflight verified all seven fulfillment/Association fixtures use the authenticated customer principal.");
+}
+
+function addApprovedCurrencySnapshotToProductInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\s+INTO\s+(products|orders)\s*\(/ig;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const open = source.indexOf("(", match.index);
+    let depth = 0, quote = null, close = -1;
+    for (let i = open; i < source.length; i++) {
+      const ch = source[i];
+      if (quote) {
+        if (ch === quote && source[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) { close = i; break; }
+    }
+    if (close < 0) continue;
+    const columns = source.slice(open + 1, close);
+    if (/currency_minor_unit_precision/i.test(columns) || /currency_definition_version_id/i.test(columns)) continue;
+    const columnNames = splitSqlList(columns).map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
+    const currencyIndex = columnNames.indexOf("currency");
+    if (currencyIndex < 0) continue;
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(close + 1));
+    if (!valuesMatch) continue;
+    const valuesStart = close + 1 + valuesMatch[0].length;
+    let cursor = valuesStart;
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
+      for (let i = cursor; i < source.length; i++) {
+        const ch = source[i];
+        if (tupleQuote) {
+          if (ch === tupleQuote && source[i + 1] === tupleQuote) { i++; continue; }
+          if (ch === tupleQuote) tupleQuote = null;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === "`") { tupleQuote = ch; continue; }
+        if (ch === "(") tupleDepth++;
+        else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
+      }
+      if (tupleEnd < 0) break;
+      const tupleValues = splitSqlList(source.slice(cursor + 1, tupleEnd));
+      const currencyValue = tupleValues[currencyIndex];
+      if (!currencyValue) throw new Error("Product test fixture is missing its currency value.");
+      edits.push({
+        at: tupleEnd,
+        value: ",(SELECT d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active'),(SELECT c.definition_version_id FROM currency_definition_registry_current c WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active')",
+      });
+      cursor = tupleEnd + 1;
+      let next = cursor;
+      while (/\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    edits.push({ at: close, value: ",currency_minor_unit_precision,currency_definition_version_id" });
+    pattern.lastIndex = close + 1;
+  }
+  let result = source;
+  for (const edit of edits.sort((a,b)=>b.at-a.at)) result = result.slice(0,edit.at) + edit.value + result.slice(edit.at);
+  return result;
+}
+
+function addVerifiedCustomerIdentityToOrderInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\s+INTO\s+orders\s*\(/ig;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const open = source.indexOf("(", match.index);
+    let depth = 0, quote = null, close = -1;
+    for (let i = open; i < source.length; i++) {
+      const ch = source[i];
+      if (quote) {
+        if (ch === quote && source[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) { close = i; break; }
+    }
+    if (close < 0) throw new Error("Could not parse stockout order fixture columns.");
+    const columns = source.slice(open + 1, close);
+    if (/customer_user_id/i.test(columns)) continue;
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(close + 1));
+    if (!valuesMatch) throw new Error("Stockout order fixture must use explicit VALUES rows.");
+    const valuesStart = close + 1 + valuesMatch[0].length;
+    let cursor = valuesStart;
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      let tupleDepth = 0, tupleQuote = null, tupleEnd = -1;
+      for (let i = cursor; i < source.length; i++) {
+        const ch = source[i];
+        if (tupleQuote) {
+          if (ch === tupleQuote && source[i + 1] === tupleQuote) { i++; continue; }
+          if (ch === tupleQuote) tupleQuote = null;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === "`") { tupleQuote = ch; continue; }
+        if (ch === "(") tupleDepth++;
+        else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
+      }
+      if (tupleEnd < 0) throw new Error("Could not parse stockout order fixture values.");
+      edits.push({ at: tupleEnd, value: ",'rpc-customer-a'" });
+      cursor = tupleEnd + 1;
+      let next = cursor;
+      while (/\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    edits.push({ at: close, value: ",customer_user_id" });
+    pattern.lastIndex = close + 1;
+  }
+  let result = source;
+  for (const edit of edits.sort((a,b)=>b.at-a.at)) result = result.slice(0,edit.at) + edit.value + result.slice(edit.at);
+  return result;
+}
+
+const CURRENT_FULFILLMENT_FIXTURE_IDS = new Set([
+  "rpc-order-fulfill",
+  "rpc-order-referral-settlement",
+  "rpc-order-referral-tree-settlement",
+  "rpc-order-fulfill-failure",
+  "rpc-order-fulfill-concurrent",
+  "rpc-order-race",
+  "rpc-order-association-race",
+  "rpc-order-association-valid",
+  "rpc-order-association-remainder",
+  "rpc-order-association-no-eligible",
+  "rpc-order-v3-replay",
+  "rpc-order-v3-concurrent",
+  "rpc-order-v3-commit-fault",
+  "rpc-order-v3-lost-ack",
+  "rpc-order-v3-settlement-race",
+  "rpc-order-v3-concurrent-settlement",
+  "rpc-order-v3-cashless",
+  "rpc-stockout-sale-1",
+  "rpc-stockout-sale-2",
+  "rpc-stockout-sale-3",
+  "rpc-stockout-sale-b-1",
+  "rpc-stockout-sale-b-2",
+  "rpc-stockout-sale-c-1",
+  "rpc-stockout-sale-c-2",
+  "rpc-stockout-sale-d-1",
+  "rpc-stockout-sale-d-2",
+  "rpc-stockout-sale-d-3",
+  "rpc-stockout-sale-f-1",
+  "rpc-stockout-sale-f-2",
+  "rpc-stockout-sale-f-3",
+]);
+
+function unquoteSqlLiteral(value) {
+  const text = String(value ?? "").trim();
+  if (text.toUpperCase() === "NULL") return null;
+  if (text.startsWith("'") && text.endsWith("'")) return text.slice(1, -1).replace(/''/g, "'");
+  if (text.startsWith('"') && text.endsWith('"')) return text.slice(1, -1).replace(/""/g, '"');
+  return text;
+}
+
+function sqlText(value) {
+  return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+/**
+ * The HTTP/RPC fixtures that enter fulfillment must model a current production
+ * order, not a pre-destination v5 row. Bind each fixture to an idempotency key,
+ * destination/referral policy versions, approved currency definition, and the
+ * exact immutable 1.25% + 1.25% TAHAWY payer snapshot.
+ */
+function addExactPayerSnapshotToCurrentOrderInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\s+INTO\s+orders\s*\(/ig;
+  let match;
+
+  function matchingParen(text, openIndex) {
+    let depth = 0, quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "\x60") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  while ((match = pattern.exec(source))) {
+    const columnsOpen = source.indexOf("(", match.index);
+    const columnsClose = matchingParen(source, columnsOpen);
+    if (columnsClose < 0) throw new Error("Could not parse current fulfillment fixture columns.");
+    const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
+      .map((column) => column.replace(/["\x60]/g, "").trim().toLowerCase());
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(columnsClose + 1));
+    if (!valuesMatch) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+    const valuesStart = columnsClose + 1 + valuesMatch[0].length;
+    const columnIndex = (name) => columns.indexOf(name);
+    const requiredBaseColumns = [
+      "id", "merchant_id", "unit_price_minor", "quantity", "total_minor",
+      "commission_basis_minor", "currency", "commission_snapshot_required",
+      "commission_policy_version", "commission_total_minor", "buyer_commission_minor",
+      "seller_commission_minor", "buyer_payable_total_minor", "seller_net_minor",
+    ];
+    if (requiredBaseColumns.some((name) => columnIndex(name) < 0)) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+
+    const fieldsToAppend = [
+      "idempotency_key",
+      "commission_destination_policy_version",
+      "referral_distribution_policy_version",
+      "currency_minor_unit_precision",
+      "currency_definition_version_id",
+      "commission_payer_tahawy_rule_version",
+      "commission_total_tahawy",
+      "buyer_commission_tahawy",
+      "seller_commission_tahawy",
+      "budget_surplus_remainder_tahawy",
+      "commission_payer_tahawy_snapshot_json",
+      "commission_payer_tahawy_snapshot_sha256",
+    ].filter((name) => columnIndex(name) < 0);
+    let cursor = valuesStart;
+    const tupleEdits = [];
+    let foundTarget = false;
+
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      const tupleClose = matchingParen(source, cursor);
+      if (tupleClose < 0) throw new Error("Could not parse current fulfillment fixture values.");
+      const values = splitSqlList(source.slice(cursor + 1, tupleClose));
+      if (values.length !== columns.length) throw new Error("Current fulfillment fixture column/value count mismatch.");
+      const valueOf = (name) => columnIndex(name) < 0 ? null : unquoteSqlLiteral(values[columnIndex(name)]);
+      const orderId = valueOf("id");
+      if (CURRENT_FULFILLMENT_FIXTURE_IDS.has(orderId)) {
+        foundTarget = true;
+        const merchantId = valueOf("merchant_id");
+        const idempotencyKey = valueOf("idempotency_key") ?? orderId;
+        const unitPriceMinor = Number(valueOf("unit_price_minor"));
+        const quantity = Number(valueOf("quantity"));
+        const totalMinor = Number(valueOf("total_minor"));
+        const grossMinor = Number(valueOf("commission_basis_minor"));
+        const currency = valueOf("currency");
+        const currencySnapshot = approvedCurrencySnapshots.get(currency);
+        const commissionTotalMinor = Number(valueOf("commission_total_minor"));
+        const buyerCommissionMinor = Number(valueOf("buyer_commission_minor"));
+        const sellerCommissionMinor = Number(valueOf("seller_commission_minor"));
+        const buyerPayableTotalMinor = Number(valueOf("buyer_payable_total_minor"));
+        const sellerNetMinor = Number(valueOf("seller_net_minor"));
+        const expectedCommission = (BigInt(grossMinor) * 250n + 5000n) / 10000n;
+        const expectedProjection = expectedCommission / 2n;
+        if (valueOf("commission_snapshot_required") !== "1"
+          || valueOf("commission_policy_version") !== "commission-policy-v5-ordinary-250bp-shared-payers"
+          || valueOf("commission_transaction_kind") !== "ordinary_sale"
+          || valueOf("commission_rate_rule_version") !== "commission-rate-v2-250bp"
+          || valueOf("commission_rate_basis_points") !== "250"
+          || valueOf("commission_payer_rule_version") !== "commission-payer-v2-shared-125bp"
+          || valueOf("commission_payer") !== "shared"
+          || valueOf("commission_split_rule_version") !== "commission-split-v2-50-20-20-10"
+          || !merchantId || !idempotencyKey || !currencySnapshot
+          || !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor <= 0
+          || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100
+          || !Number.isSafeInteger(totalMinor) || BigInt(unitPriceMinor) * BigInt(quantity) !== BigInt(totalMinor)
+          || grossMinor !== totalMinor || !Number.isSafeInteger(grossMinor)
+          || expectedCommission !== BigInt(commissionTotalMinor)
+          || expectedProjection !== BigInt(buyerCommissionMinor)
+          || expectedProjection !== BigInt(sellerCommissionMinor)
+          || BigInt(totalMinor) + expectedProjection !== BigInt(buyerPayableTotalMinor)
+          || BigInt(totalMinor) - expectedProjection !== BigInt(sellerNetMinor)) {
+          throw new Error("Current fulfillment fixture does not match the complete v5 shared-payer order snapshot: " + orderId);
+        }
+
+        const gross = BigInt(grossMinor);
+        const exactBuyerTahawy = gross * 1_250_000n;
+        const exactCommissionTahawy = exactBuyerTahawy * 2n;
+        const payerSnapshot = {
+          schemaVersion: 1,
+          payerRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+          lineId: idempotencyKey,
+          merchantId,
+          unitPriceMinor,
+          quantity,
+          grossMinor,
+          currency,
+          currencyMinorUnitPrecision: currencySnapshot.minorUnitPrecision,
+          currencyDefinitionVersionId: currencySnapshot.definitionVersionId,
+          commissionTahawy: exactCommissionTahawy.toString(),
+          buyerCommissionTahawy: exactBuyerTahawy.toString(),
+          sellerCommissionTahawy: exactBuyerTahawy.toString(),
+          budgetSurplusRemainderTahawy: "0",
+        };
+        const payerSnapshotJson = JSON.stringify(payerSnapshot);
+        const expectedFields = {
+          idempotency_key: idempotencyKey,
+          commission_destination_policy_version: "commission-destination-v2-project50-association10-horizontal20-vertical20",
+          referral_distribution_policy_version: "referral-distribution-v2-dual-vertical-independent-channels",
+          currency_minor_unit_precision: String(currencySnapshot.minorUnitPrecision),
+          currency_definition_version_id: currencySnapshot.definitionVersionId,
+          commission_payer_tahawy_rule_version: "commission-payer-v3-equal-125bp-tahawy",
+          commission_total_tahawy: exactCommissionTahawy.toString(),
+          buyer_commission_tahawy: exactBuyerTahawy.toString(),
+          seller_commission_tahawy: exactBuyerTahawy.toString(),
+          budget_surplus_remainder_tahawy: "0",
+          commission_payer_tahawy_snapshot_json: payerSnapshotJson,
+          commission_payer_tahawy_snapshot_sha256: createHash("sha256").update(payerSnapshotJson).digest("hex"),
+        };
+        for (const [name, expected] of Object.entries(expectedFields)) {
+          const index = columnIndex(name);
+          if (index >= 0) {
+            const existing = valueOf(name);
+            if (existing !== expected) {
+              throw new Error("Current fulfillment fixture has a mismatched " + name + ": " + orderId);
+            }
+          }
+        }
+        tupleEdits.push({
+          at: tupleClose,
+          value: fieldsToAppend.map((name) => sqlText(expectedFields[name])).join(",").replace(/^/, fieldsToAppend.length ? "," : ""),
+        });
+      } else if (fieldsToAppend.length) {
+        tupleEdits.push({ at: tupleClose, value: "," + fieldsToAppend.map(() => "NULL").join(",") });
+      }
+      cursor = tupleClose + 1;
+      let next = cursor;
+      while (/\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+
+    if (foundTarget) {
+      if (fieldsToAppend.length) {
+        edits.push(...tupleEdits);
+        edits.push({ at: columnsClose, value: "," + fieldsToAppend.join(",") });
+      }
+    }
+    pattern.lastIndex = columnsClose + 1;
+  }
+
+  let result = source;
+  for (const edit of edits.sort((a, b) => b.at - a.at)) {
+    result = result.slice(0, edit.at) + edit.value + result.slice(edit.at);
+  }
+  return result;
+}
+
+function readMigrationTrigger(migrationPath, triggerName) {
+  const migration = readFileSync(resolve(root, migrationPath), "utf8");
+  const marker = "CREATE TRIGGER " + triggerName;
+  const start = migration.indexOf(marker);
+  if (start < 0) throw new Error("Missing authoritative trigger definition: " + triggerName);
+
+  // SQLite trigger terminators may be written as a standalone END; or inline
+  // after BEGIN SELECT ...; END;. Ignore quoted text/comments and CASE...END
+  // expressions so the extracted source always includes the complete trigger.
+  let bodyStart = -1;
+  for (let i = start + marker.length; i < migration.length;) {
+    if (migration.startsWith("--", i)) {
+      const newline = migration.indexOf("\n", i + 2);
+      i = newline < 0 ? migration.length : newline + 1;
+      continue;
+    }
+    if (migration.startsWith("/*", i)) {
+      const close = migration.indexOf("*/", i + 2);
+      if (close < 0) throw new Error("Unterminated SQL comment before trigger body: " + triggerName);
+      i = close + 2;
+      continue;
+    }
+    const ch = migration[i];
+    if (ch === "'" || ch === '"' || ch === "`" || ch === "[") {
+      const closeChar = ch === "[" ? "]" : ch;
+      i++;
+      while (i < migration.length) {
+        if (migration[i] === closeChar) {
+          if (migration[i + 1] === closeChar && closeChar !== "]") { i += 2; continue; }
+          i++;
+          break;
+        }
+        if (ch === "'" && migration[i] === "\\") i++;
+        i++;
+      }
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      const tokenStart = i++;
+      while (i < migration.length && /[A-Za-z0-9_]/.test(migration[i])) i++;
+      if (migration.slice(tokenStart, i).toUpperCase() === "BEGIN") {
+        bodyStart = i;
+        break;
+      }
+      continue;
+    }
+    i++;
+  }
+  if (bodyStart < 0) throw new Error("Missing BEGIN for authoritative trigger: " + triggerName);
+
+  let caseDepth = 0;
+  for (let i = bodyStart; i < migration.length;) {
+    if (migration.startsWith("--", i)) {
+      const newline = migration.indexOf("\n", i + 2);
+      i = newline < 0 ? migration.length : newline + 1;
+      continue;
+    }
+    if (migration.startsWith("/*", i)) {
+      const close = migration.indexOf("*/", i + 2);
+      if (close < 0) throw new Error("Unterminated SQL comment in trigger: " + triggerName);
+      i = close + 2;
+      continue;
+    }
+    const ch = migration[i];
+    if (ch === "'" || ch === '"' || ch === "`" || ch === "[") {
+      const closeChar = ch === "[" ? "]" : ch;
+      i++;
+      while (i < migration.length) {
+        if (migration[i] === closeChar) {
+          if (migration[i + 1] === closeChar && closeChar !== "]") { i += 2; continue; }
+          i++;
+          break;
+        }
+        if (ch === "'" && migration[i] === "\\") i++;
+        i++;
+      }
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      const tokenStart = i++;
+      while (i < migration.length && /[A-Za-z0-9_]/.test(migration[i])) i++;
+      const token = migration.slice(tokenStart, i).toUpperCase();
+      if (token === "CASE") caseDepth++;
+      else if (token === "END") {
+        if (caseDepth > 0) {
+          caseDepth--;
+          continue;
+        }
+        let terminator = i;
+        while (/\s/.test(migration[terminator] ?? "")) terminator++;
+        if (migration[terminator] === ";") return migration.slice(start, terminator + 1);
+      }
+      continue;
+    }
+    i++;
+  }
+  throw new Error("Unterminated authoritative trigger definition: " + triggerName);
+}
 
 function runWrangler(args) {
-  return execFileSync("bunx", ["wrangler", ...args], {
+  const normalizedArgs = [...args];
+  const commandIndex = normalizedArgs.indexOf("--command");
+  if (commandIndex >= 0 && typeof normalizedArgs[commandIndex + 1] === "string") {
+    normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(normalizedArgs[commandIndex + 1]));
+  }
+  const fileIndex = normalizedArgs.indexOf("--file");
+  if (fileIndex >= 0 && typeof normalizedArgs[fileIndex + 1] === "string") {
+    const fixturePath = resolve(normalizedArgs[fileIndex + 1]);
+    // Apply the approved registry snapshot to every generated fixture SQL file,
+    // not only the initial seed. Migration files live outside persistDir and
+    // must remain byte-for-byte unchanged.
+    if (fixturePath.startsWith(persistDir + "/")) {
+      writeFileSync(fixturePath, addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(addCurrentCommissionSnapshotToOrderInserts(readFileSync(fixturePath, "utf8")))));
+    }
+  }
+  return execFileSync("bunx", ["wrangler", ...normalizedArgs], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+async function waitForChildExit(child, timeoutMs) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  return new Promise((resolve) => {
+    const onExit = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      child.removeListener("exit", onExit);
+      resolve(false);
+    }, timeoutMs);
+    child.once("exit", onExit);
+  });
+}
+
+async function stopChild(child, label) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  child.kill("SIGTERM");
+  if (await waitForChildExit(child, 5000)) return;
+  child.kill("SIGKILL");
+  if (!(await waitForChildExit(child, 5000))) {
+    throw new Error(label + " did not exit after SIGTERM and SIGKILL.");
+  }
+}
+
+async function closeServer(server) {
+  if (!server?.listening) return;
+  await new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections?.();
   });
 }
 
@@ -35,21 +637,27 @@ function findRpcId(functionName) {
     }
   }
   walk(join(root, "dist/server"));
+  const registrationTokens = ["createServerRpc(", "createServerFn(", "createServerFunction("];
+  const escapedName = functionName.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const marker = new RegExp("\\bname\\s*:\\s*[\"']" + escapedName + "[\"']", "g");
   for (const path of files) {
     const source = readFileSync(path, "utf8");
-    const marker = 'name: "' + functionName + '"';
-    let cursor = 0;
-    while ((cursor = source.indexOf(marker, cursor)) !== -1) {
-      const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
-      const nextRegistrationStart = source.indexOf("createServerRpc(", cursor + marker.length);
-      const registration = registrationStart >= 0
-        ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + marker.length + 1800)
-        : "";
-      if (registration.includes(marker)) {
-        const id = registration.match(/id: "([a-f0-9]{64})"/)?.[1];
-        if (id) return id;
-      }
-      cursor += marker.length;
+    for (const match of source.matchAll(marker)) {
+      const cursor = match.index ?? 0;
+      const markerEnd = cursor + match[0].length;
+      const priorStarts = registrationTokens
+        .map((token) => ({ token, index: source.lastIndexOf(token, cursor) }))
+        .filter((candidate) => candidate.index >= 0)
+        .sort((a, b) => b.index - a.index);
+      const nextStarts = registrationTokens
+        .map((token) => source.indexOf(token, markerEnd))
+        .filter((index) => index >= 0);
+      const registrationStart = priorStarts[0]?.index ?? Math.max(0, cursor - 4096);
+      const nextRegistrationStart = nextStarts.length ? Math.min(...nextStarts) : source.length;
+      const registration = source.slice(registrationStart, Math.max(markerEnd, nextRegistrationStart));
+      if (!registration.includes(match[0])) continue;
+      const id = registration.match(/\bid\s*:\s*["']([a-f0-9]{64})["']/)?.[1];
+      if (id) return id;
     }
   }
   throw new Error("Could not derive server-function ID from this build: " + functionName);
@@ -85,6 +693,7 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
     method: "POST",
     headers,
     body: JSON.stringify(await toJSONAsync({ data })),
+    signal: AbortSignal.timeout(30000),
   });
   const body = await response.text();
   let wire;
@@ -123,11 +732,120 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(baseUrl + "/_serverFn/" + id, { method: "GET", headers });
+  const response = await fetch(baseUrl + "/_serverFn/" + id, {
+    method: "GET", headers, signal: AbortSignal.timeout(30000),
+  });
   const body = await response.text();
   let wire;
   try { wire = JSON.parse(body); } catch { wire = null; }
   return { response, body, wire, okValue: decodeOkValue(wire) };
+}
+
+
+function addCurrentCommissionSnapshotToOrderInserts(sql) {
+  const source = String(sql);
+  const edits = [];
+  const pattern = /INSERT\s+INTO\s+orders\s*\(/ig;
+  let match;
+
+  function matchingParen(text, openIndex) {
+    let depth = 0, quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote && text[i + 1] === quote) { i++; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "\`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  while ((match = pattern.exec(source))) {
+    const columnsOpen = source.indexOf("(", match.index);
+    const columnsClose = matchingParen(source, columnsOpen);
+    if (columnsClose < 0) throw new Error("Could not parse HTTP/RPC order fixture columns.");
+    const columns = splitSqlList(source.slice(columnsOpen + 1, columnsClose))
+      .map((column) => column.replace(/["\`]/g, "").trim().toLowerCase());
+    if (columns.includes("commission_snapshot_required")) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+    const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(columnsClose + 1));
+    if (!valuesMatch) throw new Error("HTTP/RPC order fixture must use explicit VALUES rows.");
+    const totalIndex = columns.indexOf("total_minor");
+    const basisIndex = columns.indexOf("commission_basis_minor");
+    const idIndex = columns.indexOf("id");
+    if (totalIndex < 0 || basisIndex < 0 || idIndex < 0) {
+      throw new Error("HTTP/RPC order fixture lacks its identity or commission basis columns.");
+    }
+    const valuesStart = columnsClose + 1 + valuesMatch[0].length;
+    let cursor = valuesStart;
+    const tupleEdits = [];
+    let legacyInsert = false;
+    while (cursor < source.length) {
+      while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
+      if (source[cursor] !== "(") break;
+      const tupleClose = matchingParen(source, cursor);
+      if (tupleClose < 0) throw new Error("Could not parse HTTP/RPC order fixture values.");
+      const values = splitSqlList(source.slice(cursor + 1, tupleClose));
+      if (values.length !== columns.length) throw new Error("HTTP/RPC order fixture column/value count mismatch.");
+      const orderId = values[idIndex].replace(/^['"]|['"]$/g, "");
+      if (orderId.startsWith("rpc-order-legacy-")) {
+        legacyInsert = true;
+        break;
+      }
+      const total = Number(values[totalIndex]);
+      const basis = Number(values[basisIndex]);
+      if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(basis) || basis !== total) {
+        throw new Error("HTTP/RPC current-policy fixture has an invalid total or commission basis: " + orderId);
+      }
+      // Keep the fixture calculator exact even near JavaScript's safe-integer limit.
+      const commissionBig = (BigInt(basis) * 250n + 5000n) / 10000n;
+      const maxSafeMinor = BigInt(Number.MAX_SAFE_INTEGER);
+      const buyerBig = commissionBig / 2n;
+      const sellerBig = commissionBig / 2n;
+      const buyerPayableBig = BigInt(total) + buyerBig;
+      const sellerNetBig = BigInt(total) - sellerBig;
+      if (commissionBig > maxSafeMinor || buyerPayableBig > maxSafeMinor || sellerNetBig < 0n
+        || buyerBig !== sellerBig || commissionBig - buyerBig - sellerBig !== commissionBig % 2n) {
+        throw new Error("HTTP/RPC fixture minor payer projections exceed safe bounds or violate the non-allocating floor/floor rule: " + orderId);
+      }
+      // Current v5 minor-unit payer amounts are non-allocating projections:
+      // each side is floored independently. An odd minor remainder stays
+      // unassigned; exact equal 1.25% liabilities are conserved in TAHAWY.
+      tupleEdits.push({
+        at: tupleClose,
+        value: ",1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10'," +
+          commissionBig + "," + buyerBig + "," + sellerBig + "," + buyerPayableBig + "," + sellerNetBig,
+      });
+      cursor = tupleClose + 1;
+      let next = cursor;
+      while (/\s/.test(source[next] ?? "")) next++;
+      if (source[next] !== ",") break;
+      cursor = next + 1;
+    }
+    if (legacyInsert) {
+      pattern.lastIndex = columnsClose + 1;
+      continue;
+    }
+    if (!tupleEdits.length) throw new Error("No order tuples found for current-policy snapshot enrichment.");
+    edits.push(...tupleEdits);
+    edits.push({
+      at: columnsClose,
+      value: ",commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor",
+    });
+    pattern.lastIndex = columnsClose + 1;
+  }
+
+  let result = source;
+  for (const edit of edits.sort((a, b) => b.at - a.at)) {
+    result = result.slice(0, edit.at) + edit.value + result.slice(edit.at);
+  }
+  return result;
 }
 
 try {
@@ -155,7 +873,70 @@ try {
     runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", migrationPath]);
   }
 
-  writeFileSync(seedSqlPath, `
+  // Establish an isolated, explicitly approved EGP registry fixture before product seeds.
+  // This approval is test-only and does not alter the repository's production currency policy.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", `
+    INSERT INTO currency_definition_versions (
+      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+      source_release,source_evidence_reference,approval_status,effective_at,approved_by,approved_at,approval_reason
+    ) VALUES (
+      'rpc-test-egp-818-v1','EGP','818',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+      'https://six-group.example/local-test-fixture.xml','RPC-SECURITY-TEST-ONLY',
+      'synthetic local test fixture; not a production source record','approved',
+      '2026-12-08T00:00:00Z','rpc-security-test-owner','2026-12-08T00:00:00Z',
+      'Explicit test-only approval for isolated HTTP RPC security fixtures'
+    );
+    INSERT INTO currency_definition_registry_events (
+      id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+      source_release,source_sha256,actor_user_id,reason,created_at
+    ) VALUES (
+      'rpc-test-egp-activation','EGP','activated',NULL,'rpc-test-egp-818-v1',
+      'RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),'rpc-security-test-owner',
+      'Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+    INSERT INTO currency_definition_registry_current (
+      currency_code,definition_version_id,registry_status,source_release,source_sha256,
+      changed_by,change_reason,changed_at
+    ) VALUES (
+      'EGP','rpc-test-egp-818-v1','active','RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),
+      'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+    INSERT INTO currency_definition_versions (
+      id,currency_code,iso_numeric_code,minor_unit_precision,source_authority,source_uri,
+      source_release,source_evidence_reference,approval_status,effective_at,approved_by,approved_at,approval_reason
+    ) VALUES (
+      'rpc-test-usd-840-v1','USD','840',2,'SIX_ISO_4217_MAINTENANCE_AGENCY',
+      'https://six-group.example/local-test-fixture.xml','RPC-SECURITY-TEST-ONLY',
+      'synthetic local test fixture; not a production source record','approved',
+      '2026-12-08T00:00:00Z','rpc-security-test-owner','2026-12-08T00:00:00Z',
+      'Explicit test-only approval for isolated HTTP RPC security fixtures'
+    );
+    INSERT INTO currency_definition_registry_events (
+      id,currency_code,event_type,previous_definition_version_id,new_definition_version_id,
+      source_release,source_sha256,actor_user_id,reason,created_at
+    ) VALUES (
+      'rpc-test-usd-activation','USD','activated',NULL,'rpc-test-usd-840-v1',
+      'RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),'rpc-security-test-owner',
+      'Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+    INSERT INTO currency_definition_registry_current (
+      currency_code,definition_version_id,registry_status,source_release,source_sha256,
+      changed_by,change_reason,changed_at
+    ) VALUES (
+      'USD','rpc-test-usd-840-v1','active','RPC-SECURITY-TEST-ONLY',lower(hex(zeroblob(32))),
+      'rpc-security-test-owner','Explicit test-only activation for isolated HTTP RPC security fixtures','2026-12-08T00:00:00Z'
+    );
+  `]);
+  const approvedCurrencyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'CURRENCY='||c.currency_code||'|'||d.minor_unit_precision||'|'||d.id||'=END' FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.registry_status='active' AND d.approval_status='approved' AND c.currency_code IN ('EGP','USD');"]);
+  for (const match of approvedCurrencyOutput.matchAll(/CURRENCY=([A-Z]{3})[|]([0-9]+)[|]([^|]+)=END/g)) {
+    approvedCurrencySnapshots.set(match[1], { minorUnitPrecision: Number(match[2]), definitionVersionId: match[3] });
+  }
+  if (!approvedCurrencySnapshots.has("EGP") || !approvedCurrencySnapshots.has("USD")) {
+    throw new Error("HTTP/RPC fixtures require the explicitly approved local EGP and USD currency definitions.");
+  }
+
+  writeFileSync(seedSqlPath, addCurrentCommissionSnapshotToOrderInserts(`
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-a','RPC Test Merchant A','rpc-merchant-a@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
@@ -263,21 +1044,25 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-accept-cancel-race','rpc-product-accept-cancel-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','pending','pending');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-UPDATE orders SET customer_user_id='rpc-customer-a' WHERE id='rpc-order-fulfill';
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill-concurrent','rpc-product-fulfill-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-race','rpc-product-association-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-valid','rpc-product-association-valid','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-remainder','rpc-product-association-remainder-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-remainder',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-no-eligible','rpc-product-association-no-eligible','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-no-eligible',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-fulfill-concurrent','rpc-product-fulfill-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-race','rpc-product-association-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-valid','rpc-product-association-valid','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-remainder','rpc-product-association-remainder-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-remainder',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id) VALUES ('rpc-order-association-no-eligible','rpc-product-association-no-eligible','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-no-eligible',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-customer-a');
 -- Simulate a pre-0133 historical 1% allocation in this disposable database.
 -- Temporarily bypass only the current-policy/snapshotless-fulfillment guards so
 -- the fixture represents an already-fulfilled legacy order; restore both guards
 -- before the Worker starts and before any RPC test runs.
 DROP TRIGGER trg_commission_allocations_new_rows_require_current_policy;
 DROP TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot;
+DROP TRIGGER trg_commission_allocations_require_current_referral_channel_rule;
+-- The historical fulfilled v1 rows intentionally have no v5 payer snapshot.
+-- Suspend only the v5 fulfillment snapshot guard while constructing those
+-- pre-snapshot records, then restore its exact migration-defined predicate.
+DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot;
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-legacy-restatement','rpc-merchant-a','RPC legacy restatement fixture',1000,'EGP',1,'active');
 INSERT INTO orders
@@ -304,11 +1089,12 @@ VALUES
   ('rpc-legacy-commission-allocation-usd','rpc-order-legacy-restatement-usd','commission:rpc-order-legacy-restatement-usd',
    'USD',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
 UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement-usd';
-CREATE TRIGGER trg_commission_allocations_new_rows_require_current_policy
+${readMigrationTrigger("migrations/0349_non_allocating_minor_payer_projections.sql", "trg_orders_fulfillment_requires_buyer_commission_snapshot")}
+CREATE TRIGGER trg_commission_allocations_require_current_referral_channel_rule
 BEFORE INSERT ON commission_allocations
-WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
+WHEN NEW.referral_channel_rule_version <> 'referral-channel-v2-full-share-to-sole-verified-path'
 BEGIN
-  SELECT RAISE(ABORT, 'new commission allocations must use the approved 250bp 50/20/20/10 policy');
+  SELECT RAISE(ABORT, 'new commission allocations must use the current referral channel rule');
 END;
 CREATE TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot
 BEFORE UPDATE OF status ON orders
@@ -380,12 +1166,13 @@ WHEN NEW.user_id IN (SELECT id FROM users WHERE email='rpc-register-failure@exam
 BEGIN
   SELECT RAISE(ABORT, 'forced registration session failure');
 END;
-`);
+`));
+  assertAuthenticatedFulfillmentOrderFixtures(readFileSync(seedSqlPath, "utf8"));
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
   const restoredLegacyGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot');"]);
-  if (!restoredLegacyGuardState.includes("3")) {
+    "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot','trg_orders_fulfillment_requires_buyer_commission_snapshot');"]);
+  if (!restoredLegacyGuardState.includes("4")) {
     throw new Error("Legacy v1 test fixture did not restore all current commission/snapshot guards before Worker startup: " + restoredLegacyGuardState);
   }
   const legacyFixtureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -394,9 +1181,9 @@ END;
     throw new Error("Historical v1 fixture is not a valid fulfilled 1% source allocation: " + legacyFixtureState);
   }
 
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=15 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
-    throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
+    throw new Error("Local Worker fixtures did not seed the expected fifteen orders: " + status);
   }
 
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", `
@@ -418,7 +1205,7 @@ VALUES
    'Referral Settlement Customer','01000000009','Local test only',1,1000,1000,1000,'EGP',
    'accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
    'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-   'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-customer');
+   'commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-settlement-customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-settlement-positive-customer','Referral Tree Settlement Fixture Customer','rpc-settlement-positive@example.invalid','unused','unused','customer');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -435,21 +1222,23 @@ VALUES
    'Referral Tree Customer','01000000010','Local test only',1,1000,1000,1000,'EGP',
    'accepted','pending',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
    'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-   'commission-split-v2-50-20-20-10',25,13,12,1013,988,'rpc-settlement-positive-customer');
+   'commission-split-v2-50-20-20-10',25,12,12,1012,988,'rpc-settlement-positive-customer');
 INSERT INTO referral_tree_edges
-  (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+  (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,
+   parent_role_at_creation,child_role_at_creation)
 VALUES
   ('rpc-settlement-positive-edge','rpc-merchant-b','rpc-settlement-positive-customer',
-   'RPC-SETTLEMENT-POSITIVE','verified','referral-tree-v1-parent-half-child');
+   'RPC-SETTLEMENT-POSITIVE','verified','referral-tree-v1-parent-half-child',
+   'merchant','customer');
 `]);
 
   const stockoutSalesSeedPath = join(persistDir, "stockout-sales-seed.sql");
   writeFileSync(stockoutSalesSeedPath, `
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-history','rpc-merchant-a','RPC stockout completed-sale history fixture',1000,'EGP',3,'active','rpc-canonical-stockout');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-1','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-  ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-  ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-1','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+  ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+  ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-c','rpc-merchant-c','RPC stockout final receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -464,32 +1253,77 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-stockout-receiver-h','rpc-merchant-h','RPC competing route receiver H',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-i','rpc-merchant-i','RPC competing route receiver I',1000,'EGP',5,'active','rpc-canonical-stockout');
-INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 1','01000000011','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-  ('rpc-stockout-sale-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 2','01000000012','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 1','01000000011','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+  ('rpc-stockout-sale-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 2','01000000012','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES
-('rpc-stockout-sale-c-1','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 1','01000000021','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-c-2','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 2','01000000022','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-d-1','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 1','01000000031','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-d-2','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 2','01000000032','Local test only',1,1000,1000,1000,'EGP','accepted','pending', 'rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-d-3','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 3','01000000033','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+('rpc-stockout-sale-c-1','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 1','01000000021','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-c-2','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 2','01000000022','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-d-1','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 1','01000000031','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-d-2','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 2','01000000032','Local test only',1,1000,1000,1000,'EGP','accepted','pending', 'rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-d-3','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 3','01000000033','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES
-('rpc-stockout-sale-f-1','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 1','01000000041','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-f-2','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988),
-('rpc-stockout-sale-f-3','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 3','01000000043','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,13,12,1013,988);
+('rpc-stockout-sale-f-1','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 1','01000000041','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-f-2','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988),
+('rpc-stockout-sale-f-3','rpc-product-stockout-origin-f','rpc-merchant-f','Independent chain F customer 3','01000000043','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',25,12,12,1012,988);
 `);
+  const stockoutSalesSeed = addVerifiedCustomerIdentityToOrderInserts(readFileSync(stockoutSalesSeedPath, "utf8"));
+  const stockoutOrderInsertCount = [...stockoutSalesSeed.matchAll(/INSERT\s+INTO\s+orders\s*\(/ig)].length;
+  const stockoutCustomerColumnCount = [...stockoutSalesSeed.matchAll(/customer_user_id/ig)].length;
+  const stockoutVerifiedCustomerValueCount = [...stockoutSalesSeed.matchAll(/'rpc-customer-a'/g)].length;
+  if (stockoutOrderInsertCount !== 4 || stockoutCustomerColumnCount !== stockoutOrderInsertCount
+    || stockoutVerifiedCustomerValueCount !== 13) {
+    throw new Error("Stockout history fixtures must bind all 13 seeded orders across all 4 INSERT statements to the authenticated customer account; refusing to run HTTP/RPC tests with incomplete identity fixtures.");
+  }
+  writeFileSync(stockoutSalesSeedPath, stockoutSalesSeed);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   // This disposable integration worker explicitly tests the post-launch 250bp path.
   // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
-  const postOrder = (data, options) => postServerFunction(placeOrderId, { ...data, commissionLaunchEnabled: true }, options);
+  // Give independent checkout fixtures deterministic documentation-range IPv6 identities.
+  // Replays with the same idempotency key retain the same IP; the dedicated limiter case overrides it.
+  const orderFixtureClientIp = (idempotencyKey) => {
+    const hex = idempotencyKey.replace(/-/g, "").toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(hex)) throw new Error("Order fixture requires a UUID idempotency key before selecting its isolated IP.");
+    const suffix = hex.slice(-24);
+    return "2001:db8:" + suffix.slice(0,4) + ":" + suffix.slice(4,8) + ":"
+      + suffix.slice(8,12) + ":" + suffix.slice(12,16) + ":" + suffix.slice(16,20) + ":" + suffix.slice(20,24);
+  };
+  const postOrder = (data, options = {}) => postServerFunction(
+    placeOrderId,
+    { ...data, commissionLaunchEnabled: true },
+    {
+      ...(data.stockoutRouteId ? { cookie: "swenetr_session=rpc-session-customer-a" } : {}),
+      ...(options.clientIp === undefined ? { clientIp: orderFixtureClientIp(data.idempotencyKey) } : {}),
+      ...options,
+    },
+  );
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   const restockMerchantProductId = findRpcId("restockMerchantProduct");
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+    cwd: root,
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const logStream = [];
+  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
+  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
+  const startedAt = Date.now();
+  let ready = false;
+  while (Date.now() - startedAt < 45000) {
+    if (worker.exitCode !== null) break;
+    try {
+      const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
-      throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800));
+      throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800) + "; Worker logs: " + logStream.join("").slice(-12000));
     }
   }
   const stockoutSaleEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' THEN 1 ELSE 0 END),0)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' AND canonical_product_id='rpc-canonical-stockout' AND merchant_id='rpc-merchant-a' THEN 1 ELSE 0 END),0) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3');"]);
@@ -524,6 +1358,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const loginId = findRpcId("loginAccount");
   const logoutId = findRpcId("logoutAccount");
   const getAccountId = findRpcId("getAccount");
+  const requestGuestOrderClaimId = findRpcId("requestGuestOrderClaim");
+  const verifyGuestOrderClaimId = findRpcId("verifyGuestOrderClaim");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const requestTahawyCompensationId = findRpcId("requestMyTahawyAggregationCompensation");
   const approveOwnerTahawyCompensationId = findRpcId("approveOwnerTahawyAggregationCompensation");
@@ -539,25 +1375,33 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const correctionRequestId = findRpcId("requestMyBudgetSurplusCorrection");
   const correctionApprovalId = findRpcId("approveOwnerBudgetSurplusCorrection");
   const myCorrectionRequestsId = findRpcId("getMyBudgetSurplusCorrectionRequests");
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
-    cwd: root,
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-    stdio: ["ignore", "pipe", "pipe"],
+
+
+  // Guest-claim HTTP/RPC boundaries must fail closed before a real delivery
+  // provider and protected pepper are configured. No challenge or OTP is exposed.
+  const unauthenticatedGuestClaimRequest = await postServerFunction(requestGuestOrderClaimId, {
+    orderId: "rpc-guest-claim-nonexistent",
+    contactType: "email",
   });
-  const logStream = [];
-  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
-  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
-  const startedAt = Date.now();
-  let ready = false;
-  while (Date.now() - startedAt < 45000) {
-    if (worker.exitCode !== null) break;
-    try {
-      const response = await fetch(baseUrl + "/");
-      if (response.status === 200) { ready = true; break; }
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 500));
+  if (unauthenticatedGuestClaimRequest.response.status >= 500
+    || unauthenticatedGuestClaimRequest.okValue?.s !== 2
+    || unauthenticatedGuestClaimRequest.okValue?.v?.ok !== true
+    || Object.prototype.hasOwnProperty.call(unauthenticatedGuestClaimRequest.okValue?.v ?? {}, "code")) {
+    throw new Error("Unauthenticated guest-claim issuance did not return the generic non-disclosing acknowledgement: HTTP "
+      + unauthenticatedGuestClaimRequest.response.status + " " + unauthenticatedGuestClaimRequest.body.slice(0, 1000));
   }
-  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+  const unauthenticatedGuestClaimVerification = await postServerFunction(verifyGuestOrderClaimId, {
+    orderId: "rpc-guest-claim-nonexistent",
+    challengeId: "00000000-0000-4000-8000-000000000001",
+    code: "00000000",
+  });
+  if (unauthenticatedGuestClaimVerification.response.status >= 500
+    || unauthenticatedGuestClaimVerification.okValue?.s !== 2
+    || unauthenticatedGuestClaimVerification.okValue?.v?.ok !== false) {
+    throw new Error("Unauthenticated guest-claim verification did not fail closed through the server-function transport: HTTP "
+      + unauthenticatedGuestClaimVerification.response.status + " " + unauthenticatedGuestClaimVerification.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] guest-claim issuance and verification RPCs failed closed without authentication, delivery configuration, or OTP disclosure.");
 
   // Malformed percent-encoding in an untrusted session cookie must fail closed
   // as an unauthenticated read, not throw and turn the account endpoint into HTTP 500.
@@ -759,7 +1603,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         responseDropProxy.close();
       });
     });
-    upstream.on("error", () => outgoing.destroy());
+    upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
+    incoming.on("aborted", () => upstream.destroy());
+    upstream.on("error", () => {
+      outgoing.destroy();
+      if (responseDropProxy?.listening) responseDropProxy.close();
+    });
     incoming.pipe(upstream);
   });
   const previewProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
@@ -1265,7 +2114,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         responseDropProxy.close();
       });
     });
-    upstream.on("error", () => outgoing.destroy());
+    upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
+    incoming.on("aborted", () => upstream.destroy());
+    upstream.on("error", () => {
+      outgoing.destroy();
+      if (responseDropProxy?.listening) responseDropProxy.close();
+    });
     incoming.pipe(upstream);
   });
   const responseDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
@@ -1510,9 +2364,26 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const hiddenAppendPredecessorId = hiddenAppendPredecessorOutput.match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!hiddenAppendPredecessorId) throw new Error("Could not recover the A -> B predecessor for the hidden-intermediate append scenario.");
 
+  const routedCheckoutJourneyKey = "10000000-0000-4000-8000-000000000077";
+  const routedCheckoutJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: routedCheckoutJourneyKey,
+  });
+  if (routedCheckoutJourneyStart.response.status >= 500
+    || !(routedCheckoutJourneyStart.okValue?.t === 2 && routedCheckoutJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the isolated routed-checkout journey: "
+      + routedCheckoutJourneyStart.body.slice(0, 900));
+  }
+  const routedCheckoutJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + routedCheckoutJourneyKey + "';"]);
+  const routedCheckoutJourneyId = routedCheckoutJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!routedCheckoutJourneyId) throw new Error("Could not recover the routed-checkout journey ID: " + routedCheckoutJourneyOutput);
+
   const routedCheckoutPayload = {
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
+    journeyId: routedCheckoutJourneyId,
     customerName: "Routed Checkout Customer",
     phone: "01000000027",
     address: "Local routed checkout test",
@@ -1520,6 +2391,49 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     referralCode: "",
     idempotencyKey: "10000000-0000-4000-8000-000000000028",
   };
+  const guestRoutedCheckoutKey = "10000000-0000-4000-8000-000000000078";
+  const guestRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + routedCheckoutJourneyId + "');";
+  const guestRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
+  const guestRoutedCheckout = await postOrder({
+    ...routedCheckoutPayload,
+    customerName: "Guest Routed Checkout Must Be Rejected",
+    idempotencyKey: guestRoutedCheckoutKey,
+  }, { cookie: null });
+  if (guestRoutedCheckout.response.status >= 500
+    || !(guestRoutedCheckout.okValue?.t === 2 && guestRoutedCheckout.okValue?.s === 3)) {
+    throw new Error("Guest checkout was not rejected before stockout-route order creation: HTTP "
+      + guestRoutedCheckout.response.status + " " + guestRoutedCheckout.body.slice(0, 900));
+  }
+  const guestRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
+  const guestRouteStateBeforeValue = guestRouteStateBefore.match(/\b\d+\|0\|0\|resolved\|\d+\|\d+\b/)?.[0];
+  if (!guestRouteStateBeforeValue || !guestRoutedCheckoutState.includes(guestRouteStateBeforeValue)) {
+    throw new Error("Rejected guest routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
+      + guestRouteStateBefore + " after=" + guestRoutedCheckoutState);
+  }
+
+  const merchantRoutedCheckoutKey = "10000000-0000-4000-8000-000000000079";
+  const merchantRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + routedCheckoutJourneyId + "');";
+  const merchantRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
+  const merchantRoutedCheckout = await postOrder({
+    ...routedCheckoutPayload,
+    // Attempt to spoof the authenticated customer principal through request data.
+    // The server must derive customerUserId solely from the current session role.
+    customerUserId: "rpc-customer-a",
+    customerName: "Merchant Routed Checkout Must Be Rejected",
+    idempotencyKey: merchantRoutedCheckoutKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (merchantRoutedCheckout.response.status >= 500
+    || !(merchantRoutedCheckout.okValue?.t === 2 && merchantRoutedCheckout.okValue?.s === 3)) {
+    throw new Error("Merchant-role checkout with a spoofed customer principal was not rejected before stockout-route order creation: HTTP "
+      + merchantRoutedCheckout.response.status + " " + merchantRoutedCheckout.body.slice(0, 900));
+  }
+  const merchantRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", merchantRouteStateQuery]);
+  const merchantRouteStateBeforeValue = merchantRouteStateBefore.match(/\b\d+\|0\|0\|resolved\|\d+\|\d+\b/)?.[0];
+  if (!merchantRouteStateBeforeValue || !merchantRoutedCheckoutState.includes(merchantRouteStateBeforeValue)) {
+    throw new Error("Rejected merchant-role routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
+      + merchantRouteStateBefore + " after=" + merchantRoutedCheckoutState);
+  }
+
   const routedCheckout = await postOrder(routedCheckoutPayload);
   if (routedCheckout.response.status >= 500 || !(routedCheckout.okValue?.t === 2 && routedCheckout.okValue?.s === 2)) {
     throw new Error("Valid stockout route was rejected by checkout: HTTP " + routedCheckout.response.status + " " + routedCheckout.body.slice(0, 800));
@@ -1537,12 +2451,29 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const routedCheckoutRetryEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
   if (!routedCheckoutRetryEvidence.includes("1|1|4")) throw new Error("Routed checkout retry duplicated its order/route intent or reserved stock twice: " + routedCheckoutRetryEvidence);
+  const secondRoutedJourneyKey = "10000000-0000-4000-8000-000000000081";
+  const secondRoutedJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: secondRoutedJourneyKey,
+  });
+  if (secondRoutedJourneyStart.response.status >= 500
+    || !(secondRoutedJourneyStart.okValue?.t === 2 && secondRoutedJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the independent second-customer journey: "
+      + secondRoutedJourneyStart.body.slice(0, 900));
+  }
+  const secondRoutedJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + secondRoutedJourneyKey + "';"]);
+  const secondRoutedJourneyId = secondRoutedJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!secondRoutedJourneyId) throw new Error("Could not recover the independent second-customer journey ID: " + secondRoutedJourneyOutput);
+
   const secondRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
+    journeyId: secondRoutedJourneyId,
     customerName: "Second Customer Reusing Same Route",
     phone: "01000000029",
     idempotencyKey: "10000000-0000-4000-8000-000000000029",
-  });
+  }, { cookie: "swenetr_session=rpc-session-settlement-customer" });
   if (secondRoutedCheckout.response.status >= 500 || !(secondRoutedCheckout.okValue?.t === 2 && secondRoutedCheckout.okValue?.s === 2)) {
     throw new Error("A second customer could not reuse the same eligible route edge: HTTP " + secondRoutedCheckout.response.status + " " + secondRoutedCheckout.body.slice(0, 800));
   }
@@ -1562,8 +2493,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // restoration and journey transition together; after removing the injected
   // failure, the same order must still be cancellable exactly once.
   const failureJourneyKey = "10000000-0000-4000-8000-000000000052";
+  const failureJourneyStartKey = "10000000-0000-4000-8000-000000000082";
+  const failureJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: failureJourneyStartKey,
+  });
+  if (failureJourneyStart.response.status >= 500
+    || !(failureJourneyStart.okValue?.t === 2 && failureJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the isolated journey-cancellation fixture: "
+      + failureJourneyStart.body.slice(0, 900));
+  }
+  const failureJourneyStartOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + failureJourneyStartKey + "';"]);
+  const failureJourneyId = failureJourneyStartOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!failureJourneyId) throw new Error("Could not recover the isolated journey-cancellation ID: " + failureJourneyStartOutput);
   const failureJourneyCheckout = await postOrder({
     ...routedCheckoutPayload,
+    journeyId: failureJourneyId,
     customerName: "Journey Cancellation Failure Customer",
     phone: "01000000052",
     idempotencyKey: failureJourneyKey,
@@ -2115,24 +3062,21 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] injected journey-start and checkout-event failures rolled back partial D1 writes; concurrent downstream appends produced one successor and no fork.");
 
-  const invalidStockoutRoutePayload = {
-    productId: "rpc-product-checkout",
-    stockoutRouteId: "rpc-missing-stockout-route",
-    customerName: "Invalid Stockout Route Customer",
-    phone: "01000000000",
-    address: "Local integration test",
-    quantity: 1,
-    referralCode: "",
-    idempotencyKey: "10000000-0000-4000-8000-000000000023",
-  };
-  const invalidStockoutRoute = await postOrder(invalidStockoutRoutePayload);
-  if (invalidStockoutRoute.response.status >= 500 || !(invalidStockoutRoute.okValue?.t === 2 && invalidStockoutRoute.okValue?.s === 3)) {
-    throw new Error("Checkout accepted a nonexistent stockout route: HTTP " + invalidStockoutRoute.response.status + " " + invalidStockoutRoute.body.slice(0, 800));
+  const invalidStockoutRouteKey = "10000000-0000-4000-8000-000000000023";
+  const invalidStockoutRoute = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: "rpc-missing-stockout-route",
+    terminalRouteId: "rpc-missing-stockout-route",
+    idempotencyKey: invalidStockoutRouteKey,
+  });
+  if (invalidStockoutRoute.response.status >= 500
+    || !(invalidStockoutRoute.okValue?.t === 2 && invalidStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Journey start accepted a nonexistent stockout route: HTTP "
+      + invalidStockoutRoute.response.status + " " + invalidStockoutRoute.body.slice(0, 800));
   }
   const invalidStockoutRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-checkout') AS state FROM products WHERE id='rpc-product-checkout';"]);
-  if (!invalidStockoutRouteState.includes("0|1|1")) throw new Error("Rejected stockout route changed existing checkout state or inventory unexpectedly: " + invalidStockoutRouteState);
-  console.log("[http-rpc-security] nonexistent stockout route was rejected before any additional order or stock mutation.");
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + invalidStockoutRouteKey + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-checkout');"]);
+  if (!invalidStockoutRouteState.includes("0|0|1|1")) throw new Error("Rejected nonexistent route created a journey or changed existing checkout state: " + invalidStockoutRouteState);
+  console.log("[http-rpc-security] nonexistent stockout route was rejected before journey, order, event, or stock mutation.");
 
   const invalidProductCases = [
     { productId: "rpc-product-paused", key: "10000000-0000-4000-8000-000000000004", label: "paused product" },
@@ -2275,7 +3219,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         responseDropProxy.close();
       });
     });
-    upstream.on("error", () => outgoing.destroy());
+    upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
+    incoming.on("aborted", () => upstream.destroy());
+    upstream.on("error", () => {
+      outgoing.destroy();
+      if (responseDropProxy?.listening) responseDropProxy.close();
+    });
     incoming.pipe(upstream);
   });
   const fulfillmentResponseDropClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
@@ -2669,9 +3618,26 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] verified vertical referral beneficiary was materialized as a held reward with immediate-child identity; transaction component was separately conserved to Budget Surplus.");
 
+  const routedSettlementJourneyKey = "10000000-0000-4000-8000-000000000079";
+  const routedSettlementJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: routedSettlementJourneyKey,
+  });
+  if (routedSettlementJourneyStart.response.status >= 500
+    || !(routedSettlementJourneyStart.okValue?.t === 2 && routedSettlementJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not start the routed-settlement journey: "
+      + routedSettlementJourneyStart.body.slice(0, 900));
+  }
+  const routedSettlementJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + routedSettlementJourneyKey + "';"]);
+  const routedSettlementJourneyId = routedSettlementJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!routedSettlementJourneyId) throw new Error("Could not recover the routed-settlement journey ID: " + routedSettlementJourneyOutput);
+
   const routedSettlementCheckout = await postOrder({
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
+    journeyId: routedSettlementJourneyId,
     customerName: "Routed Referral Settlement Customer",
     phone: "01000000040",
     address: "Local routed settlement test",
@@ -2735,7 +3701,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 
   const intermediateStockBeforeJourney = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT stock FROM products WHERE id='rpc-product-stockout-receiver';"]);
-  const intermediateStockValue = Number(intermediateStockBeforeJourney.match(/(?:^|\\n)\\s*(\\d+)\\s*(?:\\n|$)/)?.[1] ?? intermediateStockBeforeJourney.match(/\\b(\\d+)\\b/)?.[1]);
+  const intermediateStockValue = Number(intermediateStockBeforeJourney.match(/(?:^|\\n)\s*(\\d+)\s*(?:\\n|$)/)?.[1] ?? intermediateStockBeforeJourney.match(/\\b(\\d+)\\b/)?.[1]);
   if (!Number.isSafeInteger(intermediateStockValue) || intermediateStockValue < 0) {
     throw new Error("Could not capture the intermediate listing stock before the multi-hop settlement fixture: " + intermediateStockBeforeJourney);
   }
@@ -3256,7 +4222,7 @@ INSERT INTO orders (
   'rpc-customer-v3','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-  'commission-split-v2-50-20-20-10',25,13,12,1013,988
+  'commission-split-v2-50-20-20-10',25,12,12,1012,988
 );
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3-concurrent','RPC V3 Concurrent Customer','rpc-customer-v3-concurrent@example.invalid','unused','unused','customer');
@@ -3286,7 +4252,7 @@ INSERT INTO orders (
   'accepted','pending','rpc-customer-v3-concurrent','registration-tree-v2-parent-double-child',1,
   'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
   'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-  'commission-split-v2-50-20-20-10',25,13,12,1013,988
+  'commission-split-v2-50-20-20-10',25,12,12,1012,988
 );
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3-cashless','RPC V3 Cashless Customer','rpc-customer-v3-cashless@example.invalid','unused','unused','customer');
@@ -3325,8 +4291,7 @@ INSERT INTO orders (
 
   if (worker && worker.exitCode === null) {
     const v2Worker = worker;
-    v2Worker.kill("SIGTERM");
-    await new Promise((resolve) => v2Worker.once("exit", resolve));
+    await stopChild(v2Worker, "V2 local Worker");
   }
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
@@ -3340,7 +4305,7 @@ INSERT INTO orders (
   while (Date.now() - v3StartedAt < 45000) {
     if (worker.exitCode !== null) break;
     try {
-      const response = await fetch(baseUrl + "/");
+      const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
       if (response.status === 200) { v3Ready = true; break; }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -3428,7 +4393,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const commitFaultFulfillment = await postServerFunction(id, {
@@ -3500,7 +4465,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const lostAckV3Fulfillment = await postServerFunction(id, {
@@ -3553,7 +4518,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const raceFulfillment = await postServerFunction(id, {
@@ -3598,7 +4563,7 @@ INSERT INTO orders (
       'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
       'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
       'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
-      'commission-split-v2-50-20-20-10',25,13,12,1013,988
+      'commission-split-v2-50-20-20-10',25,12,12,1012,988
     );
   `]);
   const concurrentSettlementFulfillment = await postServerFunction(id, {
@@ -4549,12 +5514,66 @@ INSERT INTO orders (
 
 
 
+  // Exercise the real order limiter on one isolated IP after all other checkout
+  // scenarios. The first 20 invalid-product attempts must reach product validation;
+  // attempt 21 must be blocked, and no order/event may be written.
+  const orderRateLimitIp = "203.0.113.231";
+  const orderRateLimitDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("order:" + orderRateLimitIp));
+  const orderRateLimitKey = btoa(String.fromCharCode(...new Uint8Array(orderRateLimitDigest)));
+  const orderRateLimitBaseline = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'BASELINE='||(SELECT COUNT(*) FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'=END';"]);
+  const orderRateLimitBaselineCount = orderRateLimitBaseline.match(/BASELINE=(\d+)=END/)?.[1];
+  if (orderRateLimitBaselineCount !== "0") {
+    throw new Error("Order-rate-limit fixture IP was not clean before the isolated 21-attempt security case: " + orderRateLimitBaseline);
+  }
+  for (let attempt = 1; attempt <= 20; attempt++) {
+    const key = "20000000-0000-4000-8000-" + String(attempt).padStart(12, "0");
+    const result = await postOrder({
+      productId: "rpc-product-rate-limit-nonexistent",
+      customerName: "Order Rate Limit Customer " + attempt,
+      phone: "01000000999",
+      address: "Local order rate-limit test",
+      quantity: 1,
+      referralCode: "",
+      idempotencyKey: key,
+    }, { clientIp: orderRateLimitIp });
+    if (result.response.status >= 500 || result.okValue?.s !== 3
+      || !result.body.includes("المنتج غير متاح للطلب حاليًا")
+      || result.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
+      throw new Error("Order limiter blocked before attempt 21 or returned an unexpected result at attempt "
+        + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
+    }
+  }
+  const orderRateLimitBlocked = await postOrder({
+    productId: "rpc-product-rate-limit-nonexistent",
+    customerName: "Order Rate Limit Attempt 21",
+    phone: "01000000999",
+    address: "Local order rate-limit test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "20000000-0000-4000-8000-000000000021",
+  }, { clientIp: orderRateLimitIp });
+  if (orderRateLimitBlocked.response.status >= 500 || orderRateLimitBlocked.okValue?.s !== 3
+    || !orderRateLimitBlocked.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
+    throw new Error("Order IP limiter did not block attempt 21 after 20 allowed attempts: HTTP "
+      + orderRateLimitBlocked.response.status + " " + orderRateLimitBlocked.body.slice(0, 900));
+  }
+  const orderRateLimitState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'STATE='||(SELECT attempt_count FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key LIKE '20000000-0000-4000-8000-%')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key LIKE '20000000-0000-4000-8000-%')||'=END';"]);
+  const orderRateLimitStateValue = orderRateLimitState.match(/STATE=(\d+\|\d+\|\d+)=END/)?.[1];
+  if (orderRateLimitStateValue !== "21|0|0") {
+    throw new Error("Order IP limiter did not persist exactly 21 attempts without creating orders or events: " + orderRateLimitState);
+  }
+  console.log("[http-rpc-security] order IP limiter allowed 20 attempts, blocked attempt 21, and created no order or event.");
+
   console.log("[http-rpc-security] hidden-terminal intermediate A -> B -> C path completed checkout and merchant-C fulfillment with full snapshot and terminal route evidence.");
 
   console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
 } finally {
-  if (responseDropProxy) responseDropProxy.close();
-  if (worker && worker.exitCode === null) worker.kill("SIGTERM");
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  rmSync(persistDir, { recursive: true, force: true });
+  try {
+    await closeServer(responseDropProxy);
+    await stopChild(worker, "Local HTTP/RPC Worker");
+  } finally {
+    rmSync(persistDir, { recursive: true, force: true });
+  }
 }

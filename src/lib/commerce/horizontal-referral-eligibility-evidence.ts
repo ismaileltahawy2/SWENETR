@@ -12,7 +12,7 @@ export type HorizontalReferralEligibilityDb = {
   prepare(sql: string): {
     bind(...values: unknown[]): {
       first<T>(): Promise<T | null>;
-      all<T>(): Promise<{ results: T[] }>;
+      all<T>(): Promise<{ success: boolean; results: T[] }>;
     };
   };
 };
@@ -144,6 +144,9 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         eligible:number;reason:HorizontalReferralEligibilityReason;snapshot_json:string;idempotency_key:string;
         hop_index:number;
       }>();
+      if (rows.success !== true || !Array.isArray(rows.results)) {
+        throw new Error("horizontal eligibility decision read was not confirmed");
+      }
       if (rows.results.length !== parsed.decisions.length) throw new Error("horizontal eligibility decision row count mismatch");
       const decisions: HorizontalReferralEligibilityDecision[] = [];
       for (let index=0; index<rows.results.length; index+=1) {

@@ -125,6 +125,8 @@ function createDatabase() {
   sqlite.exec(migration("0162_merchant_product_stockout_episodes_and_restock_events.sql"));
   sqlite.exec(migration("0163_horizontal_referral_eligibility_decisions.sql"));
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
+  sqlite.exec(migration("0313_referral_v3_horizontal_absence_source_guard.sql"));
+  sqlite.exec(migration("0314_referral_v3_vertical_preflight_source_guard.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));

@@ -4,6 +4,7 @@ import {
   COMMISSION_RATE_RULE_VERSION,
   FIXED_COMMISSION_RULE_VERSION,
 } from "./commission-allocation";
+import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "./commission-payer-tahawy";
 
 export const BUYER_PAYS_COMMISSION_RULE_VERSION =
   "commission-payer-v1-buyer-full-fee" as const;
@@ -21,6 +22,8 @@ export type SharedCommissionOrderPrice = {
   commissionMinor: number;
   buyerCommissionMinor: number;
   sellerCommissionMinor: number;
+  /** Integer-minor projection remainder; never assigned to either payer. */
+  minorUnitProjectionRemainder: number;
   buyerPayableTotalMinor: number;
   sellerNetMinor: number;
   commissionTransactionKind: "ordinary_sale";
@@ -41,9 +44,10 @@ function safeMinor(value: bigint, label: string): number {
 }
 
 /**
- * Calculates the 2.50% fee once on the complete merchant gross, then divides
- * its integer minor units between buyer and seller. For an indivisible fee,
- * the buyer receives the one-minor-unit remainder. Merchant gross is unchanged.
+ * Calculates the 2.50% fee once on complete merchant gross. The exact payer
+ * liabilities live in TAHAWY; this lower-precision compatibility projection
+ * rounds both payer shares down and leaves an indivisible minor-unit remainder
+ * unassigned to either payer. Merchant gross is unchanged.
  */
 export function calculateSharedCommissionOrderPrice(
   listedUnitMinor: number,
@@ -60,13 +64,15 @@ export function calculateSharedCommissionOrderPrice(
   const grossSaleMinor = safeMinor(gross, "gross sale value");
   const commissionMinor = calculateCommissionMinor(grossSaleMinor);
   const fee = BigInt(commissionMinor);
-  const buyerCommissionMinor = safeMinor((fee + 1n) / 2n, "buyer commission");
-  const sellerCommissionMinor = safeMinor(fee / 2n, "seller commission");
-  const buyerPayableTotalMinor = safeMinor(gross + BigInt(buyerCommissionMinor), "buyer payable total");
-  const sellerNetMinor = safeMinor(gross - BigInt(sellerCommissionMinor), "seller net");
+  const buyerCommissionMinor = safeMinor(fee / 2n, "buyer commission projection");
+  const sellerCommissionMinor = safeMinor(fee / 2n, "seller commission projection");
+  const minorUnitProjectionRemainder = commissionMinor - buyerCommissionMinor - sellerCommissionMinor;
+  const buyerPayableTotalMinor = safeMinor(gross + BigInt(buyerCommissionMinor), "buyer payable projection");
+  const sellerNetMinor = safeMinor(gross - BigInt(sellerCommissionMinor), "seller net projection");
 
-  if (buyerCommissionMinor + sellerCommissionMinor !== commissionMinor) {
-    throw new Error("Commission payer split conservation invariant failed");
+  if (!Number.isSafeInteger(minorUnitProjectionRemainder)
+    || minorUnitProjectionRemainder < 0 || minorUnitProjectionRemainder > 1) {
+    throw new Error("whole-minor payer projection remainder invariant failed");
   }
 
   return {
@@ -76,6 +82,7 @@ export function calculateSharedCommissionOrderPrice(
     commissionMinor,
     buyerCommissionMinor,
     sellerCommissionMinor,
+    minorUnitProjectionRemainder,
     buyerPayableTotalMinor,
     sellerNetMinor,
     commissionTransactionKind: "ordinary_sale",
@@ -102,6 +109,8 @@ export type PersistedBuyerPaidCommissionOrderSnapshot = {
   commissionRateRuleVersion: string | null;
   commissionRateBasisPoints: number | null;
   commissionPayerRuleVersion: string | null;
+  /** Null identifies pre-TAHAWY v5 snapshots that retain the historical ceil/floor projection. */
+  commissionPayerTahawyRuleVersion?: string | null;
   commissionPayer: string | null;
   commissionSplitRuleVersion: string | null;
   commissionTotalMinor: number | null;
@@ -144,13 +153,32 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
         && snapshot.sellerNetMinor === expected.grossSaleMinor;
     }
 
-    return snapshot.commissionPolicyVersion === SHARED_COMMISSION_POLICY_VERSION
-      && snapshot.commissionPayerRuleVersion === SHARED_COMMISSION_PAYER_RULE_VERSION
-      && snapshot.commissionPayer === "shared"
-      && snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
+    if (snapshot.commissionPolicyVersion !== SHARED_COMMISSION_POLICY_VERSION
+      || snapshot.commissionPayerRuleVersion !== SHARED_COMMISSION_PAYER_RULE_VERSION
+      || snapshot.commissionPayer !== "shared") return false;
+
+    // Accept the former asymmetric projection only when reading an immutable
+    // pre-correction v5 snapshot. New snapshots use floor/floor and leave the
+    // whole-minor projection remainder unassigned; exact TAHAWY remains authority.
+    const legacyBuyerProjection = Math.ceil(expected.commissionMinor / 2);
+    const legacySellerProjection = Math.floor(expected.commissionMinor / 2);
+    const isCurrentProjection = snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
       && snapshot.sellerCommissionMinor === expected.sellerCommissionMinor
       && snapshot.buyerPayableTotalMinor === expected.buyerPayableTotalMinor
       && snapshot.sellerNetMinor === expected.sellerNetMinor;
+    const isLegacyProjection = snapshot.buyerCommissionMinor === legacyBuyerProjection
+      && snapshot.sellerCommissionMinor === legacySellerProjection
+      && snapshot.buyerPayableTotalMinor === expected.grossSaleMinor + legacyBuyerProjection
+      && snapshot.sellerNetMinor === expected.grossSaleMinor - legacySellerProjection;
+    const payerSnapshotVersion = snapshot.commissionPayerTahawyRuleVersion ?? null;
+    if (payerSnapshotVersion !== null
+      && payerSnapshotVersion !== COMMISSION_PAYER_TAHAWY_RULE_VERSION) return false;
+    // Exact TAHAWY-backed v5 snapshots must use the current floor/floor
+    // compatibility projection. The historical ceil/floor exception is only
+    // valid for rows that predate the exact payer snapshot.
+    return payerSnapshotVersion === COMMISSION_PAYER_TAHAWY_RULE_VERSION
+      ? isCurrentProjection
+      : isCurrentProjection || isLegacyProjection;
   } catch {
     return false;
   }
@@ -180,8 +208,10 @@ export type RevisedBuyerPaidCommissionOrderSnapshot = {
 /**
  * Derives the effective pre-fulfillment line after committed partial
  * cancellations without rewriting the original order snapshot. Historical v4
- * buyer-paid orders retain their payer rule; v5 orders retain the shared split.
- * All cancelled amounts are exact differences from the original snapshot.
+ * buyer-paid orders retain their payer rule; TAHAWY-backed v5 orders use
+ * non-allocating floor/floor minor projections. Pre-TAHAWY v5 rows (NULL payer
+ * rule version) retain their historical ceil/floor projection. Gross and total
+ * commission are exact differences; exact payer liabilities remain TAHAWY-authoritative.
  */
 export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   original: PersistedBuyerPaidCommissionOrderSnapshot;
@@ -200,9 +230,14 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const originalPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, original.quantity);
   const remainingPrice = calculateSharedCommissionOrderPrice(original.unitPriceMinor, input.remainingQuantity);
   const buyerPaid = original.commissionPolicyVersion === BUYER_PAID_COMMISSION_POLICY_VERSION;
+  const legacyAsymmetricSharedProjection = !buyerPaid
+    && (original.commissionPayerTahawyRuleVersion === null
+      || original.commissionPayerTahawyRuleVersion === undefined);
   const remainingBuyerCommissionMinor = buyerPaid
     ? remainingPrice.commissionMinor
-    : remainingPrice.buyerCommissionMinor;
+    : legacyAsymmetricSharedProjection
+      ? Math.ceil(remainingPrice.commissionMinor / 2)
+      : remainingPrice.buyerCommissionMinor;
   const remainingSellerCommissionMinor = buyerPaid
     ? 0
     : remainingPrice.sellerCommissionMinor;
@@ -212,8 +247,16 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
   const cancelledQuantity = original.quantity - input.remainingQuantity;
   const cancelledGrossMinor = originalPrice.grossSaleMinor - remainingPrice.grossSaleMinor;
   const cancelledCommissionMinor = original.commissionTotalMinor! - remainingPrice.commissionMinor;
-  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor! - remainingBuyerCommissionMinor;
-  const cancelledSellerCommissionMinor = original.sellerCommissionMinor! - remainingSellerCommissionMinor;
+  const cancelledBuyerCommissionMinor = buyerPaid
+    ? cancelledCommissionMinor
+    : legacyAsymmetricSharedProjection
+      ? original.buyerCommissionMinor! - remainingBuyerCommissionMinor
+      : Math.floor(cancelledCommissionMinor / 2);
+  const cancelledSellerCommissionMinor = buyerPaid
+    ? 0
+    : legacyAsymmetricSharedProjection
+      ? original.sellerCommissionMinor! - remainingSellerCommissionMinor
+      : Math.floor(cancelledCommissionMinor / 2);
 
   const values = [
     remainingBuyerPayableTotalMinor,
@@ -224,12 +267,27 @@ export function reviseBuyerPaidCommissionOrderSnapshot(input: {
     cancelledSellerCommissionMinor,
   ];
   if (values.some(value => !Number.isSafeInteger(value) || value < 0)
-    || remainingBuyerCommissionMinor + remainingSellerCommissionMinor !== remainingPrice.commissionMinor
-    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor !== cancelledCommissionMinor
+    || (buyerPaid && (
+      remainingBuyerCommissionMinor + remainingSellerCommissionMinor !== remainingPrice.commissionMinor
+      || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor !== cancelledCommissionMinor
+      || remainingBuyerCommissionMinor + cancelledBuyerCommissionMinor !== original.buyerCommissionMinor
+      || remainingSellerCommissionMinor + cancelledSellerCommissionMinor !== original.sellerCommissionMinor
+    ))
+    || (!buyerPaid && (legacyAsymmetricSharedProjection
+      ? (
+        remainingBuyerCommissionMinor !== Math.ceil(remainingPrice.commissionMinor / 2)
+        || remainingSellerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
+        || cancelledBuyerCommissionMinor + remainingBuyerCommissionMinor !== original.buyerCommissionMinor
+        || cancelledSellerCommissionMinor + remainingSellerCommissionMinor !== original.sellerCommissionMinor
+      )
+      : (
+        remainingBuyerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
+        || remainingSellerCommissionMinor !== Math.floor(remainingPrice.commissionMinor / 2)
+        || cancelledBuyerCommissionMinor !== Math.floor(cancelledCommissionMinor / 2)
+        || cancelledSellerCommissionMinor !== Math.floor(cancelledCommissionMinor / 2)
+      )))
     || remainingPrice.grossSaleMinor + cancelledGrossMinor !== original.commissionBasisMinor
-    || remainingPrice.commissionMinor + cancelledCommissionMinor !== original.commissionTotalMinor
-    || remainingBuyerCommissionMinor + cancelledBuyerCommissionMinor !== original.buyerCommissionMinor
-    || remainingSellerCommissionMinor + cancelledSellerCommissionMinor !== original.sellerCommissionMinor) {
+    || remainingPrice.commissionMinor + cancelledCommissionMinor !== original.commissionTotalMinor) {
     throw new Error("partial-cancellation commission revision does not conserve the immutable order snapshot");
   }
 

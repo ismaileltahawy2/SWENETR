@@ -34,9 +34,10 @@ test("the V3 fulfillment batch creates evidence but does not settle, reclassify,
   expect(batchPlan).not.toContain("payout");
 });
 
-test("the fulfillment coordinator keeps the V3 evidence batch opt-in and does not call the legacy settlement writer", () => {
-  expect(coordinator).toContain('isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED)');
-  expect(coordinator).toContain("buildReferralV3FulfillmentBatchPlan");
+test("the fulfillment coordinator reads V3 enrollments only for historical fulfilled-order replay", () => {
+  expect(coordinator).toContain("loadReferralV3ReplayEnrollmentIds");
+  expect(coordinator).toContain("loadReferralV3ReplayEnrollment");
+  expect(coordinator).toContain("REFERRAL_DISTRIBUTION_POLICY_V2");
   expect(coordinator).not.toContain("writeReferralSettlementMaterialization");
   expect(coordinator).not.toContain("settleHeldReferralReserve");
   expect(coordinator).not.toContain("commission_referral_v3_settlements");

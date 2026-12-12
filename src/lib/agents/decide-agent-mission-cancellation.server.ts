@@ -136,6 +136,9 @@ export async function decideAgentMissionCancellation(
       WHERE t.mission_id=(SELECT mission_id FROM agent_mission_cancellation_requests
         WHERE request_id=?) ORDER BY v.attempt_id,v.created_at_epoch_seconds,v.verification_id`)
       .bind(input.requestId),
+    db.prepare(`SELECT source_revision FROM agent_mission_cancellation_request_source_revisions
+      WHERE mission_id=(SELECT mission_id FROM agent_mission_cancellation_requests
+        WHERE request_id=?) LIMIT 1`).bind(input.requestId),
     db.prepare(`SELECT g.grant_id,g.not_before_epoch_seconds,g.expires_at_epoch_seconds
       FROM agent_reviewer_grants g JOIN agent_capability_definitions c
         ON c.capability_id=g.capability_id
@@ -153,7 +156,10 @@ export async function decideAgentMissionCancellation(
     db.prepare(`SELECT COUNT(*) AS count FROM agent_mission_cancellation_request_invalidations
       WHERE request_id=?`).bind(input.requestId),
   ]);
-  if (reads.some(r=>r.success!==true)) return {status:"conflict"};
+  if (!Array.isArray(reads) || reads.length !== 11 ||
+      reads.some(r=>r.success!==true || !Array.isArray(r.results))) {
+    return {status:"conflict"};
+  }
   const request=(reads[0].results?.[0]??null) as Row|null;
   const mission=(reads[1].results?.[0]??null) as Row|null;
   if (!request || !mission) return {status:"not_found"};
@@ -169,13 +175,17 @@ export async function decideAgentMissionCancellation(
       ["succeeded","failed","cancelled","abstained"].includes(String(mission.status))) {
     return {status:"stale_evidence"};
   }
-  const invalidationCount=Number((reads[9].results?.[0] as Row|undefined)?.count??0);
+  const sourceRevisionRow=(reads[8].results?.[0]??null) as Row|null;
+  const sourceRevision=Number(sourceRevisionRow?.source_revision);
+  if(!Number.isSafeInteger(sourceRevision)||sourceRevision<0) return {status:"stale_evidence"};
+  const invalidationCount=Number((reads[10].results?.[0] as Row|undefined)?.count??0);
   if (invalidationCount!==0) return {status:"stale_evidence"};
-  const grant=(reads[8].results?.[0]??null) as Row|null;
+  const grant=(reads[9].results?.[0]??null) as Row|null;
   if (!grant) return {status:"not_authorized"};
 
   const snapshot={
-    schemaVersion:"mission-cancellation-snapshot.v1",
+    schemaVersion:"mission-cancellation-snapshot.v2",
+    sourceRevision,
     mission,
     tasks:reads[2].results??[],
     dispatches:reads[3].results??[],
@@ -201,7 +211,7 @@ export async function decideAgentMissionCancellation(
           WHERE i.request_id=r.request_id)`)
       .bind(decisionId,reviewer.userId,String(grant.grant_id),input.decision,input.reasonCode,
         input.idempotencyKey,now,input.requestId,reviewer.tenantId,input.requestSha256).run();
-    if ((result.meta?.changes??0)!==1) return {status:"stale_evidence"};
+    if (result.success !== true || (result.meta?.changes??0)!==1) return {status:"stale_evidence"};
   } catch {
     return {status:"conflict"};
   }

@@ -45,12 +45,112 @@ test("journey APIs isolate each traversal and restrict downstream appends to the
   expect(api).toContain("source.owner_id !== actor.id");
   expect(api).toContain("source.stock !== 0");
   expect(api).toContain("source.fulfilled_sales < 3");
-  expect(api).toContain("eligible.merchant_id=origin.owner_id");
-  expect(api).toContain("eligible.status='fulfilled' AND eligible.canonical_product_id=origin.canonical_product_id)>=3");
+  expect(api).toContain("eligible.merchant_id=source.owner_id");
+  expect(api).toContain("eligible.status='fulfilled' AND eligible.canonical_product_id=source.canonical_product_id)>=3");
   expect(api).toContain("prior.receiving_product_id=r.original_product_id");
   expect(api).toContain("prior.receiving_merchant_id=r.original_merchant_id");
   expect(api).toContain("append_idempotency_key");
   expect(migration).toContain("UNIQUE (journey_id, predecessor_hop_id)");
   expect(migration).toContain("hop_index BETWEEN 1 AND 4");
   expect(migration).toContain("journey hops are immutable");
+});
+
+
+test("merchant dashboard exposes owner-only explicit restock with a stable retry key", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const inventory = readFileSync(join(import.meta.dir, "../src/lib/api/inventory.functions.ts"), "utf8");
+
+  expect(dashboard).toContain('import { restockMerchantProduct } from "@/lib/api/inventory.functions"');
+  expect(dashboard).toContain('p.stock === 0 && p.status === "active"');
+  expect(dashboard).toContain("restockMerchantProduct({ data: { productId, quantity, idempotencyKey } })");
+  expect(dashboard).toContain("restockIdempotencyKeys[productId] ?? crypto.randomUUID()");
+  expect(dashboard).toContain("Keep the same key and quantity after an uncertain response");
+  expect(dashboard).toContain("إضافة مخزون وإغلاق حالة النفاد");
+  expect(inventory).toContain('actor.role !== "merchant"');
+  expect(inventory).toContain("product.owner_id !== actor.id");
+  expect(inventory).toContain("merchant_product_restock_events");
+});
+
+
+test("stockout route authentication is enforced before idempotency replay", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
+  expect(api).toContain("const actor = await currentUser()");
+  expect(api).toContain('const customerUserId = actor?.role === "customer" ? actor.id : null');
+  const routeAuthGate = api.indexOf("if (data.stockoutRouteId && !customerUserId)");
+  const idempotencyLookup = api.indexOf("const prior = await db.prepare(");
+  expect(routeAuthGate).toBeGreaterThanOrEqual(0);
+  expect(idempotencyLookup).toBeGreaterThanOrEqual(0);
+  expect(routeAuthGate).toBeLessThan(idempotencyLookup);
+});
+
+
+test("stockout referral creation is merchant-and-IP rate limited without blocking idempotent replay", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const createStockoutReferral");
+  const end = api.indexOf("export const startStockoutRouteJourney", start);
+  const branch = api.slice(start, end);
+  const replay = branch.indexOf("if (existing)");
+  const limiter = branch.indexOf('digestKey("stockout-referral-create:" + actor.id + ":" + ip)');
+  const originRead = branch.indexOf("const origin = await db.prepare(");
+  const routeInsert = branch.indexOf("INSERT INTO stockout_referral_routes");
+  expect(branch).toContain("requestIp()");
+  expect(branch).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(originRead).toBeGreaterThan(limiter);
+  expect(routeInsert).toBeGreaterThan(limiter);
+  expect(branch).toContain("requireSameOriginRequest()");
+  expect(branch).toContain('actor.role !== "merchant"');
+});
+
+
+test("stockout journey start and hop retries reconcile before consuming rate-limit capacity", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const startStockoutRouteJourney");
+  const append = api.indexOf("export const appendStockoutRouteJourneyHop", start);
+  const candidates = api.indexOf("export const listStockoutReferralCandidates", append);
+  const startBranch = api.slice(start, append);
+  const appendBranch = api.slice(append, candidates);
+  const startReplay = startBranch.indexOf("if (existing)");
+  const startLimiter = startBranch.indexOf('digestKey("stockout-journey-start:" + ip)');
+  const appendReplay = appendBranch.indexOf("if (replay)");
+  const appendLimiter = appendBranch.indexOf('digestKey("stockout-journey-hop:" + actor.id + ":" + ip)');
+  expect(startReplay).toBeGreaterThanOrEqual(0);
+  expect(startLimiter).toBeGreaterThan(startReplay);
+  expect(appendReplay).toBeGreaterThanOrEqual(0);
+  expect(appendLimiter).toBeGreaterThan(appendReplay);
+  expect(startBranch).toContain("incrementRateLimit(db, rateKey) > 30");
+  expect(appendBranch).toContain("incrementRateLimit(db, rateKey) > 30");
+});
+
+test("stockout candidate enumeration is merchant-and-IP rate limited before expensive reads", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const listStockoutReferralCandidates");
+  const end = api.indexOf("export const listMyStockoutReferrals", start);
+  const branch = api.slice(start, end);
+  const auth = branch.indexOf('actor.role !== "merchant"');
+  const limiter = branch.indexOf('digestKey("stockout-candidate-list:" + actor.id + ":" + ip)');
+  const originRead = branch.indexOf("const origin = await db.prepare(");
+  expect(branch).toContain("requireSameOriginRequest()");
+  expect(branch).toContain("requestIp()");
+  expect(branch).toContain("incrementRateLimit(db, rateKey) > 60");
+  expect(auth).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(auth);
+  expect(originRead).toBeGreaterThan(limiter);
+});
+
+test("merchant restock reconciles idempotent replay before applying its IP throttle", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/inventory.functions.ts"), "utf8");
+  const replay = api.indexOf("if (existing)");
+  const limiter = api.indexOf('digestKey("merchant-restock:" + actor.id + ":" + ip)');
+  const productRead = api.indexOf("const product = await db.prepare(");
+  const stockWrite = api.indexOf("UPDATE products SET stock=stock+?");
+  expect(api).toContain("requireSameOriginRequest()");
+  expect(api).toContain('actor.role !== "merchant"');
+  expect(api).toContain("requestIp()");
+  expect(api).toContain("incrementRateLimit(db, rateKey) > 30");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(productRead).toBeGreaterThan(limiter);
+  expect(stockWrite).toBeGreaterThan(limiter);
 });

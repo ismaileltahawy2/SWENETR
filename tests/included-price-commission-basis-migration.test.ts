@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
@@ -12,14 +12,15 @@ function makeDb() {
   const dir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(dir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const migration = readFileSync(join(dir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
+  const approvedEgpDefinitionId = seedApprovedEgpCurrencyFixture(db);
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("seller-a", "Seller A", "seller-a@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-a", "Customer A", "customer-a@example.invalid", "hash", "salt", "customer");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
-    .run("product-a", "seller-a", "Product A", 50_000, 3);
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'EGP',2,?)")
+    .run("product-a", "seller-a", "Product A", 50_000, 3, approvedEgpDefinitionId);
   return db;
 }
 
@@ -31,7 +32,7 @@ function makeDbBeforeIncludedPriceMigration() {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && name.localeCompare("0028_included_price_commission_basis.sql") < 0)
     .sort()) {
     const migration = readFileSync(join(dir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration, { seedApprovedEgpCurrency: true });
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("seller-old", "Seller Old", "seller-old@example.invalid", "hash", "salt", "merchant");
@@ -39,7 +40,7 @@ function makeDbBeforeIncludedPriceMigration() {
     .run("customer-old", "Customer Old", "customer-old@example.invalid", "hash", "salt", "customer");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-old", "seller-old", "Old Product", 50_000, 2);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run("historical-order", "product-old", "seller-old", "Customer Old", "0000000000", "Historical address", 1, 50_500, 50_500, "accepted");
   db.exec(readFileSync(join(dir, "0028_included_price_commission_basis.sql"), "utf8"));
   return db;
@@ -49,41 +50,60 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
   const payableTotal = 50_500 * quantity;
   const commissionMinor = calculateCommissionMinor(payableTotal);
   const basis = explicitBasis ?? payableTotal;
-  db.query(`
-    INSERT INTO orders (
-      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-      commission_snapshot_required,commission_policy_version,commission_transaction_kind,
-      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
-      commission_payer,commission_split_rule_version,commission_total_minor,
-      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-    ) VALUES (?, 'product-a', 'seller-a', 'Customer A', '0000000000', 'Test address',
-      ?, 50500, ?, ?, 'EGP', 'accepted', 1,
-      'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-      'buyer', 'commission-split-v2-50-20-20-10', ?, ?, 0, ?, ?)
-  `).run(id, quantity, payableTotal, basis, commissionMinor, commissionMinor,
-    payableTotal + commissionMinor, payableTotal);
+  const productCurrency = db.query(
+    "SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='product-a'",
+  ).get() as { currency_minor_unit_precision:number|null; currency_definition_version_id:string|null } | null;
+  const policyColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{name:string}>).map(row=>row.name));
+  const columns = [
+    "id","product_id","merchant_id","customer_user_id","customer_name","customer_phone","delivery_address",
+    "quantity","unit_price_minor","total_minor","commission_basis_minor","currency","status",
+    "commission_snapshot_required","commission_policy_version","commission_transaction_kind",
+    "commission_rate_rule_version","commission_rate_basis_points","commission_payer_rule_version",
+    "commission_payer","commission_split_rule_version","commission_total_minor",
+    "buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
+  ];
+  const values:unknown[]=[
+    id,"product-a","seller-a","customer-a","Customer A","0000000000","Test address",quantity,50_500,
+    payableTotal,basis,"EGP","accepted",1,"commission-policy-v4-ordinary-250bp-buyer-pays",
+    "ordinary_sale","commission-rate-v2-250bp",250,"commission-payer-v1-buyer-full-fee",
+    "buyer","commission-split-v2-50-20-20-10",commissionMinor,commissionMinor,0,
+    payableTotal+commissionMinor,payableTotal,
+  ];
+  if(policyColumns.has("currency_minor_unit_precision")&&policyColumns.has("currency_definition_version_id")){
+    columns.push("currency_minor_unit_precision","currency_definition_version_id");
+    values.push(productCurrency?.currency_minor_unit_precision??null,productCurrency?.currency_definition_version_id??null);
+  }
+  if(policyColumns.has("commission_destination_policy_version")){
+    columns.push("commission_destination_policy_version");
+    values.push("commission-destination-v2-project50-association10-horizontal20-vertical20");
+  }
+  db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(()=>"?").join(",")})`).run(...values);
 }
 
 function insertAllocation(db: Database, orderId: string, grossMinor: number) {
   const commissionMinor = calculateCommissionMinor(grossMinor);
   const parts = calculateFixedCommissionComponents(commissionMinor);
-  db.query(`
-    INSERT INTO commission_allocations (
-      id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-      commission_rate_rule_version,project_share_minor,referral_share_minor,
-      association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
-      rule_version,referral_channel_rule_version,status
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')
-  `).run(
-    "allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor,
-    commissionMinor, COMMISSION_RATE_RULE_VERSION, parts.projectShareMinor,
-    parts.referralTreeShareMinor + parts.transactionReferralShareMinor,
-    parts.associationPoolMinor, parts.referralTreeShareMinor,
-    parts.transactionReferralShareMinor, parts.ruleVersion,
-    "referral-channel-v2-full-share-to-sole-verified-path",
-  );
+  const available=new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{name:string}>).map(row=>row.name));
+  const columns=[
+    "id","order_id","idempotency_key","currency","gross_minor","commission_minor",
+    "commission_rate_rule_version","project_share_minor","referral_share_minor",
+    "association_pool_minor","referral_tree_share_minor","transaction_referral_share_minor",
+    "rule_version","referral_channel_rule_version","status",
+  ];
+  const values:unknown[]=[
+    "allocation-"+orderId,orderId,"key-"+orderId,"EGP",grossMinor,commissionMinor,
+    COMMISSION_RATE_RULE_VERSION,parts.projectShareMinor,
+    parts.referralTreeShareMinor+parts.transactionReferralShareMinor,
+    parts.associationPoolMinor,parts.referralTreeShareMinor,
+    parts.transactionReferralShareMinor,parts.ruleVersion,
+    "referral-channel-v2-full-share-to-sole-verified-path","pending",
+  ];
+  if(available.has("commission_destination_policy_version")){
+    columns.push("commission_destination_policy_version");
+    const order=db.query("SELECT commission_destination_policy_version FROM orders WHERE id=?").get(orderId) as {commission_destination_policy_version:string|null}|null;
+    values.push(order?.commission_destination_policy_version??null);
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(()=>"?").join(",")})`).run(...values);
 }
 
 // Historical source-row fixture: preserve the original 1% amount and 50/40/10 split.
@@ -101,8 +121,15 @@ function insertLegacyAllocation(db: Database, orderId: string, grossMinor: numbe
   );
   for (let i = 0; left > 0; i += 1, left -= 1) priority[i].amount += 1;
   const shares = [...parts].sort((a, b) => a.index - b.index).map((part) => part.amount);
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor, commissionMinor, shares[0], shares[1], shares[2], "pending");
+  const columns=["id","order_id","idempotency_key","currency","gross_minor","commission_minor","project_share_minor","referral_share_minor","association_pool_minor","status"];
+  const values:unknown[]=["allocation-"+orderId,orderId,"key-"+orderId,"EGP",grossMinor,commissionMinor,shares[0],shares[1],shares[2],"pending"];
+  const available=new Set((db.query("PRAGMA table_info(commission_allocations)").all() as Array<{name:string}>).map(row=>row.name));
+  if(available.has("commission_destination_policy_version")){
+    columns.push("commission_destination_policy_version");
+    const order=db.query("SELECT commission_destination_policy_version FROM orders WHERE id=?").get(orderId) as {commission_destination_policy_version:string|null}|null;
+    values.push(order?.commission_destination_policy_version??null);
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(()=>"?").join(",")})`).run(...values);
 }
 
 function currentAllocation(grossMinor: number) {
@@ -199,17 +226,19 @@ test("current merchant-listed order SQL records the listed total and allocates c
 
     const completeSale = db.transaction(() => {
       db.query(`INSERT INTO orders (
-        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+        id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+        currency_minor_unit_precision,currency_definition_version_id,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
         commission_payer,commission_split_rule_version,commission_total_minor,
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?, ?,2,
+        (SELECT currency_definition_version_id FROM products WHERE id='product-a'),'accepted',1,
         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
         'buyer','commission-split-v2-50-20-20-10',?,?,0,?,?)`)
-        .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 3, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP", allocation.commissionMinor, allocation.commissionMinor, orderPrice.payableTotalMinor + allocation.commissionMinor, orderPrice.payableTotalMinor);
+        .run(orderId, "product-a", "seller-a", "customer-a", "Customer A", "0000000000", "Test address", 3, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP", allocation.commissionMinor, allocation.commissionMinor, orderPrice.payableTotalMinor + allocation.commissionMinor, orderPrice.payableTotalMinor);
 
       const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_user_id,referral_channel_rule_version,status) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
         .run("worker-contract-allocation", orderId, "commission:" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion, "referral-channel-v2-full-share-to-sole-verified-path", orderId, "seller-a", orderPrice.commissionBasisMinor, orderId);
@@ -226,6 +255,8 @@ test("current merchant-listed order SQL records the listed total and allocates c
     expect(result.orderPrice).toEqual({
       baseUnitMinor: 50_000,
       payableUnitMinor: 50_000,
+      merchantUnitGrossMinor: 50_000,
+      merchantGrossTotalMinor: 150_000,
       quantity: 3,
       commissionBasisMinor: 150_000,
       payableTotalMinor: 150_000,
@@ -257,17 +288,19 @@ test("current merchant-listed order SQL preserves the listed total and allocates
     const allocation = currentAllocation(orderPrice.commissionBasisMinor);
 
     db.query(`INSERT INTO orders (
-        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+        id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+        currency_minor_unit_precision,currency_definition_version_id,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
         commission_payer,commission_split_rule_version,commission_total_minor,
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,2,
+        (SELECT currency_definition_version_id FROM products WHERE id='product-a'),'accepted',1,
         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
         'buyer','commission-split-v2-50-20-20-10',?,?,0,?,?)`)
-      .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP", allocation.commissionMinor, allocation.commissionMinor, orderPrice.payableTotalMinor + allocation.commissionMinor, orderPrice.payableTotalMinor);
+      .run(orderId, "product-a", "seller-a", "customer-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP", allocation.commissionMinor, allocation.commissionMinor, orderPrice.payableTotalMinor + allocation.commissionMinor, orderPrice.payableTotalMinor);
 
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
       .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion, "referral-channel-v2-full-share-to-sole-verified-path");

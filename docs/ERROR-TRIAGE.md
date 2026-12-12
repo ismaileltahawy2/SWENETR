@@ -1,3 +1,354 @@
+## Same-origin architecture traceability count and signal correction — 2026-12-10
+
+**Source review checkpoint:** `3e7f2c80877c8dba8e8b0a03743bb77c08f553b7`.
+
+- Reconciled the policy-to-architecture traceability addendum with `tests/server-function-same-origin-contract.test.ts`: the contract enumerates 50 POST server functions, not the previously documented 48.
+- Corrected the security description to match `src/lib/server/identity-context.server.ts` and `src/lib/server/same-origin.server.ts`: Origin is checked against the actual Request URL; Referer is the fallback; Fetch Metadata is used only when both are absent. No Host-header comparison is performed.
+- The contract still requires the shared guard before sensitive work in every exported POST handler. This was a documentation reconciliation, not a runtime security acceptance.
+- No tests, build, lint, typecheck, migration replay, HTTP/RPC, Worker, provider, or device verification were run. Verification remains held; pending CI is not a pass.
+
+## Partial-cancellation replay lookup fail-closed correction — 2026-12-10
+
+**Source checkpoint:** `bd676f74de9f116509d6b1c87b6a2a17c8713a66`.
+**Regression-contract checkpoint:** `28109b2ca41a911a766d3db7deb7ed994eff7ae9`.
+
+- Static review found that the initial idempotency lookup used `.catch(() => null)`. A lookup/database error was therefore indistinguishable from “no prior adjustment”, allowing the handler to proceed into order reads and attempt a new write without first establishing replay state.
+- Changed the initial lookup to fail closed with a generic response before order reads, stock restoration, adjustment insertion, or event insertion. The post-batch recovery lookup remains best-effort because the atomic write batch has already failed and the handler returns the generic failure if replay cannot be confirmed.
+- Added a source-contract assertion requiring the explicit fail-closed branch and prohibiting the swallowed initial lookup pattern.
+- This is a narrow source correction; it does not replace the unique idempotency constraint, immutable adjustment/event guards, or atomic D1 batch.
+- No tests, migration replay, lint, typecheck, build, HTTP/RPC, Worker, or Android verification were run. All verification remains held; skipped checks are not passes.
+
+## Partial-cancellation replay evidence actor binding — 2026-12-10
+
+**Source checkpoint:** `e0d4eb94d2ff571917f03927caaa07343f2b42f0`.
+
+- Hardened the idempotent replay lookup so the `partially_cancelled` event must match the adjustment's `actor_user_id` as well as its adjustment ID, order ID, and event type. The database event trigger already enforces this on writes; the read path now independently requires the same identity proof before returning a successful replay.
+- Added a static source assertion for the actor-bound join.
+- Reconciled the API adjustment INSERT against the rebuilt migration table: 51 explicit columns, 51 placeholders, and 51 bound arguments; every non-default adjustment column is supplied, with `created_at` left to its database default.
+- No tests were run.
+
+## Migration 0353 legacy payer-injection case isolation — 2026-12-10
+
+**Source checkpoint:** `0acfdaf7d27449399d1e68c5828ff6c4e9672315`.
+
+- Tightened the legacy no-TAHAWY negative case so its minor-unit projections remain valid under the historical pre-TAHAWY v5 ceil/floor rules while its supplied v3 TAHAWY fields are internally coherent for the same gross.
+- This makes the expected rejection target the existing parent-version absence branch, rather than allowing the ordinary legacy commission arithmetic guards to reject the row first.
+- No tests were executed.
+
+## Migration 0353 pre-existing child-reference preservation test — 2026-12-10
+
+**Source checkpoint:** `1dd3f15ca3854c13c194778f6af37b011fe9f98d`.
+
+- Strengthened the migration fixture from a post-migration insert-only FK check to a true pre-existing-reference rebuild case. Before 0353 runs, the fixture now creates a valid snapshotless order, inserts its immutable quantity adjustment, and inserts the corresponding `order_events` row referencing that adjustment.
+- After the table drop/rebuild/rename, the contract verifies both pre-existing rows remain, the event still references the canonical adjustment ID, the child FK target remains correct, and `PRAGMA foreign_key_check` returns no violations. It also exercises the surviving event identity and append-only triggers.
+- This closes the gap between merely testing a newly inserted child reference and testing preservation of an already-populated dependent FK during the actual rebuild. No test was run.
+
+## Migration 0353 snapshotless-state compatibility contract — 2026-12-10
+
+**Source checkpoint:** `122927599ced29fd2865a972f1217d101a13f1dd`.
+
+- Confirmed that 0353's snapshotless guard preserves both approved states: the historical all-NULL order snapshot and the current exact zero-basis sentinel with its approved referral-tree and distribution-policy versions.
+- Added direct static assertions for both branches and clarified the SQLite contract's test name; the SQLite fixture already inserts a valid current zero-sentinel order and rejects unknown/mixed states after applying 0353.
+- No tests were executed.
+
+## Migration 0353 legacy TAHAWY-field absence coverage — 2026-12-10
+
+**Source checkpoint:** `adb67ef530f3ed9f99558208bd566e3cbbc89967`.
+
+- Full-trigger review confirmed the existing exact-payer guard has two complementary branches: current v3 orders require a complete matching TAHAWY snapshot; orders whose parent TAHAWY rule version is NULL reject every non-NULL TAHAWY adjustment field. The migration was already enforcing this; no SQL change was required.
+- Added static assertions for all 16 payer/version fields in the NULL-parent branch and an SQLite case that attempts to inject a mathematically coherent v3 payer snapshot onto a legacy pre-TAHAWY v5 order. The expected outcome is rejection by the existing parent-version guard.
+- These are authored assertions only. No test execution occurred.
+
+## Migration 0353 child audit-trail preservation extension — 2026-12-10
+
+**Source checkpoint:** `d2c8f272bad49542f39b1c3bd58522e057083d98`.
+
+- Added the two production append-only `order_events` triggers from migration 0135 to the isolated fixture. Post-rebuild assertions now reject both event updates and deletes, in addition to duplicate adjustment events and cross-order event references.
+- Added a static migration-copy contract: the 52 destination columns and 52 SELECT expressions must match positionally, preventing silent loss or permutation of adjustment history during the table rebuild.
+- The complete 0353 source contract now checks the exact 19-trigger inventory, trigger-body clauses, seven snapshotless guard groups, original-order gross consistency, and copy-list alignment. These checks have not been executed as tests.
+
+## Migration 0353 order-event dependent objects coverage — 2026-12-10
+
+**Source checkpoint:** `3bc2466218c07fddbb0d5b42f6df272b003ffaac`.
+
+- Expanded the SQLite fixture to include the production `order_events` dependent objects introduced by migration 0295: the `quantity_adjustment_id` FK, unique partial index, and `trg_order_event_quantity_adjustment_guard`.
+- The post-rebuild SQLite contract now inserts a valid partial-cancellation event, rejects a duplicate adjustment event, rejects an event whose order does not match the referenced adjustment, verifies the child FK still targets the canonical adjustment table, and checks `PRAGMA foreign_key_check`.
+- No tests were run; these assertions are authored coverage pending the planned consolidated verification phase.
+
+## Migration 0353 production order-event FK fixture correction — 2026-12-10
+
+**Source checkpoint:** `5a9b3641324c500add3006f6dcf9b36b216a16e1`.
+
+- The intermediate decision to rename the dependent table as synthetic was incorrect. Migration 0353 itself explicitly identifies `order_events.quantity_adjustment_id` as a child foreign key that must remain bound to the canonical `order_quantity_adjustments` table after the rebuild.
+- Restored the fixture to the production table name and modeled the order-event columns/index established by the commerce schema, plus the `quantity_adjustment_id` FK required by migration 0353. The test inserts a real parent order, adjustment, and child event, then checks the FK target and `PRAGMA foreign_key_check` after rebuild.
+- The test fixture is now aligned with the migration's documented dependent-FK contract; no test was run.
+
+## Migration 0353 original-order gross guard confirmation — 2026-12-10
+
+**Source checkpoint:** `9eee7338824000412a83ef1ecc308448c80efa9e`.
+
+- A preliminary excerpt-based review appeared to show that the 0307 invariant `o.total_minor=o.unit_price_minor*o.quantity` had been lost. Inspection of the complete 0353 sequence trigger confirmed that the condition is already present; no migration change was needed.
+- The existing SQLite contract already rejects an inconsistent order gross (`total_minor=301` for `unit_price_minor=100`, `quantity=3`). Added the same exact invariant to the 0353 static trigger contract so future changes cannot silently remove it.
+- This correction supersedes the preliminary concern; no new runtime or migration test was run.
+
+## Migration 0353 fixture integrity follow-up — 2026-12-10
+
+**Source checkpoint:** `b1191237c827a740d0af2c5baa25d7d71289cd62`.
+
+- Static reconciliation found the test helper omitted the mandatory `sequence_number` column from its insert even though it populated the sequence value in the fixture object. Added the column and bound value in the same position; the helper now supplies all 49 non-default columns in the rebuilt table, with `created_at` intentionally using its migration default.
+- Corrected the dependent-FK fixture to model the production `order_events` table, including `order_id`, `event_type`, `note`, `actor_user_id`, `created_at`, the order index, the unique partial `quantity_adjustment_id` index, its foreign key, the immutable-adjustment event trigger from migration 0295, and the append-only update/delete triggers from migration 0135.
+- Reconciled all 50 rebuilt-table columns against the fixture insert, all trigger `NEW.*` references against the rebuilt table, all `o.*` references against the order fixture, and all 19 trigger names against the static contract inventory. The 7 snapshotless guard assertion groups and all 23 literal trigger assertions match the migration source.
+- These are static source checks only. No test, migration replay, or runtime verification was run.
+
+## Migration 0353 SQLite coverage correction — 2026-12-10
+
+**Source checkpoint before this triage update:** `97f3c446ab83ef703b86e44e63f08abfe0d0620f`.
+
+- The previous checkpoint overstated the existing 0353 SQLite coverage: the pre-existing `snapshotless-order-partial-cancellation.sqlite.test.ts` stopped at migration 0351. Corrected that gap instead of treating it as covered.
+- The isolated SQLite fixture now enables foreign keys, creates the production-shaped `order_events` table, including its `quantity_adjustment_id` dependent foreign key, supplies every column required by the 0353 rebuild, and applies migration 0353 inside an explicit transaction after 0351. Authored assertions verify the child FK still targets the canonical table, `PRAGMA foreign_key_check` is clean, and update/delete remain blocked by append-only guards.
+- The same SQLite contract now includes a current v3 exact-TAHAWY order with two valid cancellation sequences, checks cumulative TAHAWY conservation, and rejects an off-by-one payer amount that preserves simple sums but violates exact 1.25% gross arithmetic. Existing snapshotless and legacy v5 fixtures continue through the new migration path.
+- Added `order-quantity-adjustment-migration-0353-contract.test.ts`, which inventories the complete 19-trigger set and asserts the append-only, identity, sequence/quantity, snapshotless, commission arithmetic, exact-payer conservation, and exact-gross invariants.
+- Static column reconciliation confirms the 0353 trigger bodies' referenced `orders` and `NEW` columns exist in the SQLite fixture; referenced tables are present. This is source/fixture review only. **No test was run.**
+- The SQLite contract exercises key trigger paths, but does not execute every recreated trigger body or replace the full D1 migration replay, rollback, backup, and restore checks. On HEAD `97f3c446`, all four push workflows completed as `skipped`; PR #238 remains open, Draft, and unmerged.
+
+## Exact-payer read-model audit closure — 2026-12-10
+
+**Source checkpoint before this triage update:** `f1f4e4fb63bf06f60990dcd6e7e43926561d80a1`.
+
+- A deeper consumer pass found three unsafe projection edges missed by the earlier sweep: order creation/idempotency responses could fall back to minor projections when a non-null TAHAWY version was unsupported or its exact fields were incomplete; merchant dashboard masking applied only to the known v3 version; customer order history/detail could leave unvalidated TAHAWY values in the response and derived payables from conservation alone.
+- Extracted pure, testable projections:
+  - `order-payer-response.ts` validates exact v3 payer amounts against `splitCommissionPayersTahawy`, masks minor payer fields, and rejects missing, noncanonical, unversioned, or unsupported TAHAWY data.
+  - `merchant-order-payer-projection.ts` masks all minor payer projections for every non-null version, validates exact remaining TAHAWY amounts against remaining gross, and clears all payer fields on unsupported/incomplete/inconsistent data. Legacy minor projections survive only when the version is null and no TAHAWY values exist.
+  - `customer-order-payer-projection.ts` applies the same rules to both customer order history and detail, including exact recomputation of buyer payable and seller net.
+- Updated `order.functions.ts`, `merchant-dashboard.functions.ts`, and `customer-orders.functions.ts` to use those projections. Added focused tests for exact, legacy, unsupported-version, incomplete, inconsistent, and unversioned cases. Tests have not been run.
+- Reconciled the remaining read surfaces: account/dashboard display exact TAHAWY for v3 and have no minor fallback; storefront checkout displays the buyer fee separately from the merchant-listed price; the gate-off checkout state shows no commission preview or snapshot and says the existing order will be reactivated in place. The success response is an order confirmation, not a receipt; the current route tree contains no receipt route. Pending TAHAWY panel reads exact ledger amounts and source-currency basis without claim, conversion, or payout actions.
+- Rechecked ledger consumers: commission ledger and budget-surplus views keep `currency_minor` and `tahawy_units` separate; referral settlement read models preserve separate amount fields; the V4 canonical audit now rejects foreign-domain amounts on both source rows and projected rows. `commission_total_minor` remains a compatibility/distribution-pool total, not buyer/seller payer authority. New fulfillment uses independent V4 vertical/horizontal pools; the V3 sole-mechanism transfer writer is not used for new fulfillment.
+- **The source-level exact-payer read-model audit is closed at this checkpoint.** This does not close the full architecture review: the isolated 0353 SQLite contract does not execute every recreated trigger body, and full D1 replay/rollback/backup/restore remains a separate required verification path.
+- No tests, lint, typecheck, build, D1, Worker, HTTP/RPC, or Android verification was run. PR #238 remains open, Draft, and unmerged; skipped/held checks are not passes.
+
+## Pre-verification static review checkpoint — 2026-12-10
+
+**Source checkpoint before this triage update:** `fa225697865fac663c9b967261864ac1cbd4c6f0`.
+
+- The shared mutation boundary now uses exact incoming-request origin comparison and signal precedence: Origin when present; otherwise same-origin Referer; otherwise only `Sec-Fetch-Site: same-origin`. A present malformed or mismatched Origin is never overridden by weaker headers. Rejections set HTTP 403 before throwing. All 50 exported POST server functions across 25 API modules were statically re-inventoried; both previously omitted endpoints are guarded before authentication, request-IP/rate-limit, bindings, or database work. The 15 route files contain only two server routes, both GET; no POST server route was found.
+- The HTTP/RPC harness sends Origin and Referer on ordinary POSTs; its cross-origin case and its no-Origin/no-Referer case remain negative fixtures. Pure contract coverage now includes Origin, Referer-only, Fetch-Metadata-only, scheme/port/host mismatch, malformed signals, and 403 status. All remain authored-only.
+- Exact TAHAWY payer validation is version-aware: current v3 rows require floor/floor minor projections; historical ceil/floor is confined to pre-TAHAWY snapshots; unknown versions fail closed. V4 referral reconciliation now rejects foreign-domain amounts on both projected lines and canonical source rows, while reading only the amount field for the declared unit domain.
+- Production `wrangler.jsonc` and `wrangler.cloudflare.jsonc` do not set the commission-launch or V3 opt-in flags. The explicit `true` values occur only in HTTP/RPC test configurations; those workflows remain held. Guest claim delivery remains disabled pending the provider-confirmed receipt contract.
+- On this checkpoint, the two push-triggered workflows (`Verify SWENETR source` and `DroidRunner branch verification`) concluded `skipped`; neither ran verification. PR #238 remains open, Draft, and unmerged. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC, or Android verification was executed.
+
+## HTTP rejection status hardening — 2026-12-10
+
+**Source checkpoint before this triage update:** `a7e0eb611ae74217e8e85260600f457b5aec99b3`.
+
+- The explicit same-origin guard now sets HTTP 403 before throwing, so a defense-in-depth rejection remains a client authorization failure rather than becoming a generic 500 if the global middleware does not intercept first. This matches the existing HTTP/RPC security harness's 4xx rejection contract for cross-origin and signal-free POSTs.
+- The TanStack Server Entry documentation confirms response-helper status metadata is preserved when an error is converted to an HTTP response. The code path has been source-reviewed only; no transport test was run. <Cite refs={["turn392519search2"]}/>
+
+## Same-origin signal compatibility follow-up — 2026-12-10
+
+**Source checkpoint before this triage update:** `08697f04cbf35a5ac44639c0a70c90dab6cf5cea`.
+
+- Aligned the explicit API guard with TanStack Start's documented same-origin signal precedence: a present Origin is authoritative; only when Origin is absent may a same-origin Referer be used; if both are absent, only `Sec-Fetch-Site: same-origin` is accepted. A malformed or mismatched present Origin never falls back to a weaker signal. This preserves legitimate same-origin browser requests under restrictive Referrer-Policy settings while rejecting cross-origin or signal-free requests.
+- The HTTP/RPC security harness already supplies Origin and Referer on normal POSTs; its cross-origin negative case supplies an attacker Origin with no Referer, and its missing-signal negative case removes both Origin and Referer. The authored pure-contract cases cover the Referer-only and Fetch-Metadata-only fallback branches. No HTTP/RPC or unit test was run.
+- TanStack's current Server Functions guide documents `createCsrfMiddleware` and states that Origin/Referer checks compare against the incoming request URL origin; the app's `src/start.ts` already installs that middleware for server functions. The explicit 50-handler guard remains defense-in-depth. <Cite refs={["turn392519search0"]}/>
+
+## Exact-payer validation and V4 referral-domain audit follow-up — 2026-12-10
+
+**Source checkpoint before this triage update:** `6e25a5a1e2c36ecfd35d0786604cafdec5d0f734`.
+
+- Tightened the immutable order snapshot validator: an exact v3 TAHAWY payer snapshot now accepts only the current floor/floor minor-unit compatibility projection. The historical ceil/floor projection remains accepted only for pre-TAHAWY rows with no payer snapshot version; unknown non-null versions fail closed. Regression cases were added but not run.
+- Tightened `auditPendingReferralV4CanonicalProjection`: currency-minor referral pools now read only `amount_minor`, TAHAWY pools read only `amount_tahawy`, and a non-null value from the foreign unit domain is reported as a reconciliation failure. This removes a nullish-fallback path that could conceal cross-domain contamination. Regression cases were added but not run.
+- Rechecked the active fulfillment call path: new order fulfillment builds the V4 evidence and independent currency/TAHAWY destination plans. The V3 `sole-available-mechanism-transfer` writer is not called for new fulfillment; V3 enrollment readers are used for historical replay integrity. The production `wrangler.jsonc` does not enable the V3 opt-in flag. The V3-specific test config is not a production activation and remains unexecuted under the current hold.
+- The four push-triggered workflow runs on this source checkpoint completed with conclusion `skipped`; they did not execute verification and are not passes. PR #238 remains open, Draft, and unmerged. No tests or other verification were started.
+
+## Full origin-tuple correction and financial projection boundary — 2026-12-10
+
+**Source checkpoint before this triage update:** `32a94c76aecc75f487f6327ab0c74e83c7f01bdf`. The earlier 48-endpoint host-only review below is superseded by this complete inventory and correction.
+
+- A second-pass security review found that the earlier validator compared `Origin` host to the `Host` header but omitted the scheme. That is not the complete browser origin tuple: `http://same-host` and `https://same-host` are different origins. Replaced the host-only comparison with `isSameOriginRequest`, which compares the canonical HTTP(S) Origin against the authoritative incoming `getRequest().url` origin, including scheme, host, and port. A present malformed, opaque, credentialed, path-bearing, unsupported-scheme, or mismatched Origin fails closed without fallback. When Origin is absent, a same-origin Referer is accepted; when both are absent, only Sec-Fetch-Site: same-origin is accepted. If all same-origin signals are absent or invalid, the request fails closed. The global TanStack CSRF middleware remains in place; this is the explicit API-level defense-in-depth boundary.
+- Re-inventoried every `src/lib/api/*.functions.ts` file: 25 modules contain 50 exported POST server functions. The earlier 48 count omitted `example.functions.ts` and `public-message.functions.ts`; both handlers now invoke the shared guard before bindings, IP/rate-limit work, or database access. Static source inspection confirms 50/50 handlers have the guard before the sensitive operations reviewed. This is source inspection, not test execution.
+- Expanded `tests/server-function-same-origin-contract.test.ts` to inventory all 50 endpoints, enforce guard ordering before authentication/bindings/rate limits/database access, and cover scheme changes, port changes, missing/opaque/malformed origins, credentials, and host mismatch. The test has been authored but not run.
+- Financial source review found that `hasValidBuyerPaidCommissionOrderSnapshot` accepted the historical ceil/floor minor projection even when an exact v3 TAHAWY payer snapshot was present. It now accepts only floor/floor compatibility projections for exact v3 snapshots, limits the historical ceil/floor exception to pre-TAHAWY rows, and rejects unknown non-null payer snapshot versions. Added regression cases; not executed.
+- Static read-model inspection confirms customer order history/detail suppress lossy minor-unit payer fields for exact TAHAWY rows and derives payables from equal exact TAHAWY values; merchant dashboard similarly nulls the minor payer projections and shows exact TAHAWY values or an explicit unavailable state. Partial-cancellation source and migrations 0352/0353 retain immutable original payer snapshots, append exact payer deltas, and guard exact 1.25% arithmetic against remaining and cancelled gross. These conclusions remain source-level only.
+- Guest claim remains deliberately unavailable: `GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false`. Migration 0357 requires delivery confirmation before minting new opaque tokens; 0358 preserves already-issued pre-0357 tokens only when bound to the same challenge, order, and requester. No provider, delivery receipt contract, pepper, or runtime acceptance is claimed. The previously approved guest-claim direction remains unchanged.
+- The current source tree contains 343 numbered migration files, with 0358 as the highest migration. This supersedes earlier dated inventory counts; historical counts remain historical records, not current totals.
+- All nine GitHub Actions no-test guards remain active across the seven workflows. CircleCI `ci/circleci: build-and-test/verify` remains an approval gate. No tests, lint, typecheck, build, D1 replay/rollback/backup/restore, Worker runtime, HTTP/RPC, or Android verification was run. Skipped/held/absent checks are not passes.
+- PR #238 remains open, Draft, and unmerged. Do not merge, activate finance behavior, or authorize verification until the comprehensive static review is closed.
+
+## Agent control-plane cross-origin mutation boundary — 2026-12-10
+
+**Source checkpoint:** `dc976da470508f1e573c2d406ac32e9e26b7e298`.
+
+- Static endpoint inventory found a wider gap than the initial agent-only review: browser-callable POST server functions across the API modules lacked a consistent Origin/Host check. SameSite=Lax constrains ordinary cross-site POSTs, but same-site sibling origins remain a CSRF boundary. Session authentication and owner/role authorization do not replace origin validation.
+- Centralized strict Origin/Host validation in `src/lib/server/identity-context.server.ts` and applied it to every exported API POST server function: account registration/login/logout, order placement/acceptance/fulfillment/cancellation, guest-order claim, inventory and product writes, notification acknowledgement, owner finance controls, referral settlement, route operations, TAHAWY operations, and agent-control operations. Missing Origin/Host, non-HTTP(S) schemes, and host mismatch fail closed.
+- Added `tests/server-function-same-origin-contract.test.ts`, which scans all API function modules and requires every POST handler to invoke the shared validator; retained the more detailed agent-control-plane contract test.
+- Static source review across 16 API modules confirms 48/48 POST handlers have exactly one same-origin guard. This is not runtime verification.
+- No tests, build, Worker, D1, HTTP/RPC, or device verification were executed. GitHub workflow runs on this checkpoint are skipped/held and are not passes.
+
+---
+
+## Private API response-cache boundary — 2026-12-10
+
+- Static review found authenticated customer/merchant/owner/reviewer GET handlers returning personal orders, merchant dashboards, notifications, TAHAWY/commission records, owner previews, and agent approval/task metadata without an explicit private no-store response policy.
+- Added shared `src/lib/server/response-cache.server.ts` and applied `setPrivateNoStore()` to those private GET handlers, including all 11 owner/reviewer reads and all 16 owner/reviewer mutations in the agent control plane. Authentication and guest-claim POST responses now also carry private no-store headers because they set cookies or carry opaque request tokens. Owner referral settlement preparation, materialization, audit, and evidence-preview POST responses are also private no-store. Public aggregate/product/route endpoints retain their public-data behavior; public currency definitions retain their explicit short public cache. The contract file covers authentication, guest claim, customer/merchant inboxes, account identity, owner financial previews, and all agent control-plane reads.
+- Added `tests/private-api-cache-contract.test.ts` to assert the cache policy across these API boundaries. The agent control-plane contract also verifies all 11 protected GET handlers use the helper.
+- Authored coverage only; no tests, build, HTTP/RPC, D1, or hosted workflow was executed.
+
+---
+
+## Migration filename/order audit — 2026-12-10
+
+- Static inventory found 343 migration files from `0001` through `0358`, with no duplicate full filenames. Eight numeric prefixes are reused by distinct full filenames: `0116`, `0117`, `0118`, `0119`, `0122`, `0123`, `0218`, and `0268`. There are also numeric gaps; neither gaps nor reused prefixes alone justify renumbering historical migrations.
+- The repository's D1 test harness orders migration filenames lexicographically. The duplicate-prefix groups were inspected for dependencies and trigger replacement: the `0118` stockout-notification definitions are deliberately normalized by `0119_scope_notification_audit_guards.sql`; the `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` deliberately replaces the oversized trigger with a fail-closed bridge until `0335` installs bounded guards. Other same-prefix files create distinct objects.
+- Ordered static trigger-name analysis across migrations `0345`–`0358`, accounting for triggers removed with rebuilt tables, found no live duplicate trigger definitions. This is a source-level audit only; no D1 migration replay or foreign-key check was executed.
+
+---
+
+
+
+**Workflow hold consistency:** removed stale comments claiming D1 and focused workflows had been re-enabled while their job-level `if: false` gates remained active. The gates remain intentionally closed; latest observed Actions runs are `skipped`, and CircleCI build-and-test remains on hold.
+
+## Guest-claim identity-link transaction rollback repair — 2026-12-10
+
+**Source checkpoint:** `9d2f248cd5bf3b33187ee78286b61d9686880670`.
+
+- Static review found that the three-statement verification batch could commit challenge consumption and evidence insertion even when the conditional `orders.customer_user_id` update affected zero rows. A zero-change UPDATE is not itself a D1 batch error, so checking `results[2].meta.changes` after the batch did not undo the earlier writes.
+- Added a fourth rollback sentinel to the same D1 batch. It inserts an intentionally invalid `order_events` row only when the exact evidence-backed link to the authenticated customer is absent. The NOT NULL constraint aborts the batch, rolling back challenge consumption and evidence together. A replay whose order is already linked to that same customer remains a non-mutating, non-error outcome.
+- Extended the SQLite contract fixture with a competing-identity scenario: the order becomes linked to a different customer after the verification pre-read; the sentinel aborts the transaction and the challenge remains unconsumed with no evidence row. The D1 smoke harness now asserts that the source retains this sentinel.
+- This is authored source and regression coverage only. No test, D1, Worker, HTTP/RPC, build, or device execution was performed.
+
+---
+
+## Guest-claim delivery provider contract — blocking architecture finding — 2026-12-10
+
+- Repository-wide tree and code search found no implementation of `GUEST_ORDER_CLAIM_DELIVERY` and no `guest-order-claim-delivery.internal` service handler. `app.manifest.json` opts into D1 only; it does not declare a delivery service binding. This confirms the provider is not part of the checked-in application configuration, not that no external service exists outside this repository.
+- `src/lib/api/guest-order-claim.functions.ts` currently treats `response.ok` from the internal service binding as sufficient to persist `delivery_confirmed_at` and mint a request token. HTTP 2xx alone does not establish whether the provider delivered the OTP, accepted it for dispatch, or merely queued it.
+- Do not configure the binding, pepper, or feature in any deployed environment until the provider owner supplies a versioned contract that defines the exact success response, delivery/acceptance semantics, provider message identifier, idempotency behavior, retry behavior, and failure/timeout semantics. Then change the application to validate that exact response schema before recording confirmation.
+- Until that contract and implementation are reviewed, guest-order claim is additionally hard-disabled by `GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY = false`; even a manually injected binding and pepper cannot dispatch OTPs or mint request tokens; the disabled path returns a generic unavailable response so the account UI does not display a fake OTP input. Generic acknowledgements now omit `requestToken` entirely; the account UI opens the OTP input only when a real token was persisted for a usable challenge. The app manifest also does not declare the binding. No provider or OTP delivery is claimed. No tests, workflows, D1, build, or runtime verification were executed.
+
+---
+
+## Guest-claim legacy token compatibility repair — 2026-12-10
+
+**Source repair:** migration `0358_preserve_legacy_guest_claim_tokens.sql`.
+
+**Latest source checkpoint:** `ec8c25cf0ac5419f1792faf6aa39c1da4f3012b9`.
+
+- Static review found that 0357's state trigger contradicted its own compatibility comment: pre-0357 opaque request tokens remain in `guest_order_claim_challenge_tokens`, but legacy challenges have `delivery_confirmed_at IS NULL`; the 0357 attempt and consume branches required a non-NULL confirmation marker. Such a request could never complete verification.
+- Added forward-only migration 0358. The attempt and consume transitions now accept either a provider-confirmed challenge or an already-persisted token bound to the exact challenge, order and requesting customer. Existing expiry, attempt-count, terminal-state and timestamp checks remain in force.
+- New token insertion remains guarded by migration 0357 and still requires `delivery_confirmed_at IS NOT NULL`; migration 0358 does not weaken token issuance or alter historical rows.
+- Extended the SQLite contract fixture to create a token before applying 0357, then apply 0358 and cover attempt increment, one-time consumption, immutable evidence insertion and the one-way order identity link. D1 smoke now inspects the legacy-token exception predicate.
+- No test, D1, Worker/provider, HTTP/RPC, build or device execution was performed. The verification hold remains in place; skipped workflows are not passes.
+
+---
+
+## Guest-claim delivery-confirmation state constraint repair — 2026-12-10
+
+**Latest source checkpoint:** `c51592ed1d56dc0fc4a9bd7701e3585a617dbca0`.
+
+- Static review found a direct contradiction in migration 0357: the new `delivery_confirmed_at` column CHECK required `consumed_at`, `superseded_at`, and `delivery_failed_at` to remain NULL for the lifetime of a confirmed challenge, while the state trigger intentionally permits a confirmed challenge to be consumed or superseded. A valid OTP claim or cooldown replacement would therefore fail at the table CHECK boundary.
+- Corrected the 0357 column CHECK to enforce only the immutable timestamp lower bound (`delivery_confirmed_at >= created_at`). The state trigger remains responsible for legal transition combinations and enforces the upper time bound; terminal-state transitions preserve the confirmation timestamp.
+- Expanded `tests/guest-order-claim-contract.test.ts` with direct SQLite cases for confirmed-to-consumed and confirmed-to-superseded transitions, and scoped static assertions to the column CHECK expression rather than accidentally matching trigger predicates.
+- Corrected the fixture's active-challenge setup: the previous active challenge is now terminalized as delivery-failed before inserting the separate undelivered challenge, respecting the one-active-challenge-per-order unique index. The undelivered challenge fixture uses an explicit historical `created_at` and elapsed `resend_after` so its later supersession satisfies the real cooldown trigger without sleeping or weakening the guard.
+- No tests, D1 migrations, Worker/provider delivery, HTTP/RPC, build, or Android checks were run. GitHub Actions run `48527864486` completed as **skipped** with no execution steps; CircleCI `ci/circleci: build-and-test/verify` remains **pending / Needs Approval**. Neither state is a pass.
+- Continue the static review. Keep all verification held, PR #238 Draft/open/unmerged, delivery binding and pepper unconfigured, and guest fulfillment blocked until the complete acceptance gates pass.
+
+---
+
+## Current controlling triage checkpoint — 2026-12-10
+
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Latest source checkpoint reviewed:** `2bc1b87f0618a0eb4c27873ad1d1c920d8ca4828`..  
+**Integration review:** PR #238 remains open / Draft / unmerged. The migration trees of #237 and the selected integration line remain divergent and must not be concatenated.
+
+**Verification hold restored:** a fresh inspection found that the seven verification workflow files no longer contained the nine job-level `if: false` guards described by the prior checkpoint; three D1 workflows explicitly stated they had been re-enabled. The hold has now been restored across all seven workflow files and all nine jobs. On current head `e249b56d632d4e5c64dc627e8a395ee9e917275f`, GitHub Actions run `48535286640` has its only `verify` job completed as **skipped** (workflow-level completion metadata is still pending); D1 and DroidRunner runs `48535277508`, `48535277390`, and `48535277707` are **skipped**. CircleCI `ci/circleci: build-and-test/verify` remains **pending / Needs Approval**; the separate `verify-execution` success context is not evidence that downstream tests ran.
+
+**Guest-claim follow-up:** migration 0358 now preserves already-issued pre-0357 tokens through attempt and consume transitions only when the immutable token row is bound to the same challenge, order and requester. New token issuance remains blocked without provider-confirmed delivery. The regression fixture and local D1 smoke assertions were extended; execution remains held. Skipped/empty status is not a pass. The CircleCI `verify` workflow had also been excluded on this branch, producing misleading green contexts without accepted verification evidence. Branch-scoped approval variants still allowed a separate CircleCI pipeline to post `ci/circleci: verify` success on intermediate SHAs. Those results are discarded. Replaced the conditional workflows with one repository-wide approval gate. The approval job now owns the required `verify` name, while the executable job is `verify-execution`; the required `ci/circleci: build-and-test/verify` context is **pending**. Exact CircleCI pipeline [#22825](https://app.circleci.com/pipelines/gh/ismaileltahawy2/SWENETR/22825/workflows/91dbe792-8487-465d-9c8c-4d331c998658) shows **Needs Approval**: the approval step is waiting and the downstream `verify-execution` job remains **New**. Separate `verify-github-actions` bridge workflows produced a `verify-execution` success context in about one second; this is not the downstream test job and is not accepted as verification. No green `ci/circleci: verify` context exists; intermediate green statuses are discarded.  Do not launch Bun, D1, Worker, HTTP/RPC, build, or Android verification while this static review remains open.
+
+**Harness and regression-contract cleanup:** removed the duplicate invocation of `tests/commission-pending-vault-contract.test.ts` from `scripts/test-d1-local.sh`. Added `migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql` after identifying that the original 0295 table CHECK constraints still required exact minor-unit payer sums, contradicting 0349/0351 floor/floor projections. The forward rebuild preserves all 52 columns, both table indexes, all 19 table triggers, append-only history, and the order-event child reference; it changes only projection-conservation tolerances to permit the approved unallocated remainder while retaining exact gross/commission totals and TAHAWY checks. Expanded `tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts` and kept it in the focused D1 suite: it now exercises the old-schema rejection, 0353 rebuild, foreign-key/history preservation, guard inventory, v4 compatibility, historical v5 ceil/floor, current v5 floor/floor, cross-generation rejection, over-allocation rejection, and sequential incremental/cumulative deltas. The D1 smoke harness now also checks all 52 rebuilt columns and 16 TAHAWY evidence columns, the six projection-conservation bounds, exact gross and total-commission conservation, all 19 restored table triggers, both adjustment indexes, and the external order-event trigger/index after the real migration replay. The isolated SQLite regression also verifies the child event foreign key and historical event survive the table swap. These regression contracts have not been executed; verification remains deliberately held. A second root cause was found in guest-order claim reissuance: API code used `consumed_at` to supersede a challenge, while migrations 0348/0350 correctly forbid consumption after five attempts or expiry; the old partial unique index then permanently reserved the order. Added `migrations/0354_guest_order_claim_supersession_state.sql` with a distinct `superseded_at` state, cooldown-bound database transition, active-index correction and evidence rejection for superseded challenges. A further audit found delivery failure was still being mislabeled as successful OTP consumption; added `migrations/0355_guest_order_claim_delivery_failure_state.sql` with a distinct irreversible `delivery_failed_at` terminal state, active-index release, and evidence rejection. A separate anti-enumeration review found the stable internal challenge ID was returned during cooldown retries, creating an order-existence side channel. Added `migrations/0356_guest_order_claim_opaque_request_tokens.sql`: each request now receives a fresh HMAC-backed opaque token stored in an append-only token table, while verification resolves that token to the internal challenge. The API now returns bilingual response fields and the account UI selects the correct language. Updated SQLite contracts and D1 smoke assertions for token ownership, append-only behavior, terminal-state rejection, and retry token rotation. A cross-layer precision mismatch was also corrected: `snapshotCommissionPayerTahawyOrderLine` accepted currency precision 0–6 while the persisted schema and approved currency registry permit only 0–4. The helper now rejects values above 4 and its unit contract records the boundary. This is source/fixture work only; no D1, Worker/provider or HTTP/RPC run has been executed. The D1 harness already contains a post-replay `pragma_foreign_key_check` assertion; this is an explicit final-schema check, unlike the non-failing `PRAGMA foreign_key_check` statement inside migration 0352. No test suite was intentionally launched by me during this static review. CircleCI did start verification on intermediate commits while the branch-scoped gate was being corrected; those runs are not accepted as evidence. The current repository-wide approval gate blocks further verification until source reconciliation is closed. Latest exact-head CircleCI status remains pending at `ci/circleci: build-and-test/verify`; the executable verification job has not been approved or run.
+
+**Static review remains open:** the 0349–0356 payer-projection, partial-cancellation, pending-vault and guest-claim lifecycle correction lineage is present, and migration 0352 statically drops 21 dependent triggers and recreates all 21 plus 30 additional vault guards (51 total). This count is lexical inventory only, not SQL execution or foreign-key acceptance. Continue reviewing the full migration body, trigger semantics, application/API boundaries, fixtures, and all workflow/harness contracts before authorizing any verification.
+
+---
+
+
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Latest inspected review baseline:** `0654ae1a9879bbde27448c158a90a8462fcb4798`  
+**Integration review:** PR #238 remains open / Draft / unmerged, based on `fix/shared-commission-payer-split-20261124`.  
+**Current disposition:** the comprehensive static review is NOT closed. The current authoritative review head is `2bc1b87f0618a0eb4c27873ad1d1c920d8ca4828`. Nine explicit no-test job guards remain active across all seven GitHub Actions workflows; current-head source, D1, and DroidRunner runs `48536243846`, `48536231730`, and `48536231601` completed as skipped, not passed. CircleCI `ci/circleci: build-and-test/verify` remains pending approval; no downstream test execution is established. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification is authorized during this review phase.
+
+**Static review evidence and limitations**
+- Latest inspected tree contains 1,778 paths / 1,640 files / 138 directories, 341 numbered SQL migrations through 0356, 252 files in `tests/`, 391 in `src/`, 427 in `packages/`, 18 in `scripts/`, and seven GitHub Actions workflow files. The tree response was not truncated.
+- The 341 active migration filenames were inventoried. Duplicate prefixes and gaps are documented history, not permission to rename, renumber or backfill. All 27 migrations 0330–0356 received a lexical parenthesis-balance pass; this is not SQLite parsing or D1 acceptance.
+- A route/API/server boundary review and selected security/financial source review are in progress. The review has not yet proved every source/test/package file or every migration body free of static defects.
+- The adaptation workflow previously failed because its broad compatibility-facade text scan misclassified a contract test that reads the facade export surface without importing it. The scanner now rejects executable imports while permitting that static export-surface assertion.
+- The Android ARM64 run failed while downloading Bun 1.4.5 from the npm registry (curl exit 56), before dependency installation, source checks or tests. This is a runner/network failure, not a source test result.
+- A dead copied Budget Surplus helper block was removed from `fx-display.functions.ts`; the cleanup is recorded below. No test or build was run to validate it.
+- The current tree's no-test guards remain active. CircleCI excludes this integration branch; a green CircleCI context is not accepted as branch verification.
+
+### P0 — exact blockers
+
+| ID | Defect / work item | Current evidence | Required closure |
+|---|---|---|---|
+| TRIAGE-2026-01 | Mission-cancellation finalization revision binding | The 0214 quiescence counter and 0216 request-creation race counter remain distinct. The incorrect 0337 conflation was removed. The correction is source-reviewed; the current no-tests hold means no fresh full-suite acceptance is claimed. | Preserve the split-counter regression; include focused and full-suite verification in the owner-authorized final run. |
+| TRIAGE-2026-02 | Full migration lineage and populated-upgrade acceptance | Exact current integration inventory is 341 numbered SQL migration files through 0356. A static filename/trigger audit reconfirmed eight repeated-prefix groups (0116, 0117, 0118, 0119, 0122, 0123, 0218, 0268). The material same-name trigger transitions are ordered lexically and explicit: 0118's broad notification guards are dropped and narrowed by 0119; 0122 replaces Association eligibility guards; 0123 replaces referral reserve aggregate caps and separately replaces the stockout route insert guard; 0218's `z_` migration replaces the oversized effect-attempt context guard with a fail-closed bridge until 0335. Other repeated-prefix files add distinct triggers. The later depth repairs are also ordered coherently: 0335 installs eight bounded agent-attempt context guards, 0336 reasserts them after the 0218 fail-closed bridge, 0337 adds bounded pending-vault guards without dropping the vault trigger, 0338 splits the monolithic partial-cancellation insert guard, and 0339 splits the monolithic commission-snapshot activation guard. No migration was renamed or reordered. #237 is a divergent alternative tree with 319 files and 11 differently named overlapping-prefix migrations; do not concatenate the trees. No D1 harness execution has occurred for the current chain. | Preserve the integration lineage; prove clean replay, populated upgrade, second-apply no-op, exact migration ledger, FK checks, effective trigger set, rollback and backup/restore. |
+| TRIAGE-2026-03 | Android/Termux full-suite acceptance | DroidRunner run #905 on implementation checkpoint `e1fda43d09c2a66f7ddac246d1dbc496364efe19` is skipped; no exact-head device exit code 0 is recorded. | On the exact frozen SHA, run all required Android checks and retain the raw report after explicit owner authorization. |
+| TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open. #238 is the existing integration review; do not treat source reconciliation or mergeable metadata as acceptance. | Exact ancestry, migration-lineage and 16-source/27-test static diff reconciliations are recorded. Preserve the selected integration tree; only a separate human merge decision remains. |
+| TRIAGE-2026-05 | Worker/D1/security/build acceptance | Nine explicit workflow holds are active on the current review head. Earlier source workflow attempts are not acceptance; CircleCI excludes this branch. | Require exact-head runs with all required steps completed, no skips and zero failures; separately inspect local D1, Worker/HTTP-RPC, package, build and Android evidence. |
+| TRIAGE-2026-06 | Guest orders have no safe fulfillment or account-claim path | Owner explicitly approved option 2 on 2026-12-09. Migrations 0345/0346 preserve immutable order email/phone snapshots; migration 0347 adds challenge storage, append-only claim evidence and the narrowly scoped evidence-backed `NULL -> customer_user_id` trigger transition; 0354 separates cooldown supersession from successful consumption, 0355 records delivery failure as a distinct terminal state, and 0356 stores fresh per-request opaque tokens instead of exposing stable challenge IDs. `guest-order-claim.functions.ts` now provides authenticated customer issuance/verification handlers, and `/account` exposes a bilingual customer flow to request and verify the claim without collecting or displaying the stored contact value using HMAC digests, an eight-digit CSPRNG code, expiry, bounded attempts, IP/account/order/destination rate limits, resend cooldown, explicit supersession and delivery-failure terminal states, generic issuance responses and an internal Worker delivery binding. | **DECISION RESOLVED / SOURCE IMPLEMENTATION ADDED; RUNTIME ACCEPTANCE OPEN.** `GUEST_ORDER_CLAIM_DELIVERY` and `SWENETR_GUEST_ORDER_CLAIM_PEPPER` are optional and fail closed when absent. No real delivery provider is configured or verified in this source tree. The migration and handlers have not been executed or tested; D1 batch/trigger semantics, Worker service-binding contract and provider acknowledgement remain unverified. Guest fulfillment still rejects NULL customer identity.
+
+**Implementation boundary review (2026-12-09):** the source now contains HMAC-SHA256 challenge/contact digests keyed by `SWENETR_GUEST_ORDER_CLAIM_PEPPER`; rate-limit keys are also HMAC-derived rather than plain SHA-256 hashes, a rejection-sampled eight-digit `crypto.getRandomValues` code, generic issuance acknowledgement, rate limits for IP/account/order/destination, resend cooldown, irreversible `superseded_at` and `delivery_failed_at` states, fresh opaque per-request tokens, append-only token ownership, and one-active-challenge-per-order index that excludes terminal challenges, same-flow cooldown recovery, five-attempt challenge ceiling, and an internal `GUEST_ORDER_CLAIM_DELIVERY` Worker service binding. Migrations 0347/0356 store only HMAC digests for contact, challenge and request-token evidence, constrain challenge-state advancement, preserve append-only evidence/tokens, and replace the historical absolute identity trigger with the evidence-backed one-way transition. `tests/guest-order-claim-contract.test.ts` now includes a SQLite execution fixture covering the 0347 evidence boundary plus 0348/0350 attempt and expiry guards, 0354/0355 terminal challenge states, and 0356 append-only request-token ownership, alongside static API/UI/D1 contracts. The verify handler batches challenge consumption, evidence insertion and identity update; the evidence insert depends on `changes()=1` from the immediately preceding challenge update. **These semantics are source-authored, not runtime-proven.** Confirm D1 `batch()` change metadata and SQLite `changes()` behavior in the exact D1 harness, execute trigger adversarial cases, validate the internal delivery service's 2xx contract and configure a high-entropy secret pepper. Until those checks pass, keep the delivery binding absent and fulfillment's NULL-identity rejection intact.
+
+### P1 — already-built domain closure
+
+1. Commerce order/stock/fulfillment/cancellation atomicity and replay.
+2. Shared commission payer snapshots, default-closed launch gate, pending-vault evidence and canonical journal reconciliation.
+3. Independent V4 horizontal/vertical referral persistence, exact TAHAWY conservation, Association exclusions and Budget Surplus handling.
+4. Stockout route eligibility, exact canonical matching, fulfilled-sales evidence, route participant attribution, notification/episode lifecycle and journey completion.
+5. Agent control-plane approvals, task/lease/effect lifecycle, independent verification, secret quarantine and cancellation finalization.
+6. Currency registry precision and display-only FX boundaries.
+
+**Current source-only fixes recorded on this branch:** migration 0341 corrects a horizontal largest-remainder tie-rank false rejection; 0342 binds exact TAHAWY cancellation deltas to remaining/incremental-cancelled gross; 0343/0344 bind existing-order activation to exact TAHAWY gross and fail closed on missing/unsupported payer rule versions. The integrated closed-gate fixture applies the 0316 zero-sentinel order guards and then composes 0339 with 0343/0344. Its 0332-only basis fixture is explicitly scoped as a single-trigger test, not full migration replay. HTTP/RPC guest and merchant rejection fixtures now compare route-hop/event counts as well as inventory/order/intent/journey state; the merchant case also attempts a spoofed customer principal and must still be rejected based on the server session role. A separate focused fixture runs migration 0316's actual AFTER INSERT basis-default trigger to assert modern zero-sentinel retention and legacy non-idempotent gross initialization. Order placement and storefront preview are now also source-contract checked against the protected Worker binding and uncached status read. These changes are CODED / NOT TESTED.
+
+**Source evidence for TRIAGE-2026-06**
+- `migrations/0070_order_customer_account_link.sql` adds nullable `orders.customer_user_id`, requires any supplied ID to be a distinct customer account at INSERT, and rejects every later change to that identity. Migration `0317_order_customer_identity_immutable_after_rebuild.sql` restores the same UPDATE guard after orders-table rebuilds.
+- `src/lib/api/order.functions.ts` sets the field from `currentUser()` only when the authenticated role is customer. A normal non-stockout guest order therefore stores NULL; only stockout-route guest checkout is stopped before insertion.
+- `src/lib/api/order-fulfillment.functions.ts` rejects a NULL customer identity before its commission-gate activation branch, even when the protected gate is ON.
+- `migrations/0345_immutable_order_contact_email.sql` adds optional `orders.customer_email`, checks its bounded trimmed shape, and blocks all updates to the recorded value. Migration `0346_immutable_order_contact_phone.sql` blocks all updates to the recorded phone number, preserving the SMS claim destination. `src/lib/api/order.functions.ts` accepts it only as optional validated input, persists it, and binds it into both prior and concurrent idempotency replay comparisons. `src/routes/index.tsx` exposes an optional email field; `src/lib/api/merchant-dashboard.functions.ts` removes the field before returning merchant order rows.
+- `src/lib/api/identity.functions.ts` registration/login flows do not bind existing orders; `src/lib/api/customer-orders.functions.ts` reads only rows whose customer ID equals the authenticated session ID.
+- This remains a live lifecycle blocker, not a rejection of guest checkout. The owner decision is resolved. The first safe prerequisites are implemented: optional email capture is stored immutably and included in order idempotency; the phone number is immutable; and the merchant dashboard redacts email. A fresh source review also confirmed that fulfillment reads only the required order identity/financial fields and still rejects NULL customer identity before any commission activation; customer order history remains session-scoped, and public statistics expose aggregates only. No claim endpoint or challengee delivery is implemented because the current Worker bindings provide no real email/SMS delivery service. Implementation must remain fail-closed until a provider-backed delivery contract is configured.
+
+No unapproved feature work is part of this queue. The approved guest-order claim path is a P0 implementation item. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
+
+---
+
+
+**Working review line:** `integration/issue-202-218-architecture-20261203`  
+**Last source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd`  
+**Source/test status:** CircleCI SUCCESS; GitHub Actions exact-SHA full-suite and Android/DroidRunner acceptance are not established.
+
+### P0 — exact blockers
+
+| ID | Defect / work item | Current evidence | Required closure |
+|---|---|---|---|
+| TRIAGE-2026-01 | Mission-cancellation finalization revision binding | SHA `65dad20...` failed four finalization tests. The source distinguishes the 0214 quiescence counter from the 0216 request-race counter. The incorrect 0337 change that conflated them was removed; tests now exercise different values in both domains. | Run focused finalization tests and complete Bun suite on exact SHA `d9f36bd...`; require zero failures and inspect the trigger/evidence rows. |
+| TRIAGE-2026-02 | Full migration lineage and populated-upgrade acceptance | 321 numbered SQL files, eight repeated-prefix groups, one archived migration artifact. Source-level inventories exist; this audit did not execute the local D1 harness on the corrected SHA. | Prove clean replay, populated upgrade, second-apply no-op, exact migration ledger, FK checks, effective schema/triggers, rollback and backup/restore. |
+| TRIAGE-2026-03 | Android/Termux full-suite acceptance | Issue #215 remains open; no exact-head device exit code 0 was found. | Full test and local D1 workflow on exact source SHA; keep all tests enabled and preserve the raw report. |
+| TRIAGE-2026-04 | #202/#218 integration graph | #202/#218 remain Draft/open/unmerged; #218 is non-mergeable against its recorded base; #238 is the existing Draft integration review. | File-level reconciliation and exact-head verification; no bulk merge/rebase/retarget or branch deletion. |
+| TRIAGE-2026-05 | Worker/D1/security/build acceptance | The preceding GitHub Actions run skipped FNF/FNF React/Quanta, D1 migration, rollback, backup/restore, Worker, transport, currency, HTTP/RPC security and production build after the Bun suite failed. | Run every gate on the exact corrected SHA; distinguish local D1 from production D1 and SQLite from Worker behavior. |
+
+### P1 — already-built domain closure
+
+1. Commerce order/stock/fulfillment/cancellation atomicity and replay.
+2. Shared commission payer snapshots, default-closed launch gate, complete pending-vault evidence and canonical ledger replay.
+3. Independent V4 horizontal/vertical referral persistence, TAHAWY exact-unit conservation, Association exclusions and Budget Surplus handling.
+4. Stockout route eligibility, exact canonical matching, real fulfilled-sales evidence, route participant attribution, notification/episode lifecycle and journey completion.
+5. Agent control-plane approvals, task/lease/effect lifecycle, independent verification, secret quarantine and cancellation finalization.
+6. Currency registry precision and display-only FX boundaries.
+
+No new feature work is part of this queue. Historical triage entries below remain provenance and must not be read as current branch/head status without a fresh exact-SHA check.
+
+---
+
 # SWENETR — Error Triage and Cleanup Register
 
 **Updated:** 2026-11-25  
@@ -459,3 +810,724 @@ Migrations 0162–0164 and the active commerce API now implement and persist the
 - V3 evidence-validator and pure-plan tests cover approved three-path provenance, rejection of accepted-preflight evidence as fulfilled proof, unverified holds, independent vertical/horizontal pool behavior, and no cross-mechanism transfer.
 - Exact test/source commits `5eb1f6456632d0d5a2ab936c18c67a6211286fc6`, `306a6e7f73c93186044cde88db464c52054f7fd7`, `e92d28a6637aaffc4547bbafed6a1ba187b33183`, and `91e9fde25b6e11ced6777c501f6f4021381207de` passed CircleCI.
 - These tests do not close TRIAGE-016: the V3 preflight remains read-only and the active commerce API still uses the legacy two-component settlement planner/writer. V3 evidence snapshot persistence, merchant/customer vertical integration, V3 line ledger, reserve accounting, and populated-D1 end-to-end acceptance remain open.
+
+### Branch ancestry and D1 migration-lineage reconciliation — 2026-12-09
+
+- Exact GitHub compare evidence confirms the integration branch contains the current #202 head `2c8f53acf67a5247a3f912f1ea1801eb987ffe22` and #218 head `8a411356eb71a219decc8503e07ea137c6462369` as ancestors: integration is respectively 1,346 and 820 commits ahead, with zero commits behind and each merge base equal to the corresponding PR head.
+- #237 is not an ancestor of the integration branch. Comparing #237 head `eade25efd9c62d41ceca791be1c9ccf049a6d55a` with integration reports a diverged graph (integration ahead 973 / behind 146; merge base `037b5e1563d286e5318ddf356fedf1b1dc6c9729`). Do not describe #238 as containing #237 history or merge/cherry-pick/rebase #237 to make the graph appear linear.
+- The relevant D1 repair is represented directly in the integration tree: migration 0215 is a bounded fail-closed bridge (blob `f2b47e665a3ce0fdf688c708191f0a89c735847b`), followed by migration 0333 (blob `3291a08ba1cdce54439012cc8eb779858b413d34`) which installs the split D1-safe finalization guards before retiring the bridge/legacy monolithic trigger. Migration 0333 is absent from #237's current head, whose 0215 still contains the larger monolithic trigger (blob `b54096d705c257e883dd506b3425c252c02cc962`).
+- Migration 0133 is byte-identical on both refs (blob `57b0a8c8d550f232a4c60f5d013a39784db7eb3d`). Integration additionally contains forward migrations 0341–0344, including the fail-closed TAHAWY activation rule-version guard; these are not present on #237's current head.
+- All seven current verification workflow files were read from the integration head. Every executable job is explicitly guarded by `if: false` with the [NO-TESTS-HOLD] authorization comment. No test, migration rehearsal, build, Worker run, or DroidRunner job was started during this review.
+- #202, #218, #237 and #238 remain Draft/open/unmerged. This reconciliation establishes source ancestry and the selected forward D1 repair, not runtime acceptance or authorization to merge.
+
+### Source-policy drift against #237 — 2026-12-09
+
+A focused byte-level source comparison was performed for the application files that differ between the integration branch and #237's head. The integration versions preserve several required controls that are absent or weaker on #237; therefore #237 is not a safe replacement source tree and must not be merged/cherry-picked into this integration branch without a separate reviewed reconciliation:
+
+- `src/lib/api/order.functions.ts`: reject stockout-route checkout without an authenticated customer before idempotency replay, route lookup, or writes. This preserves ordinary guest checkout while keeping referral-route orders account-bound.
+- `src/lib/api/order-fulfillment.functions.ts`: reject fulfillment of an unclaimed guest order before creating commission/referral/Association effects; reject unversioned TAHAWY payer data; pass a non-account guest principal only to Association candidate loading so it cannot be mistaken for a merchant buyer identity.
+- Association candidate discovery, reward statement planning, replay validation, and migration 0330 consistently exclude both transaction principals (the executing seller and persisted buyer). The integration branch has explicit buyer-exclusion DB triggers and tests for insert/update attempts against both reward ledgers; #237 lacks migration 0330 and its source snapshots permit buyer eligibility.
+- `src/lib/api/order-partial-cancellation.functions.ts` accepts only the complete legacy NULL provenance tuple or the explicit current zero-sentinel/V1 tuple, rejecting mixed provenance; it also fails closed on unversioned TAHAWY payer fields. #237 has the weaker mixed-field emptiness predicate.
+- Agent approval source binds approvals to exact `effect_id` as well as effect digest; #237's compared code relies on digest-only joins in several paths. The integration cancellation finalizer also retains the DB rejection diagnostic while returning a fail-closed result.
+- Integration includes the merchant restock UI/API entry point in `src/routes/dashboard.tsx`, absent from #237's compared dashboard file. Referral geometric weighting validation is also consistently 1:2:4:8 in the integration source, versus 1:2:4 in #237.
+
+The integration head's source/test changes above were reviewed statically only. No tests or migration execution were run; these findings are source-level risk controls, not runtime acceptance. The follow-up review now covers all 16 source and 27 test files that differ from #237; the migration tree remains deliberately divergent and must not be combined.
+
+### CI status interpretation — 2026-12-09
+
+The current integration head has no GitHub Actions push workflow runs returned for the recorded documentation commit. Its combined status contains only the legacy `ci/circleci: verify` success context. That context is not accepted as evidence for current D1 migration, Worker, HTTP/RPC, security, build, or Android/Termux acceptance. All such gates remain NOT ACCEPTED while their workflows are deliberately held.
+
+### D1 migration namespace collision between the divergent trees — 2026-12-09
+
+The two refs do not merely differ by a few forward migrations. The integration tree has 331 migration files; #237 has 319. The integration-only sequence includes 0218_z, 0325–0328, 0329, 0330–0346. #237 instead contains 11 differently named migrations with overlapping numeric prefixes, including alternate 0325, 0326, 0329, 0330, 0331, and 0332 files. These are not safe to concatenate: inspected examples explicitly DROP and recreate the same agent-approval and cancellation-finalization trigger names under different migration bodies. Applying both lineages would make execution order and final trigger definitions depend on the merged filename set, not on either reviewed branch's intended sequence. Preserve the integration migration tree as-is; do not merge the alternate #237 migration files into it. A deliberate migration-lineage reconciliation would require a separate forward-only plan and clean/populated D1 replay evidence, neither of which is accepted yet.
+### Static source/test reconciliation completed — 2026-12-09
+
+- Completed focused static comparison of the divergent trees: the initial comparison covered 13 application source files and 25 test files; the subsequent guest-email implementation added three more changed source files and two tests. The current comparison inventory is 16 source files and 27 test files, all statically reviewed.
+- The integration-only test evidence now explicitly covers the D1-bounded approval/effect-identity migration chain (0325–0328, 0334), the D1-safe mission-cancellation finalization guards (0333), and split effect-attempt guards (0218/0331/0335/0336). #237 lacks several of these exact migration/test artifacts and uses alternate migration names with overlapping prefixes.
+- Commerce test deltas cover both-principal Association exclusion at SQL insert/update boundaries (0330), exact guest principal handling in Association planning, exact legacy/current zero-sentinel cancellation provenance (0329/0338), gate-OFF basis immutability and activation composition (0339, 0343/0344), exact TAHAWY adjustment arithmetic (0342), destination pool weights/tie-break (0340/0341), and pending-vault guard composition (0337). Stockout storefront tests also assert authenticated route checkout before writes.
+- The source diffs were checked against these test contracts, including the optional email snapshot, request-idempotency binding, and merchant-payload redaction. No contradictory contract was found in the reviewed changed hunks; this is not a claim that all application behavior is correct or that tests pass. Full-file review of unrelated unchanged code and all runtime/upgrade behavior remain outside this static comparison.
+- Git compare from source/test checkpoint 33e48665cf2e30dfaac1f4be60f2e5b640ff4024 to documentation checkpoint 9128af20d4c942f837b92e2412658b46bccb76f8 reports exactly eight changed files, all under docs/; no source, migration, test, workflow, or fixture file changed in this interval.
+- Verification remains held. No Bun tests, D1 migrations, HTTP/RPC, Worker, build, or DroidRunner jobs were executed. Do not merge or mark runtime gates accepted based on static review.
+### Guest-order contact and account-claim implementation — 2026-12-09
+
+- Forward migrations 0345/0346 preserve optional `orders.customer_email` and immutable `orders.customer_phone`. Legacy orders retain NULL email and their existing phone values; ordinary guest checkout remains available. Checkout captures an optional email, idempotency binds it exactly, and merchant payloads redact it.
+- Migration 0347 adds expiring one-active-challenge persistence, HMAC digest fields, append-only claim evidence, and the evidence-backed one-way `NULL -> customer_user_id` transition. The server handlers use CSPRNG codes, HMAC-SHA256 digests and rate keys, bounded attempts, expiry, resend cooldown, and a server-only delivery binding.
+- Delivery and pepper configuration are intentionally absent; issuance fails closed with an enumeration-resistant acknowledgement, and no real OTP delivery or claim completion is currently available. Guest fulfillment continues to reject NULL customer identity.
+- Static review then identified a database-boundary gap: migration 0347 allowed a direct state transition to consume a challenge after its fifth failed attempt, and the evidence trigger did not independently reject exhausted challenges. Migration 0348 replaces both guards so consumed challenges and claim evidence require attempts below five.
+- `tests/guest-order-claim-contract.test.ts` now applies both migrations in an isolated SQLite fixture and adds exhausted-challenge rejection coverage. This test has been authored but NOT executed; no D1 migration rehearsal, Bun suite, HTTP/RPC, Worker, build, or Android verification was run.
+- Current implementation checkpoint: `dbc9c6f85597677a38219a83c65a3999b3342b86`; regression-contract checkpoint: `f55b5865abde8d57a0664efc189395fe62bf5951`. Static source review only; runtime acceptance remains open.
+
+### Updated divergent-tree diff inventory — 2026-12-09
+
+- Current integration compared with #237: 999 commits ahead / 146 behind, merge base `037b5e1563d286e5318ddf356fedf1b1dc6c9729`, 179 changed files total.
+- The compared diff includes 16 application source files, 27 test files, and 32 migration files. The source/test files have received focused static review; the competing migration trees remain intentionally separate because same-prefix files redefine common triggers.
+
+### Guest-order attempt-exhaustion guard — 2026-12-09
+
+- Migration 0348 supersedes the 0347 challenge-state and evidence-insert triggers. It prohibits consumption once attempts reach five and independently requires `c.attempts < 5` before evidence insertion.
+- The regression fixture applies 0347 followed by 0348, proves a valid under-limit claim remains possible, and rejects both direct consumption and evidence insertion for an exhausted challenge.
+- No test was run; no verification gate is accepted from this source-only correction.
+
+
+### D1 harness coverage for guest claim guards — 2026-12-09
+
+- Extended `scripts/test-d1-local.sh` to inspect the effective migrated SQL for both guest claim triggers and require the attempt ceiling predicates (`OLD.attempts<5` and `c.attempts<5`).
+- Added `tests/guest-order-claim-contract.test.ts` to the focused D1-depth regression list. This is source/harness wiring only; the D1 workflow remains held and no test command was run.
+- Script correction checkpoint: `cebc81abc946c21be93a632fa15b7194cfe3d6c1`.
+
+
+### Guest-claim concurrent issuance failure isolation — 2026-12-09
+
+- Static review found that two simultaneous OTP issuance requests for the same order could race between cooldown lookup and the partial unique active-challenge index. The losing request could propagate a D1 constraint error through the server function.
+- The challenge-consume/insert batch is now caught and returns the same generic acknowledgement used for other non-eligible issuance cases. It does not expose the order, challenge conflict, or database error; the winning issuance remains the only active challenge.
+- Added a focused source-contract assertion for the concurrent-issuer fallback. No tests or D1 execution were run.
+- Source correction: `1cf600dd9cfd15e25fcb3218f07ac3ec2d9a7c85`; regression contract: `16e6d6e06d60f6d4ce15467ee0c9138ecaf07e32`.
+
+
+### Guest-claim HTTP/RPC transport coverage — 2026-12-09
+
+- Extended the isolated real-Worker HTTP/RPC security harness to derive the generated IDs for `requestGuestOrderClaim` and `verifyGuestOrderClaim`, then exercise both without an authenticated session.
+- The harness requires issuance to return the generic acknowledgement without a `code` field and verification to return a normal fail-closed result, with neither request surfacing HTTP 5xx. It deliberately does not configure a delivery provider or OTP pepper and does not claim an authenticated delivery/claim scenario.
+- Harness source checkpoint: `217a7edb1dcaee0aa4222ac593e22af8c923e8d5`. No build or HTTP/RPC run was performed.
+
+
+### Guest-claim generated transport registration — 2026-12-09
+
+- Added `requestGuestOrderClaim` and `verifyGuestOrderClaim` to the generated server-function transport contract. After a future build, the script will require each endpoint's generated ID to exist in both the server bundle registration and client bundle reference.
+- This is build-contract coverage only; no build or transport verification was run.
+- Checkpoint: `7b8ffa36925d482dbeafe676d9f15aaddc58fa6a`.
+
+### Guest-claim handler failure containment and concurrent issuance hardening — 2026-12-09
+
+- Both guest-claim RPC handlers now have an outer fail-closed boundary around session resolution, protected bindings, IP/account/order/destination throttles, D1 reads and writes, and delivery dispatch. Request-side infrastructure failures return the same generic acknowledgement; verification-side failures return the generic unavailable result. No contact value, OTP, or raw database error is returned.
+- Concurrent issuance no longer invalidates a challenge inserted by a request that won the race. The consume-old statement is constrained to unconsumed challenges whose `resend_after` has elapsed. A concurrent second insert encounters the one-active-challenge partial unique index and receives the generic acknowledgement without dispatching another OTP.
+- The regression contract now seeds the historical absolute `trg_order_customer_identity_immutable` trigger before migration 0347, then proves the forward migration replaces it with the evidence-backed one-way claim path. The valid path inserts evidence using the same immediate `changes()=1` gate as the RPC writer. The fixture reproduces a five-attempt consumed challenge under 0347, applies 0348, and verifies the tightened evidence guard rejects it; a post-0348 challenge also cannot be consumed at five attempts.
+- Static source checks confirm the D1 harness inspects both effective attempt-ceiling predicates and includes the guest-claim contract, the HTTP/RPC harness covers both unauthenticated RPC endpoints, and the generated transport contract includes both function names.
+- Source checkpoint: `c32bdf30a902fcac491cbaf1b8de76772ef24d3f`; regression-contract checkpoint: `377dd93ca99bab040f7cfe54131b3ed0bbc24ff3`.
+- No tests, shell checks, build, migration replay, Worker execution, or Android verification were run. The only combined status currently visible is the legacy CircleCI success context, which is not accepted for this integration branch because its configuration excludes the branch. All seven verification workflows remain under the explicit `[NO-TESTS-HOLD]`; skipped or absent checks are not passes.
+- The delivery service binding and protected HMAC pepper remain unconfigured. Therefore actual OTP delivery and successful guest-order claim are not available; guest fulfillment continues to reject unclaimed orders. This requires owner-managed provider and secret configuration followed by runtime verification. PR #238 remains Draft/open/unmerged.
+
+### HTTP/RPC fulfillment fixture identity preflight — 2026-12-09
+
+- Static source review found seven existing-order fixtures used by the commission-component rollback, concurrent fulfillment, cancellation-versus-fulfillment race, and Association eligibility/remainder scenarios without `customer_user_id`. The authenticated fulfillment guard would reject these requests before the intended fault/concurrency/Association branch, allowing the harness to report a misleading expected rejection without exercising its stated scenario.
+- Bound exactly these seven scenario rows to the existing authenticated test customer `rpc-customer-a`: `rpc-order-fulfill-failure`, `rpc-order-fulfill-concurrent`, `rpc-order-race`, `rpc-order-association-valid`, `rpc-order-association-remainder`, `rpc-order-association-no-eligible`, and `rpc-order-association-race`. Guest and CSRF/unauthenticated fixtures were not blanket-converted.
+- Added a seed-SQL preflight to `scripts/test-http-rpc-security.mjs`. Before the local D1 seed or Worker scenarios begin, it parses each relevant order INSERT, checks column/value cardinality, and requires all seven exact order IDs to bind to `rpc-customer-a`. Missing rows, missing identity columns, or wrong principals abort before the HTTP/RPC scenario can produce misleading results.
+- Independent static extraction/review of the seed SQL confirmed all seven rows have equal column/value counts and the exact authenticated principal. The separate 13-stockout-order preflight remains intact.
+- Fixture source checkpoint: `48502c6e894f3e242caf8cac369dee2bb821054e`; preflight correction: `743ad197cba3a6e61f9867dc8894f2c09e1d9541`; regex correction: `bdb88d0c28d7cc5f9c6095be57b7cf210b0edf14`.
+- This is static fixture/harness reconciliation, not runtime acceptance. No HTTP/RPC harness, D1 migration replay, tests, lint, typecheck, build, Worker, or Android verification was run. All seven workflow files remain under the explicit no-tests hold. PR #238 remains Draft/open/unmerged.
+
+### Guest-claim concurrent challenge preservation contract — 2026-12-09
+
+- Extended the isolated SQLite contract to apply the same cooldown-constrained consume-old statement used by the issuance handler while a challenge is still inside its resend window.
+- The fixture requires the first challenge to remain unconsumed after that statement, then attempts the competing insert and confirms the one-active-challenge unique index rejects it while the original challenge remains the only active row.
+- This complements the source assertion for `resend_after<=datetime('now')`; it is contract code only and has not been executed. No new runtime/CI acceptance is claimed.
+- Regression-contract commit: `b72d93eb49faa9bed787e1a62043ac924bc988fd`; stale assertion cleanup: `200191ebe524ded08b75acc10b9b0b9a17c32526`.
+
+### Mission-cancellation revision-domain static reconciliation — 2026-12-09
+
+- Re-read migrations 0214, 0215, 0216 and 0333 plus `tests/agent-cancellation-finalization-d1-migration.test.ts` at the integration head.
+- The 0214 `agent_mission_cancellation_source_revisions` counter remains the post-fence quiescence/snapshot revision. The 0216 `agent_mission_cancellation_request_source_revisions` counter remains the pre-request source-capture CAS domain. Migration 0333's bounded finalization source guard reads only the 0214 table and requires exact equality with `NEW.source_revision`; it does not read or compare the separate request counter.
+- The focused SQLite contract uses distinct values (quiescence revision 9; request revision 23), confirms changing the request counter to 24 does not block a still-current quiescence snapshot, and separately confirms changing the quiescence revision to 10 blocks finalization. The contract also verifies that the 0215 bridge holds insertion until all 14 bounded guards are installed and that audit-write failure rolls back the finalization state.
+- No trigger, migration, or application source change was required by this static review. The contract was not executed, D1 was not run, and no runtime acceptance is claimed. Keep the D1 and full-suite workflow hold in place.
+
+### Final static sweep — FX API ownership boundary — 2026-12-09
+
+- Full source review of `src/lib/api/fx-display.functions.ts` found an unrelated copied Budget Surplus correction helper block (`compareCanonicalPositiveIntegerText`, `BudgetSurplusCorrectionSource`, and `loadBudgetSurplusCorrectionSource`) that had no call sites in the FX API module. It duplicated implementation owned by `budget-surplus.functions.ts` and obscured the FX module's actual scope.
+- Removed the dead helper block. The customer display-currency read/write handlers and the intentionally disabled legacy reporting-conversion endpoint remain unchanged; no financial conversion behavior was activated.
+- Static source cleanup commit: `3bdbbd7676dafecdc8c9d1facce66dbca9b534d4`.
+- No lint, typecheck, build, tests, D1, Worker, or runtime verification was run. The explicit no-tests workflow hold remains active.
+
+### Order idempotency — exact stockout journey identity — 2026-12-09
+
+- Static review found `matchesOrderPlacementRequest` treated a missing request `stockoutJourneyId` as a wildcard even when the persisted order was bound to a journey. That contradicted the helper's exact-original-request contract and could allow an incomplete retry payload to be accepted before the later route validation path.
+- Changed the comparison to require exact equality between stored and requested journey IDs, including `null`. Existing legacy route-only orders with both stored/request journey IDs NULL remain replayable; a request omitting a journey for a journey-bound order is now rejected.
+- Corrected an inconsistent no-route fixture that nulled the route ID but left a journey ID, and added a negative case for an omitted journey ID. The commerce source-contract test also explicitly forbids the wildcard predicate.
+- Source fix: `861c5d21cd4fc8967991e94ad7513b9e4b4ca89d`; focused fixture: `0937f1bacd8f790bebeb949ae51247225210aae4`; source-contract guard: `2eecc3179fde6bcf3360a2f4818233b286eea1f9`.
+- Static source/fixture correction only. No Bun test, lint, typecheck, build, D1, Worker or HTTP/RPC run was performed. Keep the no-test hold active.
+
+### Shared commission whole-minor projection — preserve equal TAHAWY liabilities — 2026-12-09
+
+- Static arithmetic review found that the shared 2.50% commission can produce an odd integer-minor projection (for example, 25 minor units) even though the approved payer rule is exactly equal 1.25% / 1.25% in TAHAWY. Assigning the odd minor remainder to the buyer would create a payer asymmetry in the compatibility projection; requiring the two integer-minor payer fields to sum to the rounded total would also misrepresent the exact payer ledger.
+- New v5 integer-minor payer values are now floor/floor projections; the unassigned remainder is commissionMinor - buyerCommissionMinor - sellerCommissionMinor (0 or 1). Buyer payable and seller net use only their respective projection. Exact liabilities and conservation remain in the authoritative TAHAWY snapshot and memo ledger; the whole-minor remainder is not assigned to either payer and is not a TAHAWY Budget Surplus allocation.
+- Historical immutable v5 snapshots using the former ceil/floor projection remain readable; they are not rewritten. Historical v4 buyer-pays-full snapshots retain their separate compatibility rule. New partial-cancellation projection deltas are independently floored, while the exact cancelled/remaining payer amounts continue to be checked in TAHAWY.
+- Forward-only migration 0349_non_allocating_minor_payer_projections.sql replaces the effective order-insert, activation and quantity-adjustment arithmetic guards. It keeps v4 buyer-pays compatibility, rejects noncanonical new v5 projections, and does not mutate existing order or adjustment rows.
+- Source commits include the pricing helper, unified commission engine, partial-cancellation writer and migration 0349. Contract fixtures were aligned to floor/floor projection semantics, including odd fee and one-minor-unit cases. These contracts remain unexecuted; no Bun, SQLite, D1, Worker, HTTP/RPC or build result is claimed.
+- **Open audit item:** verify every API read model, receipt/display projection, pending-vault payload and ledger consumer treats commission_total_minor as a compatibility total and exact TAHAWY as payer authority. Do not remove this hold based only on the helper and trigger changes.
+
+### TAHAWY read-model projection boundary — merchant dashboard — 2026-12-09
+
+- Static consumer review found the merchant dashboard query used `orders.*`, so it returned original `buyer_commission_minor`, `seller_commission_minor`, `buyer_payable_total_minor` and `seller_net_minor` alongside exact TAHAWY fields for current payer-rule orders. Those minor values are lossy projections and may also be stale after partial cancellation.
+- The server projection now explicitly nulls those four original minor payer/payable fields whenever the exact V3 TAHAWY payer rule is present. The dashboard already displays the exact remaining seller share and seller net from TAHAWY; historical rows without a TAHAWY payer snapshot continue to use their recorded minor-unit compatibility fields.
+- Added a source-contract assertion to `tests/merchant-dashboard-attribution.test.ts`. Customer order history already masks minor payer values for exact-TAHAWY rows, and the account UI selects exact TAHAWY without fallback for those rows.
+- D1 smoke harness now checks the effective 0349 order insert, activation and quantity-adjustment guards for floor/floor non-allocating projections and rejects the old ceil predicate; the partial-cancellation contract binds these checks to the script. A database migration test also seeds a historical ceil/floor v5 row under migrations through 0348, applies 0349, and proves the stored snapshot is unchanged.
+- Source: `15014a90ce4e01213b70e153d68a5c218e6868ea`; merchant read-model contract: `bf6c1c1319ec8327aa9b739ebbb2cf0d2375ed9d`; D1 smoke source: `4c42560b789ae7a2ba002a932428d84f832d61e0` and formatting correction `f08105fb4ae97f383652b1b7836cef1de52cb033`; smoke contract: `bec958c66d4e21cb0fd236a5c812f4a4376c17f3`; historical-row migration contract: `d5ff7d1ca83f8e4a88926fd8b64f07732644c9b0`.
+- No tests, D1 replay, lint, typecheck, build, Worker, HTTP/RPC or Android verification was run. Keep all nine workflow no-test guards active until the full static consumer audit is closed.
+
+### Guest-order claim expiry — database state-machine enforcement — 2026-12-09
+
+- Static review of the 0347–0348 guest-claim state machine found that the HTTP verifier already refused expired challenges, and the evidence trigger refused expired evidence, but the database state trigger itself still permitted direct writes to increment attempts or consume a challenge after its expiry. Such a consumed row could not create evidence, but the persisted state transition contradicted the one-time challenge expiry invariant.
+- Added forward-only migration 0350_guest_order_claim_expiry_state_guard.sql. Attempt increments now require OLD.expires_at > datetime('now'); consumption requires attempts below five, NEW.consumed_at < OLD.expires_at, and NEW.consumed_at <= datetime('now'). No historical challenge/evidence rows are rewritten.
+- Extended the isolated SQLite contract with an expired challenge and direct SQL attempts to increment and consume it; both must abort and leave attempts/consumed_at unchanged. Extended the local D1 smoke checks to require the effective expiry predicates.
+- Migration 0350 lexical scan: balanced parentheses, no negative nesting, no unterminated quote/block comment. This is not SQLite/D1 execution. No tests or runtime checks were run.
+
+### Historical v5 payer projection during partial cancellation — preserve legacy shape — 2026-12-09
+
+- Static cross-layer review found a compatibility mismatch introduced by the new floor/floor projection rule: the customer order-history query intentionally continues to render historical v5 orders with the original ceil/floor buyer/seller projection when no current TAHAWY payer snapshot is present, but the partial-cancellation helper and migration 0349 were recalculating those same immutable historical rows as floor/floor. This could make the adjustment record disagree with the read model and fail to conserve each historical payer's original minor projection.
+- The revision helper now detects an immutable pre-TAHAWY v5 snapshot (payer-rule version NULL), including even original commission totals, and preserves that historical shape for remaining and cancelled currency-minor projections. New floor/floor v5 snapshots still leave the whole-minor remainder unassigned; v4 buyer-pays snapshots retain their full buyer / zero seller rule. Exact payer liabilities remain TAHAWY-authoritative regardless of projection shape.
+- The partial-cancellation API now computes historical incremental payer deltas as previous remaining projection minus new remaining projection. Current floor/floor v5 orders continue to use floor of the incremental commission total.
+- Added forward-only migration 0351_preserve_legacy_shared_payer_projection_cancellation.sql to replace the two effective quantity-adjustment guards. It recognizes only a v5 order whose exact TAHAWY payer-rule version is NULL as legacy; it preserves original payer-projection conservation for that case and keeps floor/floor behavior for current snapshots. It does not rewrite existing order or adjustment rows.
+- Updated unit expectations and source-contract coverage for the legacy branch; D1 smoke now checks the effective 0351 compatibility predicate separately from the strict floor/floor insert/activation guards. Migrations 0350 and 0351 both pass lexical delimiter/quote checks; neither has been executed.
+- No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC or Android verification was run. Keep all nine no-test workflow guards active.
+### P0 — pending-vault non-allocating projection and trigger-graph rebuild — 2026-12-10
+
+- Static review identified the original 0279 table CHECK, which required buyer + seller minor projections to equal the commission total, as incompatible with 0349's approved floor/floor projection when the total is odd. It also found historical v5 rows without an exact TAHAWY payer-rule version must retain ceil/floor, while v3 TAHAWY rows use floor/floor and v4 retains buyer-pays-full.
+- Added forward-only migration 0352_pending_vault_nonallocating_payer_projection_rebuild.sql. The rebuilt table permits only a zero-or-one unassigned minor-unit remainder and copies all 50 original/forward columns. It follows the repository's 0133 deferred-FK/legacy-alter rebuild pattern: keep child references pointed to the canonical table name, DROP the original table, and rename the replacement to the same canonical name.
+- The migration detaches 21 external triggers which read the pending vault before the table swap and reinstalls them after the new table and 30 table-bound guards are present. The external set includes the fulfillment/order-event gates, route evidence/session guards, destination and TAHAWY plan guards, V4 referral guards, currency precision checks, and canonical journal source guard. The exact payer ledger capture is sourced from 0320 so currency precision and source-amount provenance remain intact.
+- Updated both fulfillment transition writers to branch by immutable policy history: v4 buyer-pays-full; historical v5 with NULL exact TAHAWY payer-rule version uses ceil/floor; current v3 exact TAHAWY uses floor/floor. The order-insert and vault guards retain their matching policy-aware predicates.
+- Extended tests/commission-pending-vault-contract.test.ts with a populated SQLite table-swap/FK regression, historical odd-fee preservation, valid current floor/floor remainder, and rejection of a remainder greater than one. Extended scripts/test-d1-local.sh to require all 30 direct and 21 external trigger dependencies and verify canonical payer-journal currency provenance.
+- These are source and test-authoring corrections only. No Bun test, D1 migration replay, rollback, backup/restore, HTTP/RPC, Worker, build, lint/typecheck, or Android run has yet executed. The nine workflow jobs remain intentionally held until the static reconciliation is complete; skipped is not success.
+
+### P0 — exact-payer read models, migration lineage and verification-hold syntax — 2026-12-10
+
+- Static read-model sweep covered `order.functions.ts`, `customer-orders.functions.ts`, `merchant-dashboard.functions.ts`, `order-partial-cancellation.functions.ts`, `order-fulfillment.functions.ts`, and the account, dashboard, checkout, developer and pending-TAHAWY UI surfaces. Exact V3 payer-rule orders mask lossy buyer/seller minor payer values in customer history and merchant dashboard; account/dashboard use exact remaining TAHAWY without a minor-unit fallback; checkout displays the buyer fee separately from the merchant-listed price; the pending panel reads TAHAWY ledger amounts plus source-currency basis and exposes no claim, conversion or payout action.
+- Fulfillment's use of `commission_total_minor` as the distribution-pool basis is distinct from payer liability: exact TAHAWY snapshots remain authoritative for buyer/seller shares. Partial cancellation keeps historical pre-TAHAWY v5 ceil/floor projections separate from current v3 floor/floor projections, and writes exact TAHAWY deltas independently. Migration 0353's incremental remainder bound (commission delta minus buyer and seller projections must be 0 or 1) matches the current floor/floor writer and rejects over-allocation; the sequential current-v5 fixture expects 6/6 for a 13-minor-unit delta.
+- Static migration reconciliation confirmed 0352 copies all 50 vault columns and restores all 21 detached external triggers; 20 definitions match their latest prior versions, while the destination-ledger capture trigger explicitly carries the source currency and vault payload digest required by the 0320 journal guard. Migration 0353 copies all 52 adjustment columns in order, preserves both adjustment indexes and the order-event child reference, and recreates 19 table triggers. The D1 smoke source includes final FK, trigger and index assertions; none has been executed.
+- The isolated 0353 SQLite contract exercises the table-swap core and 0351 projection guards and statically inventories the 0353 trigger set. It does not execute every recreated 0353 trigger body. The full D1 smoke replay is the separate full-chain migration path and remains held; this test-coverage boundary must remain visible in the final review.
+- A static review found the CircleCI workflow hold had been changed to raw string expressions under workflow-level `when`, which is not a CircleCI logic-statement mapping. Restored the valid `equal` / `not.equal` condition mappings in `.circleci/config.yml`. The resulting commit's CircleCI context is now **pending** on `integration-review-hold/review-hold`; the `verify` job has not started and no tests were authorized.
+- Source checkpoint: `a677800fc05c2f50e545f1c62a305408918d466a`. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC or Android verification was run. All nine GitHub workflow no-test guards and the CircleCI approval hold remain active. PR #238 remains Draft/open/unmerged.
+
+### P0 — adjustment index-key preservation and final consumer reconciliation — 2026-12-10
+
+- A second index-level comparison found that 0353 initially recreated `idx_order_quantity_adjustments_order_created` as `(order_id,created_at)`, omitting the original `id` tie-break key. Corrected the migration to preserve the full original key `(order_id,created_at,id)`; the actor index remains `(actor_user_id,created_at)`.
+- Extended the isolated 0353 SQLite contract to assert the exact ordered columns of both rebuilt adjustment indexes, in addition to the already covered external order-event FK, event guard, event index and final foreign-key check. The D1 smoke inventory continues to require all three index names.
+- The API/read-model sweep and 0352/0353 trigger/table reconciliation are recorded above. No financial policy or production behavior was changed in this index correction.
+- Fix: `17303cb5674fc3709c344f1765705a4bf561cc2e`; exact-index regression: `4b5baa6ad5a11ec79979b533e22676297ed27010`.
+- No tests or runtime verification were run. All nine GitHub workflow guards remain disabled; CircleCI is pending only on `integration-review-hold/review-hold`, and the `verify` job has not started. PR #238 remains Draft/open/unmerged.
+
+### P0 — guest-claim terminal states, opaque request handles and currency precision boundary — 2026-12-10
+
+- Guest-order claim state now distinguishes successful OTP consumption, cooldown supersession and provider delivery failure. Migrations 0354 and 0355 keep those terminal states separate, release the active-challenge slot only for superseded/failed challenges, and prevent either state from producing claim evidence. Provider failure does not consume the OTP.
+- Migration 0356 adds append-only per-request opaque tokens. Only lowercase 64-character HMAC digests are stored; the public request token is distinct from the challenge primary key and is bound to order, challenge and requesting customer. Verification resolves only that exact tuple and rejects expired, consumed, superseded, delivery-failed or exhausted challenges. The account UI now carries the request token rather than an internal challenge ID and renders both success and failure messages in the selected language.
+- Regression source coverage now checks token ownership/binding, digest format, immutable token rows, challenge terminal states, reissue after expiry/exhaustion, delivery failure without consumption, localized success, and the currency precision boundary. The commission-payer snapshot helper now enforces the same 0–4 precision range as the persisted currency registry and unified commission engine.
+- Static inspection also checked order contact snapshots and their immutable email/phone triggers, guest-order placement/idempotency binding, the 0353 adjustment rebuild column/index/FK inventory, and the exact 1.25% TAHAWY partial-cancellation arithmetic. This does not replace full SQLite/D1 execution of every recreated trigger.
+- Exact current head: `e344fbda3fd96753e166b7c14f15689461bd7cd0`. PR #238 remains Draft/open/unmerged. CircleCI #22830 is **Needs Approval** on `build-and-test/verify`; `verify-execution` is the approval-gate context only. GitHub's source workflow is **skipped**. No test, lint, typecheck, build, migration replay, Worker, HTTP/RPC or Android execution is claimed. Keep all nine no-test workflow guards and the CircleCI approval gate in place.
+
+### P0 — opaque-token contract parity and final static checkpoint — 2026-12-10
+
+- Expanded the guest-claim SQLite contract to prove a token cannot resolve across a different order or requesting account, and that malformed uppercase/non-hex digests are rejected by the database constraint. Corrected a stale source-contract assertion that still expected the earlier direct response-object shape instead of the current generic `requestAcknowledged(requestToken)` helper; a source-to-test literal audit now finds no mismatched `toContain` expectations in the guest-claim contract.
+- Corrected an incomplete comment in migration 0356. Static D1 smoke inspection confirms the token table/index/three guards are included and the guest-claim and legacy projection SQLite contracts are listed in the D1 test invocation. No tests were run.
+- Source checkpoint before this documentation commit: `095b30b121e9bc47bd8c2f423ab3b1f1e367bd8d`. All nine GitHub no-test workflow guards remain active. CircleCI build-and-test is still **Needs Approval**; the source workflow is skipped. Do not interpret the separate successful approval-gate context as execution. PR #238 remains Draft/open/unmerged.
+
+
+## Guest-order claim lifecycle and delivery-gate static reconciliation — 2026-12-10
+
+**Source checkpoint:** `66bddf42d8a0bf86e6e96605f4b6326f02ac04dd`.
+
+- Reconciled migrations 0345–0358 with `order.functions.ts`, `guest-order-claim.functions.ts`, and `guest-order-claim-contract.test.ts`. Checkout persists the optional email and immutable phone into the order snapshot; migrations 0345–0346 prevent later contact redirection. The claim path compares the normalized current order contact to its HMAC digest before accepting a code.
+- The challenge lifecycle is monotonic across attempt, consume, supersede, delivery-failure, and delivery-confirmation states. Migrations 0354–0355 release the one-active-challenge-per-order slot only through explicit terminal state; 0356 makes request tokens opaque, order/requester-bound, immutable, and append-only.
+- Migration 0358 preserves already-issued pre-0357 token flows through the token-existence compatibility branch while preventing those legacy challenges from minting new tokens without delivery confirmation. New token inserts require a non-expired, active, confirmed challenge. The verification handler binds the opaque token to order and requester, rechecks the immutable contact, and performs challenge consumption, evidence insertion, identity linking, and rollback-sentinel validation in one D1 batch.
+- **Release blocker remains intentional:** `GUEST_ORDER_CLAIM_DELIVERY_CONTRACT_READY` is hard-coded false. The current handler's provider-response `response.ok` path is therefore unreachable. A real versioned provider receipt contract (accepted-versus-delivered semantics, stable message identity, idempotency, retry/failure semantics, and receipt validation) is still required before enabling new OTP delivery. Do not flip the readiness constant based on HTTP 2xx or the database timestamp alone.
+- This was a static source/migration reconciliation only. No test, migration replay, build, typecheck, lint, HTTP/RPC, provider, or runtime verification was executed; no release readiness is implied.
+
+
+## Partial-cancellation projection and migration 0353 static reconciliation — 2026-12-10
+
+- Reconciled migrations 0349, 0351, 0352, and 0353 with `order-partial-cancellation.functions.ts`, the commission pricing engine, and the focused migration/SQLite contract tests.
+- Migration 0353 rebuilds the append-only adjustment table with 52 explicitly copied columns in matching source/destination order. It preserves the child `order_events.quantity_adjustment_id` relationship using the legacy-alter-table rebuild sequence, restores the adjustment indexes, and reinstalls the 19 named guards after the table replacement.
+- The new minor-unit constraints permit only a 0–1 unassigned projection remainder at the original, remaining, cancelled, and incremental-adjustment levels. They do not transfer the remainder to either payer. The 0351 branch preserves the historical pre-TAHAWY v5 ceil/floor projection; current TAHAWY-backed v5 rows use floor/floor projections. Exact payer liabilities remain checked independently against 1.25% TAHAWY arithmetic and sequence conservation.
+- The dedicated `order-quantity-adjustment-migration-0353-contract.test.ts` checks the 19-trigger set, 52-column copy order, identity/sequence guards, snapshotless states, payer projections, and exact TAHAWY arithmetic. `snapshotless-order-partial-cancellation.sqlite.test.ts` applies the 0353 migration in SQLite and checks foreign-key preservation, immutable event linkage, duplicate event rejection, and legacy/current payer cases. `test-d1-local.sh` separately checks the final migrated database's foreign-key integrity; the migration's standalone `PRAGMA foreign_key_check` output is not itself a migration-abort mechanism.
+- Static source review found no additional justified source edit in this slice. This is not runtime verification: none of these tests, migrations, D1 smoke checks, or the full suite was executed in this review pass.
+
+
+## Fulfillment and full-cancellation cross-check against partial adjustments — 2026-12-10
+
+- Reconciled `order-fulfillment.functions.ts`, `order-cancellation.functions.ts`, migrations 0352–0353, and the focused fulfillment/adjustment contract tests.
+- Fulfillment reloads adjustment rows in sequence order, validates cumulative remaining quantity, reconstructs the current minor-unit payer projection from the immutable original order snapshot, independently reconstructs exact TAHAWY payer balances, and binds the ordered adjustment IDs plus a digest into the pending-vault payload. A previously fulfilled order is not treated as a fresh fulfillment; its vault evidence is re-read and reconciled.
+- Full merchant cancellation restores only `original quantity - sum(accepted partial-cancellation quantities)`. Its stock update and actor-bound cancellation event are in the same D1 batch; the event is conditional on the stock update changing one row, and the final sentinel requires the cancellation event and any route-session cancellation evidence. Replay detection requires the cancelled order and the same merchant's immutable cancellation event.
+- Static review found the partial/full cancellation and fulfillment boundaries consistent: partial cancellation is pre-fulfillment and blocked by any pending vault or posted allocation; full cancellation uses only remaining quantity; fulfillment uses the immutable original quantity plus the complete adjustment sequence. No source change was justified in this slice.
+- No runtime claim: fulfillment, cancellation, concurrency, D1 migration, or regression tests were not executed during this review pass.
+
+
+## Commission destination policy V2 static policy check — 2026-12-10
+
+- Reconciled `commission-destination-allocation-v2.ts`, `referral-channel-allocation.ts`, and their focused allocation tests against the approved independent-pool policy.
+- The planner keeps project 50%, Association 10%, vertical 20%, and horizontal 20% as separate source components. If both vertical role paths are present, vertical is split between them; if only one is verified present, that path receives the full vertical pool; if both are verified absent, the vertical component goes to Budget Surplus. Horizontal absence sends only the horizontal component to Budget Surplus. Neither channel receives the other's absent share.
+- Unverified evidence is held rather than treated as absence. Transaction executors are excluded from merchant/customer referral and Association rewards. Weighted vertical ancestry requires contiguous root-to-leaf depths; fractional distribution remainders are recorded against their own component as Budget Surplus. The planner verifies total accounted minor units equal the full commission.
+- The focused tests explicitly cover independent absence behavior, one-sided vertical paths, unverified holds, executor exclusion, Association remainder, geometric weighting, and whole-minor conservation. Historical V1/V3 resolver functions remain compatibility code; new destination V2 requires the approved dual-vertical independent-channel rule.
+- Static review found no justified source change in this slice. No allocation tests, ledger integration tests, or runtime settlement were executed; the planner is not evidence of live payout enablement.
+
+
+## Referral V4 persistence and fulfillment evidence static check — 2026-12-10
+
+- Reconciled `referral-v4-settlement-plan.ts`, `commission-pending-referral-v4-fulfillment-evidence.ts`, `commission-pending-referral-v4-writer.ts`, migration 0285, and the focused V4 writer/atomic integration contracts.
+- V4 currency-minor and TAHAWY referral plans retain separate vertical and horizontal input pools and persist no cross-channel pool transfers. Verified absence sends only that mechanism's own pool to Budget Surplus; unverified evidence holds that mechanism's pool. Vertical is split between merchant and customer trees only when both are verified present, otherwise the sole verified-present tree receives the whole vertical pool. Horizontal rewards are equally apportioned, with indivisible remainders sent to that mechanism's Budget Surplus.
+- Fulfillment evidence binds the order and role-specific ancestry; guest orders receive explicit, digest-bound customer-principal absence evidence. Horizontal evidence distinguishes verified absence at accepted-order preflight from a fulfilled, order-bound route and eligibility evidence. The V4 writer builds statements only; the fulfillment caller appends currency and TAHAWY plan statements to the same atomic order/vault batch and requires both commit sentinels.
+- Migration 0285 keeps V4 pending plans separate from cash/posted allocation ledgers, binds plans to the exact fulfilled V2 destination commit and approved currency snapshot, validates line-level beneficiary exclusions and depth, requires exact source-pool conservation, and makes plans/lines/surplus/commits append-only.
+- Focused tests cover the independent-pool behavior, guest absence evidence, route binding, commit ordering, and replay reconstruction. Static review found no justified source change in this slice. No tests or settlement/payout operation were run; reserve release and payouts remain outside this review.
+
+
+## Pending commission vault migration 0352 rebuild cross-check — 2026-12-10
+
+- Audited the full migration 0352 table-swap boundary. The rebuild copies all 50 vault columns in identical source/destination order, permits only a 0–1 unassigned minor-unit projection remainder, and preserves historical ceil/floor rows and current floor/floor rows without rewriting them.
+- The migration detaches and reinstalls 21 external trigger dependencies around the vault table replacement; its final SQL creates 51 triggers in total (30 vault-table triggers and 21 external dependents), plus the replacement state index. The SQLite regression isolates and executes the table-swap core, checks the dependent child foreign key and post-swap `PRAGMA foreign_key_check`, and proves legacy/current/invalid projection behavior. The D1 harness checks the effective trigger graph and final database foreign-key integrity.
+- The migration's internal `PRAGMA foreign_key_check` is observational rather than aborting on returned rows; the final D1 smoke assertion and focused SQLite regression are the enforcing checks. No runtime execution was performed in this review.
+
+
+## Stockout referral creation abuse control — 2026-12-10
+
+- Static review of `route.functions.ts` found that journey start and hop append were rate-limited, but initial merchant referral creation had no request throttle despite creating two durable notifications and changing route/listing state.
+- Added a fail-closed Cloudflare client-IP requirement and a 10-attempt/15-minute limiter keyed by both authenticated merchant ID and client IP. The existing idempotency replay check deliberately remains before the limiter, so a retry can reconcile a committed referral after a lost response without consuming another creation attempt.
+- Added a focused storefront contract asserting merchant+IP keying, throttle placement after replay, and before origin lookup/route writes.
+- Source commit: `2eaadb8583cee922b3c3438a33eaa3efbd0fa0ed`; contract commit: `bf25d20f6f07b0883a896d17c51aa47a81833f08`.
+- Static edit only. No route tests, HTTP/RPC checks, or runtime behavior were executed.
+
+
+## Stockout journey retry ordering correction — 2026-12-10
+
+- Extended the idempotency-before-throttling rule to both `startStockoutRouteJourney` and `appendStockoutRouteJourneyHop`. Previously, each endpoint charged the IP/merchant rate bucket before looking up its stable idempotency key, so a legitimate retry after a lost response could be rejected by the limiter even though the operation had already committed.
+- Existing committed sessions/hops are now reconciled first; new journey or hop mutations still require a verified client IP and remain limited to 30 attempts per 15-minute bucket. This does not bypass throttling for new writes.
+- Added contract assertions that both replay branches precede their respective limiter checks.
+- Source commit: `e52df5bac21e89c683d78014c5f570d24b8cea00`; contract commit: `6b3fea120d0155311ed8d69910a701d3462ad18d`.
+- Static change only; no route, HTTP/RPC, or runtime tests were run.
+
+
+## Stockout episode and explicit restock boundary review — 2026-12-10
+
+- Reconciled migration 0162 with `inventory.functions.ts`, `route.functions.ts`, and the storefront route contracts. Merchant-level episodes open only when aggregate stock across the merchant's canonical-product listings reaches zero for a verified identity; cancellation-restored reservations do not close an episode.
+- Explicit restock updates the owner-controlled listing with an expected-stock predicate, then writes an immutable merchant restock event in the same batch. The event trigger closes the matching open merchant/canonical-product episode; the stock update, event insertion, and fail-closed sentinel prevent a partial restock from being reported as success.
+- Referral creation requires the open merchant-level episode, zero aggregate canonical stock, verified identity, at least three fulfilled canonical-product sales by the origin merchant, a distinct receiving merchant, and positive stock on the matching canonical product. The third notified attempt hides the origin listing; journey edges preserve the exact product/merchant/canonical identity handoff and are bounded to four hops.
+- No further source change was justified in this stockout/restock slice after the creation throttle and retry-order corrections. No SQLite migration tests, route tests, or runtime workflows were executed.
+
+## Stockout candidate enumeration abuse control — 2026-12-10
+
+- Static API inventory found that `listStockoutReferralCandidates` is a POST endpoint whose response is read-only, but each eligible request performs multiple ownership, canonical-stock, fulfillment-count, route-count, currency-registry, and candidate enumeration queries. Same-origin validation and merchant authorization were present, but repeated authenticated requests had no request throttle.
+- Added a fail-closed Cloudflare client-IP requirement and a 60-attempt/15-minute limiter keyed by authenticated merchant ID plus client IP. The limiter runs after merchant authorization and before the first origin/candidate database read. Requests without a verified edge IP return an empty candidate list and do not query the candidate data.
+- Added a source contract asserting same-origin validation, merchant authorization, merchant+IP keying, the 60-attempt ceiling, and limiter placement before expensive reads.
+- Source commit: `d006713a54e281febc4746275b937b178e5e99d3`; contract commit: `20469e3e4859ffab47fe9cba228f98d91c56915d`.
+- Static edit only. No tests, HTTP/RPC checks, or runtime behavior were executed.
+
+## Merchant restock mutation abuse control — 2026-12-10
+
+- Static review of `restockMerchantProduct` confirmed same-origin validation, merchant ownership checks, immutable restock-event evidence, stock compare-and-set, and atomic stock/event/sentinel batching. The endpoint had no request throttle, however, so an authenticated merchant could repeatedly submit new idempotency keys against the inventory mutation path.
+- Added a fail-closed Cloudflare client-IP requirement and a 30-attempt/15-minute limiter keyed by merchant ID plus client IP. Existing idempotency replay remains ahead of the limiter, preserving safe lost-response reconciliation without consuming another attempt. New mutations are throttled before product lookup and stock writes.
+- Added a focused source contract for merchant authorization, same-origin validation, replay-before-throttle ordering, the 30-attempt limit, and placement before product/stock mutation.
+- Source commit: `7e5466bfe54ebd9d4709d003c89f0c64e36b080d`; contract commit: `5027ad40e9cb189b0b882eddc6b85021f7ec4b03`.
+- Static edit only. No tests, stock mutation, HTTP/RPC checks, or runtime verification were executed.
+
+## Merchant product mutation abuse controls — 2026-12-10
+
+- Static API inventory found that merchant product creation, repricing, and deletion already enforced same-origin requests and merchant-role authentication, but did not throttle repeated authenticated writes.
+- Added fail-closed Cloudflare client-IP checks and independent merchant+IP 15-minute buckets: 20 new product creations, 60 repricing requests, and 30 deletion requests. Each limiter executes after merchant authorization and before currency/product reads or mutation statements. Owner-only currency import and canonical-identity review paths were not changed by this merchant-scope patch.
+- Added a contract test covering the three endpoints, exact bucket names/ceilings, same-origin validation, merchant authorization, and limiter placement before the relevant database operation.
+- Source commit: `e42430dc25b2c4e88d5ade618b932c9fc20f3803`; contract commit: `68b5dd0e89764b4b07138d398eef441c343a702a`.
+- Static edit only. No product creation, repricing, deletion, tests, HTTP/RPC checks, or runtime verification were executed.
+- Contract precision follow-up: bounded each product mutation assertion to its own handler by using the actual newline boundary between exported functions, preventing a later handler from satisfying an earlier handler's assertion. Contract correction commit: `fb257dd2593472ecfc31df53b5e46d8156a9fd51`.
+
+## Merchant order fulfillment API abuse control — 2026-12-10
+
+- Static review of `updateOrderStatus` found that fulfillment is substantially more expensive than a normal status transition: it loads immutable order, currency, referral, ancestry, association and route evidence, constructs pending commission/TAHAWY plans, and submits a multi-statement atomic batch. The endpoint had same-origin and merchant-role checks but no request throttle on the fulfillment path.
+- Added a fail-closed Cloudflare client-IP requirement and a 20-attempt/15-minute bucket keyed by merchant ID plus client IP. The guard applies only to `status="fulfilled"`; acceptance and cancellation retain their existing atomic transition/replay helpers. The throttle runs before loading the order and its fulfillment evidence.
+- Added a focused source contract asserting same-origin validation, merchant authorization, fulfillment-only scope, exact bucket/limit, and placement before the expensive order evidence read.
+- Source commit: `0439e560e4c214efe3051dd058f333f824a1795d`; contract commit: `7b9f1096f64f79c2823631af0ce6d3f878c6c3e8`.
+- Static edit only. No fulfillment, commission posting, tests, HTTP/RPC checks, or runtime verification were executed.
+
+## Notification read mutation abuse control — 2026-12-10
+
+- Static API inventory found `markMyNotificationRead` was a same-origin, authenticated, user-scoped POST mutation, but repeated requests with arbitrary notification IDs had no request throttle.
+- Added a fail-closed Cloudflare client-IP requirement and a 120-attempt/15-minute bucket keyed by user ID plus client IP. The guard runs after authentication and before the notification update. The read-only notification listing remains unchanged.
+- Added a source contract asserting same-origin validation, authentication, exact user+IP bucket/ceiling, and placement before the write.
+- Source commit: `c6b7cd269fa4063ce77f7148ea502aa6e45f5d7b`; contract commit: `00cc7f32b8c6847605d2891cf4b0e168d7708a3c`.
+- Static edit only. No notification state, tests, HTTP/RPC checks, or runtime verification were executed.
+
+## TAHAWY aggregation and compensation API abuse controls — 2026-12-10
+
+- Static review found three authenticated POST paths with material evidence/database work but no request throttle: recording a TAHAWY aggregation choice, opening a TAHAWY compensation review case, and owner approval of a compensation case.
+- Added fail-closed Cloudflare client-IP checks and independent 15-minute user+IP buckets: 20 aggregation-choice attempts, 10 compensation requests, and 10 owner compensation approvals. Existing idempotent choice/request/approval replay branches remain ahead of their corresponding limiter; only new source validation and write attempts consume capacity.
+- Added contract assertions for exact bucket names and ceilings, verified-IP requirements, and replay-before-throttle ordering. The compensation approval path remains owner-only and still validates the immutable source snapshot before the atomic compensation batch.
+- Source commit: `1f69cc2035881d915d01c927881c503f88943d4f`; compensation contract commit: `0e79a412ada1b033c451469f3a1b0ec38b8ff97a`; aggregation-choice contract commit: `439448a6f8ce1889bacc242069401c9b69fcc1da`.
+- Static edit only. No TAHAWY aggregation, compensation request, approval, reversal, cash return, tests, or runtime verification were executed.
+
+## Owner referral settlement API abuse controls — 2026-12-10
+
+- Static review identified four same-origin owner-only POST endpoints performing settlement preparation, legacy entitlement materialization, settlement reconciliation, or evidence preview without a dedicated request ceiling.
+- Added one shared fail-closed verified-IP limiter helper with independent owner+IP buckets: 10/15 minutes for V3 preparation and V2 materialization, and 30/15 minutes for read-only audit and evidence preview. Each endpoint checks owner authorization before invoking the helper; the helper refuses requests without a verified client IP and hashes the bucket key.
+- Added source contracts for all four endpoint scopes, ceilings, verified-IP behavior, and limiter placement before the corresponding evidence/settlement work. Existing settlement policy guards and payout-disabled boundaries remain unchanged.
+- Source commit: `2c2f7b2af9ef919f1295104a64e8b69fa4c32c1f`; contract commit: `c177f6157f6f5fa779b17d422095eafc4572fae6`.
+- Static edit only. No settlement preparation/materialization, reserve release, payouts, tests, or runtime verification were executed.
+
+## Historical commission restatement preview abuse control — 2026-12-10
+
+- Static review found the owner-only historical commission preview creation endpoint performed source-allocation lookup, legacy-policy validation, split recomputation, and reconciliation-batch preparation without a dedicated request ceiling.
+- Added a fail-closed Cloudflare client-IP requirement and a 10-attempt/15-minute owner+IP bucket after owner authorization and the existing-preview reconciliation return, but before creating a new preview batch. A replay of an already balanced preview does not consume another attempt. The endpoint remains preview-only: no receivable, collection, beneficiary payable, settlement, or payout behavior was enabled.
+- Added a source contract asserting same-origin validation, owner authorization, exact bucket/ceiling, and limiter placement before source lookup.
+- Source commit: `10efc82a4b06a15c7c006e386b1c53b77488ddf1`; contract commit: `c9f47e3ad73e8ede2fe7393a053bf76b4b0b3f00`.
+- Static edit only. No preview creation, financial posting, tests, or runtime verification were executed.
+- Contract cleanup: removed an unused local handler binding from the referral-settlement throttle test to keep the source contract compatible with strict unused-local TypeScript checks. Test-only correction commit: `520b530d5f2d0c8e8374b4d15db3da89e2a616ed`.
+- Follow-up static inspection found a second occurrence of the same unused binding in the newly added referral throttle contract; removed it as well. Test-only correction commit: `05956d9841b6756ea2c565238772f5ce70921a67`.
+- Replay-order correction: moved the preview throttle after the existing balanced-preview replay branch, and tightened the contract to assert replay-before-throttle and throttle-before-new-batch ordering. Source correction commit: `994a5272ebd9677329046d64d9060d2a3a2ac7a9`; contract correction commit: `89a2da3d31a86829d529bf88340805ffba473147`.
+
+## Budget Surplus correction API request isolation — 2026-12-10
+
+- Static review found correction-request and owner-approval rate buckets were keyed only by actor ID. This allowed one noisy client to consume another client's shared per-account budget and did not fail closed when the edge client IP was unavailable.
+- Added a shared guard requiring the Cloudflare client IP and hashing an independent actor+IP key per action. Request ceiling remains 5/15 minutes; owner approval remains 10/15 minutes.
+- Existing idempotency replay by request/approval key remains before the limiter. New request source reads and new approval case reads occur only after the limiter.
+- Added a source contract covering IP requirement, key scoping, ceilings, replay ordering, and gate placement. Corrected its helper-boundary assertion before any test execution.
+- Source commit: `455d2429790cd76d53051ab827d2ff68183f42b0`; initial contract: `ae116fdf61863a3e4d7c3fa2e0c97b4b75d89115`; contract boundary correction: `df6ba6eb2e02da31c6309b874014a5abaf874651`.
+- Static edits only. No correction was requested or approved, no ledger rows were changed, and no tests were executed.
+
+## Owner currency registry and canonical identity mutation ceilings — 2026-12-10
+
+- Static review found two high-authority mutation endpoints without dedicated request ceilings: canonical product identity review and the owner-triggered SIX ISO 4217 import/approval workflow. The latter performs a remote source fetch, parses the full registry, compares current state, and prepares a large D1 batch.
+- Added a shared fail-closed owner+verified-IP limiter. Canonical identity review is capped at 30 attempts/15 minutes; currency import/approval is capped at 2 attempts/15 minutes before the remote fetch.
+- Existing owner/admin authorization remains mandatory. Currency activation policy, source validation, approval phrase, append-only registry evidence, and batch semantics are unchanged.
+- Added source contracts for helper key scoping, ceilings, and limiter placement before identity lookup or remote fetch. Corrected the helper-boundary assertion before running tests.
+- Source commit: `88860a87af98e12ee3e4e0c5e0c8e133b421ee39`; contract: `9de52aed4677e260bf9a6a67240aaace0e197b7a`; contract boundary correction: `f0edcf0628c03f3586fb48ee7ab3f3d00371f3b4`.
+- Static edits only. No canonical identity was reviewed, no currency registry was imported or activated, and no tests were executed.
+
+## Expensive owner Budget Surplus read ceilings — 2026-12-10
+
+- Extended the verified-IP actor-scoped limiter to the owner legacy commission-snapshot gap preview and the multi-query Budget Surplus ledger read. Both endpoints previously performed aggregate and paginated/canonical-ledger reads without their own request ceiling.
+- Both reads now require owner authorization, then a verified Cloudflare client IP, then a 30-attempt/15-minute actor+IP bucket before database aggregation begins.
+- Renamed the shared helper to `allowBudgetSurplusOperation` because it now protects both mutations and reads; existing correction request/approval ceilings and replay-before-limit ordering remain unchanged.
+- Added source contracts asserting owner authorization, exact scopes/ceilings, and limiter placement before the expensive read queries.
+- Source commit: `1a13257b9c2aaae29ad1d1e32b54bbbd6149bde9`; contract commit: `1259f957a94cb9a78a091031603844f3222bc544`.
+- Static edits only; no ledger or preview data changed and no tests were executed.
+
+## Customer display-currency preference write abuse control — 2026-12-10
+
+- Static review of `setMyDisplayCurrencyPreference` confirmed same-origin validation, customer-only authorization, and approved display-currency validation. The authenticated preference write had no per-client request ceiling.
+- Added a fail-closed Cloudflare client-IP check and a 60-attempt/15-minute bucket keyed by customer ID plus client IP. The limiter runs after authentication and currency validation, and before the preference update. This remains a display-only preference; it does not change order, checkout, commission, settlement, ledger, or payout currency.
+- Added a source contract asserting same-origin validation, customer authorization, approved-currency validation, verified-IP requirement, actor+IP keying, exact ceiling, and limiter placement before the update.
+- Source commit: `75b16027bfb5595a9e8af72173b5d1701da81db3`; contract commits: `570227f8648132178e4e165451b01314aba11e70` and `8d414df7b7ebe3087131f423918cfc14381d913a`.
+- Static edits only. No preference was changed and no tests or runtime checks were executed.
+
+## Customer Budget Surplus correction-history read ceiling — 2026-12-10
+
+- The authenticated correction-history endpoint was already requester-scoped and bounded to 100 rows, but its multi-table status/reversal join had no per-client request ceiling.
+- Added a fail-closed verified-IP limiter using the shared actor+IP helper, capped at 60 attempts per 15 minutes. Authentication and limiter checks precede the bounded join; the endpoint remains read-only and cannot approve, reverse, or mutate a correction.
+- Added a source contract asserting authentication, requester scoping, the row bound, exact rate scope/ceiling, and gate-before-query ordering.
+- Source commit: `da7a52f33c35dc405c0fcd3d2c5391f25ea12f83`; contract commit: `787d4079cd08fb4b45a51f33a51bc78dedd466b8`.
+- Static edits only. No correction records changed and no tests were executed.
+
+## Customer order history and detail read ceilings — 2026-12-10
+
+- Static review confirmed both customer order read models were authenticated, customer-role restricted, and owner-scoped. The history query is bounded to 50 orders, while detail reads combine a correlated order projection with a bounded lifecycle-event query; neither had an independent request ceiling.
+- Added a shared fail-closed verified-IP helper with independent customer+IP buckets: 60 history reads and 120 detail reads per 15-minute window. Both checks run after customer authorization and before their first database query. History remains capped at 50; detail and event visibility remain scoped to the authenticated customer.
+- Added a source contract covering helper IP/key behavior, independent scopes/ceilings, limiter-before-query ordering, and owner scoping.
+- Source commit: `2d1d404094f56427a3a4d8eedd45979c85439fdd`; contract commit: `663240dd888a42cdfd11cc276191aa8db26e230e`.
+- Static edits only. No order history was queried through the application and no tests were executed.
+
+## Partial order-cancellation mutation abuse control — 2026-12-10
+
+- Static review found `partiallyCancelOrder` already performed same-origin validation, customer/merchant authorization, and a fail-closed idempotency replay check, but new arbitrary idempotency keys could still reach the order/stock/commission evidence path without a request ceiling.
+- Added a verified Cloudflare client-IP requirement and a 20-attempt/15-minute bucket keyed by actor ID plus IP. The committed-replay branch remains before throttling; only new cancellation attempts consume capacity. The limiter runs before the order lookup and atomic quantity/stock/commission adjustment batch.
+- Added a source contract asserting same-origin validation, verified-IP behavior, exact actor+IP scope/ceiling, and replay-before-throttle-before-order-read ordering.
+- Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `b12d265a6c2f6debb5f34d0993e0ef0a245ddcc6`.
+- Static edits only. No order quantity, stock, commission snapshot, or cancellation ledger changed; no tests were executed.
+
+## Merchant acceptance and cancellation mutation ceilings — 2026-12-10
+
+- Static review of the merchant order-status endpoint found fulfillment already had a 20-attempt/15-minute verified-IP ceiling, while acceptance and cancellation delegated to atomic helpers without equivalent protection.
+- Added independent merchant+IP buckets for new acceptance and cancellation mutations, each capped at 30 attempts per 15 minutes. The checks live inside the atomic helpers after their actor-bound committed-event replay checks and before the new write batch. Thus a lost-response replay remains reconcilable without spending another attempt; missing IP or limiter failure blocks a new mutation.
+- Passed the request IP from the same-origin authenticated endpoint into both helpers and added contracts for replay-before-throttle-before-write ordering and endpoint wiring.
+- Helper commits: acceptance `6b928240fbc855e8865e818670403dbef7451310`, cancellation `af00abb55fd012364c18cc8dcca10ef3d6b24906`; endpoint commit: `a4b50655f84729b2394fd95b6668e43662bc7341`; contract commit: `e0bc34cc0d95148b096aa5b36e50433df4f0da2f`.
+- Static edits only. No order state, inventory, commission, or ledger rows changed; no tests were executed.
+
+## Merchant dashboard aggregate-read ceiling — 2026-12-10
+
+- Static API review found the merchant dashboard combines two bounded 50-row projections with correlated product/order subqueries and an unbounded aggregate count over the merchant's products/orders. It was authenticated and merchant-scoped but had no read ceiling.
+- Added a fail-closed Cloudflare client-IP check and a 60-attempt/15-minute merchant+IP bucket before the three-query dashboard batch. On missing IP or exhaustion, the endpoint returns its existing empty dashboard shape and performs no dashboard queries.
+- Added a source contract asserting merchant authorization, verified-IP throttling, exact ceiling, and gate-before-query-batch ordering.
+- Source commit: `1d1e822128ac78cac7905f63f427d7444acbb4ba`; contract commit: `f3c70b2359bc648b5c05f6a168b991dbd73225f4`.
+- Static edits only. No merchant dashboard data was changed and no tests were executed.
+
+## Partial order-cancellation mutation ceiling — 2026-12-10
+
+- New partial-cancellation attempts now require a verified client IP and use a customer/merchant actor+IP bucket capped at 20 attempts per 15 minutes. The gate is after committed idempotent replay resolution and before loading the target order or preparing stock/commission adjustment writes.
+- Existing retries remain replayable without consuming the new-attempt bucket; mismatched replay keys remain rejected. The same-origin boundary and atomic append-only cancellation path are unchanged.
+- Added a source contract for verified-IP fail-closed behavior, actor+IP keying, the 20-attempt ceiling, and replay-before-limiter-before-order-read ordering.
+- Source commit: `95b6d87a2e85d8a2070421bbaaf3c52030027f65`; contract commit: `f31f15193c6745a161ecd8e594ca43baeb0bc908`.
+- Static edits only. No cancellation was performed and no tests were executed.
+
+## Owner project-share exception mutation protection — 2026-12-10
+
+- The owner-only project-share exception already required same-origin, configured-owner authorization, a confirmation phrase, a reason, an idempotency key, and immutable versioned audit evidence. Its limiter was keyed only by owner ID and did not fail closed when the request IP was unavailable.
+- Bound the existing 10-attempt/15-minute ceiling to a verified client IP using a digest of owner ID plus IP. Exact idempotent replay remains before the limiter; the current-setting read and any audit/settings writes remain after it. No policy value, project-share entitlement, or financial allocation rule was changed.
+- Added a source contract for same-origin, owner authorization, actor+IP digest, ceiling, and replay-before-limiter-before-setting-read order.
+- Source commit: `1ff5790df220fc110e0cf78f545e95c3d303a4c8`; contract commit: `12cd96043902e18a84b040dfc7b977163ede1a14`.
+- Static edits only. No owner policy was changed and no tests were executed.
+
+## Public aggregate statistics read ceiling — 2026-12-10
+
+- The public statistics endpoint exposes only aggregate counters, but executes four table-wide COUNT queries without authentication. Added a fail-closed verified-IP bucket capped at 60 reads per 15 minutes before those counts.
+- The endpoint's response shape and aggregate-only data boundary are unchanged. Missing IP or exhausted capacity returns zeroed aggregate values rather than executing the queries.
+- Added a source contract for verified-IP handling, the exact ceiling, and limiter-before-count ordering.
+- Source commit: `5d1a98f19cc22eae9bd74e0aa493cd81e2bf0e3e`; contract commit: `89cc7b8274425f8b9f7ee35765e1315bc0116e8f`.
+- Static edits only. No production counters were read and no tests were executed.
+
+## Agent control-plane authenticated request ceilings — 2026-12-10
+
+- Static review found 27 authenticated agent control-plane handlers sharing two central session-authentication helpers but no common request ceiling. Several endpoints perform multi-query owner-console reads, review inbox/detail reads, credential operations, or grant/approval mutations.
+- Added fail-closed verified-IP throttling centrally after session identity is confirmed: configured owner 60 requests/15 minutes; authenticated human reviewer 120 requests/15 minutes. Each bucket is keyed by actor ID plus client IP. This protects all handlers using the respective central helper without duplicating per-endpoint gates.
+- Authorization and tenant/resource-grant checks remain in their existing handlers and services. No agent, capability, grant, credential, approval, or workload state was changed.
+- Added source contract coverage for both helper boundaries, verified-IP requirement, separate key scopes, exact ceilings, and authentication-before-limiter ordering.
+- Source commit: `2ea58474237279469187293afb96f679c1a5cc49`; contract commit: `5151ce48a036f00376d743d6d09885ae1b9d8ce6`.
+- Static edits only. No tests or runtime operations were executed.
+
+
+## Verified agent-effect finalization SQL newline defect — 2026-12-10
+
+- Static source review found a literal backslash-plus-`n` sequence inside the SQL template in `commit-verified-agent-effect.server.ts`, between the executor lifecycle field and its independence-domain field. That sequence is not SQL whitespace and can make the finalization SELECT fail to parse when executed.
+- Replaced the literal escape characters with an actual source newline, preserving the selected columns and all authorization/evidence predicates.
+- Added a source contract that rejects the escaped sequence and requires the valid SQL line boundary.
+- Static edits only. No verifier action, effect finalization, database operation, or test execution was performed.
+
+## Owner agent-effect approval expiry-coverage gap — 2026-12-10
+
+- Static comparison of the owner and tenant-human approval handlers found that the human path required the lease, dispatch, workload identity, workload grant, and (when bounded) policy decision to remain valid through the effect's full expiry, while the owner path checked only that those authorities were valid at the instant of approval.
+- An owner could therefore create an approval record for an effect whose execution authority expired before the effect itself. This produced a misleading approved/authorized state that could not satisfy the same full-lifetime authorization boundary used by the human path.
+- Added the same full-effect-lifetime coverage checks to owner approval while retaining the existing current-time, active-state, task-deadline, and requester-separation checks. No authority was widened; invalid short-lived scopes are now rejected before an approval record is written.
+- Added a source contract requiring each of the five authority-expiry checks. Static edits only; no tests, approvals, or effect executions were performed.
+
+## D1 approval authority full-lifetime guard gap — 2026-12-10
+
+- A deeper comparison of migration `0328` with both approval handlers showed that its exact-effect lease, dispatch, workload, capability-grant, and policy guards proved validity at approval creation, but did not independently require those authorities to last through the approved effect's expiry. The task deadline was also checked by the handlers but not by the approval triggers.
+- Added forward-only migration `0361` with seven small, independently correlated guards keyed by immutable `NEW.effect_id`. They require the lease, dispatch, workload identity, capability grant, bounded policy decision, optional task deadline, and (for human approvals) the exact reviewer grant to cover the complete effect validity interval.
+- Kept the guards separate to avoid recreating the D1 SQLite expression-depth problem that motivated the 0326–0328 split. The migration is additive and does not rewrite historical migrations or approval records.
+- Extended the migration-depth contract to require all seven exact-effect guards and reject trigger replacement in this migration. Both owner and human approval APIs apply matching full-lifetime checks before writing their approval records.
+- Added an isolated SQLite behavior contract that proves the seven guards accept fully covered owner/human approvals and reject each early-expiring authority independently, and preserve valid unbounded-policy/absent-deadline cases. This contract has not been executed.
+
+- A follow-up schema/fixture cross-check caught and corrected an important boundary mistake in the first draft of 0359: comparing credentials with NEW.expires_at_epoch_seconds would only cover the approval-record window, which may be shorter than the effect. All seven triggers now compare against the exact joined effect row's e.expires_at_epoch_seconds, including the human-only reviewer-grant guard. The SQLite fixture deliberately gives the approval a shorter expiry than the effect so it cannot mask this distinction.
+- Static edits only. Migration application, SQLite/D1 execution, and tests have not been run.
+
+## No-approval authorization race replay bypassed live-authority revalidation — 2026-12-10
+
+- Static review of authorize-no-approval-agent-effect.server.ts found that the normal idempotent replay path required liveAuthority, but the catch/recovery path after a concurrent insert returned already_authorized using matching persisted identifiers and effect.status alone.
+- The race-recovery branch previously compared persisted identifiers and effect.status but did not require the same liveAuthority predicate used by the ordinary existing-record replay branch. That allowed the two replay paths to produce different results when the initial authority snapshot was already invalid.
+- The recovery branch now requires the same previously computed liveAuthority predicate before returning already_authorized. This aligns both replay paths; the subsequent read/execution boundaries continue to perform their own live-authority checks. It does not authorize or execute any new effect.
+- Added a source contract that checks the catch/recovery branch specifically. Static edits only; tests and D1 execution were not run.
+
+## Approval revocation read-path concern — disproved on 2026-12-10
+
+- A preliminary source-only comparison suggested the final effect-read gate omitted explicit revocation-event checks. Cross-checking migrations `0196_agent_approval_revocation_boundary.sql` and `0198_tenant_scoped_human_reviewer_authority.sql` disproved the concern: owner approval revocation atomically changes the authorized effect to `rejected`, and human reviewer-grant revocation records an immutable effect event and also changes affected authorized effects to `rejected`.
+- The read gate already requires `effect.status='authorized'`, so both revocation paths are blocked before the payload is returned. The temporary redundant event-query changes and their source contract were reverted. No defect remains in this area; no migration or test was executed.
+
+## Scheduled mission recovery silently treated failed D1 selection as an empty pass — 2026-12-10
+
+- Static review of `run-scheduled-mission-recovery.server.ts` found that candidate selection consumed `results ?? []` without checking D1's `success` flag or confirming that `results` was an array. A failed/unconfirmed read could therefore be reported as a successful sweep with zero examined tasks.
+- Added an explicit fail-closed check before building the recovery summary. The scheduler now throws when D1 does not confirm candidate selection and only reports an empty pass after a confirmed empty result.
+- Added a focused behavior contract for both failed-read rejection and confirmed-empty success. No scheduled recovery or test execution was performed.
+- Applied the same confirmed-read requirement to tenant-scoped `recoverExpiredMissionWork` for both dispatch and lease candidate queries. Its contract now covers failure at either selection stage; no recovery loop starts on an unconfirmed selection.
+- Applied the same boundary to `dispatchReadyMissionTasks`: failed or malformed task/dependency reads now abort scheduling instead of deriving an incomplete dependency graph and reporting a misleading schedule result. The shared contract covers both read failures.
+- A projection mismatch in the same coordinator also omitted `tenant_id` from the outer candidate SELECT even though `tenantsExamined` counted that field. The SELECT now returns the tenant ID, and a source contract prevents the summary from silently collapsing a multi-tenant pass to one undefined tenant.
+
+## Agent control-plane reads masked D1 failures as empty lists — 2026-12-10
+
+- Static review of the owner overview and agent review-list handlers found multiple D1 `.all()` calls that returned `results ?? []` without checking `success`. A failed query could therefore appear as an empty queue, empty grant list, empty quarantine list, or partially empty owner overview rather than a failed read.
+- Added success and result-array checks to the nine-query owner overview and to the human approval queue, reviewer grant list, review notification list, verifier quarantine list, verifier quarantine identity lookup, and tenant-scoped human task review inbox. Unconfirmed reads now fail closed instead of presenting incomplete state as authoritative.
+- Added source contracts that isolate the affected endpoints and require both the D1 success flag and an array result. Static edits only; tests and database calls were not run.
+
+## Mission progress and aggregate synchronization accepted unconfirmed task/dependency reads — 2026-12-10
+
+- Snapshot-bound human task resolution now requires all five D1 batch results (resolution row, task transition, task event, case transition and case event) before reporting success. The review UI contract asserts the complete batch count.
+- The same aggregate synchronizer now also requires both results from its task-status update plus audit-event batch. A shortened batch response cannot be reported as an updated aggregate without the corresponding event; the mission read-model contract covers this case.
+
+- Static review found that `readAgentMissionProgress` and `syncAgentMissionAggregate` both consumed D1 `.all()` results with `results ?? []` and did not inspect the D1 success flag. In the write path, an unconfirmed task/dependency read could be converted into an incomplete progress snapshot and potentially drive a parent mission status update from incomplete source facts.
+- Both read models now require `success === true` and an array result for both task and dependency reads. The progress reader returns `conflict`; the aggregate synchronizer returns `conflict` before any compare-and-set write.
+- Added focused contracts for task-read and dependency-read failure in both services, including an assertion that aggregate synchronization performs no write after an unconfirmed read. Tests were not executed.
+
+## Agent control-plane mutations returned success without confirming all batch writes — 2026-12-10
+
+- Static review of owner draft creation and lifecycle/grant mutations found that some handlers awaited D1 batches but did not verify the returned result count, per-statement success flags, or matching audit-row changes. Draft creation could return `ok: true` without confirmed insert/audit persistence; lifecycle and grant mutations could misreport an unconfirmed batch as an ordinary no-op or success.
+- Added a shared result validator for the six affected handlers. Draft and grant creation now require both the state row and audit row to be confirmed; conditional lifecycle/revocation batches require the audit change count to match the state transition count. Unconfirmed batches now fail rather than returning a success-shaped response.
+- Added a source contract requiring each affected handler to use the result validator. Static edits only; no D1 writes or tests were run.
+
+## Reconciliation evidence batch accepted missing D1 result arrays — 2026-12-10
+
+- The four-read reconciliation evidence batch already rejected successful envelopes with missing per-query result arrays, but it did not validate the outer batch result count before destructuring. A truncated successful batch could therefore throw while dereferencing an absent dispatch result instead of returning the declared `integrity_error` state.
+- The reader now requires exactly four batch envelopes before destructuring, then validates each success flag and result array. Added a focused contract for both a missing per-query result array and a truncated three-envelope batch. No tests or D1 reads were executed.
+
+## Mission-draft replay returned empty task IDs after an unconfirmed D1 read — 2026-12-10
+- A further replay-integrity check now requires the returned task IDs to contain exactly the task-key set from the validated proposal, with no duplicates or blank IDs. This prevents a successful but incomplete D1 result from masquerading as a complete mission replay.
+
+- Both the ordinary existing-mission replay and the concurrent-winner recovery path in `createAgentMissionDraft` consumed task-list query results with `results ?? []` without checking D1 success. A failed read could therefore be returned as `already_exists` with an empty task-ID map.
+- Both branches now require `success === true` and an array result before returning replay data; otherwise they return `conflict`. A source contract verifies both replay branches enforce the check. No tests were executed.
+- The mission creation transaction also now requires the D1 batch to return exactly one successful, single-row result for every submitted mission/task/dependency/event insert. A truncated or partially confirmed batch returns `conflict` rather than `created`; a source contract covers the result-count and per-statement checks. No tests or D1 writes were run.
+
+## Agent capability authorization returned a decision without confirming D1 persistence — 2026-12-10
+- The independent verifier evidence insert now also checks `D1Result.success` in addition to requiring exactly one changed row; a source contract prevents a failed result envelope from being reported as `recorded`.
+
+- Static review found that `authorizeAgentCapability` awaited policy-decision/audit batches but ignored the returned D1 result envelopes. Its two early denial-audit writes also ignored `.run()` success/change metadata. A nominally returned authorization decision could therefore be detached from confirmed durable policy/audit evidence if D1 returned an unsuccessful result without throwing.
+- The main decision path now requires exactly two successful writes with one changed row each before returning allow/deny. Both early denial paths require one confirmed audit insert. Any unconfirmed write fails closed by throwing to the caller.
+- Added source contracts for both early denial writes and the paired decision/audit batch. Tests and D1 operations were not run.
+
+## Agent effect preparation accepted an incomplete D1 batch envelope — 2026-12-10
+
+- `prepareAgentEffect` checked success flags and the two mandatory effect/audit insert change counts, but did not require the batch result array to contain all three submitted statements. A truncated envelope could be mistaken for a complete preparation while the reviewer-notification statement had no confirmed result.
+- The preparation boundary now requires exactly three successful result envelopes and exactly one changed row for the effect and audit inserts. The notification insert remains optional by design but its statement result must be present and successful.
+- Added a source contract for the complete batch shape and mandatory writes. No tests or database operations were run.
+
+## Mission cancellation decision accepted incomplete D1 evidence batch — 2026-12-10
+
+- Static review found that decideAgentMissionCancellation checked the success flag of its eleven-query D1 batch but did not verify the batch contained all eleven result envelopes or that each envelope contained a results array. Later optional reads could silently substitute empty task/lease/effect evidence or dereference a missing result, undermining the request-time snapshot comparison.
+- The decision service now requires exactly eleven successful result envelopes with arrays before interpreting any cancellation evidence. Its final decision insert also requires D1 success plus exactly one changed row before returning decided.
+- Added a source contract for the full read envelope and final insert confirmation. Static edits only; no tests or database operations were run.
+
+## Agent credential and cancellation batches accepted incomplete D1 envelopes — 2026-12-10
+
+- Static review found several related persistence boundaries that checked only the first row's change count or only the success flags: verifier/workload credential provisioning could overlook an unconfirmed audit insert, lease heartbeat and reconciliation writers did not require the exact batch result count, cancellation quiescence reads did not validate all ten result arrays, and finalization checked changes without checking D1 success.
+- Credential provisioning now requires exactly two successful one-row writes before retaining the secret; otherwise its existing compensation/quarantine path runs. Heartbeat, quiescence persistence, task reconciliation persistence, and cancellation finalization now verify their complete write envelopes. The quiescence reader requires ten successful result arrays before interpreting its snapshot.
+- Added focused source contracts for these batch boundaries. Static edits only; no credential provisioning, cancellation, database operation, or test was executed.
+- The same incomplete-envelope pattern was also present in execution-outcome recovery, terminal task-review resolution, expired-dispatch recovery, and expired-lease recovery. Each now requires exactly three successful one-row D1 writes before reporting a transition. The batch contract suite now covers all four paths; no tests or recovery actions were run.
+- The same envelope check was added to the core task/effect transition batches: dispatch (5 writes), claim (4), start (2), verified commit (3), completion (4), and failure (3). Each transition now rejects a truncated result list before interpreting per-statement changes. The D1 batch contract suite covers all six counts; no execution or tests were run.
+
+## Mission cancellation request accepted an incomplete snapshot batch — 2026-12-10
+
+- `requestAgentMissionCancellation` consumed eight D1 snapshot reads after checking only each `success` flag. It did not require the exact eight-result batch or an array for every read, and its final request insert checked `meta.changes` without checking `success`. An incomplete read envelope could therefore be folded into a cancellation evidence digest, or an unsuccessful insert envelope could be reported as requested.
+- The request path now requires exactly eight successful read envelopes with result arrays before deriving the snapshot, and requires a successful one-row insert before returning `requested`.
+- Added a source contract for both boundaries. Tests and database operations were not run.
+
+
+## Destination-pool largest-remainder rank correction — 2026-12-10
+
+- Static arithmetic review of migrations `0340` and `0341` found that the project remainder was compared to the vertical/horizontal remainder in the wrong direction in the vertical and horizontal allocation expressions. This could reject valid planner output or accept a non-matching destination split for some minor-unit remainder classes.
+- Added forward-only migration `0360_correct_destination_pool_remainder_rank.sql` to replace the final vault insert guard with the approved deterministic rank order: project, association, vertical, horizontal. The project and association comparisons retain their strict/non-strict priority semantics; vertical now counts project and association remainders that are greater than or equal to its own; horizontal additionally yields the equal vertical remainder.
+- Updated `commission-destination-snapshot-migration.test.ts` to apply migration 0360 after the historical guards and retain the exhaustive 1–100 minor-unit comparison against the application planner, plus the malformed conserved-plan rejection case.
+- Static reasoning only. No tests, migration replay, D1 operation, or deployment was run. Existing verification holds remain in place.
+
+
+## Verification workflow path filters excluded migrations and workflow changes — 2026-12-10
+
+- Static review found that `.github/workflows/verify.yml` ignored migration files and D1 test scripts on push, and ignored migration files, D1 scripts, and workflow definitions on pull requests. A migration-only change or a verification-workflow correction could therefore fail to schedule the source verification workflow after its deliberate hold is lifted.
+- Removed those path-ignore filters so migration, D1 harness, and workflow changes participate in normal verification triggering. The job-level `if: false` review hold remains unchanged; this correction does not start tests.
+- Static workflow edit only. No CI run was triggered or treated as verification.
+
+## Guest order claim D1 write-envelope confirmation — 2026-12-10
+
+- Static review found that the initial challenge-creation batch ignored its returned D1 result envelopes, and the cooldown token insert returned a request token without checking the insert result. This could send an OTP after an unconfirmed challenge write or expose a handle that was not durably persisted.
+- Challenge creation now requires exactly two successful batch envelopes and one confirmed challenge insert before provider dispatch. Cooldown token issuance requires one confirmed insert before returning the opaque handle.
+- Delivery-confirmation batching now validates the complete two-statement envelope and both successful writes. Failed-delivery state and failed-code attempt increments also require confirmed one-row updates.
+- The final guest-order claim batch now requires exactly four successful envelopes, one changed row for challenge consumption, evidence insertion, and account linking, plus zero changes from the rollback sentinel before reporting success.
+- Added source-contract coverage for these D1 boundaries. The delivery integration remains deliberately disabled pending a reviewed provider receipt contract. Static review only; no tests, provider calls, or database operations were run.
+
+## Partial-cancellation D1 result-envelope confirmation — 2026-12-10
+
+- Static review found that `partiallyCancelOrder` awaited its six-statement atomic D1 batch but returned success without validating the returned result envelope. The rollback sentinels protect conditional row-count failures when SQLite executes the batch, but the handler still lacked an explicit check for a truncated result list, unsuccessful result envelope, or mismatched per-statement change count.
+- The handler now requires exactly six successful results in the expected order: adjustment insert = 1 change; adjustment sentinel = 0; stock restoration = 1; stock sentinel = 0; actor-bound event insert = 1; event sentinel = 0. Any mismatch enters the existing fail-closed/replay-reconciliation path before a success response.
+- Added a source contract for the exact result count, success flags, all six change counts, and confirmation-before-success ordering.
+- Source commit: `26e3c30ff3170e0201d3aa69ed0adc2a50e2d272`; contract commit: `aab6a10da1cd43dc199810a5e239a098a12482aa`.
+- Static source edit only. No tests, D1 batch, migration replay, Worker, HTTP/RPC, build, or Android verification was run.
+
+## Migration 0360 arithmetic reassertion classification — 2026-12-10
+
+- Compared the complete effective trigger body in migration 0360 with migration 0341 after normalizing whitespace and SQL comments: the bodies are identical. Migration 0360 therefore reasserts the existing guard; it does not alter the vertical/horizontal remainder expressions relative to 0341.
+- Independently compared the four SQL remainder-rank expressions with the planner's largest-remainder ordering (project, Association, vertical, horizontal) for commission values 1 through 10,000. No arithmetic mismatch was found in that range. This is an offline arithmetic cross-check, not SQLite/D1 execution or a test pass.
+- Do not describe 0360 as a proven behavioral correction to 0341. Keep the migration history immutable; classify 0360 as a redundant forward reassertion unless a distinct defect is demonstrated.
+
+## CircleCI branch-filter claim reconciliation — 2026-12-10
+
+- Re-inspected the complete checked-in `.circleci/config.yml` on the integration branch. It contains no branch filter or explicit exclusion for `integration/issue-202-218-architecture-20261203`; the workflow defines a manual `verify` approval job and makes `verify-execution` depend on that approval.
+- Therefore the earlier statement that the checked-in config explicitly ignores this integration branch is unsupported by the current file and must not be used as evidence. Repository configuration alone also cannot establish whether external CircleCI project-level settings filter branches.
+- The exact-head GitHub Actions push run for documentation checkpoint `383575011132d16cf49d1cb0f24e28ba75e036d7` completed as `skipped`. The nine explicit no-test guards remain active across seven GitHub workflows. No test, build, D1, Worker, HTTP/RPC, or Android verification was executed.
+- Verification remains unaccepted. Do not infer a CircleCI pass from a green status context without the exact workflow/job execution evidence and its approval path.
+
+## Commerce mutation D1 result-envelope audit — 2026-12-10
+
+- Extended the result-envelope review beyond partial cancellation. Merchant acceptance now requires all three successful D1 results with exact transition/event/rollback-sentinel change counts. Merchant full cancellation requires all six successful envelopes and confirms the order transition, stock restoration, cancellation event, and zero-change rollback sentinel before reporting success; route statements remain allowed to affect their applicable zero-or-more rows, with the database guard preserving route consistency.
+- Budget Surplus correction requests now require both case and requested-event inserts to be confirmed. Both normal and concurrent-recovery idempotency reads require the actor-bound `requested` event, preventing a case row without its audit event from being reported as a valid request.
+- TAHAWY compensation requests now fail closed on an unsuccessful/malformed existing-case read, require both case and `opened` event writes to be confirmed, and require that same actor-bound opening event in normal and concurrent-recovery replay reads.
+- Added `tests/order-mutation-d1-batch-envelope-contract.test.ts` to lock the exact statement counts, success flags, required change counts, and replay-event evidence for these paths. The partial-cancellation contract separately covers its six-statement batch.
+- Current source/test checkpoint: branch head `1131ab9f7cb1d0bd8e22472ef1fa32ece3a8a1e6`. These are static source and contract edits only. No tests, D1 batches, migration replay, Worker, HTTP/RPC, build, or Android verification were run. The nine no-test guards remain active.
+
+## Fulfillment and TAHAWY reversal batch-envelope closure — 2026-12-10
+
+- Order fulfillment's gate-reopening activation batch now requires exactly two successful results and one confirmed row change from both the order snapshot update and its activation event.
+- The main fulfillment transaction now requires a complete result array matching the dynamically assembled statement count, with every result successful, before evaluating the existing mandatory fulfillment, route, horizontal-eligibility, V4, and vault-guard change counts.
+- TAHAWY compensation approval now validates the complete dynamic batch (five statements without a cash return, six when the cash return applies); every statement must succeed and change exactly one row. Both ordinary replay and concurrent-recovery paths now require the reversal row and the exact expected return-entry count, rather than returning success with a missing reversal or incomplete return set.
+- Extended `tests/order-mutation-d1-batch-envelope-contract.test.ts` for the fulfillment activation/main batch and TAHAWY approval/replay boundaries.
+- Current branch checkpoint before this documentation update: `61423263eacc79ef335578639360a4b863857954`. Static source/contract changes only. No tests, D1, Worker, HTTP/RPC, build, or Android verification was run; the nine explicit no-test guards remain active.
+
+## Budget Surplus owner-approval batch confirmation — 2026-12-10
+
+- Extended the D1 result-envelope audit to the owner approval path. The four-statement atomic batch must now return exactly four successful result envelopes, each with exactly one changed row: approval, approved event, source-bound reversal entry, and reversed event.
+- A malformed, incomplete, failed, or zero-change result no longer reaches the success response. The existing post-error recovery query still requires the approver-bound approval, terminal event, and exact source/allocation/component/currency/amount match before it can report a replay.
+- Added a source-contract assertion for the exact four-result approval envelope and all-success/all-one-change checks.
+- Static source and test-contract edits only; no tests, D1 execution, migrations, build, Worker, HTTP/RPC, or Android verification was run.
+
+
+## Atomic account-registration result-envelope repair — 2026-12-11
+
+- Static API review found that `registerAccount` committed account, session, and optional referral ancestry in one D1 batch but issued the session cookie without checking the returned statement envelope.
+- Registration now confirms the exact expected result count and per-statement changes: account/session inserts must each change one row; referral registration additionally requires one verified ancestry edge and a zero-row rollback sentinel.
+- If the batch acknowledgement is missing, malformed, or throws after a possible commit, the handler reconciles the account identity, unexpired session, and session-bound referral evidence from D1 before issuing the cookie. Unconfirmed persistence fails closed.
+- Added `tests/identity-registration-d1-envelope-contract.test.ts` for the result-envelope and persisted-evidence contract.
+- Source commit: `a3e1b862633c3504bb32c41b6812f5089b525639`; contract commit: `5e01f4f9a0dd6a66e7303a1c906e7d7f354b3d8f`.
+- Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run. The verification hold remains active; skipped is not success.
+
+
+## Identity-session and merchant-product D1 confirmation hardening — 2026-12-11
+
+- Login now validates the session INSERT result and reconciles an uncertain acknowledgement against the exact persisted, unexpired session before setting the cookie. Account-rate-limit cleanup is best-effort and no longer blocks a valid login.
+- Logout no longer clears the browser cookie until the server confirms that the session is absent; a failed or unconfirmed revocation preserves the local cookie and returns a failure.
+- Product creation now validates the complete listing/initial-stock batch envelope and reconciles both the owned product snapshot and its idempotent restock event before reporting success.
+- Merchant repricing and product removal now validate the D1 write result and reconcile the exact persisted state after an uncertain acknowledgement.
+- Canonical product identity review now validates all three batch results, including the zero-row rollback sentinel, and reconciles the exact status plus actor-bound audit event if acknowledgement is uncertain.
+- Added `tests/identity-and-product-d1-envelope-contract.test.ts` covering login, logout, product creation, repricing, removal, and identity-review result contracts.
+- Identity source commit: `47b1eb61afe356765a6538ae3cb388bc705f98a6`; product source commits: `c88d6696a3441f291bfc58bfbf6ff2de319df2ad`, `e09b2358c2a9c293cae64a1b9704c000896d0360`, `daf86bc2ffa6b00bdaed5dc408cb66d1d0ba413c`; contract commits: `6059b829c49c35b4457c69632986b143c9531229`, `ccf691810f261659a4928876a86e63f76238dbb5`.
+- Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run. The verification hold remains active; skipped is not success.
+
+
+## Canonical product identity readback gate — 2026-12-11
+
+- Product creation previously treated a missing canonical-identity lookup as an optional identity and could continue creating a listing with a NULL canonical product reference even when brand and model were supplied.
+- The creation path now requires an exact canonical-key readback after `INSERT OR IGNORE`; if the identity cannot be confirmed, product creation stops before listing or stock writes. The response now returns the persisted identity verification status rather than hard-coding `unverified`.
+- Extended `tests/identity-and-product-d1-envelope-contract.test.ts` with the canonical-identity precondition.
+- Source commit: `4295a612c57c0ea4272d07bcd4f1e7ee1a5fb2a8`; contract commit: `c4da62a92e06ab6d5d2dcea662693d81428bc6a1`.
+- Static review only; no tests or runtime verification were executed.
+
+
+## ISO 4217 bulk-approval source and event readback guards — 2026-12-11
+
+- Static review found the owner bulk-approval path could derive withdrawal decisions from an unchecked current-registry read, and its post-write definition readback did not require a successful complete D1 read envelope.
+- The path now fails before writing if the current registry read is unsuccessful or malformed, and fails after writing unless every imported currency's active definition can be read back.
+- It now verifies the exact expected activation/supersession/withdrawal event IDs, rather than returning success based only on active definition rows.
+- Extended `tests/iso4217-owner-bulk-approval-contract.test.ts` with the read-envelope and event-evidence requirements.
+- Source commit: `43ff4dc03e2672c48dfc45737c3a87f5902495a6`; contract commit: `a62fdbb732fa726368509e117f0bd3fe1fecdaef`.
+- Static review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
+
+
+- Follow-up: the bulk-approval response now also requires successful final summary reads and a source/actor event count at least as large as the exact expected event-ID set. This prevents a successful approval response with missing summary evidence. Source commit: `1ff07136495ebb75fc3f4b648f2e2ebdfa8b2585`; contract commit: `9d39d02d7ad6de8d5897194ca11d07a8beeca6d3`. Static only; no tests or runtime verification were run.
+
+
+## API mutation result-envelope sweep — 2026-12-11
+
+- Public message submission now validates the INSERT result and reconciles the exact persisted message before issuing a reference code.
+- Merchant restock now requires the complete three-statement D1 result envelope, including the expected zero-change rollback sentinel, before reporting a new restock. Existing idempotency readback remains the recovery path for a competing request or uncertain acknowledgement.
+- Notification-read mutation now validates the UPDATE envelope and, on uncertainty, confirms the notification is read and belongs to the authenticated actor before returning success.
+- The owner-only project-share exception mutation now validates both audit/settings batch results and requires exact actor/action/version/idempotency/reason audit readback alongside the persisted policy version.
+- Added `tests/api-write-result-envelope-contract.test.ts` for these four mutation contracts.
+- Source commits: public message `04e0fec4150c47e62e539868acc6a00f28f13ff6`; restock `b9cc7b7304b0f89e4174c6a0c73f2eded7c8c02f`; owner policy `3f002ada2a8f413b1f700f7b78476e851a1749fe`, `7ae1859cd2a86012b62bb3b57add74b4b381909f`; notification `b112be1b01c5be79e18f757e332feb2151b9d0ac`; contract `3df90173887f988c27b47df7eac8f16195b1239e`.
+- Static authoring/review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
+
+
+## Stockout route mutation batch-envelope hardening — 2026-12-11
+
+- Stockout referral creation now validates the complete D1 result envelope: route row, both recipient notifications, route status transition, optional final-attempt listing hide, and the zero-row commit sentinel. Envelope mismatch enters the existing idempotent readback/reconciliation path rather than returning a success or an unreconciled false result.
+- Route-journey creation now validates the session insert, every ordered hop insert, the resolved event, and the zero-row fail-closed sentinel. Uncertain/malformed results are reconciled against the persisted resolved session, terminal hop, resolved event, and exact hop count.
+- Route-journey hop append now validates the hop insert and its zero-row sentinel, with the existing exact idempotency-key readback retained for acknowledgement uncertainty.
+- Added `tests/stockout-route-d1-result-envelope-contract.test.ts` for all three route mutation envelopes.
+- Source commit: `0695b3f9a5f83c80bb94394b5e590efc7a77aaca`; contract commit: `723009fb79ca25d9331afed015d63f38de6ecf70`.
+- Static review only. No tests, lint, typecheck, build, D1 replay, Worker, HTTP/RPC, or Android verification was run.
+
+
+- Owner-policy replay follow-up: the uncertain/malformed batch acknowledgement recovery branch now confirms that the persisted policy setting still matches the replayed audit event's exact version before returning replay success. Added a corresponding contract assertion. Source commit: `671b6f24ec8847ba4bd0c819f3717e309a4341da`; contract commit: `f60714778f42c05840c168f23461396c5b38f0ea`. Static only; no tests or runtime verification were run.
+
+## Guest fulfillment must require verified claim at the D1 boundary — 2026-12-11
+Static review found that the API had begun rejecting unclaimed guest orders, but the database still allowed a direct pending-vault insert or a legacy commission-allocation insert for an order whose `customer_user_id` was NULL. Migration 0322 also accepted either a legacy allocation or a pending vault as the fulfillment anchor, so an alternate/legacy write path could bypass the API-only claim check.
+
+- The approved guest-checkout policy remains: checkout as guest is allowed; fulfillment and commission processing require the later one-time verified claim to bind the immutable order to a customer account. The OTP delivery contract remains disabled until its provider receipt contract and protected secret are configured.
+- `order-fulfillment.functions.ts` now rejects a NULL customer identity before activation, replay or financial writes, uses only the real claimed customer ID for Association and TAHAWY principal exclusion, and requires a non-null customer ancestry snapshot.
+- Forward migration `0361_guest_fulfillment_requires_verified_claim.sql` adds D1 guards on direct fulfilled-order insertion, order fulfillment transition, pending-vault insertion and legacy allocation insertion. A pre-existing legacy allocation does not bypass the order transition guard.
+- Added `tests/guest-order-fulfillment-claim-gate.sqlite.test.ts`; updated both V4 guest integration contracts; added all three effective-trigger assertions and the focused fixture to `scripts/test-d1-local.sh`.
+- Source correction: `88076833b2c10733d10aad5cc2d0e585aa13c242`; customer ancestry non-null follow-up: `f9c55e26da1c945773636c5dca0bda784eca1524`; migration: `a36e356177ae8de818fa700259ce701b2442de4d`; SQLite contract: `8d32e5fd6e01d52d2c249c3f707b996618ec44ca`; D1 harness: `fd322244fdba837a0d967ae48ff354c4601689a9`.
+- Static authoring/review only. No Bun test, D1 migration replay, lint, typecheck, build, Worker, HTTP/RPC or Android verification was run. All verification holds remain active; skipped Actions are not passes.

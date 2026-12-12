@@ -184,10 +184,11 @@ test("only a completed cash Budget Surplus reversal restores referral reserve ca
         (id, allocation_id, bucket_key, amount_minor, reason, status)
        VALUES ('reserve-1', 'allocation-1', 'referral', 100, 'held_for_review', 'reserved')`,
     ).run();
+    db.query("INSERT INTO commission_referral_settlements (id,status) VALUES ('settlement-1','committed')").run();
     db.query(
       `INSERT INTO commission_reserve_reclassifications
-        (id, allocation_id, reserve_id, destination_kind, destination_id, amount_minor)
-       VALUES ('reclass-1', 'allocation-1', 'reserve-1', 'budget_surplus', 'surplus-1', 100)`,
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency)
+       VALUES ('reclass-1','settlement-1','allocation-1','reserve-1','referral_tree','budget_surplus','surplus-1',100,'EGP')`,
     ).run();
     db.query(
       `INSERT INTO budget_surplus_entries
@@ -336,7 +337,8 @@ test("referral reward destinations replace their exact pending reclassifications
     db.query(
       `INSERT INTO commission_allocations
         (id, referral_share_minor, referral_tree_share_minor,
-         transaction_referral_share_minor, association_pool_minor, project_share_minor)
+         transaction_referral_share_minor, association_pool_minor, project_share_minor,
+         rule_version, currency)
        VALUES ('allocation-rewards', 100, 60, 40, 0, 0,
          'commission-split-v2-50-20-20-10', 'EGP')`,
     ).run();
@@ -347,14 +349,15 @@ test("referral reward destinations replace their exact pending reclassifications
          'held_for_review', 'reserved')`,
     ).run();
 
+    db.query("INSERT INTO commission_referral_settlements (id,status) VALUES ('settlement-rewards','preparing')").run();
     db.query(
       `INSERT INTO commission_reserve_reclassifications
-        (id, allocation_id, reserve_id, destination_kind, destination_id, amount_minor)
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency)
        VALUES
-        ('tree-reclass', 'allocation-rewards', 'reserve-rewards',
-          'referral_tree_reward', 'tree-reward', 60),
-        ('transaction-reclass', 'allocation-rewards', 'reserve-rewards',
-          'transaction_referral_reward', 'transaction-reward', 40)`,
+        ('tree-reclass','settlement-rewards','allocation-rewards','reserve-rewards',
+          'referral_tree','referral_tree_reward','tree-reward',60,'EGP'),
+        ('transaction-reclass','settlement-rewards','allocation-rewards','reserve-rewards',
+          'transaction_referral','transaction_referral_reward','transaction-reward',40,'EGP')`,
     ).run();
 
     db.query(

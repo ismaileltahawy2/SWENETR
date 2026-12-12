@@ -77,7 +77,10 @@ test("commission snapshots preserve the 0279 all-currency policy without weakeni
   expect(allCurrencyMigration).toContain("NEW.commission_rate_basis_points IS NOT 250");
   expect(allCurrencyMigration).toContain("NEW.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers'");
   expect(allCurrencyMigration).toContain("NEW.commission_payer_rule_version='commission-payer-v2-shared-125bp'");
-  expect(readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8")).toContain("every new order requires the current approved product currency precision snapshot");
+  const currencySnapshotGuard = readFileSync(new URL("../migrations/0283_all_orders_require_approved_currency_snapshot.sql", import.meta.url), "utf8");
+  expect(currencySnapshotGuard).toContain("CREATE TRIGGER trg_orders_require_approved_currency_snapshot");
+  expect(currencySnapshotGuard).toContain("d.approval_status='approved'");
+  expect(currencySnapshotGuard).toContain("NEW.currency_minor_unit_precision=d.minor_unit_precision");
   expect(readFileSync(new URL("../migrations/0284_currency_registry_current_version_and_lifecycle.sql", import.meta.url), "utf8")).toContain("registry_status='active'");
 });
 
@@ -95,7 +98,7 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("CREATE TABLE commission_pending_tahawy_plan_commits");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_ledger_capture_tahawy_line");
   expect(tahawyMigration).toContain("unit_domain,amount_tahawy,source_currency");
-  expect(tahawyMigration).toContain("direction,commission_policy_version");
+  expect(tahawyMigration).toContain("source_currency_definition_version_id,source_amount_minor,direction");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_commission_pending_tahawy_commit_guard");
   expect(tahawyMigration).toContain("CREATE TRIGGER trg_order_events_require_tahawy_commission_commit");
   expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");

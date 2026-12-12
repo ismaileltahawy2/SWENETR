@@ -1,101 +1,45 @@
-> **SWENETR repository scope notice — 2026-10-27**
->
-> This file contains inherited scroll-scrub/Higgsfield website-template instructions. They are retained as historical scaffold notes, but they are **not authoritative project instructions for SWENETR** and must not override the SWENETR product, architecture, security, financial, migration, or testing requirements. For this repository, use `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`, `docs/SWENETR-MASTER-PLAN.md`, `docs/EXECUTION-REGISTER.md`, `docs/ERROR-TRIAGE.md`, and the actual root `package.json` scripts as the current project references. Do not delete scaffold files merely because this legacy note says to preserve them; assess any file change against the SWENETR architecture and tests.
->
-> This notice scopes the inherited text; it does not claim that source migration is complete or that the repository is deployable.
->
-> ---
->
-# Scroll-scrub website
+# SWENETR repository instructions
 
-A **`type: "website"`** template — a standalone brand, NOT a Higgsfield app.
-The visitor's scroll plays a generated film while semantic chapters read over
-it. The scrub engine is already built; your job is the film, the scenes, and
-the brand.
+These instructions apply to all work in this repository. They supersede inherited website-template, scroll-scrub, Higgsfield-template and unrelated scaffold instructions.
 
-The authoritative workflow is the `website-builder-flow` skill
-(`references/scroll-scrub.md`). This file is the in-repo contract.
+## Source authority and project state
 
-## The engine is done — do not rewrite it
+- Product/business vision and owner-approved policy: `docs/SWENETR-MASTER-PLAN.md` and `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`.
+- Current policy-to-implementation traceability: `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`.
+- Current repository map: `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md`.
+- Current execution order: `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`.
+- Cumulative implementation evidence: `docs/EXECUTION-REGISTER.md`.
+- Current defect register: `docs/ERROR-TRIAGE.md`.
+- Navigation and source precedence: `docs/KNOWLEDGE-BASE-INDEX.md`.
+- Historical and superseded material belongs in `docs/archive/`; it is provenance, not authority for new behavior.
 
-`src/components/scroll-scrub/scroll-scrub.tsx` + `.css` ship the full runtime:
-Blob-backed seeking, seek coalescing, lazy nearby-segment loading, desktop and
-mobile sources, exact-frame posters held until a real painted frame, iOS
-gesture priming, `prefers-reduced-motion`, reverse scroll, and complete
-teardown (aborts, listeners, RAF, revoked Blob URLs).
+If records conflict, follow the explicit owner-approved current policy and the source-authority hierarchy above. Do not revive an archived rule because it appears in an old test, migration, report or design.
 
-Do NOT rebuild the controller, drive per-frame values through React state, or
-attach a second scroll timeline to the same video elements. Adapt composition
-and scene data instead. The engine intentionally ships **no** header, no shared
-button system, no scroll hint, and no per-scene eyebrow — compose the site's
-own nav and bespoke CTAs around it.
+## Work discipline
 
-## What you fill in
+1. Finish and verify existing scope before proposing or creating new product features, routes, migrations, branches or workstreams.
+2. Do not create a new branch for routine continuation. Work on the explicitly selected existing integration line unless the owner changes that instruction.
+3. Preserve existing branch/PR history. Never bulk-close, retarget, rebase, force-push, merge or delete branches/PRs as a cleanup shortcut.
+4. Make the smallest coherent source change. Inspect callers, migrations, tests, API boundaries and cross-domain invariants before editing.
+5. Never rewrite applied migration history, immutable financial facts, order snapshots, append-only evidence or ledger entries to make the current tree look cleaner.
+6. Do not delete tests, weaken assertions, bypass gates or raise timeouts as a substitute for fixing the underlying defect.
+7. Separate implemented, tested, locally integrated, hosted-verified and production-verified states. A green check on another SHA is not evidence for the current SHA.
+8. Run focused tests after a source change, then the affected package and complete acceptance suite. Record exact SHA, commands, exit codes and skipped gates.
+9. No production D1 writes, deployment, commission collection/activation, entitlement promotion, reserve release, settlement, payout, wallet transfer, FX write or public launch without the relevant gates and explicit owner authorization.
+10. Never commit secrets, credentials, customer data or production database exports.
 
-| File | What you do |
-|---|---|
-| `src/scroll-scrub-scenes.ts` | Brand tokens + the scene array. Every `<...>` placeholder gets real copy. |
-| `src/routes/index.tsx` | Compose the page: nav, chapters, CTAs, and the content sections after the journey. |
-| `public/assets/world/` | The encoded clips and their exact-frame posters. |
-| `src/styles.css` | The site's own token layer from the design brief. |
-| `src/app-meta.json` | `og_title`, `og_description`, `favicon_url`, `og_image_url`, `marketplace_cover_url`. |
+## Product and financial invariants
 
-## Hard rules
+- SWENETR is a commerce network with merchant stores, order lifecycle, exact-product identity and controlled referral recovery.
+- Current commission payer policy is 2.50% total: 1.25% buyer and 1.25% seller. Destination allocation is a separate 50% project / 10% Association / 20% horizontal / 20% vertical split.
+- Horizontal and vertical referral pools are independent. Missing verified recipients and indivisible remainders go to the corresponding Budget Surplus component, never across channels.
+- Association is distinct from TAHAWY. TAHAWY is a separate exact-unit accounting domain, not a traded currency or FX instrument.
+- Preserve exact canonical-product matching, real fulfilled-sales eligibility, append-only cancellation/evidence history and atomic order/stock/commission invariants.
+- Use `المتجر` as the Arabic product term; do not reintroduce superseded policy variants for new writes.
 
-- **This is a website, not an app.** Never import `@higgsfield/quanta/*`, never
-  use q-prefixed tokens, never add "Sign in with Higgsfield", the fnf SDK, or
-  any runtime generation. No "Powered by Higgsfield" anywhere in page content.
-  The user's brand is the only brand on the page.
-- **Every `poster` is the exact first frame of the clip beside it.** Never a
-  design board, never an imagined destination still, never the next scene's
-  image. Generate posters from the ENCODED clip, after encoding.
-- **Provide `mobilePoster` whenever `mobileClip` is set.**
-- **Keep `scrollScrubScenes` a module constant.** Changing its identity on
-  every render rebuilds the controller.
-- **CSP:** the controller assigns Blob URLs to `<video src>`, so `media-src`
-  must include `blob:` and clip fetches stay same-origin (`connect-src 'self'`).
-- **Byte budget:** start at ≤32 MiB for all desktop clips and ≤16 MiB for all
-  mobile clips. Visited clips are retained for smooth reverse scroll, so
-  oversized clips cost memory as well as transfer.
-- **SSR safety:** no browser global at module top level or during render. A
-  top-level `window` reference crashes SSR.
-- **No placeholders may ship.** Every `<...>` token is replaced before deploy.
+## Repository/tooling constraints
 
-## Vendored packages and legacy scaffold files
-
-`app/packages/` holds managed snapshots vendored from the Higgsfield web app
-(`@higgsfield/fnf`, `fnf-react`, `quanta`, `app-landing`). Websites never use
-them, but do NOT edit or delete them, and leave the Quanta Tailwind entry wired
-in `src/styles.css` — the build depends on it.
-
-**This template is a byte-for-byte copy of the `custom` app scaffold**, plus the
-three scroll-scrub files and a `/` that renders the journey. Keeping it in
-lockstep with `custom` is deliberate: the platform's build, deploy and design
-inspector all assume that tree, and every past divergence has been a bug.
-
-So it also carries the whole Higgsfield **app** surface — `src/layouts/`, the
-`/app` route, `src/landing-content.ts`, the fnf/Quanta components (composer,
-generation-card, gallery, asset-library, user-generations), the shadcn kit, and
-demo assets under `public/presets/`. For a website these are inert raw material,
-NOT part of the product:
-
-- Do NOT wire them into the site, and do NOT import from `@higgsfield/quanta/*`
-  or the fnf SDK by way of them.
-- Delete NOTHING. Unused files simply stay unreferenced. Removing them is what
-  makes this template drift from `custom`.
-- The shadcn primitives in `@/components/ui` may be restyled to the design brief
-  as ordinary React components when genuinely useful.
-
-## Required completion checks
-
-```bash
-cd app
-bun run typecheck
-bun run build   # runs check:ui first, same as every app template
-```
-
-`check:ui` scans `src/layouts`, `src/routes`, `src/components/custom-ui`,
-`src/features` and `src/widgets` for raw colour literals and `dark:` variants.
-It does NOT scan `src/components/scroll-scrub` or `src/scroll-scrub-scenes.ts`,
-so the site's own palette lives in those (and in `src/styles.css`) without
-tripping the gate. Keep raw hex out of route files.
+- Read the root `package.json` scripts and the current verification workflow before running checks.
+- Android Termux/Bun and hosted CI may differ; report the actual runtime and command used.
+- Local SQLite compatibility tests are not proof of Cloudflare D1/Worker behavior. Keep local, hosted and production evidence distinct.
+- Follow the active queue in `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`; update existing registers rather than creating competing trackers.

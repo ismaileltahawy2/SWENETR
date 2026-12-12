@@ -7,6 +7,7 @@ const base = {
   associationPoolMinor: 25,
   canonicalProductId: "canonical-product-x",
   sellerMerchantId: "seller-merchant",
+  customerId: "customer-merchant",
   currency: "EGP",
   ruleVersion: "commission-split-v2-50-20-20-10",
   associationTahawy: 11n,
@@ -24,6 +25,7 @@ const validSnapshot = (matchedProductId = "product-x") => JSON.stringify({
   priorFulfilledSales: 3,
   ruleVersion: "association-tahawy-v2-floor-remainder",
   sellerExcluded: true,
+  buyerExcluded: true,
   eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
 });
 
@@ -243,6 +245,103 @@ test("accepts a full fractional remainder when the TAHAWY share has no minor-uni
     }],
     minorRewardRows: [],
   })).toBe(true);
+});
+
+test("rejects a minor-only fractional replay that names the buyer as an Association beneficiary", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "11",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [{ merchant_id: base.customerId, matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
+test("rejects an Association eligibility snapshot that explicitly denies buyer exclusion", () => {
+  const invalidSnapshot = JSON.parse(validSnapshot()) as Record<string, unknown>;
+  invalidSnapshot.buyerExcluded = false;
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: "merchant-a",
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: "EGP",
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: JSON.stringify(invalidSnapshot),
+    }],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
+});
+
+test("rejects a legacy-shaped Association snapshot that explicitly denies buyer exclusion", () => {
+  const invalidLegacySnapshot = JSON.stringify({
+    canonicalProductId: base.canonicalProductId,
+    matchedProductId: "product-x",
+    ruleVersion: "association-tahawy-v2-floor-remainder",
+    buyerExcluded: false,
+    eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
+  });
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: "merchant-a",
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: base.currency,
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: invalidLegacySnapshot,
+    }],
+    surplusRows: [],
+    minorRewardRows: [{ merchant_id: "merchant-a", matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
+test("rejects an extended Association replay snapshot that omits buyer exclusion evidence", () => {
+  const incompleteSnapshot = JSON.parse(validSnapshot()) as Record<string, unknown>;
+  delete incompleteSnapshot.buyerExcluded;
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: "merchant-a",
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: base.currency,
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: JSON.stringify(incompleteSnapshot),
+    }],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
+});
+
+test("rejects a TAHAWY Association reward row naming the buyer even when its snapshot is otherwise valid", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [{
+      order_id: base.orderId,
+      merchant_id: base.customerId,
+      matched_product_id: "product-x",
+      amount_tahawy: "11",
+      currency: "EGP",
+      rule_version: base.ruleVersion,
+      status: "held",
+      eligibility_snapshot: validSnapshot(),
+    }],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
 });
 
 test("rejects a minor-only fractional replay that names the seller as a beneficiary", () => {

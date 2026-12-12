@@ -15,12 +15,14 @@ export interface ScheduledMissionRecoverySummary {
   leasesExpired: number;
   tasksQuarantinedForReview: number;
   conflicts: number;
+  tenantsExamined: number;
 }
 
 interface ExpiredWorkCandidate {
   readonly kind: "dispatch" | "lease";
   readonly task_id: string;
   readonly target_id: string;
+  readonly tenant_id: string;
 }
 
 export async function runScheduledMissionRecovery(
@@ -33,9 +35,9 @@ export async function runScheduledMissionRecovery(
 
   const now=Math.floor(Date.now()/1000);
   const candidates=await db.prepare(
-    `SELECT kind,task_id,target_id FROM (
+    `SELECT kind,task_id,target_id,tenant_id FROM (
        SELECT 'dispatch' AS kind,task.task_id AS task_id,
-         dispatch.dispatch_id AS target_id,
+         dispatch.dispatch_id AS target_id,task.tenant_id AS tenant_id,
          dispatch.expires_at_epoch_seconds AS expires_at
        FROM agent_task_dispatches dispatch
        JOIN agent_tasks task ON task.task_id=dispatch.task_id
@@ -45,7 +47,7 @@ export async function runScheduledMissionRecovery(
          AND dispatch.expires_at_epoch_seconds<=?
        UNION ALL
        SELECT 'lease' AS kind,task.task_id AS task_id,
-         lease.lease_id AS target_id,
+         lease.lease_id AS target_id,task.tenant_id AS tenant_id,
          lease.expires_at_epoch_seconds AS expires_at
        FROM agent_task_leases lease
        JOIN agent_tasks task ON task.task_id=lease.task_id
@@ -57,10 +59,14 @@ export async function runScheduledMissionRecovery(
      ORDER BY expires_at,task_id,kind
      LIMIT ?`,
   ).bind(now,now,maxRecoveries).all<ExpiredWorkCandidate>();
+  if (candidates.success !== true || !Array.isArray(candidates.results)) {
+    throw new Error("Scheduled mission recovery candidate selection was not confirmed by D1.");
+  }
 
   const summary: ScheduledMissionRecoverySummary = {
     examined:(candidates.results??[]).length,
     dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,
+    tenantsExamined:new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size,
   };
 
   for(const candidate of candidates.results??[]) {

@@ -62,7 +62,8 @@ export async function syncAgentMissionAggregate(
     `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
      FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
   ).bind(missionId).all<TaskRow>();
-  const tasks=taskResult.results??[];
+  if(taskResult.success!==true || !Array.isArray(taskResult.results)) return {status:"conflict"};
+  const tasks=taskResult.results;
   const edgeResult=await db.prepare(
     `SELECT task.task_id,task.task_key,prerequisite.task_id AS depends_on_task_id,
       prerequisite.task_key AS depends_on_task_key,edge.dependency_order
@@ -71,8 +72,9 @@ export async function syncAgentMissionAggregate(
      JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
      WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
   ).bind(missionId).all<{task_id:string;task_key:string;depends_on_task_id:string;depends_on_task_key:string;dependency_order:number}>();
+  if(edgeResult.success!==true || !Array.isArray(edgeResult.results)) return {status:"conflict"};
   const dependencies=new Map<string,string[]>();
-  const dependencyRows=edgeResult.results??[];
+  const dependencyRows=edgeResult.results;
   for(const edge of dependencyRows) {
     const list=dependencies.get(edge.task_key)??[];
     list.push(edge.depends_on_task_key);
@@ -147,7 +149,8 @@ export async function syncAgentMissionAggregate(
       ).bind(eventId,missionId,mission.status,nextStatus,snapshotHash,snapshot,idempotencyKey,now,
         missionId,tenantId,nextStatus),
     ]);
-    if(results.some(result=>result.success!==true) ||
+    if(!Array.isArray(results) || results.length!==2 ||
+       results.some(result=>result.success!==true) ||
        results.some(result=>(result.meta?.changes??0)!==1)) return {status:"conflict"};
   } catch {
     const current=await db.prepare(

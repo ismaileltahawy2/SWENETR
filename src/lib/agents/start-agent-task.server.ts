@@ -150,7 +150,8 @@ export async function startAgentTask(
     ).bind(eventId,input.taskId,input.agentId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,now,input.leaseId),
   ]);
-  if (batch.some(result => result.success !== true) ||
+  if (!Array.isArray(batch) || batch.length !== 2 ||
+      batch.some(result => result.success !== true) ||
       batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }

@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url), "utf8");
+const snapshotlessMigration = readFileSync(new URL("../migrations/0307_snapshotless_order_partial_cancellation.sql", import.meta.url), "utf8");
+const zeroSentinelMigration = readFileSync(new URL("../migrations/0316_closed_commission_gate_uses_zero_basis_sentinel.sql", import.meta.url), "utf8");
 const api = readFileSync(new URL("../src/lib/api/order-partial-cancellation.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const fullCancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
@@ -9,6 +11,10 @@ const customerApi = readFileSync(new URL("../src/lib/api/customer-orders.functio
 const merchantApi = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
 const customerUi = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const merchantUi = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
+const legacyProjectionCompatibilityMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
+const nonAllocatingAdjustmentProjectionMigration = readFileSync(new URL("../migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql", import.meta.url), "utf8");
+const d1SmokeScript = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 test("partial cancellation schema is append-only, actor-bound, idempotent and pre-fulfillment only", () => {
   expect(migration).toContain("CREATE TABLE order_quantity_adjustments");
@@ -25,6 +31,31 @@ test("partial cancellation schema is append-only, actor-bound, idempotent and pr
   expect(migration).toContain("CREATE TRIGGER trg_order_quantity_adjustment_no_delete");
 });
 
+test("gate-closed snapshotless orders retain partial-cancellation rights with zero commission deltas", () => {
+  expect(snapshotlessMigration).toContain("DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_insert_guard");
+  expect(snapshotlessMigration).toContain("o.commission_snapshot_required=0");
+  expect(snapshotlessMigration).toContain("o.commission_basis_minor IS NULL");
+  expect(snapshotlessMigration).toContain("NEW.original_gross_minor=o.total_minor");
+  expect(snapshotlessMigration).toContain("NEW.original_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.remaining_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.cancelled_commission_minor=0");
+  expect(snapshotlessMigration).toContain("NEW.payer_rule_version IS NULL");
+  expect(snapshotlessMigration).toContain("NEW.original_payer_commission_total_tahawy IS NULL");
+  expect(zeroSentinelMigration).toContain("o.commission_basis_minor IS 0");
+  expect(zeroSentinelMigration).toContain("o.referral_tree_rule_version IS 'registration-tree-v1-child-double-parent'");
+  expect(zeroSentinelMigration).toContain("o.referral_distribution_policy_version IS 'referral-distribution-v1-customer-tree-channel-fallback'");
+  expect(api).toContain("const hasLegacySnapshotlessProvenance = order.commission_basis_minor === null");
+  expect(api).toContain("&& order.referral_tree_rule_version === null");
+  expect(api).toContain("&& order.referral_distribution_policy_version === null");
+  expect(api).toContain("const hasCurrentSnapshotlessProvenance = order.commission_basis_minor === 0");
+  expect(api).toContain("&& order.referral_tree_rule_version === REGISTRATION_TREE_RULE_V1");
+  expect(api).toContain("&& order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1");
+  expect(api).toContain("(hasLegacySnapshotlessProvenance || hasCurrentSnapshotlessProvenance)");
+  expect(api).toContain("const snapshotlessOrder = order.commission_snapshot_required === 0 && commissionSnapshotFieldsAreEmpty");
+  expect(api).toContain("if (snapshotlessOrder)");
+  expect(api).toContain("originalCommissionMinor:0,remainingCommissionMinor:0,cancelledCommissionMinor:0");
+});
+
 test("partial cancellation records exact incremental and cumulative commission deltas", () => {
   expect(migration).toContain("adjustment_cancelled_commission_minor");
   expect(migration).toContain("adjustment_cancelled_buyer_commission_minor");
@@ -36,8 +67,49 @@ test("partial cancellation records exact incremental and cumulative commission d
   expect(migration).toContain("OR EXISTS (");
 });
 
+test("new shared-payer minor projections never allocate an indivisible unit to either payer", () => {
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.buyer_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.seller_commission_minor IS NOT CAST(NEW.commission_total_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).not.toContain("(NEW.commission_total_minor+1)/2");
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.adjustment_cancelled_buyer_commission_minor=CASE");
+  expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.adjustment_cancelled_commission_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).toContain("NEW.cancelled_buyer_commission_minor=CASE");
+  expect(nonAllocatingMinorProjectionMigration).toContain("CAST(NEW.cancelled_commission_minor/2 AS INTEGER)");
+  expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_idempotent_insert_requires_shared_snapshot");
+  expect(nonAllocatingMinorProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND o.commission_payer_tahawy_rule_version IS NULL");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.buyer_commission_minor-NEW.remaining_buyer_commission_minor");
+  expect(legacyProjectionCompatibilityMigration).toContain("o.seller_commission_minor-NEW.remaining_seller_commission_minor");
+  expect(legacyProjectionCompatibilityMigration).toContain("CAST((NEW.remaining_commission_minor+1)/2 AS INTEGER)");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.remaining_commission_minor/2 AS INTEGER) END");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.adjustment_cancelled_commission_minor/2 AS INTEGER) END");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.cancelled_commission_minor/2 AS INTEGER) END");
+  expect(legacyProjectionCompatibilityMigration).toContain("ELSE CAST(NEW.remaining_commission_minor/2 AS INTEGER) END");
+  expect(d1SmokeScript).toContain("trg_orders_idempotent_insert_requires_shared_snapshot");
+  expect(d1SmokeScript).toContain("trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_01");
+  expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_02");
+  expect(d1SmokeScript).toContain("legacy ceil payer projection remains");
+});
+
+test("partial cancellation preserves the unallocated minor-unit remainder instead of assigning it to either payer", () => {
+  for (const constraint of [
+    "original_commission_minor-original_buyer_commission_minor-original_seller_commission_minor BETWEEN 0 AND 1",
+    "remaining_commission_minor-remaining_buyer_commission_minor-remaining_seller_commission_minor BETWEEN 0 AND 1",
+    "adjustment_cancelled_commission_minor-adjustment_cancelled_buyer_commission_minor-adjustment_cancelled_seller_commission_minor BETWEEN 0 AND 1",
+    "cancelled_commission_minor-cancelled_buyer_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1",
+  ]) expect(nonAllocatingAdjustmentProjectionMigration).toContain(constraint);
+
+  expect(api).toContain("const legacyAsymmetricSharedProjection=order.commission_policy_version===\"commission-policy-v5-ordinary-250bp-shared-payers\"");
+  expect(api).toContain("? previousRevision.remainingBuyerCommissionMinor-revised.remainingBuyerCommissionMinor");
+  expect(api).toContain("? previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor");
+  expect(api).toContain(": Math.floor(adjustmentCancelledCommissionMinor/2)");
+  expect(api).toContain("const adjustmentCancelledSellerCommissionMinor=snapshotlessOrder||legacyBuyerPaidProjection");
+});
+
 test("customer and merchant identity are derived from the authenticated server session", () => {
-  expect(api).toContain("const actor=await currentUser()");
+  expect(api).toContain("let actor: Awaited<ReturnType<typeof currentUser>>");
+  expect(api).toContain("actor=await currentUser()");
   expect(api).toContain("actor.role!==\"customer\" && actor.role!==\"merchant\"");
   expect(api).toContain("customer_user_id=?");
   expect(api).toContain("merchant_id=?");
@@ -45,11 +117,26 @@ test("customer and merchant identity are derived from the authenticated server s
   expect(api).toContain("await db.batch([");
   expect(api).toContain("UPDATE products SET stock=stock+?");
   expect(api).toContain("event_type='partially_cancelled'");
+  expect(api).toContain("e.actor_user_id=a.actor_user_id");
+  expect(api).toContain("prior=await findCommittedReplay(db,data.idempotencyKey)");
+  expect(api).toContain("تعذر التحقق من سجل الإلغاء السابق");
+  expect(api).toContain("تعذر تأكيد نتيجة الإلغاء الجزئي بعد تعثر الدفعة");
+  expect(api).toContain("try { replay=await findCommittedReplay(db,data.idempotencyKey); } catch");
 });
 
 test("fulfillment derives the remaining quantity and commission from immutable adjustments", () => {
   expect(fulfillment).toContain("ORDER BY sequence_number ASC");
+  expect(fulfillment).toContain("const snapshotlessActivationExists = activationEvent?.count === 1");
+  expect(fulfillment).toContain("if (!snapshotlessActivationExists) throw new Error(\"TAHAWY adjustment evidence is missing without a snapshotless activation event\")");
+  expect(fulfillment).toContain("const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null");
+  expect(fulfillment).toContain("if (hasUnversionedTahawyPayerData)");
+  expect(fulfillment).toContain("const hasPersistedTahawyAdjustment = [");
+  expect(fulfillment).toContain("adjustment.payer_rule_version,adjustment.original_payer_commission_total_tahawy");
+  expect(api).toContain("const hasUnversionedTahawyPayerData = order.commission_payer_tahawy_rule_version === null");
+  expect(api).toContain("if (hasUnversionedTahawyPayerData)");
   expect(fulfillment).toContain("reviseBuyerPaidCommissionOrderSnapshot");
+  expect(api).toContain("commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version");
+  expect(fulfillment).toContain("commissionPayerTahawyRuleVersion:order.commission_payer_tahawy_rule_version");
   expect(fulfillment).toContain("quantityAdjustmentEvidenceSha256");
   expect(fulfillment).toContain("originalQuantity:originalOrderQuantity");
   expect(fulfillment).toContain("quantityAdjustmentIds:quantityAdjustments.map");
@@ -112,4 +199,175 @@ test("fulfilled-order gate accepts the effective pending-vault snapshot but pres
   expect(migration).toContain("v.buyer_payable_total_minor=v.gross_minor+v.buyer_commission_minor");
   expect(migration).toContain("v.seller_net_minor=v.gross_minor-v.seller_commission_minor");
   expect(migration).toContain("a.gross_minor=NEW.commission_basis_minor");
+});
+
+
+const pendingVaultTriggerBody = (name: string) => {
+  const start = migration.indexOf(`CREATE TRIGGER ${name}`);
+  const end = migration.indexOf("END;", start);
+  return start >= 0 && end > start ? migration.slice(start, end + 4) : "";
+};
+
+test("pending-vault effective snapshot proof is split across bounded independent guards", () => {
+  for (const name of [
+    "trg_commission_pending_vault_insert_guard",
+    "trg_commission_pending_vault_quantity_adjustment_snapshot_guard",
+    "trg_commission_pending_vault_payload_pricing_guard",
+    "trg_commission_pending_vault_payload_payer_guard",
+    "trg_commission_pending_vault_payload_amounts_guard",
+    "trg_commission_pending_vault_no_posted_allocation_guard",
+  ]) {
+    expect(pendingVaultTriggerBody(name).length).toBeGreaterThan(0);
+  }
+
+  const base = pendingVaultTriggerBody("trg_commission_pending_vault_insert_guard");
+  expect(base).toContain("NEW.gross_minor=o.unit_price_minor*");
+  expect(base).toContain("NEW.commission_total_minor=CAST((NEW.gross_minor*250+5000)/10000 AS INTEGER)");
+  expect(base).not.toContain("json_extract");
+  expect(base).not.toContain("quantityAdjustmentIds");
+
+  const quantity = pendingVaultTriggerBody("trg_commission_pending_vault_quantity_adjustment_snapshot_guard");
+  expect(quantity).toContain("quantityAdjustmentIds");
+  expect(quantity).toContain("quantityAdjustmentsSha256");
+  expect(quantity).toContain("CAST(j.key AS INTEGER)=a.sequence_number-1");
+  expect(quantity).toContain("json_extract(NEW.payload_json,'$.snapshot.quantity') IS o.quantity-COALESCE");
+  expect(quantity).toContain("json_extract(NEW.payload_json,'$.snapshot.grossMinor') IS NEW.gross_minor");
+
+  const pricing = pendingVaultTriggerBody("trg_commission_pending_vault_payload_pricing_guard");
+  expect(pricing).toContain("commissionPolicyVersion");
+  expect(pricing).not.toContain("o.commission_basis_minor=NEW.gross_minor");
+
+  const payer = pendingVaultTriggerBody("trg_commission_pending_vault_payload_payer_guard");
+  expect(payer).toContain("commissionPayerRuleVersion");
+  expect(payer).toContain("commissionSplitRuleVersion");
+
+  const amounts = pendingVaultTriggerBody("trg_commission_pending_vault_payload_amounts_guard");
+  expect(amounts).toContain("IS NEW.buyer_commission_minor");
+  expect(amounts).toContain("IS NEW.seller_net_minor");
+
+  const allocation = pendingVaultTriggerBody("trg_commission_pending_vault_no_posted_allocation_guard");
+  expect(allocation).toContain("EXISTS (");
+  expect(allocation).toContain("a.order_id=NEW.order_id");
+
+  for (const name of [
+    "trg_commission_pending_vault_payload_pricing_guard",
+    "trg_commission_pending_vault_payload_payer_guard",
+    "trg_commission_pending_vault_payload_amounts_guard",
+    "trg_commission_pending_vault_no_posted_allocation_guard",
+  ]) {
+    expect(migration).toContain(`DROP TRIGGER ${name};`);
+  }
+});
+
+test("new partial-cancellation mutations require verified-IP throttling after idempotent replay", () => {
+  const start = api.indexOf("export const partiallyCancelOrder");
+  const handler = api.slice(start);
+  const replay = handler.indexOf("if(prior)");
+  const limiter = handler.indexOf('digestKey("partial-order-cancellation:"+actor.id+":"+ip)');
+  const orderRead = handler.indexOf("order=await db.prepare(");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requireSameOriginRequest()");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("if(!ip)");
+  expect(handler).toContain("rateCount=await incrementRateLimit(db,rateKey)");
+  expect(handler).toContain("if(rateCount>20)");
+  expect(handler).toContain("let ip:string|null");
+  expect(handler).toContain("let rateCount:number");
+  expect(handler).toContain("ip=requestIp()");
+  expect(handler).toContain("rateCount=await incrementRateLimit(db,rateKey)");
+  expect(handler).toContain("if(rateCount>20)");
+  expect(handler).toContain("تعذر التحقق من اتصالك بشكل آمن");
+  expect(handler).toContain("originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot))");
+  expect(handler).toContain("adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence))");
+  expect(handler).toContain("تعذر إنشاء بصمة لقطة الطلب الأصلية");
+  expect(handler).toContain("تعذر إنشاء بصمة إثبات الإلغاء الجزئي");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(orderRead).toBeGreaterThan(limiter);
+  expect(handler).toContain("findCommittedReplay(db,data.idempotencyKey)");
+  expect(handler).toContain("replayed:true");
+});
+
+test("partial cancellation requires all six atomic D1 result envelopes and exact write counts", () => {
+  const start = api.indexOf("export const partiallyCancelOrder");
+  const handler = api.slice(start);
+  const batch = handler.indexOf("const results = await db.batch([");
+  const confirmation = handler.indexOf("results.length !== 6", batch);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(batch).toBeGreaterThanOrEqual(0);
+  expect(confirmation).toBeGreaterThan(batch);
+  for (const clause of [
+    "results.some(result => result.success !== true)",
+    "Number(results[0]?.meta?.changes ?? 0) !== 1",
+    "Number(results[1]?.meta?.changes ?? 0) !== 0",
+    "Number(results[2]?.meta?.changes ?? 0) !== 1",
+    "Number(results[3]?.meta?.changes ?? 0) !== 0",
+    "Number(results[4]?.meta?.changes ?? 0) !== 1",
+    "Number(results[5]?.meta?.changes ?? 0) !== 0",
+    "partial cancellation D1 batch was not fully confirmed",
+  ]) expect(handler).toContain(clause);
+  expect(handler.indexOf("return {ok:true as const,replayed:false")).toBeGreaterThan(confirmation);
+});
+
+
+test("partial cancellation preflight database and rate-limit failures fail closed before mutation", () => {
+  expect(api).toContain("تعذر التحقق من جلسة المستخدم؛ لم يتم تعديل الطلب أو المخزون");
+  expect(api).toContain("خدمة الإلغاء الجزئي غير متاحة حاليًا");
+  expect(api).toContain("تعذر التحقق من حد محاولات الإلغاء الجزئي");
+  expect(api).toContain("تعذر قراءة لقطة الطلب؛ لم يتم تعديل الطلب أو المخزون");
+  expect(api).toContain("تعذر قراءة سجل الكميات الملغاة");
+  expect(api).toContain("تعذر تحديد تسلسل الإلغاء الجزئي");
+  expect(api).not.toContain("await db.prepare(\"SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?\").bind(order.id).first");
+});
+
+
+test("partial cancellation converts every pre-batch infrastructure failure into a no-write result", () => {
+  const start = api.indexOf("export const partiallyCancelOrder");
+  const handler = api.slice(start);
+  const batch = handler.indexOf("const results = await db.batch([");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(batch).toBeGreaterThan(0);
+  const preBatch = handler.slice(0, batch);
+  const failureBoundaries = [
+    ["actor=await currentUser()", "تعذر التحقق من جلسة المستخدم"],
+    ["db=requireDb()", "خدمة الإلغاء الجزئي غير متاحة حاليًا"],
+    ["prior=await findCommittedReplay(db,data.idempotencyKey)", "تعذر التحقق من سجل الإلغاء السابق"],
+    ["rateCount=await incrementRateLimit(db,rateKey)", "تعذر التحقق من حد محاولات الإلغاء الجزئي بأمان"],
+    ["order=await db.prepare(", "تعذر قراءة لقطة الطلب"],
+    ["existing=await db.prepare(", "تعذر قراءة سجل الكميات الملغاة"],
+    ["adjustmentId=crypto.randomUUID()", "تعذر إنشاء هوية آمنة لتعديل الكمية"],
+    ["originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot))", "تعذر إنشاء بصمة لقطة الطلب الأصلية"],
+    ["adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence))", "تعذر إنشاء بصمة إثبات الإلغاء الجزئي"],
+  ] as const;
+
+  for (const [operation, failureMessage] of failureBoundaries) {
+    const operationIndex = preBatch.indexOf(operation);
+    const failureIndex = preBatch.indexOf(failureMessage);
+    expect(operationIndex).toBeGreaterThanOrEqual(0);
+    expect(failureIndex).toBeGreaterThan(operationIndex);
+  }
+
+  expect(handler.slice(batch)).toContain("results.length !== 6");
+  expect(preBatch).not.toContain("await db.batch([");
+});
+
+const replaceProtectionMigration = readFileSync(
+  new URL("../migrations/0373_block_replace_on_partial_cancellation_evidence.sql", import.meta.url),
+  "utf8",
+);
+
+test("SQLite REPLACE cannot erase append-only partial-cancellation evidence", () => {
+  expect(replaceProtectionMigration).toContain("trg_order_quantity_adjustment_reject_replacement");
+  expect(replaceProtectionMigration).toContain("existing.id=NEW.id");
+  expect(replaceProtectionMigration).toContain("existing.idempotency_key=NEW.idempotency_key");
+  expect(replaceProtectionMigration).toContain("existing.order_id=NEW.order_id");
+  expect(replaceProtectionMigration).toContain("existing.sequence_number=NEW.sequence_number");
+  expect(replaceProtectionMigration).toContain("trg_order_event_reject_replacement");
+  expect(replaceProtectionMigration).toContain("existing.quantity_adjustment_id=NEW.quantity_adjustment_id");
+  expect(replaceProtectionMigration).toContain("order event evidence is append-only and cannot be replaced");
+
+  expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_no_update");
+  expect(replaceProtectionMigration).toContain("OLD.quantity_adjustment_id IS NOT NULL OR NEW.quantity_adjustment_id IS NOT NULL");
+  expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_no_delete");
+  expect(replaceProtectionMigration).toContain("OLD.quantity_adjustment_id IS NOT NULL");
 });

@@ -1,9 +1,9 @@
 version: 2.1
 
 jobs:
-  verify:
+  verify-execution:
     environment:
-      BUN_VERSION: "1.4.4"
+      BUN_VERSION: "1.4.5"
     docker:
       - image: cimg/node:22.14
     working_directory: ~/project
@@ -41,6 +41,18 @@ jobs:
             bun run test
           when: always
       - run:
+          name: FNF package test suite
+          command: bun run --cwd packages/fnf test
+          when: always
+      - run:
+          name: FNF React package test suite
+          command: bun run --cwd packages/fnf-react test
+          when: always
+      - run:
+          name: Quanta package test suite
+          command: bun run --cwd packages/quanta test
+          when: always
+      - run:
           name: Local Wrangler D1 full migration smoke test
           command: bun run test:d1:local
           when: always
@@ -69,6 +81,13 @@ jobs:
           command: bun run build
 
 workflows:
+  # The required "verify" context is an approval gate during static review.
+  # The executable job has a distinct name so a blocked downstream job cannot
+  # report a misleading green status for the required verification context.
   build-and-test:
     jobs:
-      - verify
+      - verify:
+          type: approval
+      - verify-execution:
+          requires:
+            - verify

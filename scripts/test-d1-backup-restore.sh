@@ -147,10 +147,18 @@ for object in \
   }
 done
 
+SUMMARY_ROW="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT row_count || ':' || text_length FROM backup_parent_summary;")"
+printf '%s\n' "$SUMMARY_ROW"
+printf '%s' "$SUMMARY_ROW" | grep -Fq '1:27' || {
+  echo "Restored aggregate view did not preserve its source rows." >&2
+  exit 1
+}
+
 if run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "UPDATE backup_parent SET amount_text='1' WHERE id='parent-1';"; then
   echo "Restored immutable trigger did not reject a financial-text mutation." >&2
   exit 1
 fi
+echo "PASS: restored immutable trigger rejected a financial-text mutation."
 
 UNCHANGED_ROW="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT amount_text FROM backup_parent WHERE id='parent-1';")"
 printf '%s' "$UNCHANGED_ROW" | grep -Fq '900719925474099312345678901' || {
@@ -165,10 +173,12 @@ printf '%s' "$FK_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   exit 1
 }
 
-INTEGRITY_CHECK="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "PRAGMA integrity_check;")"
-printf '%s\n' "$INTEGRITY_CHECK"
-printf '%s' "$INTEGRITY_CHECK" | grep -Fq 'ok' || {
-  echo "Restored database integrity_check did not return ok." >&2
+# D1's SQL authorizer rejects PRAGMA integrity_check with SQLITE_AUTH.
+# Use supported relational/schema invariants plus pragma_foreign_key_check instead.
+RESTORE_INTEGRITY_CHECK="$(run_local_d1 "$RESTORE_ROOT" "$RESTORE_CONFIG" execute "$RESTORE_DB" --command "SELECT CASE WHEN (SELECT COUNT(*) FROM backup_parent)=1 AND (SELECT COUNT(*) FROM backup_child)=1 AND (SELECT COUNT(*) FROM backup_parent_summary WHERE row_count=1 AND text_length=27)=1 AND (SELECT COUNT(*) FROM sqlite_master WHERE name IN ('backup_parent','backup_child','idx_backup_child_parent','backup_parent_summary','trg_backup_parent_amount_immutable'))=5 AND NOT EXISTS (SELECT 1 FROM backup_parent WHERE id='parent-after-export') AND NOT EXISTS (SELECT 1 FROM pragma_foreign_key_check) THEN 'RESTORE_INTEGRITY_OK' ELSE 'RESTORE_INTEGRITY_FAILED' END;")"
+printf '%s\n' "$RESTORE_INTEGRITY_CHECK"
+printf '%s' "$RESTORE_INTEGRITY_CHECK" | grep -Fq 'RESTORE_INTEGRITY_OK' || {
+  echo "Restored D1 data/schema/relationship invariants failed." >&2
   exit 1
 }
 

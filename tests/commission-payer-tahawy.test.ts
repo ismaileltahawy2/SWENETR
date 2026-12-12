@@ -71,6 +71,10 @@ describe("immutable TAHAWY payer order-line snapshots", () => {
     expect(snapshot.budgetSurplusRemainderTahawy).toBe("0");
     expect(snapshot.currency).toBe("EGP");
     expect(snapshot.currencyMinorUnitPrecision).toBe(2);
+    expect(() => snapshotCommissionPayerTahawyOrderLine({
+      ...base,
+      currencyMinorUnitPrecision: 5,
+    })).toThrow("currency definition snapshot is incomplete or non-canonical");
     expect(snapshot.currencyDefinitionVersionId).toBe("EGP-818-v1");
   });
 
@@ -126,8 +130,8 @@ describe("TAHAWY payer order and pending-vault integration contracts", () => {
   const ledgerReadModelSource = readFileSync("src/lib/api/commission.functions.ts", "utf8");
 
   test("new idempotent order creation persists the exact immutable TAHAWY snapshot", () => {
-    expect(orderSource).toContain("snapshotCommissionPayerTahawyOrderLine");
-    expect(orderSource).toContain("payerTahawyOrderSnapshot.grossMinor !== commissionBasis");
+    expect(orderSource).toContain("snapshotCommissionOrderPayers");
+    expect(orderSource).toContain("payerTahawyOrderSnapshot.grossMinor !== merchantGrossTotalMinor");
     expect(orderSource).toContain("commission_payer_tahawy_snapshot_json");
     expect(orderSource).toContain("commission_payer_tahawy_snapshot_sha256");
     expect(orderSource).toContain("hasValidCommissionPayerTahawyOrderSnapshot(prior)");

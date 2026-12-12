@@ -6,11 +6,111 @@ const api = readFileSync(
   join(import.meta.dir, "../src/lib/api/agent-control-plane.functions.ts"),
   "utf8",
 );
+const responseCache = readFileSync(
+  join(import.meta.dir, "../src/lib/server/response-cache.server.ts"),
+  "utf8",
+);
 const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
 const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
+const noApprovalAuthorization = readFileSync(join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"), "utf8");
+const scheduledMissionRecovery = readFileSync(join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"), "utf8");
+const taskReviewInbox = readFileSync(join(import.meta.dir, "../src/lib/agents/read-agent-task-review-inbox.server.ts"), "utf8");
+const missionDraft = readFileSync(join(import.meta.dir, "../src/lib/agents/create-agent-mission.server.ts"), "utf8");
+const cancellationDecision = readFileSync(join(import.meta.dir, "../src/lib/agents/decide-agent-mission-cancellation.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
+  test("all owner and reviewer GET APIs are private and non-cacheable", () => {
+    const endpoints = [
+      "getAgentControlPlaneOverview",
+      "listHumanAgentApprovalQueue",
+      "readHumanAgentApprovalDetail",
+      "listAgentHumanReviewerGrants",
+      "listMyAgentReviewNotifications",
+      "getAgentRuntimeHealth",
+      "listMyAgentTaskReviewInbox",
+      "readMyAgentTaskReviewDetail",
+      "listAgentVerifierSecretQuarantine",
+      "inspectAgentEnvelopeRootKeyRetirementStatus",
+      "listConfiguredAgentEnvelopeRetiringRootKeyIds",
+    ];
+    for (const endpoint of endpoints) {
+      const start = api.indexOf("export const " + endpoint);
+      const next = api.indexOf("\nexport const ", start + 1);
+      const handler = api.slice(start, next < 0 ? api.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(handler).toContain("setPrivateNoStore()");
+    }
+    expect(responseCache).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(responseCache).toContain('setResponseHeader("Pragma", "no-cache")');
+  });
+
+  test("all owner and reviewer agent mutations are private and non-cacheable", () => {
+    const endpoints = [
+      "createAgentDraft",
+      "createCapabilityDraft",
+      "changeAgentLifecycle",
+      "changeCapabilityStatus",
+      "issueAgentCapabilityGrant",
+      "revokeAgentCapabilityGrant",
+      "decideOwnerAgentEffectApproval",
+      "revokeOwnerAgentEffectApproval",
+      "grantAgentHumanReviewer",
+      "revokeAgentHumanReviewerGrant",
+      "decideHumanAgentEffectApproval",
+      "markMyAgentReviewNotificationRead",
+      "revokeAgentWorkloadCredential",
+      "revokeAgentVerifierCredential",
+      "provisionAgentVerifierCredential",
+      "retryAgentVerifierSecretQuarantineCleanup",
+    ];
+    for (const endpoint of endpoints) {
+      const start = api.indexOf("export const " + endpoint);
+      const next = api.indexOf("\nexport const ", start + 1);
+      const handler = api.slice(start, next < 0 ? api.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(handler).toContain("setPrivateNoStore()");
+    }
+  });
+
+  test("rejects cross-origin submissions on every agent control-plane POST mutation", () => {
+    const endpoints = [
+      "createAgentDraft",
+      "createCapabilityDraft",
+      "changeAgentLifecycle",
+      "changeCapabilityStatus",
+      "issueAgentCapabilityGrant",
+      "revokeAgentCapabilityGrant",
+      "decideOwnerAgentEffectApproval",
+      "revokeOwnerAgentEffectApproval",
+      "grantAgentHumanReviewer",
+      "revokeAgentHumanReviewerGrant",
+      "decideHumanAgentEffectApproval",
+      "markMyAgentReviewNotificationRead",
+      "revokeAgentWorkloadCredential",
+      "revokeAgentVerifierCredential",
+      "provisionAgentVerifierCredential",
+      "retryAgentVerifierSecretQuarantineCleanup",
+    ];
+    for (const endpoint of endpoints) {
+      const start = api.indexOf("export const " + endpoint);
+      const next = api.indexOf("\nexport const ", start + 1);
+      const handler = api.slice(start, next < 0 ? api.length : next);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(handler).toMatch(/createServerFn\(\{\s*method:\s*"POST"\s*\}\)/);
+      expect(handler).toContain("requireSameOriginRequest()");
+      expect(handler).toContain("setPrivateNoStore()");
+    }
+    const identityContext = readFileSync(
+      join(import.meta.dir, "../src/lib/server/identity-context.server.ts"),
+      "utf8",
+    );
+    expect(identityContext).toContain('getRequestHeader("origin")');
+    expect(identityContext).toContain('getRequestHeader("host")');
+    expect(identityContext).toContain("originHost !== host.toLowerCase()");
+    expect(api).toContain("if (!origin || !host)");
+  });
+
   test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
     expect(api).toContain("bearerExpiresAtEpochSeconds: issued.bearerExpiresAtEpochSeconds");
     expect(page).toContain("setVerifierTokenExpiry(result.bearerExpiresAtEpochSeconds)");
@@ -56,10 +156,10 @@ describe("agent control-plane API boundary", () => {
     const start = api.indexOf("export const provisionAgentVerifierCredential");
     const handler = api.slice(start);
     expect(start).toBeGreaterThanOrEqual(0);
-    expect(api).toContain('import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server"');
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
-    expect(handler).toContain('setResponseHeader("Pragma", "no-cache")');
-    expect(handler.indexOf('setResponseHeader("Cache-Control", "private, no-store")')).toBeLessThan(handler.indexOf("await provisionVerifierCredential("));
+    expect(api).toContain('import { getRequestHeader } from "@tanstack/react-start/server"');
+    expect(api).toContain('import { setPrivateNoStore } from "../server/response-cache.server"');
+    expect(handler).toContain("setPrivateNoStore()");
+    expect(handler.indexOf("setPrivateNoStore()")).toBeLessThan(handler.indexOf("await provisionVerifierCredential("));
     expect(handler).toContain("requireSameOriginRequest()");
     expect(handler).toContain("await requireConfiguredOwner()");
     expect(handler.indexOf("requireSameOriginRequest()")).toBeLessThan(handler.indexOf("await requireConfiguredOwner()"));
@@ -130,6 +230,40 @@ describe("agent control-plane API boundary", () => {
     expect(api).toContain("INSERT INTO agent_audit_events");
   });
 
+
+  test("binds owner and tenant-human approval decisions and recovery to the exact effect ID", () => {
+    const ownerStart = api.indexOf("export const decideOwnerAgentEffectApproval");
+    const humanStart = api.indexOf("export const decideHumanAgentEffectApproval");
+    const humanQueueStart = api.indexOf("export const listHumanAgentApprovalQueue");
+    const owner = api.slice(ownerStart, api.indexOf("const effectApprovalRevocationInput", ownerStart));
+    const human = api.slice(humanStart, humanQueueStart);
+
+    expect(ownerStart).toBeGreaterThanOrEqual(0);
+    expect(humanStart).toBeGreaterThan(ownerStart);
+    expect(humanQueueStart).toBeGreaterThan(humanStart);
+    expect(owner).toContain("(approval_id,effect_id,requester_principal_type");
+    expect(owner).toContain(".bind(approvalId,effect.effect_id,effect.workload_id");
+    expect(owner).toContain("prior.effect_id !== effect.effect_id");
+    expect(human).toContain("(approval_id,effect_id,requester_principal_type");
+    expect(human).toContain(".bind(approvalId,effect.effect_id,effect.workload_id");
+    expect(human).toContain("prior.effect_id!==effect.effect_id");
+    expect(human).toContain("approval.effect_id=e.effect_id");
+    expect(human).toContain("WHERE approval.effect_id=?");
+    expect(human).toContain(").bind(effect.effect_id).first<{");
+    expect(human).toContain("existingDecision.effect_id!==effect.effect_id");
+    expect(human).not.toContain("WHERE approval.effect_sha256=?");
+  });
+
+  test("no-approval authorization excludes exact-effect approvals and ambiguous legacy digest approvals only", () => {
+    const start = noApprovalAuthorization.indexOf("(SELECT COUNT(*) FROM agent_approval_records approval");
+    const end = noApprovalAuthorization.indexOf("AS approval_count", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const approvalCount = noApprovalAuthorization.slice(start, end);
+    expect(approvalCount).toContain("approval.effect_id=e.effect_id");
+    expect(approvalCount).toContain("approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256");
+    expect(approvalCount).not.toContain("WHERE approval.effect_sha256=e.effect_sha256)");
+  });
 
   test("routes lifecycle changes through database guards and append-only audit evidence", () => {
     expect(api).toContain("export const changeAgentLifecycle");
@@ -244,7 +378,7 @@ describe("agent control-plane API boundary", () => {
     expect(handler).toContain("readAgentEnvelopeRetiringRootKeyIds(env)");
     expect(handler).toContain("configuredIdSet.has(id)");
     expect(handler).toContain("inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds)");
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).toContain("setPrivateNoStore()");
     expect(handler).toContain("allEligibleForRetirement");
     expect(handler).toContain('"read_only_inspection"');
     expect(handler).not.toMatch(/DELETE FROM|UPDATE .*root_key|rewrapBatch|retireRootKey/i);
@@ -262,7 +396,7 @@ describe("agent control-plane API boundary", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(handler).toContain("await requireConfiguredOwner()");
     expect(handler).toContain("readAgentEnvelopeRetiringRootKeyIds(env)");
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).toContain("setPrivateNoStore()");
     expect(handler).not.toContain("rootKeyBase64Url");
     expect(handler).not.toContain("previousRootKeys");
     expect(page).toContain("listConfiguredAgentEnvelopeRetiringRootKeyIds");
@@ -301,4 +435,122 @@ describe("agent control-plane API boundary", () => {
       .toBeLessThan(handler.indexOf("readAgentEnvelopeRetiringRootKeyIds(env)"));
   });
 
+
+  test("owner and reviewer access helpers fail closed and enforce separate verified-IP request ceilings", () => {
+    const ownerStart = api.indexOf("async function requireConfiguredOwner()");
+    const reviewerStart = api.indexOf("async function requireAuthenticatedAgentReviewer()");
+    const ownerEnd = api.indexOf("/** Any authenticated user", ownerStart);
+    const reviewerEnd = api.indexOf("async function sha256Hex", reviewerStart);
+    const owner = api.slice(ownerStart, reviewerStart);
+    const reviewer = api.slice(reviewerStart, reviewerEnd);
+    expect(ownerStart).toBeGreaterThanOrEqual(0);
+    expect(ownerEnd).toBeGreaterThan(ownerStart);
+    expect(reviewerEnd).toBeGreaterThan(reviewerStart);
+    for (const [helper, scope, limit] of [
+      [owner, "agent-control-owner:", " > 60"],
+      [reviewer, "agent-control-reviewer:", " > 120"],
+    ] as const) {
+      expect(helper).toContain("requestIp()");
+      expect(helper).toContain("if (!ip)");
+      expect(helper).toContain("digestKey(\"" + scope + "\" + row.id + \":\" + ip)");
+      expect(helper).toContain("incrementRateLimit(requireDatabase(), rateKey)" + limit);
+      expect(helper.indexOf("incrementRateLimit")).toBeGreaterThan(helper.indexOf("if (!row)"));
+    }
+  });
+
+});
+
+test("verified effect finalization SQL contains a real line separator", () => {
+  const sql = readFileSync(
+    join(import.meta.dir, "../src/lib/agents/commit-verified-agent-effect.server.ts"),
+    "utf8",
+  );
+  expect(sql).not.toContain("\\n       agent.domain_key");
+  expect(sql).toContain("agent.lifecycle_state AS agent_status,\n       agent.domain_key AS executor_independence_domain");
+});
+
+test("owner approval requires every authority lease to cover the complete effect lifetime", () => {
+  const start = api.indexOf("export const decideOwnerAgentEffectApproval");
+  const end = api.indexOf("const effectApprovalRevocationInput", start);
+  const owner = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(owner).toContain("effect.lease_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.dispatch_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.workload_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.grant_expires < effect.expires_at_epoch_seconds");
+  expect(owner).toContain("effect.policy_expires < effect.expires_at_epoch_seconds");
+});
+
+test("no-approval idempotent race recovery rechecks live authority before returning success", () => {
+  const catchStart = noApprovalAuthorization.lastIndexOf("} catch {");
+  const recovery = noApprovalAuthorization.slice(catchStart);
+  expect(catchStart).toBeGreaterThanOrEqual(0);
+  expect(recovery).toContain("if (raced && liveAuthority &&");
+  expect(recovery).toContain("raced.status===\"authorized\"");
+});
+
+test("scheduled mission recovery fails closed when D1 candidate selection is unconfirmed", () => {
+  expect(scheduledMissionRecovery).toContain("candidates.success !== true || !Array.isArray(candidates.results)");
+  expect(scheduledMissionRecovery).toContain("throw new Error(\"Scheduled mission recovery candidate selection was not confirmed by D1.\")");
+});
+
+test("agent control-plane list and overview reads reject unconfirmed D1 results", () => {
+  const endpoints = [
+    "getAgentControlPlaneOverview",
+    "listHumanAgentApprovalQueue",
+    "listAgentHumanReviewerGrants",
+    "listMyAgentReviewNotifications",
+    "listAgentVerifierSecretQuarantine",
+    "retryAgentVerifierSecretQuarantineCleanup",
+  ];
+  for (const endpoint of endpoints) {
+    const start = api.indexOf("export const " + endpoint);
+    const next = api.indexOf("\\nexport const ", start + 1);
+    const handler = api.slice(start, next < 0 ? api.length : next);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("success !== true");
+    expect(handler).toContain("Array.isArray(");
+  }
+  const overviewStart = api.indexOf("export const getAgentControlPlaneOverview");
+  const overviewEnd = api.indexOf("\nexport const ", overviewStart + 1);
+  const overview = api.slice(overviewStart, overviewEnd);
+  expect(overview).toContain("reads.some(result => result.success !== true || !Array.isArray(result.results))");
+});
+
+test("human task review inbox does not convert D1 read failure into an empty inbox", () => {
+  expect(taskReviewInbox).toContain("result.success !== true || !Array.isArray(result.results)");
+  expect(taskReviewInbox).toContain("throw new Error(\"Agent task review inbox read was not confirmed by D1.\")");
+  expect(taskReviewInbox).toContain("items: result.results.map");
+});
+
+test("agent control-plane mutations confirm every D1 write and matching audit result", () => {
+  expect(api).toContain("function confirmedBatchChanges(");
+  const endpoints = [
+    "createAgentDraft",
+    "createCapabilityDraft",
+    "changeAgentLifecycle",
+    "changeCapabilityStatus",
+    "issueAgentCapabilityGrant",
+    "revokeAgentCapabilityGrant",
+  ];
+  for (const endpoint of endpoints) {
+    const start = api.indexOf("export const " + endpoint);
+    const next = api.indexOf("\nexport const ", start + 1);
+    const handler = api.slice(start, next < 0 ? api.length : next);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("confirmedBatchChanges(");
+  }
+});
+
+test("mission creation rejects truncated D1 write batches", () => {
+  expect(missionDraft).toContain("!Array.isArray(batch) || batch.length !== statements.length");
+  expect(missionDraft).toContain("batch.some(result => result.success !== true)");
+  expect(missionDraft).toContain("batch.some(result => (result.meta?.changes ?? 0) !== 1)");
+});
+
+test("mission cancellation decisions reject incomplete D1 evidence read batches", () => {
+  expect(cancellationDecision).toContain("reads.length !== 11");
+  expect(cancellationDecision).toContain("reads.some(r=>r.success!==true || !Array.isArray(r.results))");
+  expect(cancellationDecision).toContain("result.success !== true || (result.meta?.changes??0)!==1");
 });

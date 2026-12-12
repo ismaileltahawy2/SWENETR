@@ -172,7 +172,8 @@ export async function claimAgentTask(
     ).bind(eventId,input.taskId,input.workloadId,evidenceHash,evidence,input.idempotencyKey,now,leaseId,input.taskId,input.dispatchId),
   ]);
 
-  if (batch.some((result) => result.success !== true)) {
+  if (!Array.isArray(batch) || batch.length !== 4 ||
+      batch.some((result) => result.success !== true)) {
     return { status: "conflict" };
   }
   const changes = batch.map((result) => result.meta?.changes ?? 0);

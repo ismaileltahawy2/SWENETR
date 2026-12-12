@@ -122,14 +122,82 @@ test("TAHAWY-only aggregation choice excludes allocations with a referral cash r
 });
 
 
-test("Association TAHAWY aggregation accepts a valid source with no minor-unit reward row", () => {
-  const start = aggregationChoiceSource.indexOf('data.sourceEntitlementType === "association_reward_tahawy"');
-  const end = aggregationChoiceSource.indexOf('data.sourceEntitlementType === "referral_v3_settlement_line"', start);
+test("Association rewards remain excluded from the TAHAWY aggregation API", () => {
+  const start = aggregationChoiceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = aggregationChoiceSource.indexOf("type TahawyV3CompensationSource", start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  const sourceLoader = aggregationChoiceSource.slice(start, end);
-  expect(sourceLoader).toContain("LEFT JOIN association_pool_rewards");
-  expect(sourceLoader).toContain("COALESCE(CAST(p.amount_minor AS TEXT),'0')");
-  expect(sourceLoader).toContain("mismatch.currency<>r.currency");
-  expect(sourceLoader).toContain("mismatch.matched_product_id<>r.matched_product_id");
+  const handler = aggregationChoiceSource.slice(start, end);
+  expect(handler).toContain('sourceEntitlementType: z.enum(["referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"])');
+  expect(handler).not.toContain("association_reward_tahawy");
+  expect(handler).not.toContain("LEFT JOIN association_pool_rewards");
+  expect(handler).toContain("Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation");
+});
+
+test("TAHAWY compensation request throttles only new cases after idempotent replay", () => {
+  const handler = requestHandler();
+  const replay = handler.indexOf("if (existing.results.length>0)");
+  const limiter = handler.indexOf('digestKey("tahawy-compensation-request:" + actor.id + ":" + ip)');
+  const sourceLoad = handler.indexOf("loadTahawyV3CompensationSource(db,data.claimEntryId,actor.id)");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) <= 10");
+  expect(handler).toContain("تعذر تأكيد حد أمان طلب تعويض TAHAWY؛ لم يُنشأ طلب.");
+  expect(handler).toContain("تعذر إنشاء معرفات آمنة لطلب تعويض TAHAWY؛ لم يُنشأ طلب.");
+  expect(handler).toContain("let caseId: string;");
+  expect(handler).toContain("let eventId: string;");
+  expect(handler).toContain("caseId=uuid();");
+  expect(handler).toContain("eventId=uuid();");
+  expect(handler).toContain("تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى.");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(sourceLoad).toBeGreaterThan(limiter);
+});
+
+test("TAHAWY compensation approval throttles new approvals after completed replay checks", () => {
+  const handler = approvalHandler();
+  const replay = handler.indexOf("if (existingApproval)");
+  const limiter = handler.indexOf('digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip)');
+  const caseRead = handler.indexOf("WHERE id=? LIMIT 1");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) <= 10");
+  expect(handler).toContain("تعذر تأكيد حد أمان اعتماد تعويض TAHAWY؛ لم يُعتمد الطلب.");
+  expect(handler).toContain("تعذر إنشاء معرفات آمنة لاعتماد تعويض TAHAWY؛ لم يُعتمد الطلب.");
+  expect(handler).toContain("let approvalId: string;");
+  expect(handler).toContain("let reversalId: string;");
+  expect(handler).toContain("let approvedEventId: string;");
+  expect(handler).toContain("let completedEventId: string;");
+  expect(handler).toContain("let cashReturnId: string | null;");
+  expect(handler).toContain("let tahawyReturnId: string;");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(caseRead).toBeGreaterThan(limiter);
+});
+
+test("TAHAWY aggregation choice throttles new source claims after idempotent replay", () => {
+  const start = aggregationChoiceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = aggregationChoiceSource.indexOf("type TahawyV3CompensationSource", start);
+  const handler = aggregationChoiceSource.slice(start, end);
+  const replay = handler.indexOf("if (existing)");
+  const limiter = handler.indexOf('digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip)');
+  const sourceRead = handler.indexOf("let source: Source | null");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 20");
+  expect(replay).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(replay);
+  expect(sourceRead).toBeGreaterThan(limiter);
+});
+
+
+test("TAHAWY compensation request refuses success when post-batch replay reconciliation cannot be read", () => {
+  const handler = requestHandler();
+  expect(handler).toContain("retry.success !== true || !Array.isArray(retry.results)");
+  expect(handler).toContain("تعذر تأكيد نتيجة طلب تعويض TAHAWY بعد تعثر الدفعة");
+  expect(handler).toContain("لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل التعويضات");
+});
+
+test("TAHAWY compensation approval refuses success when post-batch approval or reversal readback fails", () => {
+  const handler = approvalHandler();
+  expect(handler).toContain("تعذر تأكيد نتيجة اعتماد تعويض TAHAWY بعد تعثر الدفعة");
+  expect(handler).toContain("تعذر تأكيد قيد عكس استحقاق TAHAWY");
+  expect(handler).toContain("لا تكرر الاعتماد قبل مراجعة سجل التعويضات");
 });

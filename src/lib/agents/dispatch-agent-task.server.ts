@@ -16,6 +16,8 @@ export interface DispatchAgentTaskInput {
   readonly taskId: string;
   readonly idempotencyKey: string;
   readonly dispatchLifetimeSeconds: number;
+  /** Trusted orchestrators may defer approval to the effect boundary; default keeps pre-dispatch approval. */
+  readonly deferApprovalToEffect?: boolean;
 }
 
 export type DispatchAgentTaskResult =
@@ -66,7 +68,8 @@ export async function dispatchAgentTask(
       typeof input.idempotencyKey !== "string" || input.idempotencyKey.trim().length < 8 ||
       input.idempotencyKey.length > 200 ||
       !Number.isSafeInteger(input.dispatchLifetimeSeconds) ||
-      input.dispatchLifetimeSeconds < 15 || input.dispatchLifetimeSeconds > 300) {
+      input.dispatchLifetimeSeconds < 15 || input.dispatchLifetimeSeconds > 300 ||
+      (input.deferApprovalToEffect !== undefined && typeof input.deferApprovalToEffect !== "boolean")) {
     return { status: "invalid_request" };
   }
 
@@ -127,6 +130,7 @@ export async function dispatchAgentTask(
       operation:row.operation,
       policyVersion:row.policy_version,
       idempotencyKey:policyIdempotencyKey,
+      deferApprovalToEffect:input.deferApprovalToEffect === true,
     });
   } catch {
     return { status: "conflict" };
@@ -236,7 +240,8 @@ export async function dispatchAgentTask(
       ).bind(dispatchEventId,row.task_id,principal.workloadId,dispatchHash,dispatchDetails,
         input.idempotencyKey+":dispatch-event",now,row.task_id,dispatchId),
     ]);
-    if (batch.some(result => result.success !== true) ||
+    if (!Array.isArray(batch) || batch.length !== 5 ||
+        batch.some(result => result.success !== true) ||
         batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
     }

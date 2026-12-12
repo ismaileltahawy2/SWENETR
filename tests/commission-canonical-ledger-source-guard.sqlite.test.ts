@@ -41,6 +41,8 @@ function createGuardDatabase() {
   `);
   const migration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
   applyTestMigration(db, "0293_canonical_commission_ledger_pending_source_guard.sql", migration);
+  const replaceGuard = readFileSync(new URL("../migrations/0374_block_replace_on_canonical_commission_ledger.sql", import.meta.url), "utf8");
+  applyTestMigration(db, "0374_block_replace_on_canonical_commission_ledger.sql", replaceGuard);
   return db;
 }
 
@@ -176,6 +178,41 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertTahawyLine("500000", "swenetr_project", "forged-order")).toThrow();
     insertTahawyLine("500000", "swenetr_project");
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 6 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("canonical commission ledger rejects SQLite REPLACE on every durable identity key", () => {
+  const db = createGuardDatabase();
+  try {
+    const payloadHash = "a".repeat(64);
+    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("vault-replace-a","order-replace-a",payloadHash,"policy_review","EGP",2,"egp-v1",
+        250,125,125,"commission-policy-v5","destination-v2",null,10000,
+        "2026-12-11T00:00:00.000Z");
+    const insertHold = () => db.query(`
+      INSERT INTO commission_ledger_entries
+        (id,source_table,source_id,order_id,entry_kind,account_code,component,disposition,
+         unit_domain,currency,currency_minor_unit_precision,currency_definition_version_id,
+         amount_minor,direction,commission_policy_version,destination_policy_version,
+         source_sha256,idempotency_key,created_at)
+      VALUES ('commission-hold:vault-replace-a','commission_pending_vault','vault-replace-a',
+        'order-replace-a','commission_hold','commission_pending','commission_total','policy_review',
+        'currency_minor','EGP',2,'egp-v1',250,'memo','commission-policy-v5','destination-v2',
+        ?,'commission-ledger:hold:vault-replace-a','2026-12-11T00:00:00.000Z')
+    `).run(payloadHash);
+    insertHold();
+
+    expect(() => insertHold()).toThrow(/cannot be replaced/);
+    expect(db.query(
+      "SELECT id,source_id,idempotency_key FROM commission_ledger_entries WHERE source_table='commission_pending_vault'",
+    ).get()).toEqual({
+      id:"commission-hold:vault-replace-a",
+      source_id:"vault-replace-a",
+      idempotency_key:"commission-ledger:hold:vault-replace-a",
+    });
   } finally {
     db.close();
   }

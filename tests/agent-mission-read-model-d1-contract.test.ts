@@ -1,0 +1,100 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
+import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
+
+type ReadResult = { success: boolean; results: unknown[] };
+
+function makeDatabase(reads: ReadResult[]) {
+  let index = 0;
+  let batchCalls = 0;
+  const statement = {
+    bind() { return statement; },
+    async first<T>() { return { mission_id: "mission:test", status: "running" } as T; },
+    async all<T>() {
+      const result = reads[index++] ?? { success: false, results: [] };
+      return result as { success: boolean; results: T[] };
+    },
+  };
+  const db = {
+    prepare() { return statement; },
+    async batch() { batchCalls += 1; return []; },
+  } as unknown as D1Database;
+  return { db, batchCalls: () => batchCalls };
+}
+
+describe("mission read models require confirmed D1 source rows", () => {
+
+  test("mission creation replay requires confirmed task-id reads in both replay branches", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/create-agent-mission.server.ts"),
+      "utf8",
+    );
+    expect(source.split("rows.success !== true || !Array.isArray(rows.results)").length - 1).toBe(2);
+    expect(source).toContain("function mapPersistedTaskIds(");
+    expect(source.split("mapPersistedTaskIds(rows.results, proposal.tasks.map(task => task.taskKey))").length - 1).toBe(2);
+    expect(source).toContain("if (rows.length !== expectedTaskKeys.length) return null;");
+    expect(source).not.toContain("Object.fromEntries(rows.results.map");
+  });
+  test("aggregate synchronization refuses an incomplete write batch without an audit result", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [] },
+      { success: true, results: [] },
+    ]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(1);
+  });
+
+  test("aggregate synchronization refuses an unconfirmed task read before any write", async () => {
+    const fixture = makeDatabase([{ success: false, results: [] }]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(0);
+  });
+
+  test("aggregate synchronization refuses an unconfirmed dependency read before any write", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [] },
+      { success: false, results: [] },
+    ]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(0);
+  });
+
+  test("mission progress refuses an unconfirmed task read", async () => {
+    const fixture = makeDatabase([{ success: false, results: [] }]);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+
+  test("mission progress refuses an unconfirmed dependency read", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [] },
+      { success: false, results: [] },
+    ]);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+});

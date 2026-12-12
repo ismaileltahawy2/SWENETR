@@ -47,6 +47,8 @@ function createDatabaseWithAcceptedOrder() {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
   }
+  applyTestMigration(db, "0135_order_events_append_only.sql",
+    readFileSync(join(migrationDir, "0135_order_events_append_only.sql"), "utf8"));
 
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",

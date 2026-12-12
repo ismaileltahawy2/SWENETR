@@ -11,7 +11,7 @@ export function buildVaultFulfillmentGuard(input: {
    AND v.currency=o.currency
    AND v.gross_minor=o.unit_price_minor*(o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0))
    AND v.commission_total_minor=CAST((v.gross_minor*250+5000)/10000 AS INTEGER)
-   AND v.buyer_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN v.commission_total_minor ELSE CAST((v.commission_total_minor+1)/2 AS INTEGER) END
+   AND v.buyer_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN v.commission_total_minor WHEN o.commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND o.commission_payer_tahawy_rule_version IS NULL THEN CAST((v.commission_total_minor+1)/2 AS INTEGER) ELSE CAST(v.commission_total_minor/2 AS INTEGER) END
    AND v.seller_commission_minor=CASE WHEN o.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0 ELSE CAST(v.commission_total_minor/2 AS INTEGER) END
    AND v.buyer_payable_total_minor=v.gross_minor+v.buyer_commission_minor
    AND v.seller_net_minor=v.gross_minor-v.seller_commission_minor

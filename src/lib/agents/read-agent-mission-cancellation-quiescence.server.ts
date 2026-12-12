@@ -120,7 +120,9 @@ export async function readAgentMissionCancellationQuiescence(
     db.prepare("SELECT source_revision FROM agent_mission_cancellation_source_revisions WHERE mission_id=? AND tenant_id=? LIMIT 1")
       .bind(input.missionId,reader.tenantId),
   ]);
-  if(reads.some(r=>r.success!==true)) return {status:"conflict"};
+  if(!Array.isArray(reads) || reads.length!==10 ||
+     reads.some(r=>r.success!==true || !Array.isArray(r.results)))
+    return {status:"conflict"};
   const decision=(reads[0].results?.[0]??null) as Row|null;
   const fence=(reads[1].results?.[0]??null) as Row|null;
   const mission=(reads[2].results?.[0]??null) as Row|null;

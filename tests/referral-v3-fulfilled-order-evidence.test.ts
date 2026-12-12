@@ -25,6 +25,7 @@ function createFulfilledEvidenceDb(options: {
   const order = {
     id: "order-fulfilled",
     merchant_id: "merchant-executor",
+    product_id: "product-executor",
     customer_user_id: options.customerId === undefined ? "customer-buyer" : options.customerId,
     status: "fulfilled",
     allocation_id: options.wrongAllocation ? "allocation-other" : "allocation-1",
@@ -53,7 +54,7 @@ function createFulfilledEvidenceDb(options: {
             }] as T[] };
           }
           if (sql.includes("FROM horizontal_referral_eligibility_decisions")) return { results: [] };
-          if (sql.includes("SELECT o.id,o.merchant_id,o.customer_user_id,o.status,a.id AS allocation_id")) {
+          if (sql.includes("FROM orders o") && sql.includes("JOIN commission_allocations a") && sql.includes("a.id AS allocation_id")) {
             return {
               results: order.allocation_id === values[0] && order.id === values[1] ? [order] as T[] : [],
             };

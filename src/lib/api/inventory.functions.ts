@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { currentUser, requireDb } from "../server/identity-context.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 /** Add inventory to a merchant-owned listing and explicitly close its stockout episode. */
 export const restockMerchantProduct = createServerFn({ method: "POST" })
@@ -10,16 +11,26 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    requireSameOriginRequest();
+    let actor: Awaited<ReturnType<typeof currentUser>>;
+    try { actor=await currentUser(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من جلسة التاجر؛ لم يتم تعديل المخزون."};
+    }
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب التاجر المالك لإضافة مخزون." };
     }
-    const db = requireDb();
-    const existing = await db.prepare(
-      "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-    ).bind(data.idempotencyKey).first<{
-      id:string;merchant_id:string;product_id:string;quantity_added:number;
-    }>();
+    let db: ReturnType<typeof requireDb>;
+    try { db=requireDb(); } catch {
+      return {ok:false as const,message:"خدمة المخزون غير متاحة حاليًا؛ لم يتم تعديل المخزون."};
+    }
+    let existing: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+    try {
+      existing = await db.prepare(
+        "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
+      ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من مفتاح إعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
     if (existing) {
       if (existing.merchant_id !== actor.id || existing.product_id !== data.productId
         || existing.quantity_added !== data.quantity) {
@@ -28,38 +39,128 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
       return { ok: true as const, repeated: true as const, eventId: existing.id };
     }
 
-    const product = await db.prepare(
-      "SELECT id,owner_id,canonical_product_id,stock,status,deleted_at FROM products WHERE id=? LIMIT 1",
-    ).bind(data.productId).first<{
-      id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;
-      status:string;deleted_at:string|null;
-    }>();
+    // Resolve committed retries before throttling; only new stock mutations consume capacity.
+    let ip:string|null;
+    try { ip=requestIp(); } catch {
+      return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لإعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+    try {
+      const rateKey = await digestKey("merchant-restock:" + actor.id + ":" + ip);
+      if (await incrementRateLimit(db, rateKey) > 30) {
+        return { ok: false as const, message: "تم تجاوز عدد محاولات إضافة المخزون مؤقتًا. حاول بعد 15 دقيقة." };
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من حد محاولات إعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
+
+    let product: {id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;status:string;deleted_at:string|null}|null;
+    try {
+      product = await db.prepare(
+        "SELECT id,owner_id,canonical_product_id,stock,status,deleted_at FROM products WHERE id=? LIMIT 1",
+      ).bind(data.productId).first<{id:string;owner_id:string|null;canonical_product_id:string|null;stock:number;status:string;deleted_at:string|null}>();
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة لقطة مخزون المنتج؛ لم يتم تعديل المخزون."};
+    }
     if (!product || product.owner_id !== actor.id || product.status !== "active"
       || product.deleted_at !== null || !Number.isSafeInteger(product.stock)
       || product.stock < 0 || product.stock > Number.MAX_SAFE_INTEGER - data.quantity) {
       return { ok: false as const, message: "المنتج لا يتبع حسابك أو غير متاح لإضافة المخزون أو أن الكمية تتجاوز الحد الآمن." };
     }
 
-    const eventId = crypto.randomUUID();
+    let eventKind:"merchant_restock"|"new_listing_stock"="merchant_restock";
+    try {
+      const classification = await db.prepare(`
+        SELECT
+          EXISTS (
+            SELECT 1 FROM stockout_referral_routes terminal
+            JOIN merchant_product_stockout_episodes episode
+              ON episode.merchant_id=terminal.original_merchant_id
+             AND episode.canonical_product_id=terminal.canonical_product_id
+             AND episode.status='open'
+            WHERE terminal.original_merchant_id=?
+              AND terminal.canonical_product_id=?
+              AND terminal.attempt_no=3
+              AND terminal.route_status='listing_hidden'
+          ) AS has_terminal_hidden_open_episode,
+          EXISTS (
+            SELECT 1 FROM stockout_referral_routes terminal
+            WHERE terminal.original_merchant_id=?
+              AND terminal.canonical_product_id=?
+              AND terminal.original_product_id=?
+              AND terminal.attempt_no=3
+              AND terminal.route_status='listing_hidden'
+          ) AS is_terminal_hidden_origin,
+          EXISTS (
+            SELECT 1 FROM canonical_product_identities identity
+            WHERE identity.id=? AND identity.verification_status='verified'
+          ) AS canonical_identity_verified
+      `).bind(
+        actor.id,product.canonical_product_id,
+        actor.id,product.canonical_product_id,product.id,
+        product.canonical_product_id,
+      ).first<{
+        has_terminal_hidden_open_episode:number;
+        is_terminal_hidden_origin:number;
+        canonical_identity_verified:number;
+      }>();
+      if (!classification
+        || ![0,1].includes(classification.has_terminal_hidden_open_episode)
+        || ![0,1].includes(classification.is_terminal_hidden_origin)
+        || ![0,1].includes(classification.canonical_identity_verified)) {
+        return {ok:false as const,message:"تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون."};
+      }
+      if (classification.is_terminal_hidden_origin === 1) {
+        return {ok:false as const,message:"هذا الإعلان أُحيل نهائيًا ولا يمكن إعادة فتحه؛ أنشئ إعلانًا مستقلًا للهوية نفسها."};
+      }
+      if (classification.has_terminal_hidden_open_episode === 1) {
+        if (classification.canonical_identity_verified !== 1) {
+          return {ok:false as const,message:"لا يمكن استئناف دورة نفاد المخزون بإعلان غير موثق الهوية؛ لم يتم تعديل المخزون."};
+        }
+        // Migration 0376 allows an open episode after a terminal hide to close
+        // only through a distinct listing's new_listing_stock evidence. A listing
+        // created with zero initial stock has no creation-time event, so its first
+        // restock must carry that evidence while the episode is still open.
+        if (product.stock !== 0) {
+          return {ok:false as const,message:"توجد دورة نفاد مفتوحة رغم وجود مخزون في الإعلان البديل؛ أوقفنا العملية لحين مراجعة سجل المخزون."};
+        }
+        eventKind="new_listing_stock";
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من أهلية إعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
+
+    let eventId:string;
+    try { eventId=crypto.randomUUID(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء هوية آمنة لإعادة التزويد؛ لم يتم تعديل المخزون."};
+    }
     try {
       const results = await db.batch([
         db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock=? AND status='active' AND deleted_at IS NULL AND stock<=?")
           .bind(data.quantity,product.id,actor.id,product.stock,Number.MAX_SAFE_INTEGER-data.quantity),
-        db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT ?,?,?,?,?, 'merchant_restock',?,?,?,? WHERE changes()=1")
-          .bind(eventId,actor.id,product.id,product.canonical_product_id,actor.id,data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey),
+        db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=1")
+          .bind(eventId,actor.id,product.id,product.canonical_product_id,actor.id,eventKind,data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey),
         db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE NOT EXISTS (SELECT 1 FROM merchant_product_restock_events WHERE id=? AND idempotency_key=?)")
           .bind(eventId,data.idempotencyKey),
       ]);
-      if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+      const batchConfirmed = Array.isArray(results) && results.length === 3
+        && results.every((result) => result.success === true)
+        && Number(results[0]?.meta?.changes ?? 0) === 1
+        && Number(results[1]?.meta?.changes ?? 0) === 1
+        && Number(results[2]?.meta?.changes ?? 0) === 0;
+      if (!batchConfirmed) {
         // A competing exact request can commit first while this batch's
         // conditional UPDATE/INSERT statements safely affect zero rows.
         // Resolve that lost race through the same idempotency readback used
         // for thrown batch errors instead of returning a false failure.
-        const concurrentWinner = await db.prepare(
-          "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-        ).bind(data.idempotencyKey).first<{
-          id:string;merchant_id:string;product_id:string;quantity_added:number;
-        }>();
+        let concurrentWinner: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+        try {
+          concurrentWinner = await db.prepare(
+            "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
+          ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+        } catch {
+          return {ok:false as const,message:"تعذر التحقق من نتيجة إعادة التزويد المتزامنة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل المخزون."};
+        }
         if (concurrentWinner && concurrentWinner.merchant_id === actor.id
           && concurrentWinner.product_id === data.productId
           && concurrentWinner.quantity_added === data.quantity) {
@@ -68,11 +169,14 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         return { ok: false as const, message: "لم يتم تسجيل إضافة المخزون وسجل إعادة التزويد معًا؛ لم نعتبر العملية ناجحة." };
       }
     } catch {
-      const retry = await db.prepare(
-        "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
-      ).bind(data.idempotencyKey).first<{
-        id:string;merchant_id:string;product_id:string;quantity_added:number;
-      }>();
+      let retry: {id:string;merchant_id:string;product_id:string;quantity_added:number}|null;
+      try {
+        retry = await db.prepare(
+          "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
+        ).bind(data.idempotencyKey).first<{id:string;merchant_id:string;product_id:string;quantity_added:number}>();
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة إعادة التزويد بعد تعثر الدفعة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل المخزون."};
+      }
       if (retry && retry.merchant_id === actor.id && retry.product_id === data.productId
         && retry.quantity_added === data.quantity) {
         return { ok: true as const, repeated: true as const, eventId: retry.id };

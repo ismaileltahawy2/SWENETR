@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
 import { readAgentTaskReviewInbox } from "../agents/read-agent-task-review-inbox.server";
 import { readAgentTaskReconciliationReviewDetail } from "../agents/read-agent-task-reconciliation-review-detail.server";
@@ -13,6 +14,8 @@ import { createAgentVerifierSecretEnvelopeStore } from "../agents/create-agent-w
 import { retryAgentVerifierSecretQuarantineCleanup as retryVerifierSecretCleanup } from "../agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 import { inspectAgentEnvelopeRootKeyRetirement } from "../agents/inspect-agent-envelope-root-key-retirement.server";
 import { readAgentEnvelopeRetiringRootKeyIds } from "../agents/create-agent-workload-secret-envelope-store.server";
+import { requireSameOriginRequest } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -21,24 +24,6 @@ function requireDatabase() {
   const db = bindings().DB;
   if (!db) throw new Error("Agent control plane database binding is unavailable.");
   return db;
-}
-
-/** Reject cross-origin browser submissions before sensitive owner mutations. */
-function requireSameOriginRequest() {
-  const origin = getRequestHeader("origin");
-  const host = getRequestHeader("host");
-  if (!origin || !host) throw new Error("Same-origin request is required.");
-  let originHost: string;
-  try {
-    const parsed = new URL(origin);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error("Unsupported request origin.");
-    }
-    originHost = parsed.host.toLowerCase();
-  } catch {
-    throw new Error("Same-origin request is required.");
-  }
-  if (originHost !== host.toLowerCase()) throw new Error("Same-origin request is required.");
 }
 
 function sessionToken(): string | null {
@@ -65,6 +50,10 @@ async function requireConfiguredOwner() {
     .bind(token, ownerId)
     .first<{ id: string }>();
   if (!row) throw new Error("Owner authentication is required.");
+  const ip = requestIp();
+  if (!ip) throw new Error("Verified client IP is required for agent control-plane access.");
+  const rateKey = await digestKey("agent-control-owner:" + row.id + ":" + ip);
+  if (await incrementRateLimit(requireDatabase(), rateKey) > 60) throw new Error("Agent control-plane owner request limit exceeded.");
   return row.id;
 }
 
@@ -79,6 +68,10 @@ async function requireAuthenticatedAgentReviewer() {
     .bind(token)
     .first<{ id: string }>();
   if (!row) throw new Error("Authenticated reviewer session is required.");
+  const ip = requestIp();
+  if (!ip) throw new Error("Verified client IP is required for agent review access.");
+  const rateKey = await digestKey("agent-control-reviewer:" + row.id + ":" + ip);
+  if (await incrementRateLimit(requireDatabase(), rateKey) > 120) throw new Error("Agent review request limit exceeded.");
   return row.id;
 }
 
@@ -94,6 +87,7 @@ async function auditStatement(
   entityId: string,
   details: Record<string, string>,
   idempotencyKey: string,
+  eventId: string,
 ) {
   const detailsJson = JSON.stringify(details);
   const payloadHash = await sha256Hex(detailsJson);
@@ -102,7 +96,7 @@ async function auditStatement(
       "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES (?,'user',?,?,?,?,?,?,?,?)",
     )
     .bind(
-      uuid(),
+      eventId,
       actorId,
       eventType,
       entityType,
@@ -148,6 +142,7 @@ const capabilityDraftInput = z.object({
 
 /** Read-only owner console summary. Never returns credential references or secret material. */
 export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   await requireConfiguredOwner();
   const db = requireDatabase();
   const [agents, capabilities, workloads, verifierCredentials, grants, recentGrants, decisions, approvals, audit] = await Promise.all([
@@ -161,6 +156,10 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all<OwnerConsoleRow>(),
     db.prepare("SELECT event_type,entity_type,created_at_epoch_seconds FROM agent_audit_events ORDER BY created_at_epoch_seconds DESC LIMIT 30").all<OwnerConsoleRow>(),
   ]);
+  const reads = [agents,capabilities,workloads,verifierCredentials,grants,recentGrants,decisions,approvals,audit];
+  if (reads.some(result => result.success !== true || !Array.isArray(result.results))) {
+    throw new Error("Agent control-plane overview reads were not confirmed by D1.");
+  }
   return {
     agents: agents.results ?? [],
     capabilities: capabilities.results ?? [],
@@ -178,9 +177,17 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
 export const createAgentDraft = createServerFn({ method: "POST" })
   .validator(agentDraftInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
-    const agentId = "agent:" + uuid();
+    let agentId:string,auditEventId:string;
+    try {
+      agentId="agent:"+uuid();
+      auditEventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمسودة الوكيل وسجل التدقيق؛ لم يتم حفظ أي تغيير."};
+    }
     const statements = [
       db.prepare(
         "INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,lifecycle_state,input_schema_version,output_schema_version,risk_ceiling) VALUES (?,?,?,?,?,?,'draft',?,?,?)",
@@ -202,9 +209,14 @@ export const createAgentDraft = createServerFn({ method: "POST" })
         agentId,
         { agentKey: data.agentKey, agentVersion: data.agentVersion, lifecycleState: "draft" },
         data.idempotencyKey,
+        auditEventId,
       ),
     ];
-    await db.batch(statements);
+    const changes = confirmedBatchChanges(await db.batch(statements),2,
+      "Agent draft creation and audit were not confirmed by D1.");
+    if (changes[0] !== 1 || changes[1] !== 1) {
+      throw new Error("Agent draft creation and audit were not committed together.");
+    }
     return { ok: true as const, agentId, lifecycleState: "draft" as const };
   });
 
@@ -212,9 +224,17 @@ export const createAgentDraft = createServerFn({ method: "POST" })
 export const createCapabilityDraft = createServerFn({ method: "POST" })
   .validator(capabilityDraftInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
-    const capabilityId = "capability:" + uuid();
+    let capabilityId:string,auditEventId:string;
+    try {
+      capabilityId="capability:"+uuid();
+      auditEventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمسودة الصلاحية وسجل التدقيق؛ لم يتم حفظ أي تغيير."};
+    }
     const statements = [
       db.prepare(
         "INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES (?,?,?,?,?,?,?,?,'draft')",
@@ -235,9 +255,14 @@ export const createCapabilityDraft = createServerFn({ method: "POST" })
         capabilityId,
         { capabilityKey: data.capabilityKey, policyVersion: data.policyVersion, status: "draft" },
         data.idempotencyKey,
+        auditEventId,
       ),
     ];
-    await db.batch(statements);
+    const changes = confirmedBatchChanges(await db.batch(statements),2,
+      "Capability draft creation and audit were not confirmed by D1.");
+    if (changes[0] !== 1 || changes[1] !== 1) {
+      throw new Error("Capability draft creation and audit were not committed together.");
+    }
     return { ok: true as const, capabilityId, status: "draft" as const };
   });
 
@@ -253,6 +278,23 @@ const capabilityLifecycleInput = z.object({
   idempotencyKey: z.string().trim().min(12).max(160),
 });
 
+function confirmedBatchChanges(
+  results: readonly { success?: boolean; meta?: { changes?: number } }[],
+  expectedLength: number,
+  failureMessage: string,
+): number[] {
+  if (!Array.isArray(results) || results.length !== expectedLength) {
+    throw new Error(failureMessage);
+  }
+  const changes = results.map(result => result.meta?.changes);
+  if (results.some((result,index) =>
+    result.success !== true ||
+    !Number.isSafeInteger(changes[index]) ||
+    (changes[index] as number) < 0
+  )) throw new Error(failureMessage);
+  return changes as number[];
+}
+
 async function conditionalAuditStatement(
   actorId: string,
   eventType: string,
@@ -260,6 +302,7 @@ async function conditionalAuditStatement(
   entityId: string,
   details: Record<string, string>,
   idempotencyKey: string,
+  eventId: string,
 ) {
   const detailsJson = JSON.stringify(details);
   const payloadHash = await sha256Hex(detailsJson);
@@ -268,7 +311,7 @@ async function conditionalAuditStatement(
       "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) SELECT ?,'user',?,?,?,?,?,?,?,? WHERE changes()=1",
     )
     .bind(
-      uuid(),
+      eventId,
       actorId,
       eventType,
       entityType,
@@ -284,8 +327,14 @@ async function conditionalAuditStatement(
 export const changeAgentLifecycle = createServerFn({ method: "POST" })
   .validator(agentLifecycleInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
+    let auditEventId:string;
+    try { auditEventId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لسجل تغيير حالة الوكيل؛ لم تتغير الحالة."};
+    }
     const update = db.prepare(
       "UPDATE agent_registry SET lifecycle_state=?,activated_at=CASE WHEN ?='active' THEN COALESCE(activated_at,datetime('now')) ELSE activated_at END,retired_at=CASE WHEN ?='retired' THEN datetime('now') ELSE NULL END,updated_at=datetime('now') WHERE agent_id=? AND lifecycle_state<>? AND ((?='active' AND lifecycle_state IN ('draft','suspended')) OR (?='suspended' AND lifecycle_state='active') OR (?='retired' AND lifecycle_state IN ('draft','active','suspended')))",
     ).bind(
@@ -305,9 +354,12 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
       data.agentId,
       { lifecycleState: data.lifecycleState },
       data.idempotencyKey,
+      auditEventId,
     );
-    const results = await db.batch([update, audit]);
-    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
+      "Agent lifecycle update and audit were not confirmed by D1.");
+    if (changes[1] !== changes[0]) throw new Error("Agent lifecycle audit did not match its state transition.");
+    const changed = changes[0] === 1;
     return { ok: true as const, changed, lifecycleState: data.lifecycleState };
   });
 
@@ -315,8 +367,14 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
 export const changeCapabilityStatus = createServerFn({ method: "POST" })
   .validator(capabilityLifecycleInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
+    let auditEventId:string;
+    try { auditEventId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لسجل تغيير حالة الصلاحية؛ لم تتغير الحالة."};
+    }
     const update = db.prepare(
       "UPDATE agent_capability_definitions SET status=?,updated_at=datetime('now') WHERE capability_id=? AND ((?='active' AND status='draft') OR (?='deprecated' AND status IN ('draft','active')))",
     ).bind(data.status, data.capabilityId, data.status, data.status);
@@ -327,9 +385,12 @@ export const changeCapabilityStatus = createServerFn({ method: "POST" })
       data.capabilityId,
       { status: data.status },
       data.idempotencyKey,
+      auditEventId,
     );
-    const results = await db.batch([update, audit]);
-    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
+      "Capability lifecycle update and audit were not confirmed by D1.");
+    if (changes[1] !== changes[0]) throw new Error("Capability lifecycle audit did not match its state transition.");
+    const changed = changes[0] === 1;
     return { ok: true as const, changed, status: data.status };
   });
 
@@ -361,6 +422,8 @@ const revokeGrantInput = z.object({
 export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
   .validator(capabilityGrantInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -370,7 +433,13 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
       data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds
     ) throw new Error("Invalid capability grant validity interval.");
 
-    const grantId = "grant:" + uuid();
+    let grantId:string,auditEventId:string;
+    try {
+      grantId="grant:"+uuid();
+      auditEventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمنح الصلاحية وسجل التدقيق؛ لم يتم إنشاء المنحة."};
+    }
     const details = {
       workloadId: data.workloadId,
       capabilityId: data.capabilityId,
@@ -399,10 +468,13 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
       grantId,
       details,
       data.idempotencyKey,
+      auditEventId,
     );
-    const results = await db.batch([insert, audit]);
-    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
-    if (!changed) throw new Error("Grant was not created; verify the exact active identity and capability scope.");
+    const changes = confirmedBatchChanges(await db.batch([insert,audit]),2,
+      "Capability grant creation and audit were not confirmed by D1.");
+    if (changes[0] !== 1 || changes[1] !== 1) {
+      throw new Error("Grant was not created; verify the exact active identity and capability scope.");
+    }
     return { ok: true as const, grantId, status: "active" as const };
   });
 
@@ -410,9 +482,15 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
 export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
   .validator(revokeGrantInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
+    let auditEventId:string;
+    try { auditEventId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لسجل إلغاء الصلاحية؛ لم تتغير المنحة."};
+    }
     const update = db.prepare(
       "UPDATE agent_capability_grants SET status='revoked',revoked_at_epoch_seconds=? WHERE grant_id=? AND status='active' AND revoked_at_epoch_seconds IS NULL",
     ).bind(now, data.grantId);
@@ -423,11 +501,14 @@ export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
       data.grantId,
       { revokedAtEpochSeconds: String(now) },
       data.idempotencyKey + ":audit",
+      auditEventId,
     );
-    const results = await db.batch([update, audit]);
+    const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
+      "Capability grant revocation and audit were not confirmed by D1.");
+    if (changes[1] !== changes[0]) throw new Error("Capability grant revocation audit did not match its state transition.");
     return {
       ok: true as const,
-      changed: Number(results[0]?.meta?.changes ?? 0) === 1,
+      changed: changes[0] === 1,
       status: "revoked" as const,
     };
   });
@@ -440,13 +521,15 @@ const effectApprovalDecisionInput = z.object({
 });
 
 /**
- * Owner-only decision endpoint. Human-class approvals deliberately remain
- * unavailable until a separate tenant-scoped reviewer authority exists.
- * Identity and owner authority come only from the authenticated server session.
+ * Owner-only decision endpoint. Tenant-scoped human decisions use the
+ * separate reviewer endpoint and its exact active grant. Owner identity and
+ * authority come only from the authenticated configured-owner server session.
  */
 export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalDecisionInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -485,13 +568,14 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       return { status: "rejected" as const };
     }
     const prior = await db.prepare(
-      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
+      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
     }>();
     if (prior) {
-      if (prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
-          prior.decision !== data.decision || prior.approver_user_id !== actorId) {
+      if (prior.effect_id !== effect.effect_id || prior.effect_sha256 !== effect.effect_sha256 ||
+          prior.policy_version !== effect.policy_version || prior.decision !== data.decision ||
+          prior.approver_user_id !== actorId) {
         return { status: "conflict" as const };
       }
       return { status: "already_decided" as const, approvalId: prior.approval_id, decision: prior.decision };
@@ -499,17 +583,27 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
     if (effect.status !== "approval_pending" || effect.expires_at_epoch_seconds <= now ||
         effect.task_status !== "running" || effect.current_lease_id !== effect.effect_lease_id ||
         effect.lease_released !== null || effect.lease_expires <= now ||
+        effect.lease_expires < effect.expires_at_epoch_seconds ||
         (effect.deadline_epoch_seconds !== null && effect.deadline_epoch_seconds < effect.expires_at_epoch_seconds) ||
         effect.dispatch_status !== "claimed" || effect.dispatch_expires <= now ||
+        effect.dispatch_expires < effect.expires_at_epoch_seconds ||
         effect.workload_status !== "active" || effect.workload_expires <= now ||
+        effect.workload_expires < effect.expires_at_epoch_seconds ||
         effect.agent_status !== "active" || effect.grant_status !== "active" ||
-        effect.grant_expires <= now || effect.capability_status !== "active" ||
+        effect.grant_expires <= now || effect.grant_expires < effect.expires_at_epoch_seconds ||
+        effect.capability_status !== "active" ||
         effect.policy_decision !== "allow" ||
-        (effect.policy_expires !== null && effect.policy_expires <= now) ||
+        (effect.policy_expires !== null && (effect.policy_expires <= now || effect.policy_expires < effect.expires_at_epoch_seconds)) ||
         (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
       return { status: "rejected" as const };
     }
-    const approvalId = uuid();
+    let approvalId:string,auditEventId:string;
+    try {
+      approvalId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     const expiresAt = effect.expires_at_epoch_seconds;
     const evidence = JSON.stringify({
       authority: "configured_owner_session", actorId, effectId: effect.effect_id,
@@ -526,18 +620,18 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       const results = await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_records
-           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+           (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
             authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
             created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-           VALUES (?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
-        ).bind(approvalId,effect.workload_id,actorId,authorityEvidenceSha256,effect.effect_sha256,
-          effect.policy_version,data.decision,now,expiresAt,data.idempotencyKey),
+           VALUES (?,?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.effect_id,effect.workload_id,actorId,authorityEvidenceSha256,
+          effect.effect_sha256,effect.policy_version,data.decision,now,expiresAt,data.idempotencyKey),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,?,?,?,?,?,?,?)`,
-        ).bind(uuid(),actorId,"agent.effect_approval_"+data.decision,"agent_effect_intent",
+        ).bind(auditEventId,actorId,"agent.effect_approval_"+data.decision,"agent_effect_intent",
           effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if (results.some(result => result.success !== true) ||
@@ -569,6 +663,8 @@ const effectApprovalRevocationInput = z.object({
 export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
   .validator(effectApprovalRevocationInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now() / 1000);
@@ -607,19 +703,26 @@ export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       effectSha256: effect.effect_sha256, reasonCode: data.reasonCode,
     });
     const payloadHash = await sha256Hex(details);
+    let approvalRevocationEventId:string,auditEventId:string;
+    try {
+      approvalRevocationEventId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     try {
       const results = await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_events
            (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
            VALUES (?,?,'revoked',?,?,?,?)`,
-        ).bind(uuid(),effect.approval_id,actorId,data.reasonCode,data.idempotencyKey,now),
+        ).bind(approvalRevocationEventId,effect.approval_id,actorId,data.reasonCode,data.idempotencyKey,now),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.effect_approval_revoked','agent_effect_intent',?,?,?,?,?)`,
-        ).bind(uuid(),actorId,effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
+        ).bind(auditEventId,actorId,effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if (results.some(result => result.success !== true) ||
           results.some(result => (result.meta?.changes ?? 0) !== 1)) {
@@ -650,6 +753,8 @@ const humanReviewerGrantInput = z.object({
 export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
   .validator(humanReviewerGrantInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now()/1000);
@@ -678,7 +783,13 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
     const reviewer = await db.prepare("SELECT id FROM users WHERE id=? LIMIT 1")
       .bind(data.reviewerUserId).first<{id:string}>();
     if (!capability || !reviewer) return { status: "invalid_scope" as const };
-    const grantId=uuid();
+    let grantId:string,auditEventId:string;
+    try {
+      grantId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     const details=JSON.stringify({
       grantId,reviewerUserId:data.reviewerUserId,tenantId:data.tenantId,
       capabilityId:data.capabilityId,resourceType:capability.resource_type,
@@ -703,7 +814,7 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.reviewer_grant_issued','agent_reviewer_grant',?,?,?,?,?)`,
-        ).bind(uuid(),actorId,grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+        ).bind(auditEventId,actorId,grantId,details,payloadHash,data.idempotencyKey+":audit",now),
         db.prepare(
           `INSERT OR IGNORE INTO agent_review_notifications
            (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
@@ -741,6 +852,8 @@ const revokeHumanReviewerGrantInput = z.object({
 export const revokeAgentHumanReviewerGrant = createServerFn({method:"POST"})
   .validator(revokeHumanReviewerGrantInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId=await requireConfiguredOwner();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -757,19 +870,26 @@ export const revokeAgentHumanReviewerGrant = createServerFn({method:"POST"})
     if(!grant || grant.status!=="active") return {status:"rejected" as const};
     const details=JSON.stringify({grantId:data.grantId,reasonCode:data.reasonCode});
     const payloadHash=await sha256Hex(details);
+    let reviewerRevocationEventId:string,auditEventId:string;
+    try {
+      reviewerRevocationEventId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     try{
       const results=await db.batch([
         db.prepare(
           `INSERT INTO agent_reviewer_grant_events
            (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
            VALUES (?,?,'revoked',?,?,?,?)`,
-        ).bind(uuid(),data.grantId,actorId,data.reasonCode,data.idempotencyKey,now),
+        ).bind(reviewerRevocationEventId,data.grantId,actorId,data.reasonCode,data.idempotencyKey,now),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.reviewer_grant_revoked','agent_reviewer_grant',?,?,?,?,?)`,
-        ).bind(uuid(),actorId,data.grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+        ).bind(auditEventId,actorId,data.grantId,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
         return {status:"conflict" as const};
@@ -789,6 +909,8 @@ const humanEffectApprovalInput = z.object({
 export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
   .validator(humanEffectApprovalInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const actorId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -829,37 +951,39 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
     if(!effect || effect.approval_class!=="human" || effect.capability_approval_class!=="human")
       return {status:"rejected" as const};
     const prior=await db.prepare(
-      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+      "SELECT approval_id,effect_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
+      approval_id:string;effect_id:string|null;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
       approver_user_id:string;reviewer_grant_id:string|null;
     }>();
     if(prior){
-      if(prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
-        prior.decision!==data.decision || prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
+      if(prior.effect_id!==effect.effect_id || prior.effect_sha256!==effect.effect_sha256 ||
+        prior.policy_version!==effect.policy_version || prior.decision!==data.decision ||
+        prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
         return {status:"conflict" as const};
       return {status:"already_decided" as const,approvalId:prior.approval_id,decision:prior.decision};
     }
     // Recover a committed decision even if the client lost its response and
     // retries with a fresh idempotency key. Never create a second decision.
     const existingDecision=await db.prepare(
-      `SELECT approval.approval_id,approval.decision,approval.approver_user_id,
+      `SELECT approval.approval_id,approval.effect_id,approval.decision,approval.approver_user_id,
         approval.reviewer_grant_id,e.status AS effect_status,
         reviewer.status AS reviewer_status,reviewer.expires_at_epoch_seconds AS reviewer_expires,
         EXISTS(SELECT 1 FROM agent_approval_events revoked
           WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked
        FROM agent_approval_records approval
-       JOIN agent_effect_intents e ON e.effect_sha256=approval.effect_sha256
+       JOIN agent_effect_intents e ON approval.effect_id=e.effect_id
+         AND e.effect_sha256=approval.effect_sha256
          AND e.policy_version=approval.policy_version
        LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
-       WHERE approval.effect_sha256=? LIMIT 1`,
-    ).bind(effect.effect_sha256).first<{
-      approval_id:string;decision:"approved"|"rejected";approver_user_id:string;
+       WHERE approval.effect_id=? LIMIT 1`,
+    ).bind(effect.effect_id).first<{
+      approval_id:string;effect_id:string;decision:"approved"|"rejected";approver_user_id:string;
       reviewer_grant_id:string|null;effect_status:string;reviewer_status:string|null;
       reviewer_expires:number|null;approval_revoked:number;
     }>();
     if(existingDecision){
-      if(existingDecision.approver_user_id!==actorId ||
+      if(existingDecision.effect_id!==effect.effect_id || existingDecision.approver_user_id!==actorId ||
         existingDecision.decision!==data.decision || !existingDecision.reviewer_grant_id)
         return {status:"conflict" as const};
       if(existingDecision.decision==="rejected" && existingDecision.effect_status==="rejected")
@@ -893,7 +1017,13 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
       effect.resource_id,effect.operation,effect.policy_version,now,effect.expires_at_epoch_seconds)
       .first<{grant_id:string}>();
     if(!reviewerGrant) return {status:"rejected" as const};
-    const approvalId=uuid();
+    let approvalId:string,auditEventId:string;
+    try {
+      approvalId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     const details=JSON.stringify({
       authority:"tenant_scoped_reviewer_grant",actorId,reviewerGrantId:reviewerGrant.grant_id,
       effectId:effect.effect_id,effectSha256:effect.effect_sha256,policyVersion:effect.policy_version,
@@ -904,18 +1034,18 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
       const results=await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_records
-           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+           (approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id,
             authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
             created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
-           VALUES (?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
-        ).bind(approvalId,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
+           VALUES (?,?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.effect_id,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
           data.decision,now,effect.expires_at_epoch_seconds,data.idempotencyKey,reviewerGrant.grant_id),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,?,?,?,?,?,?,?)`,
-        ).bind(uuid(),actorId,"agent.effect_human_approval_"+data.decision,"agent_effect_intent",
+        ).bind(auditEventId,actorId,"agent.effect_human_approval_"+data.decision,"agent_effect_intent",
           effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
@@ -936,6 +1066,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
 /** Return only approval metadata inside the current user's exact active grant scope. */
 export const listHumanAgentApprovalQueue = createServerFn({method:"GET"})
   .handler(async ()=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -989,7 +1120,10 @@ export const listHumanAgentApprovalQueue = createServerFn({method:"GET"})
       operation:string;policy_version:string;created_at_epoch_seconds:number;expires_at_epoch_seconds:number;
       tenant_id:string;task_id:string;
     }>();
-    return {items:result.results ?? []};
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Human approval queue read was not confirmed by D1.");
+    }
+    return {items:result.results};
   });
 
 const humanApprovalDetailInput=z.object({
@@ -1000,6 +1134,7 @@ const humanApprovalDetailInput=z.object({
 export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
   .validator(humanApprovalDetailInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const db=requireDatabase();
     const now=Math.floor(Date.now()/1000);
@@ -1094,6 +1229,7 @@ export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
 /** Owner-only metadata listing for explicit reviewer-grant administration. */
 export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
   .handler(async ()=>{
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const db=requireDatabase();
     const result=await db.prepare(
@@ -1108,13 +1244,17 @@ export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
       status:string;not_before_epoch_seconds:number;expires_at_epoch_seconds:number;
       issued_by_user_id:string;created_at_epoch_seconds:number;revoked_at_epoch_seconds:number|null;
     }>();
-    return {grants:result.results??[]};
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Human reviewer grant list read was not confirmed by D1.");
+    }
+    return {grants:result.results};
   });
 
 
 /** Read the current user's durable approval inbox, scoped to still-pending work. */
 export const listMyAgentReviewNotifications=createServerFn({method:"GET"})
   .handler(async ()=>{
+    setPrivateNoStore();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const now=Math.floor(Date.now()/1000);
     const result=await requireDatabase().prepare(
@@ -1140,7 +1280,10 @@ export const listMyAgentReviewNotifications=createServerFn({method:"GET"})
       effect_type:string;resource_type:string;resource_id:string;operation:string;
       expires_at_epoch_seconds:number;tenant_id:string;
     }>();
-    return {notifications:result.results??[]};
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Agent review notification read was not confirmed by D1.");
+    }
+    return {notifications:result.results};
   });
 
 const markAgentReviewNotificationReadInput=z.object({
@@ -1151,6 +1294,8 @@ const markAgentReviewNotificationReadInput=z.object({
 export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
   .validator(markAgentReviewNotificationReadInput)
   .handler(async ({data})=>{
+    setPrivateNoStore();
+    requireSameOriginRequest();
     const reviewerId=await requireAuthenticatedAgentReviewer();
     const now=Math.floor(Date.now()/1000);
     const result=await requireDatabase().prepare(
@@ -1166,6 +1311,7 @@ export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
 
 /** Owner-only aggregate runtime health. No task payloads or identifiers are returned. */
 export const getAgentRuntimeHealth = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const ownerId = await requireConfiguredOwner();
   return readAgentRuntimeHealth(requireDatabase(), {
     authenticated: true,
@@ -1178,6 +1324,7 @@ export const getAgentRuntimeHealth = createServerFn({ method: "GET" }).handler(a
 /** Read-only quarantined-task inbox; authority is derived from the live session and exact reviewer grants. */
 export const listMyAgentTaskReviewInbox = createServerFn({ method: "GET" })
   .handler(async () => {
+    setPrivateNoStore();
     const reviewerId = await requireAuthenticatedAgentReviewer();
     return readAgentTaskReviewInbox(requireDatabase(), {
       authenticated: true,
@@ -1194,6 +1341,7 @@ const taskReviewDetailInput = z.object({
 export const readMyAgentTaskReviewDetail = createServerFn({ method: "GET" })
   .validator(taskReviewDetailInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     const reviewerId = await requireAuthenticatedAgentReviewer();
     return readAgentTaskReconciliationReviewDetail(requireDatabase(), {
       authenticated: true,
@@ -1212,6 +1360,7 @@ const revokeWorkloadCredentialInput = z.object({
 export const revokeAgentWorkloadCredential = createServerFn({ method: "POST" })
   .validator(revokeWorkloadCredentialInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
@@ -1235,6 +1384,7 @@ const revokeVerifierCredentialInput = z.object({
 export const revokeAgentVerifierCredential = createServerFn({ method: "POST" })
   .validator(revokeVerifierCredentialInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
@@ -1269,8 +1419,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
   .handler(async ({ data }) => {
     requireSameOriginRequest();
     // The one-time bearer must never be retained by browser, proxy or edge caches.
-    setResponseHeader("Cache-Control", "private, no-store");
-    setResponseHeader("Pragma", "no-cache");
+    setPrivateNoStore();
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
@@ -1305,6 +1454,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
 /** Owner-only list of verifier secret references awaiting deletion recovery. */
 export const listAgentVerifierSecretQuarantine = createServerFn({ method: "GET" })
   .handler(async () => {
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const result = await requireDatabase().prepare(
       `SELECT verifier_id,verifier_version,credential_version,
@@ -1317,7 +1467,10 @@ export const listAgentVerifierSecretQuarantine = createServerFn({ method: "GET" 
       reason_code:string; cleanup_attempts:number;
       first_failure_epoch_seconds:number; last_failure_epoch_seconds:number;
     }>();
-    return { quarantinedSecrets: result.results ?? [] };
+    if (result.success !== true || !Array.isArray(result.results)) {
+      throw new Error("Verifier secret quarantine read was not confirmed by D1.");
+    }
+    return { quarantinedSecrets: result.results };
   });
 
 const retryVerifierSecretCleanupInput = z.object({
@@ -1331,6 +1484,7 @@ const retryVerifierSecretCleanupInput = z.object({
 export const retryAgentVerifierSecretQuarantineCleanup = createServerFn({ method: "POST" })
   .validator(retryVerifierSecretCleanupInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
@@ -1339,7 +1493,7 @@ export const retryAgentVerifierSecretQuarantineCleanup = createServerFn({ method
        WHERE verifier_id=? AND verifier_version=? AND credential_version=? AND status='pending'
        LIMIT 2`,
     ).bind(data.verifierId,data.verifierVersion,data.credentialVersion).all<{credential_reference:string}>();
-    if (!Array.isArray(matches.results) || matches.results.length !== 1) {
+    if (matches.success !== true || !Array.isArray(matches.results) || matches.results.length !== 1) {
       throw new Error("Verifier quarantine identity is missing or ambiguous.");
     }
     return retryVerifierSecretCleanup(
@@ -1362,8 +1516,7 @@ const inspectAgentEnvelopeRootKeyRetirementInput = z.object({
 export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ method: "GET" })
   .validator(inspectAgentEnvelopeRootKeyRetirementInput)
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
-    setResponseHeader("Pragma", "no-cache");
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const env = bindings();
     const configuredRetiringIds = await readAgentEnvelopeRetiringRootKeyIds(env);
@@ -1387,8 +1540,7 @@ export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ meth
 /** Owner-only inventory of retiring key identifiers; returns no secret material. */
 export const listConfiguredAgentEnvelopeRetiringRootKeyIds = createServerFn({ method: "GET" })
   .handler(async () => {
-    setResponseHeader("Cache-Control", "private, no-store");
-    setResponseHeader("Pragma", "no-cache");
+    setPrivateNoStore();
     await requireConfiguredOwner();
     const env = bindings();
     await createAgentVerifierSecretEnvelopeStore(requireDatabase(), env);

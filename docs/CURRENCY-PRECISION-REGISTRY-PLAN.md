@@ -1,3 +1,7 @@
+> **CURRENT POLICY AUTHORITY — 2026-12-07:** Technical registry design/history only. Currency policy, active registry behavior and FX write boundary are controlled by current contracts and owner decisions. The current new-write policy is `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`; implementation traceability is `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. This document remains a technical/historical reference and must not override those sources.
+
+---
+
 > **Current controlling policy (2026-11-07):** historical reporting/comparison FX requirements in this proposal are superseded. No new FX conversion is permitted for reporting, commissions, reserves, wallets, TAHAWY, settlement, or payout. The only future FX use under consideration is an indicative customer-facing product-price equivalent, isolated in a separate display-only quote model. No provider, quote cache, or customer display-currency preference is active. Do not use runtime Intl as financial precision authority, seed a registry, or remove EGP-only commerce guards before source-rights clearance, immutable registry design, populated-database migration review, and explicit activation approval. Older sections remain historical audit evidence, not current authorization.
 
 # Currency Precision Registry — Draft Implementation Plan

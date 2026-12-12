@@ -72,7 +72,7 @@ describe("customer-owned order history boundary", () => {
     expect(fulfillmentApi).toContain("SELECT ?,?,'fulfilled'");
     expect(fulfillmentApi).toContain("const fulfilledEventIndex=statements.length");
     expect(fulfillmentApi).toContain("WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')");
-    expect(fulfillmentApi).toContain("!results[fulfilledEventIndex]?.meta?.changes");
+    expect(fulfillmentApi).toContain("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
     expect(fulfillmentApi).toContain("'fulfilled_event_guard'");
     expect(fulfillmentApi).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e");
     expect(fulfillmentApi).toContain("e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=?");
@@ -132,14 +132,43 @@ describe("customer-owned order history boundary", () => {
 
 test("customer order read models expose exact TAHAWY payer amounts and hide rounded v5 payer projections", () => {
   const source = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+  const projection = readFileSync(new URL("../src/lib/commerce/customer-order-payer-projection.ts", import.meta.url), "utf8");
   const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
   expect(source).toContain("remaining_buyer_commission_tahawy");
   expect(source).toContain("remaining_seller_commission_tahawy");
   expect(source).toContain("remaining_buyer_payable_total_tahawy");
   expect(source).toContain("CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor");
-  expect(source).toContain("const canonicalUnsigned = /^(0|[1-9][0-9]*)$/");
-  expect(source).toContain("BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare");
+  expect(projection).toContain("const CANONICAL_UNSIGNED = /^(0|[1-9][0-9]*)$/");
+  expect(projection).toContain("CANONICAL_UNSIGNED.test(row.remaining_total_commission_tahawy)");
+  expect(projection).toContain("const expected = splitCommissionPayersTahawy(BigInt(row.remaining_total_minor))");
+  expect(projection).toContain("row.remaining_total_commission_tahawy !== expected.commissionTahawy.toString()");
   expect(account).toContain("formatTahawyCurrencyAmount");
   expect(account).toContain("commission_payer_tahawy_rule_version");
   expect(account).toContain("عمولة المشتري الدقيقة 1.25%");
+});
+
+test("customer order history and detail reads require independent verified-IP ceilings before database queries", () => {
+  const source = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+  const historyStart = source.indexOf("export const getMyOrders");
+  const detailStart = source.indexOf("export const getMyOrderDetails", historyStart);
+  const history = source.slice(historyStart, detailStart);
+  const detail = source.slice(detailStart);
+  expect(source).toContain("async function allowCustomerOrderRead");
+  expect(source).toContain("requestIp()");
+  expect(source).toContain("digestKey(scope + \":\" + actorId + \":\" + ip)");
+  expect(source).toContain("incrementRateLimit(db, rateKey)");
+  expect(history).toContain('"customer-order-history-read", 60');
+  expect(history).toContain("orders: [] as CustomerOrderRow[]");
+  expect(history.indexOf("allowCustomerOrderRead")).toBeLessThan(history.indexOf("const result = await db.prepare("));
+  expect(detail).toContain('"customer-order-detail-read", 120');
+  expect(detail.indexOf("allowCustomerOrderRead")).toBeLessThan(detail.indexOf("const order = await db.prepare("));
+  expect(history).toContain("WHERE o.customer_user_id = ?");
+  expect(detail).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
+});
+
+
+test("customer order history RPCs normalize database and session read failures", () => {
+  expect(api).toContain("تعذر قراءة سجل الطلبات بأمان");
+  expect(api).toContain("تعذر قراءة تفاصيل الطلب وسجل أحداثه بأمان");
+  expect(api).toContain("تعذر تأكيد قراءة سجل أحداث الطلب");
 });

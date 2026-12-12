@@ -1,15 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb } from "../server/identity-context.server";
-import { digestHex } from "../server/request-security.server";
+import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
+import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 
 const uuid = () => crypto.randomUUID();
 
 export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
   const actor = await currentUser();
   if (!actor) {
     return { ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." };
@@ -39,19 +40,25 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     JOIN commission_pending_vault v ON v.id=l.vault_id
     JOIN orders o ON o.id=e.order_id
     WHERE e.unit_domain='tahawy_units' AND e.recipient_id=?
+      AND e.component IN ('vertical','horizontal')
       AND e.disposition='reward' AND v.state='policy_review' AND o.status='fulfilled'
     ORDER BY e.created_at,e.id
   `).bind(actor.id).all<{
-    id:string;order_id:string;component:"association"|"vertical"|"horizontal";
-    account_code:"merchant_association"|"vertical_merchant"|"vertical_customer"|"horizontal_merchant";
+    id:string;order_id:string;component:"vertical"|"horizontal";
+    account_code:"vertical_merchant"|"vertical_customer"|"horizontal_merchant";
     disposition:"reward";reason:string;amount_tahawy:string;source_currency:string;
     source_currency_minor_unit_precision:number;source_currency_definition_version_id:string;
     source_amount_minor:string;created_at:string;
   }>();
 
+  if (rows.success !== true || !Array.isArray(rows.results)
+    || pendingCommission.success !== true || !Array.isArray(pendingCommission.results)) {
+    return { ok: false as const, message: "تعذر تأكيد قراءة سجل TAHAWY أو مستحقات العمولة؛ أوقفنا عرض الأرصدة بدلاً من إظهار بيانات ناقصة." };
+  }
+
   // Until FX-context-aware aggregation is implemented, never silently drop
   // persisted conversion provenance from the account's balance grouping.
-  if ((rows.results ?? []).some((row) =>
+  if (rows.results.some((row) =>
     row.source_fx_snapshot_id !== null
     || row.source_fx_rule_version !== null
     || row.source_fx_rate_source !== null
@@ -64,13 +71,13 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
   let currencyContexts;
   try {
     // Never add TAHAWY totals from different source currencies into one threshold.
-    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results ?? []);
+    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results);
   } catch {
     // Fail closed if stored ledger facts are malformed or net to an impossible balance.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
   const pendingByCurrency = new Map<string,{sourceCurrency:string;sourceMinorDigits:number;currencyDefinitionVersionId:string;amount:bigint}>();
-  for (const entry of pendingCommission.results ?? []) {
+  for (const entry of pendingCommission.results) {
     const key = [entry.source_currency,entry.source_currency_minor_unit_precision,entry.source_currency_definition_version_id].join("|");
     const group = pendingByCurrency.get(key) ?? {
       sourceCurrency:entry.source_currency,sourceMinorDigits:entry.source_currency_minor_unit_precision,
@@ -81,7 +88,7 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
   }
   return {
     ok: true as const,
-    pendingCommissionEntries: (pendingCommission.results ?? []).map((entry) => ({
+    pendingCommissionEntries: pendingCommission.results.map((entry) => ({
       ...entry,
       claimable: false as const,
       status: "pending_receipt_or_policy_review" as const,
@@ -122,12 +129,14 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
 
 export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" })
   .validator(z.object({
-    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"]),
+    sourceEntitlementType: z.enum(["referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"]),
     sourceEntitlementId: z.string().trim().min(1).max(512),
     routeChoice: z.enum(["swenetr_threshold", "direct_live_currency"]),
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
+    try {
     const actor = await currentUser();
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
@@ -163,15 +172,25 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
     }
 
+    let rateAllowed: boolean;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+      const rateKey = await digestKey("tahawy-aggregation-choice:" + actor.id + ":" + ip);
+      rateAllowed = await incrementRateLimit(db, rateKey) <= 20;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد حد أمان اختيار تجميع TAHAWY؛ لم يُسجل أي اختيار."};
+    }
+    if (!rateAllowed) {
+      return {ok:false as const,message:"تم تجاوز عدد اختيارات تجميع TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
+    }
+
+    // Association rewards remain in the independent Association ledger and cannot enter TAHAWY aggregation.
     type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; status:string; amount_minor:string; order_status:string };
     let source: Source | null;
     if (data.sourceEntitlementType === "referral_tree_reward") {
       source = await db.prepare(
         "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
-      ).bind(data.sourceEntitlementId).first<Source>();
-    } else if (data.sourceEntitlementType === "association_reward_tahawy") {
-      source = await db.prepare(
-        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,COALESCE(CAST(p.amount_minor AS TEXT),'0') AS amount_minor,o.status AS order_status FROM association_reward_tahawy r LEFT JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.matched_product_id=r.matched_product_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? AND NOT EXISTS (SELECT 1 FROM association_pool_rewards mismatch WHERE mismatch.allocation_id=r.allocation_id AND mismatch.order_id=r.order_id AND mismatch.merchant_id=r.merchant_id AND (mismatch.currency<>r.currency OR mismatch.matched_product_id<>r.matched_product_id)) LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     } else if (data.sourceEntitlementType === "referral_v3_settlement_line") {
       // Cash-backed mixed-unit V3 reward lines require both their exact held
@@ -210,29 +229,45 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
     const sourceMinorDigits = 2;
 
-    const entryId = uuid();
+    let entryId: string;
+    try { entryId = uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لاختيار تجميع TAHAWY؛ لم يُسجل أي اختيار."};
+    }
     const confirmedAt = new Date().toISOString();
     try {
-      await db.prepare(
+      const result = await db.prepare(
         "INSERT INTO tahawy_aggregation_book_entries (id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id) VALUES (?,?,'claim',?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,'tahawy-aggregation-choice-v1',?,NULL)"
       ).bind(
         entryId, actor.id, data.routeChoice, data.sourceEntitlementType, source.id,
         source.amount_tahawy, source.amount_minor, source.currency,
         sourceMinorDigits, confirmedAt, data.idempotencyKey,
       ).run();
+      if (result.success !== true || Number(result.meta?.changes ?? 0) !== 1) {
+        throw new Error("TAHAWY aggregation choice insert was not confirmed");
+      }
     } catch {
-      // A concurrent request may have won either the idempotency key or source claim.
-      const retry = await db.prepare(
-        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries b WHERE b.idempotency_key=? AND b.entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=b.id) AND (b.source_entitlement_type <> 'referral_v3_tahawy_only_settlement_line' OR NOT EXISTS (SELECT 1 FROM commission_referral_v3_tahawy_only_settlement_lines l JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_reserves cr ON cr.allocation_id=s.allocation_id AND cr.bucket_key='referral' WHERE l.id=b.source_entitlement_id)) LIMIT 1"
-      ).bind(data.idempotencyKey).first<{
+      // Reconcile only an exact durable claim; an uncertain read is never success.
+      let retry: {
         id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
         source_entitlement_id:string; amount_tahawy:string; source_currency:string;
         source_minor_digits:number; idempotency_key:string;
-      }>();
+      } | null;
+      try {
+        retry = await db.prepare(
+          "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries b WHERE b.idempotency_key=? AND b.entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=b.id) AND (b.source_entitlement_type <> 'referral_v3_tahawy_only_settlement_line' OR NOT EXISTS (SELECT 1 FROM commission_referral_v3_tahawy_only_settlement_lines l JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_reserves cr ON cr.allocation_id=s.allocation_id AND cr.bucket_key='referral' WHERE l.id=b.source_entitlement_id)) LIMIT 1"
+        ).bind(data.idempotencyKey).first<{
+          id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
+          source_entitlement_id:string; amount_tahawy:string; source_currency:string;
+          source_minor_digits:number; idempotency_key:string;
+        }>();
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة تسجيل اختيار تجميع TAHAWY؛ لا تكرر الطلب بمفتاح جديد قبل مراجعة دفتر التجميع."};
+      }
       if (retry && retry.account_user_id === actor.id
         && retry.route_choice === data.routeChoice
         && retry.source_entitlement_type === data.sourceEntitlementType
-        && retry.source_entitlement_id === data.sourceEntitlementId) {
+        && retry.source_entitlement_id === data.sourceEntitlementId
+        && retry.idempotency_key === data.idempotencyKey) {
         return { ok: true as const, repeated: true as const, entryId: retry.id,
           routeChoice: retry.route_choice, amountTahawy: retry.amount_tahawy,
           sourceCurrency: retry.source_currency, sourceMinorDigits: retry.source_minor_digits,
@@ -245,6 +280,9 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       routeChoice: data.routeChoice, amountTahawy: source.amount_tahawy,
       sourceCurrency: source.currency, sourceMinorDigits,
       issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد تسجيل اختيار تجميع TAHAWY؛ لم نعلن نجاح العملية أو تنفيذ أي تسوية."};
+    }
   });
 
 
@@ -488,7 +526,7 @@ async function loadTahawyV3CompensationSource(
 export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ method: "GET" })
   .validator(z.object({ limit:z.number().int().min(1).max(100).default(50) }))
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control","private, no-store");
+    setPrivateNoStore();
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
@@ -504,6 +542,9 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
       source_mechanism_minor:string|null;source_mechanism_tahawy:string;reason_code:string;
       evidence_snapshot_json:string;evidence_snapshot_sha256:string;created_at:string;
     }>();
+    if (rows.success !== true || !Array.isArray(rows.results)) {
+      return {ok:false as const,message:"تعذر تأكيد قراءة حالات تعويض TAHAWY؛ أوقفنا قائمة المراجعة بدلاً من اعتبارها فارغة."};
+    }
     const cases: Array<{
       id:string;claimEntryId:string;sourceEntitlementType:string;sourceEntitlementId:string;
       beneficiaryUserId:string;sourceSettlementId:string;enrollmentId:string;reserveId:string|null;holdId:string;holdLineId:string;amountMinor:string;
@@ -511,7 +552,7 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
       sourceMechanismMinor:string|null;sourceMechanismTahawy:string;reasonCode:string;
       settlementPreparedByUserId:string|null;evidenceSnapshotSha256:string;createdAt:string;
     }> = [];
-    for (const row of rows.results??[]) {
+    for (const row of rows.results) {
       const current=await loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id);
       if (!current || current.snapshotJson!==row.evidence_snapshot_json
         || current.snapshotSha256!==row.evidence_snapshot_sha256
@@ -555,6 +596,7 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) return { ok:false as const, message:"سجّل الدخول أولًا لطلب مراجعة اختيار تجميع الطحاوي." };
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
@@ -563,12 +605,15 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
     }
     const db = requireDb();
     const existing = await db.prepare(
-      "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id=? OR idempotency_key=? LIMIT 2"
+      "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases c WHERE (claim_entry_id=? OR idempotency_key=?) AND EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.sequence=1 AND e.event_type='opened' AND e.actor_user_id=c.requester_user_id) LIMIT 2"
     ).bind(data.claimEntryId,data.idempotencyKey).all<{
       id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;
       evidence_snapshot_sha256:string;idempotency_key:string;
     }>();
-    if ((existing.results?.length ?? 0)>0) {
+    if (existing.success !== true || !Array.isArray(existing.results)) {
+      return {ok:false as const,message:"تعذر تأكيد قراءة طلبات التعويض السابقة؛ أوقفنا إنشاء طلب جديد."};
+    }
+    if (existing.results.length>0) {
       const row=existing.results?.[0];
       if (existing.results?.length===1 && row?.claim_entry_id===data.claimEntryId
         && row.requester_user_id===actor.id && row.reason_code===data.reasonCode
@@ -578,10 +623,28 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
       }
       return {ok:false as const,message:"يوجد طلب تعويض سابق لهذا الاستحقاق أو تعارض في مفتاح التكرار."};
     }
+    let rateAllowed: boolean;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+      const rateKey = await digestKey("tahawy-compensation-request:" + actor.id + ":" + ip);
+      rateAllowed = await incrementRateLimit(db, rateKey) <= 10;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد حد أمان طلب تعويض TAHAWY؛ لم يُنشأ طلب."};
+    }
+    if (!rateAllowed) {
+      return {ok:false as const,message:"تم تجاوز عدد طلبات مراجعة TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
+    }
     const source=await loadTahawyV3CompensationSource(db,data.claimEntryId,actor.id);
     if (!source) return {ok:false as const,message:"الاختيار غير مؤهل للتعويض أو لم تعد بيانات مصدره مطابقة؛ لم يُجرَ أي تعديل مالي."};
-    const caseId=uuid();
-    const eventId=uuid();
+    let caseId: string;
+    let eventId: string;
+    try {
+      caseId=uuid();
+      eventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لطلب تعويض TAHAWY؛ لم يُنشأ طلب."};
+    }
     const statements=[
       db.prepare("INSERT INTO tahawy_aggregation_compensation_cases(id,claim_entry_id,source_entitlement_type,source_entitlement_id,beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,amount_minor,amount_tahawy,source_currency,source_minor_digits,reason_code,evidence_snapshot_json,evidence_snapshot_sha256,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(caseId,source.claimId,source.sourceEntitlementType,source.sourceEntitlementId,
@@ -595,19 +658,30 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
           "tahawy-compensation-case-opened:"+caseId),
     ];
     try {
-      await db.batch(statements);
+      const results = await db.batch(statements);
+      if (!Array.isArray(results) || results.length !== 2
+        || results.some(result => result.success !== true)
+        || Number(results[0]?.meta?.changes ?? 0) !== 1
+        || Number(results[1]?.meta?.changes ?? 0) !== 1) {
+        throw new Error("TAHAWY compensation request batch was not fully confirmed");
+      }
       return {ok:true as const,repeated:false as const,caseId,
         evidenceSnapshotSha256:source.snapshotSha256,reviewPending:true as const,
         financialBoundary:{reversalCreated:false as const,returnPosted:false as const,payoutEnabled:false as const,liveCurrencyMoved:false as const}};
     } catch {
-      const retry=await db.prepare(
-        "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id=? OR idempotency_key=? LIMIT 2"
-      ).bind(data.claimEntryId,data.idempotencyKey).all<{
-        id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;
-        evidence_snapshot_sha256:string;idempotency_key:string;
-      }>();
-      const row=retry.results?.[0];
-      if (retry.results?.length===1 && row?.claim_entry_id===data.claimEntryId
+      let retry: {success:boolean;results?:Array<{id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;evidence_snapshot_sha256:string;idempotency_key:string}>};
+      try {
+        retry=await db.prepare(
+          "SELECT id,claim_entry_id,requester_user_id,reason_code,evidence_snapshot_sha256,idempotency_key FROM tahawy_aggregation_compensation_cases c WHERE (claim_entry_id=? OR idempotency_key=?) AND EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.sequence=1 AND e.event_type='opened' AND e.actor_user_id=c.requester_user_id) LIMIT 2"
+        ).bind(data.claimEntryId,data.idempotencyKey).all<{id:string;claim_entry_id:string;requester_user_id:string;reason_code:string;evidence_snapshot_sha256:string;idempotency_key:string}>();
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة طلب تعويض TAHAWY بعد تعثر الدفعة؛ لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل التعويضات."};
+      }
+      if (retry.success !== true || !Array.isArray(retry.results)) {
+        return {ok:false as const,message:"تعذر تأكيد قراءة طلب التعويض السابق؛ لا تبدأ طلبًا جديدًا قبل مراجعة السجل."};
+      }
+      const row=retry.results[0];
+      if (retry.results.length===1 && row?.claim_entry_id===data.claimEntryId
         && row.requester_user_id===actor.id && row.reason_code===data.reasonCode
         && row.idempotency_key===data.idempotencyKey) {
         return {ok:true as const,repeated:true as const,caseId:row.id,
@@ -625,6 +699,7 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
@@ -632,8 +707,8 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     }
     const db=requireDb();
     const existingApproval=await db.prepare(
-      "SELECT a.id,a.approver_user_id,a.idempotency_key,a.evidence_snapshot_sha256,c.claim_entry_id FROM tahawy_aggregation_compensation_approvals a JOIN tahawy_aggregation_compensation_cases c ON c.id=a.case_id WHERE a.case_id=? LIMIT 1"
-    ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string;claim_entry_id:string}>();
+      "SELECT a.id,a.approver_user_id,a.idempotency_key,a.evidence_snapshot_sha256,c.claim_entry_id,c.amount_minor FROM tahawy_aggregation_compensation_approvals a JOIN tahawy_aggregation_compensation_cases c ON c.id=a.case_id WHERE a.case_id=? LIMIT 1"
+    ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string;claim_entry_id:string;amount_minor:number}>();
     if (existingApproval) {
       const completed=await db.prepare(
         "SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
@@ -645,14 +720,31 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(data.caseId).all<{id:string}>();
+        if (returns.success !== true || !Array.isArray(returns.results)
+          || returns.results.length !== (existingApproval.amount_minor > 0 ? 2 : 1)) {
+          return {ok:false as const,message:"تعذر تأكيد اكتمال قيود الإرجاع السابقة؛ لم نعرض إعادة العملية كنجاح."};
+        }
         const reversal=await db.prepare(
           "SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1"
         ).bind(existingApproval.claim_entry_id).first<{id:string}>();
+        if (!reversal) return {ok:false as const,message:"قيد عكس الاستحقاق غير مكتمل؛ يلزم تدقيق السجل."};
         return {ok:true as const,repeated:true as const,caseId:data.caseId,
-          reversalEntryId:reversal?.id??null,returnEntryIds:(returns.results??[]).map(row=>row.id),
+          reversalEntryId:reversal.id,returnEntryIds:(returns.results).map(row=>row.id),
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
       return {ok:false as const,message:"تم اعتماد هذا الطلب مسبقًا أو أن مفتاح التكرار لا يطابق العملية الأصلية."};
+    }
+    let rateAllowed: boolean;
+    try {
+      const ip = requestIp();
+      if (!ip) return {ok:false as const,message:"تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى."};
+      const rateKey = await digestKey("tahawy-compensation-approval:" + actor.id + ":" + ip);
+      rateAllowed = await incrementRateLimit(db, rateKey) <= 10;
+    } catch {
+      return {ok:false as const,message:"تعذر تأكيد حد أمان اعتماد تعويض TAHAWY؛ لم يُعتمد الطلب."};
+    }
+    if (!rateAllowed) {
+      return {ok:false as const,message:"تم تجاوز عدد محاولات اعتماد تعويض TAHAWY مؤقتًا. حاول بعد 15 دقيقة."};
     }
     const c=await db.prepare(
       "SELECT id,claim_entry_id,source_entitlement_type,source_entitlement_id,beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,amount_minor,amount_tahawy,source_currency,source_minor_digits,evidence_snapshot_json,evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_cases WHERE id=? LIMIT 1"
@@ -682,13 +774,23 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
       || source.sourceCurrency!==c.source_currency || source.sourceMinorDigits!==c.source_minor_digits) {
       return {ok:false as const,message:"تغيرت بيانات المصدر منذ فتح الطلب؛ أُوقف الاعتماد دون أي تعديل مالي."};
     }
-    const approvalId=uuid();
-    const reversalId=uuid();
-    const approvedEventId=uuid();
-    const completedEventId=uuid();
+    let approvalId: string;
+    let reversalId: string;
+    let approvedEventId: string;
+    let completedEventId: string;
+    let cashReturnId: string | null;
+    let tahawyReturnId: string;
+    try {
+      approvalId=uuid();
+      reversalId=uuid();
+      approvedEventId=uuid();
+      completedEventId=uuid();
+      cashReturnId=source.amountMinor>0?uuid():null;
+      tahawyReturnId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لاعتماد تعويض TAHAWY؛ لم يُعتمد الطلب."};
+    }
     const approvedAt=new Date().toISOString();
-    const cashReturnId=source.amountMinor>0?uuid():null;
-    const tahawyReturnId=uuid();
     const reversalKey="tahawy-compensation-reversal:"+c.id;
     const statements=[
       db.prepare("INSERT INTO tahawy_aggregation_compensation_approvals(id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at) VALUES (?,?,?,?,?,?,?)")
@@ -723,28 +825,45 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         evidenceSnapshotSha256:c.evidence_snapshot_sha256,approvalReason:data.approvalReason,
       }),"tahawy-compensation-case-completed:"+c.id));
     try {
-      await db.batch(statements);
+      const results = await db.batch(statements);
+      if (!Array.isArray(results) || results.length !== statements.length
+        || results.some(result => result.success !== true)
+        || results.some(result => Number(result.meta?.changes ?? 0) !== 1)) {
+        throw new Error("TAHAWY compensation approval batch was not fully confirmed");
+      }
       return {ok:true as const,repeated:false as const,caseId:c.id,reversalEntryId:reversalId,
         returnEntryIds:[...(cashReturnId?[cashReturnId]:[]),tahawyReturnId],
         financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const,budgetSurplusChanged:false as const}};
     } catch {
-      const completed=await db.prepare(
-        "SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
-      ).bind(c.id).first<{id:string;approval_reason:string|null;evidence_snapshot_sha256:string|null}>();
-      const approval=await db.prepare(
-        "SELECT id,approver_user_id,idempotency_key,evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_approvals WHERE case_id=? LIMIT 1"
-      ).bind(c.id).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string}>();
+      let completed: {id:string;approval_reason:string|null;evidence_snapshot_sha256:string|null}|null;
+      let approval: {id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string}|null;
+      try {
+        [completed,approval]=await Promise.all([
+          db.prepare("SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1").bind(c.id).first<{id:string;approval_reason:string|null;evidence_snapshot_sha256:string|null}>(),
+          db.prepare("SELECT id,approver_user_id,idempotency_key,evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_approvals WHERE case_id=? LIMIT 1").bind(c.id).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string}>(),
+        ]);
+      } catch {
+        return {ok:false as const,message:"تعذر تأكيد نتيجة اعتماد تعويض TAHAWY بعد تعثر الدفعة؛ لا تكرر الاعتماد قبل مراجعة سجل التعويضات."};
+      }
       if (completed && approval?.approver_user_id===actor.id && approval.idempotency_key===data.idempotencyKey
         && completed.approval_reason===data.approvalReason
         && completed.evidence_snapshot_sha256===approval.evidence_snapshot_sha256) {
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(c.id).all<{id:string}>();
-        const reversal=await db.prepare(
-          "SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1"
-        ).bind(c.claim_entry_id).first<{id:string}>();
-        return {ok:true as const,repeated:true as const,caseId:c.id,reversalEntryId:reversal?.id??null,
-          returnEntryIds:(returns.results??[]).map(row=>row.id),
+        if (returns.success !== true || !Array.isArray(returns.results)
+          || returns.results.length !== (source.amountMinor > 0 ? 2 : 1)) {
+          return {ok:false as const,message:"تعذر تأكيد اكتمال قيود الإرجاع بعد الاسترداد المتزامن؛ لم نعرض إعادة العملية كنجاح."};
+        }
+        let reversal: {id:string}|null;
+        try {
+          reversal=await db.prepare("SELECT id FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=? LIMIT 1").bind(c.claim_entry_id).first<{id:string}>();
+        } catch {
+          return {ok:false as const,message:"تعذر تأكيد قيد عكس استحقاق TAHAWY؛ لا تكرر الاعتماد قبل مراجعة السجل."};
+        }
+        if (!reversal) return {ok:false as const,message:"قيد عكس الاستحقاق غير مكتمل؛ يلزم تدقيق السجل."};
+        return {ok:true as const,repeated:true as const,caseId:c.id,reversalEntryId:reversal.id,
+          returnEntryIds:(returns.results).map(row=>row.id),
           financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
       }
       return {ok:false as const,message:"تعذر تنفيذ التعويض؛ لم يُعتمد أي إرجاع جزئي، وتم الحفاظ على السجلات والحجوزات الأصلية."};

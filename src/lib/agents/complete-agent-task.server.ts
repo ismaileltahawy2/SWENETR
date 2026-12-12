@@ -220,7 +220,8 @@ export async function completeAgentTask(
       input.taskId,input.leaseId,input.leaseId,now),
   ]);
 
-  if (batch.some(result => result.success !== true) ||
+  if (!Array.isArray(batch) || batch.length !== 4 ||
+      batch.some(result => result.success !== true) ||
       batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }

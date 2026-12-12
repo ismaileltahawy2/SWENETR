@@ -1,5 +1,6 @@
 export { registerAccount, loginAccount, logoutAccount, getAccount } from "./identity.functions";
 export { placeOrder } from "./order.functions";
+export { requestGuestOrderClaim, verifyGuestOrderClaim } from "./guest-order-claim.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
 export { getMyOrders, getMyOrderDetails } from "./customer-orders.functions";
 export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
@@ -12,6 +13,7 @@ export { reviewCanonicalProductIdentity } from "./product.functions";
 
 export { getMerchantDashboard } from "./merchant-dashboard.functions";
 export { updateOrderStatus } from "./order-fulfillment.functions";
+export { partiallyCancelOrder } from "./order-partial-cancellation.functions";
 
 /** Legacy compatibility endpoint: FX is display-only, not a financial reporting conversion. */
 export { createOrderReportingConversion } from "./fx-display.functions";

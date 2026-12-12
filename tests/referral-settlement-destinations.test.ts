@@ -381,3 +381,82 @@ test("creates a distinct vertical held component and does not absorb or reclassi
   expect(result.totalReclassifiedMinor + result.totalHeldMinor).toBe(100);
   expect(result.budgetSurplusDestinations).toEqual([]);
 });
+
+test("rejects buyer or seller principals from legacy vertical and horizontal destination rows", () => {
+  const verticalPlan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 10,
+    referralTreeShareMinor: 10,
+    transactionReferralShareMinor: 0,
+    verifiedRootToLeafUserIds: ["customer-principal"],
+    verifiedEligibleMerchantIds: [],
+  });
+  const verticalAncestry: VerifiedReferralAncestry = {
+    ok: true,
+    rootToLeafUserIds: ["customer-principal"],
+    edgeIdsRootToLeaf: ["edge-customer-principal"],
+    ruleVersions: ["referral-tree-v1-parent-half-child"],
+  };
+  expect(() => buildReferralSettlementDestinations({
+    orderId: "order-principal-vertical",
+    allocationId: "allocation-principal-vertical",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "customer-principal",
+    executingMerchantId: "merchant-executor",
+    evidenceSha256: digest,
+    journeySessionId: null,
+    journeySnapshotSha256: null,
+    ancestry: verticalAncestry,
+    fulfilledJourneyHops: [],
+    plan: verticalPlan,
+  })).toThrow(/transaction principal/);
+
+  const sellerVerticalPlan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 10,
+    referralTreeShareMinor: 10,
+    transactionReferralShareMinor: 0,
+    verifiedRootToLeafUserIds: ["merchant-executor"],
+    verifiedEligibleMerchantIds: [],
+  });
+  expect(() => buildReferralSettlementDestinations({
+    orderId: "order-seller-principal-vertical",
+    allocationId: "allocation-seller-principal-vertical",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "customer-other",
+    executingMerchantId: "merchant-executor",
+    evidenceSha256: digest,
+    journeySessionId: null,
+    journeySnapshotSha256: null,
+    ancestry: {
+      ok: true,
+      rootToLeafUserIds: ["merchant-executor"],
+      edgeIdsRootToLeaf: ["edge-seller-principal"],
+      ruleVersions: ["referral-tree-v1-parent-half-child"],
+    },
+    fulfilledJourneyHops: [],
+    plan: sellerVerticalPlan,
+  })).toThrow(/transaction principal/);
+
+  const horizontalPlan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 10,
+    referralTreeShareMinor: 0,
+    transactionReferralShareMinor: 10,
+    verifiedRootToLeafUserIds: [],
+    verifiedEligibleMerchantIds: ["merchant-a"],
+  });
+  expect(() => buildReferralSettlementDestinations({
+    orderId: "order-principal-horizontal",
+    allocationId: "allocation-principal-horizontal",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "merchant-a",
+    executingMerchantId: "merchant-c",
+    evidenceSha256: digest,
+    journeySessionId: "journey-principal-horizontal",
+    journeySnapshotSha256: digest,
+    ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+    fulfilledJourneyHops: hops,
+    plan: horizontalPlan,
+  })).toThrow(/transaction referral beneficiary/);
+});

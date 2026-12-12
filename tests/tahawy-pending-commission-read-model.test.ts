@@ -25,7 +25,16 @@ test("pending TAHAWY balances retain source currency precision and definition wi
 });
 
 test("pending V2 commission TAHAWY lines cannot enter the legacy aggregation claim endpoint", () => {
-  expect(api).toContain('sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"])');
+  expect(api).toContain('sourceEntitlementType: z.enum(["referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"])');
   expect(api).not.toContain('"commission_pending_tahawy_line"');
   expect(api).not.toContain('"commission_ledger_entry"');
+});
+
+test("TAHAWY ledger and compensation queues reject unconfirmed reads instead of returning empty lists", () => {
+  expect(api).toContain("pendingCommission.success !== true || !Array.isArray(pendingCommission.results)");
+  expect(api).toContain("تعذر تأكيد قراءة حالات تعويض TAHAWY");
+  expect(api).toContain("returns.success !== true || !Array.isArray(returns.results)");
+  expect(api).not.toContain("rows.results ?? []");
+  expect(api).not.toContain("pendingCommission.results ?? []");
+  expect(api).not.toContain("returns.results??[]");
 });

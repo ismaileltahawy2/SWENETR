@@ -5,12 +5,13 @@ import { join } from "node:path";
 test("merchant dashboard does not present unresolved destination allocation as approved", () => {
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
 
-  expect(dashboard).toContain("المشتري 1.25% ويتحمل البائع 1.25%");
-  expect(dashboard).toContain("توزيع العمولة داخليًا");
-  expect(dashboard).not.toContain("50% للمشروع");
-  expect(dashboard).toContain("20% لشجرة إحالات التسجيل");
-  expect(dashboard).toContain("20% لإحالة البيع");
+  expect(dashboard).toContain("المشتري 1.25% ويتحمل التاجر 1.25%");
+  expect(dashboard).toContain("50% للمشروع");
   expect(dashboard).toContain("10% لجمعية التجار");
+  expect(dashboard).toContain("20% للمسار الأفقي");
+  expect(dashboard).toContain("20% للمسار الرأسي");
+  expect(dashboard).toContain("تذهب حصته إلى فائض الميزانية ولا تنتقل إلى المسار الآخر");
+  expect(dashboard).not.toContain("توزيع العمولة داخليًا بين المشروع والإحالات والجمعية قيد المراجعة النهائية");
   expect(dashboard).not.toContain("قاعدة 50/40/10");
 });
 
@@ -23,13 +24,15 @@ test("checkout shows the buyer 1.25% contribution separately from merchant gross
   expect(storefront).toContain("عمولة المشتري 1.25%");
   expect(storefront).toContain("إجمالي ما سيدفعه المشتري");
   expect(storefront).toContain("buyerFeePreview.grossSaleMinor");
-  expect(storefront).toContain("buyerFeePreview.buyerCommissionMinor");
-  expect(storefront).toContain("buyerFeePreview.buyerPayableTotalMinor");
-  expect(storefront).toContain("calculateBuyerPaidCommissionOrderPrice");
-  expect(storefront).toContain("return priceMinor");
-  expect(orderApi).toContain("buyerCommissionPrice.sellerCommissionMinor");
+  expect(storefront).toContain("buyerFeePreview.buyerCommissionTahawy");
+  expect(storefront).toContain("buyerFeePreview.sellerCommissionTahawy");
+  expect(storefront).toContain("buyerFeePreview.buyerPayableTotalTahawy");
+  expect(storefront).toContain("splitCommissionPayersTahawy(grossMinor)");
+  expect(storefront).toContain("return null");
+  expect(orderApi).toContain("buyerCommissionPrice?.buyerCommissionMinor");
+  expect(orderApi).toContain("buyerCommissionPrice?.sellerCommissionMinor");
   expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
-  expect(orderApi).toContain("حُفظت لقطتا حصة المشتري والبائع بصورة منفصلة");
+  expect(orderApi).toContain("buyerCommissionTahawy: row.buyer_commission_tahawy");
   expect(dashboard).toContain("حصة البائع 1.25%");
   expect(dashboard).toContain("حصة البائع المسجلة وفق السياسة التاريخية");
   expect(dashboard).toContain("commission-policy-v5-ordinary-250bp-shared-payers");

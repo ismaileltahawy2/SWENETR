@@ -6,9 +6,10 @@
  * is grossMinor * 1,250,000 TAHAWY. Never round the full commission to a
  * currency minor unit before splitting it between payers.
  *
- * This module is a precision primitive only. Order snapshots, SQL guards,
- * pending-vault records and canonical-ledger projections must be migrated
- * before this policy can be treated as integrated.
+ * This module is the exact TAHAWY precision primitive used by the current
+ * order-activation snapshot path. Migration 0305 validates the persisted
+ * snapshot fields and canonical JSON/hash; historical payer snapshots remain
+ * immutable and must continue to validate under their original rule version.
  */
 export const COMMISSION_PAYER_TAHAWY_PER_MINOR_UNIT_RATE = 1_250_000n;
 export const COMMISSION_PAYER_TAHAWY_RULE_VERSION =
@@ -91,9 +92,10 @@ export type CommissionPayerTahawyQuantityRevision = {
 };
 
 /**
- * Build an immutable, serializable TAHAWY payer snapshot for one order line.
- * The existing integer-minor snapshot remains untouched; callers must persist
- * this versioned object in dedicated columns before using it as an order gate.
+ * Build the immutable, serializable exact-TAHAWY payer snapshot for one order line.
+ * The current order-activation path persists this snapshot in dedicated order
+ * columns, where migration 0305 guards the one-way activation and later immutability.
+ * The integer-minor buyer/seller projection is a separate deterministic view.
  */
 export function snapshotCommissionPayerTahawyOrderLine(input: {
   lineId: string;
@@ -116,7 +118,7 @@ export function snapshotCommissionPayerTahawyOrderLine(input: {
   }
   if (!/^[A-Z]{3}$/.test(input.currency)
     || !Number.isSafeInteger(input.currencyMinorUnitPrecision)
-    || input.currencyMinorUnitPrecision < 0 || input.currencyMinorUnitPrecision > 6
+    || input.currencyMinorUnitPrecision < 0 || input.currencyMinorUnitPrecision > 4
     || typeof input.currencyDefinitionVersionId !== "string"
     || input.currencyDefinitionVersionId.length === 0
     || input.currencyDefinitionVersionId.trim() !== input.currencyDefinitionVersionId) {

@@ -1,3 +1,41 @@
+# Current test inventory and no-test checkpoint — 2026-12-09
+
+**Exact reviewed tree baseline:** `bddd7794d6f353e4a57880d70a3a95137048f8aa` on `integration/issue-202-218-architecture-20261203`.
+
+- The complete recursive tree contains 252 files under `tests/`, including 250 files matching `tests/**/*.test.ts` and helper/fixture entry points.
+- The broader repository contains 391 files under `src/`, 427 under `packages/`, 18 under `scripts/`, and 333 active numbered SQL migrations through 0348.
+- Nine explicit no-test guards are active across the seven GitHub Actions workflow files. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification have been run on the current review line after the latest source cleanups.
+- Earlier run evidence remains attached only to its exact historical SHA. The 2,145 pass / 4 fail result on SHA `65dad202...` is a prior failure checkpoint, not the current head's result. The adaptation-scanner failure on `c42ccb9...` was a static-check false positive on a test's plain-text compatibility-facade inspection; the scanner was corrected later. The Android run failed downloading Bun before dependency installation or tests.
+- This inventory records structural presence, not test coverage, test pass rate, or implementation completeness. The static review remains open; do not remove the hold until all source, route, migration, harness and documentation defects are reconciled and the owner authorizes verification.
+
+---
+
+# Historical test and acceptance inventory snapshot — 2026-12-07 (superseded)
+
+**Audited source/test SHA:** `d9f36bd25cf2a32b16dfa53fabfaf1d34ab9ddcd` on `integration/issue-202-218-architecture-20261203`.
+
+- The current integration tree contains **246** `tests/*.test.ts` files (the `tests/` subtree has 248 entries including helper/fixture paths). The full source/package test inventory is larger than the historical 2026-11-17 classification below.
+- Major test families present: agent control plane / mission and effect lifecycle; commission engine / payer snapshots / pending vault / canonical journal; referral V2/V3/V4; Association and Budget Surplus; TAHAWY and compensation; currency registry / precision / FX display; commerce order / fulfillment / cancellation / stock concurrency; canonical product identity / stockout routes; UI, authorization and HTTP/RPC security.
+- Exact full-suite evidence on the preceding SHA `65dad20220c0dba39ef1a5680c538fa7f0399b47`: **2,145 passed / 4 failed / 2,149 total** across 246 files. The four failures were in mission-cancellation finalization. The same run's UI contract, adaptation contract, lint and typecheck steps passed; downstream FNF, FNF React, Quanta, D1, rollback, backup/restore, Worker, transport, currency, security and production-build steps were skipped.
+- Root cause: the quiescence snapshot uses migration 0214's `agent_mission_cancellation_source_revisions`; request-creation race checks use migration 0216's separate `agent_mission_cancellation_request_source_revisions`. An intermediate migration 0337 incorrectly crossed the two revision domains and has been removed from the active tree. Tests now assign distinct values to both domains and verify that finalization uses the 0214 quiescence counter.
+- CircleCI `ci/circleci: verify` reports SUCCESS on the corrected source/test SHA `d9f36bd...`. At audit time no GitHub Actions run was returned for this exact SHA; the Android/DroidRunner exit-code-0 result is also not established. Therefore the test suite and acceptance ladder remain **NOT ACCEPTED** until exact-head re-execution.
+- The active DroidRunner workflow is configured to run the complete suite on Android ARM64 with a 15-second per-test deadline; the deadline is platform configuration, not permission to skip slow tests.
+- The dedicated local D1 harness remains a separate gate. SQLite tests and source-contract tests do not establish Wrangler/D1 trigger compilation, populated upgrade, rollback, backup/restore, Worker transport or real concurrency.
+- No test bypass, test deletion, relaxed expected result, production D1 write, deployment or financial activation is authorized as a way to close these defects.
+
+## Required acceptance order
+
+1. Focused migration-0214/0216 revision-domain tests and all four mission-finalization regressions.
+2. Complete Bun suite: all 246 test files, zero failures.
+3. FNF, FNF React and Quanta package suites.
+4. UI/adaptation contracts, lint and typecheck on the same SHA.
+5. Clean and populated D1 replay, repeat-apply idempotency, foreign-key integrity, effective trigger/schema assertions, interrupted rollback and backup/restore.
+6. Worker build/runtime, server transport, currency precision runtime, HTTP/RPC security and production build.
+7. Android ARM64 DroidRunner/Termux complete run with exit code 0.
+8. Separate browser role journeys and hosted/production acceptance only after prior gates and explicit owner release approval.
+
+---
+
 # Current test inventory refresh — 2026-11-24 (reconciled)
 
 Audited ref: fix/shared-commission-payer-split-20261124 @ bb58c5d1c0da1632fd250c22a4705b021b0e937b.

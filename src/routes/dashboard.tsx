@@ -5,6 +5,7 @@ import { formatMerchantListedPrice, formatTahawyCurrencyAmount } from "@/lib/com
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createProduct, deleteMerchantProduct, listApprovedCurrencyDefinitions, updateMerchantProductPrice } from "@/lib/api/product.functions";
 import { createStockoutReferral, listMyStockoutReferrals, listStockoutReferralCandidates } from "@/lib/api/route.functions";
+import { restockMerchantProduct } from "@/lib/api/inventory.functions";
 import { getMerchantDashboard } from "@/lib/api/merchant-dashboard.functions";
 import { listMyNotifications, markMyNotificationRead } from "@/lib/api/notification.functions";
 import { updateOrderStatus } from "@/lib/api/order-fulfillment.functions";
@@ -52,6 +53,8 @@ function DashboardPage() {
   const [currencyOptions, setCurrencyOptions] = useState<Awaited<ReturnType<typeof listApprovedCurrencyDefinitions>>["currencies"]>([]);
   const [selectedCurrency, setSelectedCurrency] = useState("EGP");
   const [editingProductId, setEditingProductId] = useState("");
+  const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
+  const [restockIdempotencyKeys, setRestockIdempotencyKeys] = useState<Record<string, string>>({});
   const [repriceValue, setRepriceValue] = useState("");
   const [repriceCurrency, setRepriceCurrency] = useState("");
   const [routeOriginId, setRouteOriginId] = useState("");
@@ -71,6 +74,14 @@ function DashboardPage() {
     try {
       const d = await getMerchantDashboard();
       hasLoadedData.current = true;
+      if (d.readError) {
+        setData(null);
+        setTahawyStatus(null);
+        setTahawyLoading(false);
+        setLoadError(true);
+        setMessage("تعذر تأكيد قراءة بيانات لوحة التاجر؛ أوقفنا عرض النتائج بدل إظهار أرقام ناقصة.");
+        return;
+      }
       setData(d);
       setLoadError(false);
       try {
@@ -83,7 +94,12 @@ function DashboardPage() {
       }
       try {
         const currencyResult = await listApprovedCurrencyDefinitions();
-        setCurrencyOptions(currencyResult.currencies);
+        if (currencyResult.readError) {
+          setCurrencyOptions([]);
+          setMessage("تعذر تأكيد قراءة سجل العملات المعتمدة؛ أوقفنا اختيار عملة جديدة بدل استخدام قائمة ناقصة.");
+        } else {
+          setCurrencyOptions(currencyResult.currencies);
+        }
         setSelectedCurrency((current) => currencyResult.currencies.some((item) => item.currency_code === current)
           ? current
           : currencyResult.currencies[0]?.currency_code ?? "EGP");
@@ -92,13 +108,23 @@ function DashboardPage() {
       }
       try {
         const inbox = await listMyNotifications();
-        setNotifications(inbox.notifications);
+        if (inbox.readError) {
+          setNotifications([]);
+          setMessage("تعذر تأكيد قراءة الإشعارات؛ أوقفنا عرض قائمة ناقصة.");
+        } else {
+          setNotifications(inbox.notifications);
+        }
       } catch {
         setNotifications([]);
       }
       try {
         const history = await listMyStockoutReferrals();
-        setRouteHistory(history.routes);
+        if (history.readError) {
+          setRouteHistory([]);
+          setMessage("تعذر تأكيد قراءة سجل إحالات نفاد المخزون؛ أوقفنا عرض سجل ناقص.");
+        } else {
+          setRouteHistory(history.routes);
+        }
       } catch {
         setRouteHistory([]);
       }
@@ -114,6 +140,42 @@ function DashboardPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  async function restockProduct(productId: string) {
+    const quantity = Number(restockQuantities[productId] ?? "1");
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000) {
+      setMessage("أدخل كمية صحيحة بين 1 و1,000,000.");
+      return;
+    }
+    const idempotencyKey = restockIdempotencyKeys[productId] ?? crypto.randomUUID();
+    if (!restockIdempotencyKeys[productId]) {
+      setRestockIdempotencyKeys((current) => ({ ...current, [productId]: idempotencyKey }));
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await restockMerchantProduct({ data: { productId, quantity, idempotencyKey } });
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setRestockIdempotencyKeys((current) => {
+        const next = { ...current };
+        delete next[productId];
+        return next;
+      });
+      setRestockQuantities((current) => ({ ...current, [productId]: "1" }));
+      setMessage(result.repeated
+        ? "تم التحقق من إضافة المخزون السابقة دون تكرارها."
+        : "تمت إضافة المخزون وتسجيل العملية وإغلاق حالة نفاد المخزون.");
+      await refresh();
+    } catch {
+      // Keep the same key and quantity after an uncertain response so retry is idempotent.
+      setMessage("تعذر تأكيد إضافة المخزون؛ أعد المحاولة بالكمية نفسها للتحقق دون تكرار العملية.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function repriceProduct(productId: string) {
     const definition = currencyOptions.find((item) => item.currency_code === repriceCurrency);
     const price = Number(repriceValue);
@@ -251,6 +313,11 @@ function DashboardPage() {
     if (!originalProductId) return;
     try {
       const result = await listStockoutReferralCandidates({ data: { originalProductId } });
+      if (result.readError) {
+        setCandidateProducts([]);
+        setMessage("تعذر تأكيد قراءة المنتجات المطابقة؛ أوقفنا عرض قائمة ناقصة ولم ننشئ إحالة.");
+        return;
+      }
       setCandidateProducts(result.candidates);
     } catch {
       setCandidateProducts([]);
@@ -598,7 +665,7 @@ function DashboardPage() {
                       </label>
                     </div>
                     {currencyOptions.length === 0 ? <p className="sw-form-hint">لا توجد عملات معاملات معتمدة حاليًا. لن يُنشأ المنتج حتى تتوفر عملة معتمدة في سجل العملات.</p> : null}
-                    <p className="sw-form-hint">السعر الذي تدخله هو سعر البيع الذي حدّده التاجر، ويظهر للعميل كما هو دون إضافة عمولة SWENETR إليه. تُحسب العمولة الإجمالية 2.5% بصورة مستقلة؛ ويتحمل المشتري 1.25% ويتحمل البائع 1.25%. توزيع العمولة داخليًا بين المشروع والإحالات والجمعية قيد المراجعة النهائية، ولا تُرحّل أي قيود توزيع قبل اعتماد جدول نهائي متوازن.</p>
+                    <p className="sw-form-hint">السعر الذي تدخله هو سعر البيع الذي حدّده التاجر، ويظهر للعميل كما هو دون إضافة عمولة SWENETR إليه. العمولة الإجمالية 2.5% بصورة مستقلة؛ يتحمل المشتري 1.25% ويتحمل التاجر 1.25%. يُوزّع إجمالي العمولة: 50% للمشروع، و10% لجمعية التجار، و20% للمسار الأفقي، و20% للمسار الرأسي. يُعالج كل مسار بصورة مستقلة؛ وإذا غاب مسار أو مستفيد مستحق، تذهب حصته إلى فائض الميزانية ولا تنتقل إلى المسار الآخر.</p>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <p className="sw-overline">مطابقة المنتج لجمعية التجار — املأ المواصفات الدقيقة إن توفرت</p>
                     <div className="sw-form-two">
@@ -656,6 +723,32 @@ function DashboardPage() {
                           <small>
                             {p.category} · مخزون: {p.stock}
                           </small>
+                          {p.stock === 0 && p.status === "active" ? (
+                            <div className="sw-owner-policy-form">
+                              <label>كمية إعادة التزويد
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={1000000}
+                                  step={1}
+                                  value={restockQuantities[p.id] ?? "1"}
+                                  disabled={busy || Boolean(restockIdempotencyKeys[p.id])}
+                                  onChange={(event) => setRestockQuantities((current) => ({ ...current, [p.id]: event.target.value }))}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                className="sw-button sw-button-gold"
+                                disabled={busy}
+                                onClick={() => void restockProduct(p.id)}
+                              >
+                                إضافة مخزون وإغلاق حالة النفاد
+                              </button>
+                              {restockIdempotencyKeys[p.id] ? (
+                                <small role="status">إعادة المحاولة ستستخدم مفتاح العملية والكمية نفسيهما لمنع الإضافة المكررة.</small>
+                              ) : null}
+                            </div>
+                          ) : null}
                           {p.currency_definition_is_current === 0 ? (
                             <>
                               <small role="status">العملة أو دقتها تغيّرت؛ المنتج مخفي عن المشترين حتى إعادة التسعير</small>

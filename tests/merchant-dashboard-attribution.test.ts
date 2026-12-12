@@ -97,12 +97,47 @@ test("merchant dashboard order list excludes orders whose product belongs to ano
 
 test("merchant order read model exposes exact remaining TAHAWY seller commission and net", () => {
   const api = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
+  const projection = readFileSync(new URL("../src/lib/commerce/merchant-order-payer-projection.ts", import.meta.url), "utf8");
   const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
   expect(api).toContain("remaining_total_commission_tahawy");
   expect(api).toContain("remaining_seller_commission_tahawy");
   expect(api).toContain("remaining_seller_net_tahawy");
   expect(api).toContain("orders.commission_payer_tahawy_rule_version IS NULL");
-  expect(api).toContain("BigInt(row.remaining_total_commission_tahawy)");
+  expect(projection).toContain("BigInt(row.remaining_total_minor)");
+  expect(projection).toContain("buyer_commission_minor: null");
+  expect(projection).toContain("seller_commission_minor: null");
+  expect(projection).toContain("buyer_payable_total_minor: null");
+  expect(projection).toContain("seller_net_minor: null");
+  expect(projection).toContain("const clearExactProjection");
+  expect(projection).toContain("return { ...masked, ...clearExactProjection }");
   expect(dashboard).toContain("formatTahawyCurrencyAmount");
   expect(dashboard).toContain("حصة البائع الدقيقة 1.25%");
+});
+
+test("merchant dashboard aggregate and correlated reads require verified-IP throttling", () => {
+  const api = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
+  const start = api.indexOf("export const getMerchantDashboard");
+  const handler = api.slice(start);
+  const auth = handler.indexOf('user.role !== "merchant"');
+  const limiter = handler.indexOf('digestKey("merchant-dashboard-read:" + user.id + ":" + ip)');
+  const queryBatch = handler.indexOf("const [products, orders, stats] = await Promise.all([");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 60");
+  expect(handler).toContain("LIMIT 50");
+  expect(auth).toBeGreaterThanOrEqual(0);
+  expect(limiter).toBeGreaterThan(auth);
+  expect(queryBatch).toBeGreaterThan(limiter);
+  expect(handler).toContain("COUNT(orders.id) AS orders");
+});
+
+
+test("merchant dashboard does not present failed or partial D1 reads as empty business data", () => {
+  const api = readFileSync(new URL("../src/lib/api/merchant-dashboard.functions.ts", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(api).toContain("products.success !== true");
+  expect(api).toContain("orders.success !== true");
+  expect(api).toContain("readError:true as const");
+  expect(dashboard).toContain("if (d.readError)");
+  expect(dashboard).toContain("أوقفنا عرض النتائج بدل إظهار أرقام ناقصة");
 });

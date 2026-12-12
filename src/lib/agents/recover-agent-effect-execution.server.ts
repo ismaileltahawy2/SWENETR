@@ -54,9 +54,12 @@ interface AttemptRecoveryRow {
   policy_decision: string;
   policy_created_at: number;
   policy_expires_at: number | null;
-  approval_decision: string;
-  approval_expires_at: number;
+  approval_class: string;
+  approval_id: string | null;
+  approval_decision: string | null;
+  approval_expires_at: number | null;
   approval_revoked: number;
+  no_approval_authorization_id: string | null;
   reviewer_grant_id: string | null;
   reviewer_status: string | null;
   reviewer_not_before: number | null;
@@ -99,10 +102,12 @@ export async function recoverAgentEffectExecutionAttempt(
         g.not_before_epoch_seconds AS grant_not_before,g.expires_at_epoch_seconds AS grant_expires_at,
         c.status AS capability_status,p.decision AS policy_decision,
         p.created_at_epoch_seconds AS policy_created_at,p.expires_at_epoch_seconds AS policy_expires_at,
+        e.approval_class,e.approval_id,
         approval.decision AS approval_decision,
         approval.expires_at_epoch_seconds AS approval_expires_at,
         EXISTS(SELECT 1 FROM agent_approval_events event
           WHERE event.approval_id=approval.approval_id AND event.event_type='revoked') AS approval_revoked,
+        no_approval.authorization_id AS no_approval_authorization_id,
         reviewer.grant_id AS reviewer_grant_id,reviewer.status AS reviewer_status,
         reviewer.not_before_epoch_seconds AS reviewer_not_before,
         reviewer.expires_at_epoch_seconds AS reviewer_expires_at,
@@ -118,8 +123,9 @@ export async function recoverAgentEffectExecutionAttempt(
      JOIN agent_capability_grants g ON g.grant_id=e.grant_id
      JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
      JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
-     JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
+     LEFT JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
      LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
+     LEFT JOIN agent_effect_no_approval_authorizations no_approval ON no_approval.effect_id=e.effect_id
      WHERE attempt.attempt_id=? LIMIT 1`,
   ).bind(input.attemptId).first<AttemptRecoveryRow>();
 
@@ -144,12 +150,14 @@ export async function recoverAgentEffectExecutionAttempt(
     row.grant_not_before>now || row.grant_expires_at<=now ||
     row.capability_status!=="active" || row.policy_decision!=="allow" ||
     row.policy_created_at>now || (row.policy_expires_at!==null && row.policy_expires_at<=now) ||
-    row.approval_decision!=="approved" || row.approval_expires_at<=now ||
-    row.approval_revoked!==0 ||
-    (row.reviewer_grant_id!==null &&
-      (row.reviewer_status!=="active" || row.reviewer_not_before===null ||
-       row.reviewer_not_before>now || row.reviewer_expires_at===null ||
-       row.reviewer_expires_at<=now || row.reviewer_revoked!==0));
+    (row.approval_class==="none"
+      ? row.approval_id!==null || row.no_approval_authorization_id===null
+      : row.approval_decision!=="approved" || row.approval_expires_at===null ||
+        row.approval_expires_at<=now || row.approval_revoked!==0 ||
+        (row.reviewer_grant_id!==null &&
+          (row.reviewer_status!=="active" || row.reviewer_not_before===null ||
+           row.reviewer_not_before>now || row.reviewer_expires_at===null ||
+           row.reviewer_expires_at<=now || row.reviewer_revoked!==0)));
   if (!invalidated) return {status:"not_expired"};
 
   const evidence=JSON.stringify({
@@ -180,7 +188,9 @@ export async function recoverAgentEffectExecutionAttempt(
     policyExpiresAtEpochSeconds:row.policy_expires_at,
     reviewerNotBeforeEpochSeconds:row.reviewer_not_before,
     reviewerExpiresAtEpochSeconds:row.reviewer_expires_at,
+    approvalClass:row.approval_class,
     approvalRevoked:row.approval_revoked===1,
+    noApprovalAuthorizationId:row.no_approval_authorization_id,
     reviewerRevoked:row.reviewer_revoked===1,
     externalOutcomeObserved:false,
     retryPermitted:false,
@@ -202,8 +212,9 @@ export async function recoverAgentEffectExecutionAttempt(
              JOIN agent_capability_grants g ON g.grant_id=e.grant_id
              JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
              JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
-             JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
+             LEFT JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
              LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
+             LEFT JOIN agent_effect_no_approval_authorizations no_approval ON no_approval.effect_id=e.effect_id
              WHERE e.effect_id=agent_effect_execution_attempts.effect_id
                AND e.status='executing'
                AND (l.released_at_epoch_seconds IS NOT NULL
@@ -221,17 +232,20 @@ export async function recoverAgentEffectExecutionAttempt(
                  OR p.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
                  OR (p.expires_at_epoch_seconds IS NOT NULL AND
                    p.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER))
-                 OR approval.decision<>'approved'
-                 OR approval.expires_at_epoch_seconds<=?
-                 OR EXISTS (SELECT 1 FROM agent_approval_events revoked
-                   WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked')
-                 OR (reviewer.grant_id IS NOT NULL AND
-                   (reviewer.status<>'active'
-                     OR reviewer.not_before_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-                     OR reviewer.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-                     OR EXISTS (SELECT 1 FROM agent_reviewer_grant_events revoked
-                     WHERE revoked.grant_id=reviewer.grant_id AND revoked.event_type='revoked'))))
-           )`,
+                 OR (e.approval_class='none' AND (
+                   e.approval_id IS NOT NULL OR no_approval.authorization_id IS NULL))
+                 OR (e.approval_class<>'none' AND (
+                   approval.decision<>'approved'
+                   OR approval.expires_at_epoch_seconds<=?
+                   OR EXISTS (SELECT 1 FROM agent_approval_events revoked
+                     WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked')
+                   OR (reviewer.grant_id IS NOT NULL AND
+                     (reviewer.status<>'active'
+                       OR reviewer.not_before_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+                       OR reviewer.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+                       OR EXISTS (SELECT 1 FROM agent_reviewer_grant_events revoked
+                         WHERE revoked.grant_id=reviewer.grant_id AND revoked.event_type='revoked')))))
+           ))`,
       ).bind(now,evidenceHash,row.attempt_id,now,now,now),
       db.prepare(
         `UPDATE agent_effect_intents
@@ -247,29 +261,75 @@ export async function recoverAgentEffectExecutionAttempt(
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
          SELECT ?,'system',?,'agent.effect.execution_outcome_unknown',
            'agent_effect_execution_attempt',?,?,?, ?,?
-         WHERE EXISTS (SELECT 1 FROM agent_effect_execution_attempts
-           WHERE attempt_id=? AND status='outcome_unknown' AND outcome_sha256=?)
-           AND changes()=1`,
+         WHERE EXISTS (
+           SELECT 1
+           FROM agent_effect_execution_attempts attempt
+           JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+           WHERE attempt.attempt_id=? AND attempt.status='outcome_unknown'
+             AND attempt.outcome_sha256=?
+             AND effect.status='outcome_unknown' AND effect.outcome_sha256=?
+         )`,
       ).bind(crypto.randomUUID(),principal.identity,row.attempt_id,evidence,evidenceHash,
-        input.idempotencyKey+":audit",now,row.attempt_id,evidenceHash),
+        input.idempotencyKey+":outcome-unknown:audit",now,row.attempt_id,evidenceHash,evidenceHash),
     ]);
-    if(results.some(result=>result.success!==true) ||
-       results.some(result=>(result.meta?.changes??0)!==1)) return {status:"conflict"};
+    const allWritesCommitted = Array.isArray(results) && results.length===3 &&
+      results.every(result=>result.success===true && (result.meta?.changes??0)===1);
+    if(!allWritesCommitted) {
+      const current=await db.prepare(
+        `SELECT attempt.status AS attempt_status,attempt.outcome_sha256,
+            effect.status AS effect_status,effect.outcome_sha256 AS effect_outcome_sha256,
+            EXISTS (
+              SELECT 1 FROM agent_audit_events audit
+              WHERE audit.entity_type='agent_effect_execution_attempt'
+                AND audit.entity_id=attempt.attempt_id
+                AND audit.event_type='agent.effect.execution_outcome_unknown'
+                AND audit.actor_principal_type='system'
+                AND audit.actor_principal_id=?
+                AND audit.details_json=?
+                AND audit.payload_sha256=?
+                AND audit.idempotency_key=?
+            ) AS audit_recorded
+         FROM agent_effect_execution_attempts attempt
+         JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+         WHERE attempt.attempt_id=?`,
+      ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":outcome-unknown:audit",row.attempt_id).first<{
+        attempt_status:string;outcome_sha256:string|null;
+        effect_status:string;effect_outcome_sha256:string|null;audit_recorded:number;
+      }>();
+      if(current?.attempt_status==="outcome_unknown" &&
+         current.effect_status==="outcome_unknown" &&
+         current.outcome_sha256===current.effect_outcome_sha256 &&
+         current.outcome_sha256===evidenceHash && current.audit_recorded===1) {
+        return {status:"already_reconciled",attemptId:row.attempt_id,effectId:row.effect_id};
+      }
+      return {status:"conflict"};
+    }
   } catch {
     const current=await db.prepare(
       `SELECT attempt.status AS attempt_status,attempt.outcome_sha256,
-          effect.status AS effect_status,effect.outcome_sha256 AS effect_outcome_sha256
+          effect.status AS effect_status,effect.outcome_sha256 AS effect_outcome_sha256,
+          EXISTS (
+            SELECT 1 FROM agent_audit_events audit
+            WHERE audit.entity_type='agent_effect_execution_attempt'
+              AND audit.entity_id=attempt.attempt_id
+              AND audit.event_type='agent.effect.execution_outcome_unknown'
+              AND audit.actor_principal_type='system'
+              AND audit.actor_principal_id=?
+              AND audit.details_json=?
+              AND audit.payload_sha256=?
+              AND audit.idempotency_key=?
+          ) AS audit_recorded
        FROM agent_effect_execution_attempts attempt
        JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
        WHERE attempt.attempt_id=?`,
-    ).bind(row.attempt_id).first<{
+    ).bind(principal.identity,evidence,evidenceHash,input.idempotencyKey+":outcome-unknown:audit",row.attempt_id).first<{
       attempt_status:string;outcome_sha256:string|null;
-      effect_status:string;effect_outcome_sha256:string|null;
+      effect_status:string;effect_outcome_sha256:string|null;audit_recorded:number;
     }>();
     if(current?.attempt_status==="outcome_unknown" &&
        current.effect_status==="outcome_unknown" &&
        current.outcome_sha256===current.effect_outcome_sha256 &&
-       current.outcome_sha256===evidenceHash) {
+       current.outcome_sha256===evidenceHash && current.audit_recorded===1) {
       return {status:"already_reconciled",attemptId:row.attempt_id,effectId:row.effect_id};
     }
     return {status:"conflict"};

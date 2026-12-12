@@ -84,7 +84,10 @@ export async function dispatchReadyMissionTasks(
     `SELECT task_id,task_key,assigned_agent_id,status,not_before_epoch_seconds,deadline_epoch_seconds
      FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
   ).bind(input.missionId).all<MissionSchedulerTask>();
-  const tasks = rows.results ?? [];
+  if (rows.success !== true || !Array.isArray(rows.results)) {
+    throw new Error("Mission scheduler task selection was not confirmed by D1.");
+  }
+  const tasks = rows.results;
   const edges = await db.prepare(
     `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
      FROM agent_task_dependencies edge
@@ -92,6 +95,9 @@ export async function dispatchReadyMissionTasks(
      JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
      WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
   ).bind(input.missionId).all<{task_key:string;depends_on_task_key:string}>();
+  if (edges.success !== true || !Array.isArray(edges.results)) {
+    throw new Error("Mission scheduler dependency selection was not confirmed by D1.");
+  }
   const dependencies = new Map<string,string[]>();
   for (const edge of edges.results ?? []) {
     const values = dependencies.get(edge.task_key) ?? [];

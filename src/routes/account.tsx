@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { getAccount, logoutAccount } from "@/lib/api/identity.functions";
 import { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "@/lib/api/fx-display.functions";
 import { getMyOrders, getMyOrderDetails } from "@/lib/api/customer-orders.functions";
+import { requestGuestOrderClaim, verifyGuestOrderClaim } from "@/lib/api/guest-order-claim.functions";
 import { partiallyCancelOrder } from "@/lib/api/order-partial-cancellation.functions";
 import { getMyTahawyAggregationLedgerStatus } from "@/lib/api/tahawy.functions";
 import { TahawyPendingCommissionPanel } from "@/components/custom-ui/tahawy-pending-commission-panel";
@@ -112,6 +113,12 @@ function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [guestClaimOrderId, setGuestClaimOrderId] = useState("");
+  const [guestClaimContactType, setGuestClaimContactType] = useState<"email" | "phone">("phone");
+  const [guestClaimRequestToken, setGuestClaimRequestToken] = useState("");
+  const [guestClaimCode, setGuestClaimCode] = useState("");
+  const [guestClaimBusy, setGuestClaimBusy] = useState(false);
+  const [guestClaimMessage, setGuestClaimMessage] = useState("");
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [tahawyStatus, setTahawyStatus] = useState<TahawyStatusState | null>(null);
   const [tahawyLoading, setTahawyLoading] = useState(true);
@@ -246,6 +253,60 @@ function AccountPage() {
     }
   }
 
+  async function requestGuestClaim() {
+    const orderId = guestClaimOrderId.trim();
+    if (!orderId) {
+      setGuestClaimMessage(t("أدخل رقم الطلب أولًا.", "Enter the order ID first."));
+      return;
+    }
+    setGuestClaimBusy(true);
+    setGuestClaimMessage("");
+    setGuestClaimCode("");
+    try {
+      const result = await requestGuestOrderClaim({ data: { orderId, contactType: guestClaimContactType } });
+      if (result.ok) {
+        setGuestClaimRequestToken(result.requestToken ?? "");
+        setGuestClaimMessage(t(result.messageAr, result.messageEn));
+      } else {
+        setGuestClaimMessage(t(result.messageAr, result.messageEn));
+      }
+    } catch {
+      setGuestClaimMessage(t("تعذر استلام طلب التحقق. حاول لاحقًا.", "Could not submit the verification request. Try again later."));
+    } finally {
+      setGuestClaimBusy(false);
+    }
+  }
+
+  async function verifyGuestClaim() {
+    if (!guestClaimOrderId.trim() || !guestClaimRequestToken || !/^[0-9]{8}$/.test(guestClaimCode)) {
+      setGuestClaimMessage(t("أدخل رمز التحقق المكوّن من 8 أرقام.", "Enter the eight-digit verification code."));
+      return;
+    }
+    setGuestClaimBusy(true);
+    setGuestClaimMessage("");
+    try {
+      const result = await verifyGuestOrderClaim({
+        data: { orderId: guestClaimOrderId.trim(), requestToken: guestClaimRequestToken, code: guestClaimCode },
+      });
+      setGuestClaimMessage(t(result.messageAr, result.messageEn));
+      if (result.ok) {
+        setGuestClaimRequestToken("");
+        setGuestClaimCode("");
+        try {
+          const history = await getMyOrders();
+          if (history.ok) setOrders(history.orders);
+          else setOrdersMessage(history.message);
+        } catch {
+          setOrdersMessage(t("تم الربط، لكن تعذر تحديث سجل الطلبات الآن.", "The order was linked, but order history could not be refreshed."));
+        }
+      }
+    } catch {
+      setGuestClaimMessage(t("تعذر إتمام ربط الطلب. تحقق من الرمز أو اطلب رمزًا جديدًا.", "Could not link the order. Check the code or request a new one."));
+    } finally {
+      setGuestClaimBusy(false);
+    }
+  }
+
   async function savePreference() {
     setBusy(true);
     setMessage("");
@@ -336,6 +397,47 @@ function AccountPage() {
             <span>{orders.length} / 50</span>
           </div>
           <h2 id="customer-order-history-title">{t("طلباتك", "Your orders")}</h2>
+          <div className="sw-form" aria-labelledby="guest-order-claim-title">
+            <h3 id="guest-order-claim-title">{t("ربط طلب سابق كضيف", "Link a previous guest order")}</h3>
+            <p className="sw-form-foot">{t(
+              "يمكن ربط الطلب بحسابك بعد إثبات ملكية رقم الهاتف أو البريد المسجل عند إنشاء الطلب. لا تستخدم بريد الحساب وحده كدليل.",
+              "A guest order can be linked after proving ownership of the phone number or email recorded at checkout. Your account email alone is not proof.",
+            )}</p>
+            <label htmlFor="guest-claim-order-id">{t("رقم الطلب", "Order ID")}</label>
+            <input id="guest-claim-order-id" value={guestClaimOrderId} maxLength={120}
+              onChange={event => { setGuestClaimOrderId(event.target.value); setGuestClaimRequestToken(""); setGuestClaimCode(""); }}
+              autoComplete="off" />
+            <label htmlFor="guest-claim-contact-type">{t("وسيلة الاتصال المسجلة في الطلب", "Contact method recorded on the order")}</label>
+            <select id="guest-claim-contact-type" value={guestClaimContactType}
+              onChange={event => { setGuestClaimContactType(event.target.value as "email" | "phone"); setGuestClaimRequestToken(""); setGuestClaimCode(""); }}>
+              <option value="phone">{t("رقم الهاتف", "Phone number")}</option>
+              <option value="email">{t("البريد الإلكتروني", "Email address")}</option>
+            </select>
+            <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy || !loaded || Boolean(guestClaimRequestToken)}
+              onClick={() => void requestGuestClaim()}>
+              {guestClaimBusy ? t("جارٍ إرسال الطلب...", "Submitting...") : t("طلب رمز تحقق", "Request verification code")}
+            </button>
+            {guestClaimRequestToken && (
+              <>
+                <label htmlFor="guest-claim-code">{t("رمز التحقق (8 أرقام)", "Verification code (8 digits)")}</label>
+                <input id="guest-claim-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8}
+                  value={guestClaimCode} onChange={event => setGuestClaimCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 8))} />
+                <button className="sw-button sw-button-gold sw-submit" type="button" disabled={guestClaimBusy || guestClaimCode.length !== 8}
+                  onClick={() => void verifyGuestClaim()}>
+                  {guestClaimBusy ? t("جارٍ التحقق...", "Verifying...") : t("تحقق واربط الطلب", "Verify and link order")}
+                </button>
+                <button className="sw-button sw-submit" type="button" disabled={guestClaimBusy}
+                  onClick={() => { setGuestClaimRequestToken(""); setGuestClaimCode(""); setGuestClaimMessage(""); }}>
+                  {t("إعادة بدء التحقق", "Start verification again")}
+                </button>
+              </>
+            )}
+            {guestClaimMessage && <p className="sw-form-foot" role="status">{guestClaimMessage}</p>}
+            <p className="sw-form-foot">{t(
+              "يعتمد إتمام العملية على تفعيل قناة إرسال آمنة. لا يتم ربط الطلب أو فتح التنفيذ قبل نجاح التحقق.",
+              "Completion requires an active secure delivery channel. The order is not linked or eligible for fulfillment until verification succeeds.",
+            )}</p>
+          </div>
           {!loaded ? (
             <p className="sw-form-foot">{t("جارٍ تحميل الطلبات...", "Loading orders...")}</p>
           ) : ordersMessage ? (

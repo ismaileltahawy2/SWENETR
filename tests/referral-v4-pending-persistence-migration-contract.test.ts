@@ -31,8 +31,8 @@ test("V4 line schema preserves nullable subpaths for held and surplus outcomes",
   expect(migration).toContain("subpath TEXT CHECK(subpath IS NULL");
   expect(migration).toContain("disposition='held' AND recipient_id IS NULL AND subpath IS NULL");
   expect(migration).toContain("disposition='budget_surplus' AND recipient_id IS NULL AND subpath IS NULL");
-  expect(migration).toContain("mechanism='vertical' OR subpath IS NULL OR subpath IN ('vertical_merchant','vertical_customer')");
-  expect(migration).toContain("mechanism='horizontal' OR subpath IS NULL OR subpath='horizontal_merchant'");
+  expect(migration).toContain("mechanism='vertical' OR subpath IS NULL OR subpath='horizontal_merchant'");
+  expect(migration).toContain("mechanism='horizontal' OR subpath IS NULL OR subpath IN ('vertical_merchant','vertical_customer')");
   expect(migration).toContain("o.customer_user_id IS NULL OR NEW.recipient_id<>o.customer_user_id");
   expect(migration).toContain("JOIN json_each(e.value,'$[6]') b");
   expect(migration).toContain("CAST(b.key AS INTEGER)=NEW.depth_from_root");
@@ -41,8 +41,8 @@ test("V4 line schema preserves nullable subpaths for held and surplus outcomes",
 });
 
 test("V4 commit proves independent vertical and horizontal conservation and exact line materialization", () => {
-  expect(migration).toContain("SUM(amount_minor) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND mechanism='vertical'");
-  expect(migration).toContain("SUM(amount_minor) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND mechanism='horizontal'");
+  expect(migration).toContain("COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND mechanism='vertical'");
+  expect(migration).toContain("COALESCE(SUM(amount_minor),0) FROM commission_pending_referral_v4_lines l WHERE l.plan_id=p.id AND mechanism='horizontal'");
   expect(migration).toContain("NOT EXISTS (\n   SELECT 1 FROM json_each(p.plan_json,'$.lines') x");
   expect(migration).toContain("commission_pending_referral_v4_budget_surplus_entries");
   expect(migration).toContain("trg_pending_referral_v4_line_insert_guard");
@@ -65,13 +65,15 @@ test("pure V4 planner preserves the canonical evidence and separate unit-domain 
   expect(planner).toContain("REFERRAL_SETTLEMENT_POLICY_V4");
   expect(planner).toContain("snapshotCanonicalMaterial: snapshot.snapshotCanonicalMaterial");
   expect(planner).toContain("totalAccountedMinor !== totalInputMinor");
-  expect(planner).toContain("totalAccountedTahawy !== totalInputTahawy");
+  expect(planner).toContain("totalInputTahawy !== totalAccountedTahawy");
   expect(evidence).toContain("referral-channel-v3-sole-available-mechanism-transfer");
   expect(evidence).toContain("snapshotCanonicalMaterial: JSON.stringify(digestMaterial)");
 });
 
-test("design records that TAHAWY persistence waits for an immutable vault source snapshot", () => {
-  expect(design).toContain("TAHAWY");
+test("design keeps currency projections and TAHAWY source-pool evidence explicitly separated", () => {
+  expect(design).toContain("TAHAWY remains excluded");
+  expect(design).toContain("independent immutable source-pool snapshot");
+  expect(design).toContain("every V4 surplus line has exactly one matching mirror");
   expect(design).toContain("unfunded");
-  expect(design).toContain("source snapshot");
+  expect(planner).toContain("totalInputTahawy !== totalAccountedTahawy");
 });

@@ -67,6 +67,9 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
     "getOwnerReferralSettlementAudit",
     "getOwnerReferralSettlementEvidencePreview",
     "getOwnerTahawyAggregationCompensationQueue",
+    "getOwnerCurrencyDefinitionStatus",
+    "importAndApproveAllIso4217Currencies",
+    "listApprovedCurrencyDefinitions",
     "getPublicStats",
     "listMyNotifications",
     "listMyStockoutReferrals",
@@ -78,9 +81,11 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
     "logoutAccount",
     "markMyNotificationRead",
     "materializeOwnerReferralEntitlements",
+    "partiallyCancelOrder",
     "placeOrder",
     "recordMyTahawyAggregationChoice",
     "registerAccount",
+    "requestGuestOrderClaim",
     "requestMyBudgetSurplusCorrection",
     "requestMyTahawyAggregationCompensation",
     "restockMerchantProduct",
@@ -90,6 +95,7 @@ test("legacy commerce facade remains a valid re-export-only compatibility surfac
     "submitPublicMessage",
     "updateOrderStatus",
     "updateOwnerProjectShareException",
+    "verifyGuestOrderClaim",
   ].sort();
 
   expect([...exportedNames].sort()).toEqual(expectedExports);

@@ -30,7 +30,7 @@ const SNAPSHOT = JSON.stringify({
     },
     horizontalMerchant: {
       state: "verified_absent", orderId: "order-a", subjectId: "merchant-a",
-      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      source: "stockout_route_order_intents.accepted_order_preflight",
       evidenceIds: ["route-proof"], beneficiaryIds: [], snapshotDigest: "c".repeat(64),
       authoritativeComplete: true,
     },
@@ -58,6 +58,8 @@ function createDatabase() {
     );
   `);
   db.exec(migration);
+  db.exec(readFileSync(new URL("../migrations/0313_referral_v3_horizontal_absence_source_guard.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0314_referral_v3_vertical_preflight_source_guard.sql", import.meta.url), "utf8"));
   db.query("INSERT INTO users(id) VALUES ('merchant-a'),('customer-a')").run();
   db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   db.query(`

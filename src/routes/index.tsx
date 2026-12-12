@@ -5,7 +5,8 @@ import { listPublicStockoutRouteOptions, startStockoutRouteJourney } from "@/lib
 import { placeOrder } from "@/lib/api/order.functions";
 import { getPublicStats } from "@/lib/api/public-stats.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
-import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
+import { splitCommissionPayersTahawy } from "@/lib/commerce/commission-payer-tahawy";
+import { formatTahawyAmount } from "@/lib/commerce/format-tahawy-amount";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { formatCbeIndicativeDisplayPrice } from "@/lib/commerce/format-cbe-indicative-display-price";
 import languageCatalog from "@/data/languages.json";
@@ -133,10 +134,12 @@ export const Route = createFileRoute("/")({
     return {
       products:
         catalogResult.status === "fulfilled" ? catalogResult.value.products : ([] as Product[]),
-      productsAvailable: catalogResult.status === "fulfilled",
-      publicStats: statsResult.status === "fulfilled" ? statsResult.value : null,
+      productsAvailable: catalogResult.status === "fulfilled" && catalogResult.value.readError !== true,
+      publicStats: statsResult.status === "fulfilled" && statsResult.value.readError !== true ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
+      merchantsAvailable: merchantsResult.status === "fulfilled" && merchantsResult.value.readError !== true,
       stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
+      stockoutRoutesAvailable: stockoutRoutesResult.status === "fulfilled" && stockoutRoutesResult.value.readError !== true,
       commissionPreviewEnabled: commissionStatusResult.status === "fulfilled" && commissionStatusResult.value.enabled === true,
     };
   },
@@ -228,12 +231,16 @@ function HomePage() {
     productsAvailable: initialProductsAvailable,
     publicStats,
     merchants: initialMerchants,
+    merchantsAvailable: initialMerchantsAvailable,
     stockoutRoutes: initialStockoutRoutes,
+    stockoutRoutesAvailable: initialStockoutRoutesAvailable,
     commissionPreviewEnabled,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
+  const [merchantsAvailable] = useState(initialMerchantsAvailable);
   const [stockoutRoutes, setStockoutRoutes] = useState<PublicStockoutRoute[]>(initialStockoutRoutes);
+  const [stockoutRoutesAvailable, setStockoutRoutesAvailable] = useState(initialStockoutRoutesAvailable);
   const [storeSearch, setStoreSearch] = useState("");
   const [searchScope, setSearchScope] = useState<"all" | "products" | "merchants">("all");
   const [selectedMainCategory, setSelectedMainCategory] = useState("");
@@ -298,9 +305,20 @@ function HomePage() {
   const copy = COPY[language] || COPY.en;
   const t = (arabic: string, english: string) => (language === "ar" ? arabic : english);
   const buyerFeePreview = useMemo(() => {
-    if (!commissionPreviewEnabled || !selectedProduct || !Number.isInteger(selectedProduct.currency_minor_unit_precision)) return null;
+    if (!commissionPreviewEnabled || !selectedProduct || !Number.isInteger(selectedProduct.currency_minor_unit_precision)
+      || !Number.isSafeInteger(selectedProduct.price_minor) || selectedProduct.price_minor < 1
+      || !Number.isSafeInteger(orderQuantity) || orderQuantity < 1) return null;
     try {
-      return calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity);
+      const grossMinor = BigInt(selectedProduct.price_minor) * BigInt(orderQuantity);
+      if (grossMinor > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+      const payerSplit = splitCommissionPayersTahawy(grossMinor);
+      const grossTahawy = grossMinor * 100_000_000n;
+      return {
+        grossSaleMinor: Number(grossMinor),
+        buyerCommissionTahawy: payerSplit.buyerCommissionTahawy.toString(),
+        sellerCommissionTahawy: payerSplit.sellerCommissionTahawy.toString(),
+        buyerPayableTotalTahawy: (grossTahawy + payerSplit.buyerCommissionTahawy).toString(),
+      };
     } catch {
       return null;
     }
@@ -405,8 +423,14 @@ function HomePage() {
       listProducts(),
       listPublicStockoutRouteOptions(),
     ]);
-    if (routesResult.status === "fulfilled") setStockoutRoutes(routesResult.value.routes);
-    if (productsResult.status === "fulfilled") {
+    if (routesResult.status === "fulfilled" && routesResult.value.readError !== true) {
+      setStockoutRoutes(routesResult.value.routes);
+      setStockoutRoutesAvailable(true);
+    } else {
+      setStockoutRoutes([]);
+      setStockoutRoutesAvailable(false);
+    }
+    if (productsResult.status === "fulfilled" && productsResult.value.readError !== true) {
       setProducts(productsResult.value.products);
       setProductsAvailable(true);
       return;
@@ -493,16 +517,20 @@ function HomePage() {
           idempotencyKey,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
+          customerEmail: String(form.get("customerEmail") || ""),
           address: String(form.get("address") || ""),
           quantity: Number(form.get("quantity") || 1),
           referralCode: String(form.get("referralCode") || ""),
         },
       });
       if (result.ok) {
-        const buyerFeeSummary = result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
-          && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
-          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)}`
-          : "";
+        const buyerFeeSummary = result.buyerCommissionTahawy !== null && result.buyerCommissionTahawy !== undefined
+          && result.buyerPayableTotalTahawy !== null && result.buyerPayableTotalTahawy !== undefined
+          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${formatTahawyAmount(result.buyerCommissionTahawy, result.currency, result.currencyMinorUnitPrecision ?? selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")} · ${t("الإجمالي:", "Total:")} ${formatTahawyAmount(result.buyerPayableTotalTahawy, result.currency, result.currencyMinorUnitPrecision ?? selectedProduct?.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}`
+          : result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
+            && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
+            ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct?.currency_minor_unit_precision)}`
+            : "";
         setMessage(`${result.message}${buyerFeeSummary} رقم الطلب: ${result.orderId}`);
         orderIdempotencyKey.current = null;
         pendingOrderProductId.current = null;
@@ -827,7 +855,7 @@ function HomePage() {
             {productsAvailable ? t("لا توجد منتجات تطابق البحث أو الصنف المحدد.", "No products match this search or category.") : <>{t("تعذر تحميل المنتجات من قاعدة البيانات.", "Products could not be loaded from the database.")} <button type="button" onClick={() => void refreshProducts()}>{t("إعادة المحاولة", "Try again")}</button></>}
           </div>
         ))}
-        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={`${merchant.full_name}:${merchant.product_count}`}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.")}</p>}</section>}
+        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={`${merchant.full_name}:${merchant.product_count}`}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{merchantsAvailable ? t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.") : t("تعذر تأكيد قراءة قائمة التجار.", "The merchant list could not be verified.")}</p>}</section>}
       </section>
 
       <section className="sw-path-section sw-section" id="how">
@@ -1062,6 +1090,18 @@ function HomePage() {
                 />
               </label>
               <label>
+                {t("البريد الإلكتروني (اختياري)", "Email address (optional)")}
+                <input
+                  name="customerEmail"
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  inputMode="email"
+                  placeholder="name@example.com"
+                />
+                <small>{t("يمكن استخدامه لاحقًا لإثبات ملكية الطلب وربطه بحسابك.", "It can be used later to verify order ownership and link it to your account.")}</small>
+              </label>
+              <label>
                 {t("عنوان التسليم", "Delivery address")}
                 <input
                   name="address"
@@ -1071,6 +1111,7 @@ function HomePage() {
                   placeholder={t("المدينة، المنطقة، العنوان", "City, area, street address")}
                 />
               </label>
+              {!stockoutRoutesAvailable && <p className="sw-form-foot">{t("تعذر التحقق من المسارات البديلة حاليًا؛ يمكنك متابعة الطلب العادي دون ربطه بمسار غير مؤكد.", "Alternative routes could not be verified right now; you can continue with a regular order without attaching an unconfirmed route.")}</p>}
               {stockoutRoutes.some((route) => route.receiving_product_id === selectedProduct.id) && (
                 <label>
                   {t("المسار البديل (اختياري)", "Alternative route (optional)")}
@@ -1109,7 +1150,8 @@ function HomePage() {
                   <input name="referralCode" maxLength={80} placeholder="SW-REF..." />
                 </label>
               </div>
-              {buyerFeePreview ? (
+              {commissionPreviewEnabled && buyerFeePreview ? (
+                <>
                 <div className="sw-commission-breakdown" aria-live="polite">
                   <div>
                     <span>{t("إجمالي سعر التاجر", "Merchant subtotal")}</span>
@@ -1117,19 +1159,22 @@ function HomePage() {
                   </div>
                   <div>
                     <span>{t("عمولة المشتري 1.25%", "Buyer commission 1.25%")}</span>
-                    <strong>{money(buyerFeePreview.buyerCommissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
+                    <strong>{formatTahawyAmount(buyerFeePreview.buyerCommissionTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                  </div>
+                  <div>
+                    <span>{t("حصة التاجر 1.25%", "Merchant commission share 1.25%")}</span>
+                    <strong>{formatTahawyAmount(buyerFeePreview.sellerCommissionTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
                   <div className="sw-commission-total">
                     <span>{t("إجمالي ما سيدفعه المشتري", "Buyer payable total")}</span>
-                    <strong>{money(buyerFeePreview.buyerPayableTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG", selectedProduct.currency_minor_unit_precision)}</strong>
+                    <strong>{formatTahawyAmount(buyerFeePreview.buyerPayableTotalTahawy, selectedProduct.currency, selectedProduct.currency_minor_unit_precision ?? 2, language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   </div>
                 </div>
+                </>
               ) : (
                 <p className="sw-form-foot">{!commissionPreviewEnabled
-                  ? t("بوابة العمولة مغلقة حاليًا؛ لن يتم تحصيل العمولة أو ترحيلها لدفاتر التوزيع الآن، لكن سيتم حفظ لقطتي المشتري والبائع مع الطلب دون إيقاف تسجيله.", "The commission gate is currently closed; no commission is collected or posted to distribution ledgers now, but the buyer/seller snapshots are preserved with the order and order placement continues.")
-                  : selectedProduct.currency !== "EGP"
-                    ? t("عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقتها.", "Order commission is not enabled for this currency until its precision is approved.")
-                    : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
+                  ? t("العمولة غير مفعّلة قبل الإطلاق؛ لن تظهر معاينة أو لقطة عمولة الآن. سيظل الطلب الأصلي محفوظًا، وبعد فتح البوابة يُعاد تنشيطه دون إنشاء طلب جديد.", "Commission is disabled before launch; no preview or commission snapshot is created now. The original order remains saved and will be activated in place after the gate opens, without creating a replacement order.")
+                  : t("تعذر حساب توزيع العمولة الدقيق؛ لن يتم تقريب حصة أي طرف أو إنشاء لقطة غير مكتملة.", "The exact commission split could not be calculated; no payer share will be rounded or an incomplete snapshot created.")}</p>
               )}
               <button className="sw-button sw-button-gold sw-submit" disabled={busy || (commissionPreviewEnabled && !buyerFeePreview)}>
                 {busy

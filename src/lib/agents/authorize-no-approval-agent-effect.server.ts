@@ -129,7 +129,8 @@ export async function authorizeNoApprovalAgentEffect(
         p.created_at_epoch_seconds AS policy_created_at,
         p.expires_at_epoch_seconds AS policy_expires_at,
         (SELECT COUNT(*) FROM agent_approval_records approval
-          WHERE approval.effect_sha256=e.effect_sha256) AS approval_count
+          WHERE approval.effect_id=e.effect_id
+             OR (approval.effect_id IS NULL AND approval.effect_sha256=e.effect_sha256)) AS approval_count
      FROM agent_effect_intents e
      JOIN agent_tasks t ON t.task_id=e.task_id
      JOIN agent_missions m ON m.mission_id=t.mission_id
@@ -149,6 +150,9 @@ export async function authorizeNoApprovalAgentEffect(
 
   if (!row) return { status: "not_found" };
   if (row.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
+  // A persisted policy-decision version drift is an integrity conflict, not a
+  // generic lack of authority. Keep this distinction visible to the caller.
+  if (row.policy_decision_version !== row.policy_version) return { status: "conflict" };
   const liveAuthority = row.approval_class === "none" && row.approval_id === null &&
     row.approval_count === 0 && row.lease_released_at === null &&
     row.lease_expires_at > now && row.lease_expires_at >= row.expires_at_epoch_seconds &&
@@ -300,7 +304,7 @@ export async function authorizeNoApprovalAgentEffect(
        JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
        WHERE authorization.effect_id=? OR authorization.idempotency_key=? LIMIT 1`,
     ).bind(input.effectId,input.idempotencyKey).first<ExistingAuthorizationRow>();
-    if (raced && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
+    if (raced && liveAuthority && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
         raced.agent_id===principal.agentId && raced.lease_id===input.leaseId &&
         raced.lease_generation===input.leaseGeneration && raced.grant_id===row.grant_id &&
         raced.policy_decision_id===row.policy_decision_id && raced.effect_sha256===row.effect_sha256 &&

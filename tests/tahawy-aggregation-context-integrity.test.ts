@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyTestMigration } from "./helpers/apply-test-migration";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
@@ -10,6 +10,10 @@ const migrationNames = readdirSync(migrationDirectory)
   .sort();
 
 let db: Database;
+
+const TEST_TREE_RULE = "registration-tree-v1-child-double-parent";
+const TEST_REFERRAL_DISTRIBUTION_POLICY = "referral-distribution-v2-dual-vertical-independent-channels";
+const TEST_COMMISSION_DESTINATION_POLICY = "commission-destination-v2-project50-association10-horizontal20-vertical20";
 
 function insertUser(id: string) {
   db.query(
@@ -23,25 +27,38 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   const allocationId = `precision-allocation-${sourceId}`;
   const productId = `precision-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+  const currencyDefinition = db.query(`
+    SELECT d.id,d.minor_unit_precision
+    FROM currency_definition_registry_current c
+    JOIN currency_definition_versions d ON d.id=c.definition_version_id
+    WHERE c.currency_code=? AND c.registry_status='active' AND d.approval_status='approved'
+  `).get(sourceCurrency) as { id: string; minor_unit_precision: number } | null;
+  if (!currencyDefinition) throw new Error(`Missing current approved test currency definition for ${sourceCurrency}`);
   const childUserId = row.account_user_id === "other-user" ? "precision-context-user" : "other-user";
 
   // Seed every referenced principal before product/order/reward rows to respect FKs.
-  for (const userId of new Set(["aggregation-merchant", childUserId])) {
-    db.query(`
-      INSERT OR IGNORE INTO users (id,full_name,email,password_hash,password_salt,role)
-      VALUES (?, ?, ?, 'test-hash', 'test-salt', 'merchant')
-    `).run(userId, userId, `${userId}@example.test`);
+  for (const [userId, role] of [["aggregation-merchant","merchant"],[childUserId,"customer"]] as const) {
+    const existing = db.query("SELECT id FROM users WHERE id=?").get(userId);
+    if (!existing) {
+      db.query(`
+        INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+        VALUES (?, ?, ?, 'test-hash', 'test-salt', ?)
+      `).run(userId, userId, `${userId}@example.test`, role);
+    }
   }
 
   db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
-    VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10)
-  `).run(productId, sourceCurrency);
+    INSERT INTO products (
+      id, owner_id, title, price_minor, currency, stock,
+      currency_minor_unit_precision, currency_definition_version_id
+    )
+    VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10, ?, ?)
+  `).run(productId, sourceCurrency, currencyDefinition.minor_unit_precision, currencyDefinition.id);
 
   if (sourceCurrency === "EGP") {
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         commission_basis_minor, status, commission_snapshot_required,
         commission_policy_version, commission_transaction_kind,
@@ -49,22 +66,26 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
         commission_payer_rule_version, commission_payer,
         commission_split_rule_version, commission_total_minor,
         buyer_commission_minor, seller_commission_minor,
-        buyer_payable_total_minor, seller_net_minor
-      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+        buyer_payable_total_minor, seller_net_minor,
+        referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version,
+        currency_minor_unit_precision, currency_definition_version_id
+      ) VALUES (?, ?, 'aggregation-merchant', 'test-order-customer', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
         1000000, 'accepted', 1,
-        'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-        'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-        'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000)
-    `).run(orderId, productId);
+        'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
+        'commission-rate-v2-250bp', 250, 'commission-payer-v2-shared-125bp',
+        'shared', 'commission-split-v2-50-20-20-10', 25000, 12500, 12500, 1012500, 987500,
+        ?, ?, ?, ?, ?)
+    `).run(orderId, productId, TEST_TREE_RULE, TEST_REFERRAL_DISTRIBUTION_POLICY, TEST_COMMISSION_DESTINATION_POLICY, currencyDefinition.minor_unit_precision, currencyDefinition.id);
   } else {
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
-        delivery_address, quantity, unit_price_minor, total_minor, currency, status
-      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-        '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
-    `).run(orderId, productId, sourceCurrency);
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
+        delivery_address, quantity, unit_price_minor, total_minor, currency,
+        currency_minor_unit_precision, currency_definition_version_id, status
+      ) VALUES (?, ?, 'aggregation-merchant', 'test-order-customer', 'Test Customer',
+        '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?, ?, 'accepted')
+    `).run(orderId, productId, sourceCurrency, currencyDefinition.minor_unit_precision, currencyDefinition.id);
   }
 
   db.query(`
@@ -72,11 +93,13 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       commission_rate_rule_version, project_share_minor, referral_share_minor,
       association_pool_minor, referral_tree_share_minor,
-      transaction_referral_share_minor, rule_version, referral_channel_rule_version
+      transaction_referral_share_minor, rule_version, referral_channel_rule_version,
+      referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
     ) VALUES (?, ?, ?, ?, 1000000, 25000, 'commission-rate-v2-250bp',
       12500, 10000, 2500, 5000, 5000,
       'commission-split-v2-50-20-20-10',
-      'referral-channel-v2-full-share-to-sole-verified-path')
+      'referral-channel-v2-full-share-to-sole-verified-path',
+      'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','commission-destination-v2-project50-association10-horizontal20-vertical20')
   `).run(allocationId, orderId, `precision-allocation:${sourceId}`, sourceCurrency);
 
   db.query(`
@@ -165,8 +188,10 @@ beforeEach(() => {
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql, { seedApprovedEgpCurrency: true });
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
+  seedApprovedEgpCurrencyFixture(db);
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('test-order-customer','Test Order Customer','test-order-customer@example.test','hash','salt','customer')").run();
   insertUser("precision-context-user");
 });
 
@@ -176,10 +201,15 @@ describe("TAHAWY aggregation source precision integrity", () => {
   test("rejects claiming another account's existing referral entitlement", () => {
     insertUser("other-user");
     insertClaim("owned-source-claim");
+    const sourceOwnedByPrecisionUser = claim({
+      id: "unclaimed-other-source",
+      source_entitlement_id: "source-entitlement-owned-by-precision-user",
+    });
+    seedReferralEntitlement(sourceOwnedByPrecisionUser);
 
     expect(() => insertClaim("wrong-owner-source-claim", {
       account_user_id: "other-user",
-      source_entitlement_id: "source-entitlement-precision",
+      source_entitlement_id: "source-entitlement-owned-by-precision-user",
       idempotency_key: "aggregate:wrong-owner-source-claim",
     })).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
 

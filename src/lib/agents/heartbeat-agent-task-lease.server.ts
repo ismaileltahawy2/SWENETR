@@ -155,7 +155,8 @@ export async function heartbeatAgentTaskLease(
     ).bind(eventId,input.taskId,input.workloadId,detailsHash,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now,expiresAt),
   ]);
-  if (batch.some(result => result.success !== true) ||
+  if (!Array.isArray(batch) || batch.length !== 2 ||
+      batch.some(result => result.success !== true) ||
       batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
