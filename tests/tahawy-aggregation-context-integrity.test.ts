@@ -181,7 +181,6 @@ function insertClaim(id: string, overrides: Record<string, string | null> = {}) 
 }
 
 beforeEach(() => {
-  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('test-order-customer','Test Order Customer','test-order-customer@example.test','hash','salt','customer')").run();
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
@@ -189,6 +188,7 @@ beforeEach(() => {
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, name, sql);
   }
   seedApprovedEgpCurrencyFixture(db);
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('test-order-customer','Test Order Customer','test-order-customer@example.test','hash','salt','customer')").run();
   insertUser("precision-context-user");
 });
 
