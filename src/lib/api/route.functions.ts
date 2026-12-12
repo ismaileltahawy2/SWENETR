@@ -300,9 +300,15 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "لا يمكن إخفاء الإعلان نهائيًا قبل إتمام الطلبات القائمة عليه أو إلغائها؛ أكمل تسويتها، ثم أعد المحاولة بعد تحقق نفاد المخزون مجددًا." };
     }
 
-    const routeId = uuid();
-    const originNotificationId = uuid();
-    const receiverNotificationId = uuid();
+    let routeId:string,originNotificationId:string,receiverNotificationId:string,routeCommitGuardId:string;
+    try {
+      routeId=uuid();
+      originNotificationId=uuid();
+      receiverNotificationId=uuid();
+      routeCommitGuardId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لإحالة نفاد المخزون؛ لم يتم إنشاء إحالة أو إرسال إشعارات."};
+    }
     const finalAttempt = attemptNo === 3;
     const title = finalAttempt ? "إحالة نفاد المخزون — الإحالة الأخيرة" : "إحالة منتج نافد المخزون";
     const originMessage = finalAttempt
@@ -362,7 +368,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                    AND p.deleted_at IS NOT NULL AND p.stock=0
                ))
            )`,
-        ).bind(uuid(),routeId,routeId,finalAttempt ? "listing_hidden" : "restock_notified",
+        ).bind(routeCommitGuardId,routeId,routeId,finalAttempt ? "listing_hidden" : "restock_notified",
           actor.id,receiver.owner_id,finalAttempt ? 1 : 0),
       );
 
@@ -841,7 +847,10 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
       return { ok: false as const, message: "حافة الإحالة الجديدة لا تطابق ملكية التاجر الوسيط أو هوية المنتج أو حالة المخزون." };
     }
 
-    const hopId = uuid();
+    let hopId:string;
+    try { hopId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لمرحلة المسار؛ لم يتم تعديل الرحلة."};
+    }
     try {
       const results = await db.batch([
         db.prepare(
