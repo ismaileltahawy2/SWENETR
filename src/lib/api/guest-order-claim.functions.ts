@@ -271,6 +271,14 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
       }
 
       try {
+        let claimEvidenceId:string;
+        let claimGuardEventId:string;
+        try {
+          claimEvidenceId=crypto.randomUUID();
+          claimGuardEventId=crypto.randomUUID();
+        } catch {
+          return unavailable();
+        }
         // D1 batch is sequential and transactional: changes()=1 in statement two
         // binds evidence insertion to this exact successful one-time consume.
         // Statement four is a rollback sentinel: if the exact evidence-backed
@@ -282,13 +290,13 @@ export const verifyGuestOrderClaim = createServerFn({ method: "POST" })
           ).bind(challenge.id, challenge.order_id, user.id),
           db.prepare(
             "INSERT INTO guest_order_claim_evidence (id,order_id,challenge_id,customer_user_id,contact_type,contact_digest,verified_at) SELECT ?,c.order_id,c.id,?,c.contact_type,c.contact_digest,datetime('now') FROM guest_order_claim_challenges c JOIN orders o ON o.id=c.order_id WHERE c.id=? AND c.order_id=? AND c.requested_by_user_id=? AND c.consumed_at IS NOT NULL AND c.superseded_at IS NULL AND c.delivery_failed_at IS NULL AND c.expires_at>=datetime('now') AND o.customer_user_id IS NULL AND changes()=1",
-          ).bind(crypto.randomUUID(), user.id, challenge.id, challenge.order_id, user.id),
+          ).bind(claimEvidenceId, user.id, challenge.id, challenge.order_id, user.id),
           db.prepare(
             "UPDATE orders SET customer_user_id=? WHERE id=? AND customer_user_id IS NULL AND EXISTS (SELECT 1 FROM guest_order_claim_evidence e WHERE e.order_id=orders.id AND e.challenge_id=?)",
           ).bind(user.id, challenge.order_id, challenge.id),
           db.prepare(
             "INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'guest_claim_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN guest_order_claim_evidence e ON e.order_id=o.id AND e.challenge_id=? AND e.customer_user_id=? WHERE o.id=? AND o.customer_user_id=?)",
-          ).bind(crypto.randomUUID(), user.id, challenge.id, user.id, challenge.order_id, user.id),
+          ).bind(claimGuardEventId, user.id, challenge.id, user.id, challenge.order_id, user.id),
         ]);
         const batchConfirmed = Array.isArray(results) && results.length === 4 &&
           results.every(result => result.success === true) &&

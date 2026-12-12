@@ -369,6 +369,16 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     })().catch(()=>null);
     if (nextSequence===null) return {ok:false as const,message:"تعذر تحديد تسلسل الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
     const note=(actor.role==="customer"?"إلغاء جزئي تلقائي بطلب العميل: ":"إلغاء جزئي من التاجر: ")+data.reason;
+    let adjustmentInsertGuardId:string;
+    let stockRestoreGuardId:string;
+    let partialEventGuardId:string;
+    try {
+      adjustmentInsertGuardId=crypto.randomUUID();
+      stockRestoreGuardId=crypto.randomUUID();
+      partialEventGuardId=crypto.randomUUID();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات تدقيق آمنة للإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون."};
+    }
 
     try{
       const results = await db.batch([
@@ -383,15 +393,15 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
             payerAdjustmentFields.adjustmentCancelledPayerSellerCommissionTahawy,payerAdjustmentFields.cancelledPayerCommissionTotalTahawy,
             payerAdjustmentFields.cancelledPayerBuyerCommissionTahawy,payerAdjustmentFields.cancelledPayerSellerCommissionTahawy),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_adjustment_insert_guard','',? WHERE changes()<>1")
-          .bind(crypto.randomUUID(),actor.id),
+          .bind(adjustmentInsertGuardId,actor.id),
         db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock<=9007199254740991-? AND EXISTS(SELECT 1 FROM order_quantity_adjustments WHERE id=? AND order_id=?)")
           .bind(data.quantity,order.product_id,order.merchant_id,data.quantity,adjustmentId,order.id),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_stock_restore_guard','',? WHERE changes()<>1")
-          .bind(crypto.randomUUID(),actor.id),
+          .bind(stockRestoreGuardId,actor.id),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id,quantity_adjustment_id) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM products WHERE id=? AND owner_id=? AND EXISTS(SELECT 1 FROM order_quantity_adjustments WHERE id=?))")
           .bind(eventId,order.id,"partially_cancelled",note,actor.id,adjustmentId,order.product_id,order.merchant_id,adjustmentId),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'partial_event_guard','',? WHERE changes()<>1")
-          .bind(crypto.randomUUID(),actor.id),
+          .bind(partialEventGuardId,actor.id),
       ]);
       if (!Array.isArray(results) || results.length !== 6
         || results.some(result => result.success !== true)
