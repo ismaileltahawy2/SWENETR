@@ -342,6 +342,9 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
 
     insertMerchantAndIdentity(db);
     insertProduct(db, "product-horizontal-snapshot", 1);
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("customer-horizontal-snapshot", "Snapshot Customer", "customer-horizontal-snapshot@example.test", "hash", "salt", "customer");
     const currency = db.query(`
       SELECT d.id,d.minor_unit_precision
       FROM currency_definition_registry_current c
@@ -350,7 +353,7 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
     `).get() as {id:string;minor_unit_precision:number};
     db.query(`
       INSERT INTO orders (
-        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,customer_user_id,
         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
         currency_minor_unit_precision,currency_definition_version_id,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
@@ -359,7 +362,7 @@ test("horizontal eligibility ledger schema pins new allocations and preserves le
         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
         referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
       ) VALUES ('order-horizontal-snapshot','product-horizontal-snapshot','merchant-a','Customer',
-        '0000000000','Address',1,10000,10000,10000,'EGP',?,?,'accepted',1,
+        '0000000000','Address','customer-horizontal-snapshot',1,10000,10000,10000,'EGP',?,?,'accepted',1,
         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
         'commission-split-v2-50-20-20-10',250,125,125,10125,9875,
