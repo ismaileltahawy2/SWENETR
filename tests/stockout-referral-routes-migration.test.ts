@@ -2477,6 +2477,14 @@ test("journey hop schema supports the initial edge plus three transfers and reje
   try {
     insertRoute(db);
     markRouteNotified(db, "route-1");
+    insertRoute(db, {
+      id: "journey-hop-limit-route-2",
+      receivingProductId: "receiver-product-b",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
+      idempotencyKey: "journey-hop-limit-route-2-key",
+    });
+    markRouteNotified(db, "journey-hop-limit-route-2");
     db.query(
       "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES ('journey-hop-limit','route-1','journey-hop-limit-key','route-resolution-v1')",
     ).run();
@@ -2494,16 +2502,15 @@ test("journey hop schema supports the initial edge plus three transfers and reje
     // Exercise the SQL table CHECK independently of the preceding business
     // guard and append-only key guard; the persisted schema must reject hop 5.
     db.exec("DROP TRIGGER trg_stockout_route_chain_hop_insert_guard");
-    db.exec("DROP TRIGGER trg_stockout_route_chain_hop_reject_replacement");
     expect(() => db.query(
       `INSERT INTO stockout_route_chain_hops
         (id,journey_id,hop_index,route_id,predecessor_hop_id,
          original_product_id,original_merchant_id,receiving_product_id,
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          route_status_snapshot)
-       VALUES ('journey-hop-limit-5','journey-hop-limit',5,'route-1',
+       VALUES ('journey-hop-limit-5','journey-hop-limit',5,'journey-hop-limit-route-2',
          'journey-hop-limit-1','origin-product','merchant-a',
-         'receiver-product','merchant-b','canonical-1','2025','restock_notified')`,
+         'receiver-product-b','merchant-c','canonical-1','2025','restock_notified')`,
     ).run()).toThrow(/CHECK constraint failed/);
 
     expect(() => db.query(
