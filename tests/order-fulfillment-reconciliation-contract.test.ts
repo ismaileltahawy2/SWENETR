@@ -25,7 +25,7 @@ test("uncertain fulfillment acknowledgements reconcile the complete atomic vault
   expect(fulfillmentSource).toContain("تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة");
 });
 
-test("completed-order replay is separately bounded before its first ledger read", () => {
+test("completed-order replay read quota is applied before pending-vault ledger reconciliation", () => {
   const handlerStart = fulfillmentSource.indexOf("export const updateOrderStatus");
   expect(handlerStart).toBeGreaterThanOrEqual(0);
   const handlerSource = fulfillmentSource.slice(handlerStart);
@@ -38,6 +38,7 @@ test("completed-order replay is separately bounded before its first ledger read"
   expect(fulfilledReplayIndexes.length).toBeGreaterThanOrEqual(2);
   expect(replayReadLimit).toBeGreaterThan(fulfilledReplayIndexes[0] ?? -1);
   expect(firstVaultRead).toBeGreaterThan(replayReadLimit);
+  expect(fulfilledReplayIndexes.slice(1).every((index) => index > replayReadLimit)).toBe(true);
   expect(handlerSource).toContain('digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp)');
   expect(acceptedStateGate).toBeGreaterThan(fulfilledReplayIndexes[fulfilledReplayIndexes.length - 1]);
   expect(newAttemptLimit).toBeGreaterThan(acceptedStateGate);
