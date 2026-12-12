@@ -145,14 +145,14 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
       payerSnapshot.budgetSurplusRemainderTahawy,payerSnapshotJson,payerSnapshotSha256);
   }
   const columns = [
-    "id", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "id", "product_id", "merchant_id", "customer_user_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
     "commission_basis_minor", "currency", "status", ...currencyFields, ...fields,
     ...idempotencyFields, ...tahawyFields,
   ];
   const placeholders = columns.map(() => "?").join(",");
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
-    id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
+    id, "buyer-fee-product", "buyer-fee-merchant", "buyer-fee-customer", "Buyer Fee Customer",
     "01000000000", "Test address, Cairo", quantity, unitPriceMinor, unitPriceMinor * quantity, closedGate ? 0 : unitPriceMinor * quantity,
     currency, "pending", ...currencyValues, ...values, ...idempotencyValues, ...tahawyValues,
   );
