@@ -14,9 +14,9 @@ const COOKIE = "swenetr_session";
 
 /** Reject cross-origin browser POSTs before session-backed state changes. */
 export function requireSameOriginRequest() {
-  const origin = getRequestHeader("origin");
-  const referer = getRequestHeader("referer");
-  const secFetchSite = getRequestHeader("sec-fetch-site");
+  const origin = getRequestHeader("origin") ?? null;
+  const referer = getRequestHeader("referer") ?? null;
+  const secFetchSite = getRequestHeader("sec-fetch-site") ?? null;
   const requestUrl = getRequest().url ?? null;
   if (!isSameOriginRequest(origin, referer, secFetchSite, requestUrl)) {
     setResponseStatus(403, "Forbidden");
