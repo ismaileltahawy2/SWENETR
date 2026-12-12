@@ -97,19 +97,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   try { db = requireDb(); } catch {
     return {ok:false as const,message:"خدمة الطلبات غير متاحة حاليًا؛ لم يتم تحديث حالة الطلب."};
   }
-  // Fulfillment builds a large immutable evidence + pending-vault batch; bound new attempts.
-  if (data.status === "fulfilled") {
-    try {
-      const ip = requestIp();
-      if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
-      const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
-      if (await incrementRateLimit(db, rateKey) > 20) {
-        return { ok: false as const, message: "تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة." };
-      }
-    } catch {
-      return {ok:false as const,message:"تعذر التحقق من حد محاولات إتمام الطلبات؛ لم تتغير حالة الطلب."};
-    }
-  }
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
     let clientIp:string|null;
@@ -1413,6 +1400,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      // Reconcile an already-fulfilled order above before charging the new-attempt
+      // throttle. Lost acknowledgements must remain replayable under the same state.
+      try {
+        const ip = requestIp();
+        if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+        const rateKey = await digestKey("merchant-order-fulfillment:" + user.id + ":" + ip);
+        if (await incrementRateLimit(db, rateKey) > 20) {
+          return { ok: false as const, message: "تم تجاوز عدد محاولات إتمام الطلبات مؤقتًا. حاول بعد 15 دقيقة." };
+        }
+      } catch {
+        return {ok:false as const,message:"تعذر التحقق من حد محاولات إتمام الطلبات؛ لم تتغير حالة الطلب."};
+      }
       if (order.commission_snapshot_required !== 1) {
         return { ok: false as const, message: "لا يمكن إتمام الطلب قبل تنشيط لقطته الأصلية بعد فتح بوابة العمولة؛ يُعاد تنشيط الطلب نفسه دون إنشاء طلب بديل." };
       }
