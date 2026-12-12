@@ -70,6 +70,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(migration0376);
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
     db.exec(readFileSync("migrations/0385_defer_terminal_stockout_hide_until_origin_orders_resolve.sql","utf8"));
+    db.exec(readFileSync("migrations/0388_reject_restock_on_terminal_origin_listing.sql","utf8"));
 
     // A caller cannot insert a route directly into a terminal state.
     expect(() => db.query(
@@ -131,6 +132,17 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_events").get())
       .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_event_sequences").get())
+      .toEqual({count:0});
+
+    // Even the special first-restock event kind cannot target the retired origin.
+    expect(() => db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('origin-new-listing-event','merchant-1','origin-1','canonical-1','merchant-1',
+        'new_listing_stock',1,0,1,'origin-new-listing-key','2026-12-11T00:00:45.000Z')
+    `).run()).toThrow(/terminal stockout closure requires a distinct replacement listing/);
+    expect(db.query("SELECT COUNT(*) AS count FROM merchant_product_restock_events").get())
       .toEqual({count:0});
 
     // A distinct listing created with zero stock has no creation-time restock
