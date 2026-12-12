@@ -1009,7 +1009,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
     expect(() =>
       insertRoute(db, {
         id: "route-4",
-        receivingProductId: "receiver-product-b",
+        receivingProductId: "receiver-product",
         receivingMerchantId: "merchant-b",
         attemptNo: 4,
         idempotencyKey: "route-idempotency-4",
@@ -1028,7 +1028,7 @@ test("route order intent requires the exact receiving product and is append-only
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
     insertSharedPayerOrderFixture(db, {
-      id:"order-route-1",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-route-1",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
       quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
       idempotencyKey:"order-route-key-1",status:"pending",
@@ -1039,7 +1039,7 @@ test("route order intent requires the exact receiving product and is append-only
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-1','route-1','order-route-1','order-route-key-1','origin-product',
-         'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'merchant-a','receiver-product-b','merchant-c','canonical-1','2025')`,
     ).run();
 
     expect(() => db.query(
@@ -1047,7 +1047,7 @@ test("route order intent requires the exact receiving product and is append-only
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-1','route-1','order-route-1','order-route-key-1','origin-product',
-         'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'merchant-a','receiver-product-b','merchant-c','canonical-1','2025')`,
     ).run()).toThrow(/cannot be replaced/);
 
     expect(() =>
@@ -1075,7 +1075,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
     insertSharedPayerOrderFixture(db, {
-      id:"order-route-key-mismatch",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-route-key-mismatch",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
       quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
       idempotencyKey:"actual-order-key",status:"pending",
@@ -1087,7 +1087,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-key-mismatch','route-1','order-route-key-mismatch','different-intent-key',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product-b','merchant-c','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
 
@@ -1107,7 +1107,7 @@ test("route order intent cannot be recorded before the route notification state 
   try {
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     insertSharedPayerOrderFixture(db, {
-      id:"order-route-unnotified",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-route-unnotified",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
       quantity:1,unitPriceMinor:100,totalMinor:100,canonicalProductId:"canonical-1",
       idempotencyKey:"order-route-key-unnotified",status:"pending",
@@ -1119,7 +1119,7 @@ test("route order intent cannot be recorded before the route notification state 
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-unnotified','route-1','order-route-unnotified','order-route-key-unnotified',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product-b','merchant-c','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
   } finally {
@@ -1146,7 +1146,7 @@ test("route order intent rejects an order for the origin product", () => {
           (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
          VALUES ('intent-origin','route-1','order-route-origin','order-route-key-origin',
-           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+           'origin-product','merchant-a','receiver-product-b','merchant-c','canonical-1','2025')`,
       ).run(),
     ).toThrow(/stockout route intent requires a matching pending order and verified route/);
   } finally {
@@ -1162,7 +1162,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
     insertSharedPayerOrderFixture(db, {
-      id:"order-route-evidence",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-route-evidence",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
       quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
       idempotencyKey:"order-route-evidence-key",status:"pending",
@@ -1173,7 +1173,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
        VALUES ('intent-evidence','route-1','order-route-evidence','order-route-evidence-key',
-         'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+         'origin-product','merchant-a','receiver-product-b','merchant-c','canonical-1','2025')`,
     ).run();
 
     db.query(
@@ -1198,7 +1198,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-before-fulfillment','route-1','order-route-evidence',
            'allocation-route-evidence','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-b')`,
+           'receiver-product-b','merchant-c')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1209,7 +1209,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     ).toEqual({ count: 0 });
 
     insertSharedPayerOrderFixture(db, {
-      id:"order-route-evidence-other",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-route-evidence-other",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Other Customer",customerPhone:"0123456788",deliveryAddress:"Other delivery address",
       quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
       idempotencyKey:"order-route-evidence-other-key",status:"accepted",
@@ -1238,7 +1238,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
            receiving_product_id,receiving_merchant_id)
          VALUES ('evidence-wrong-allocation','route-1','order-route-evidence',
            'allocation-route-evidence-other','intent-evidence','canonical-1',
-           'receiver-product-b','merchant-b')`,
+           'receiver-product-b','merchant-c')`,
       ).run(),
     ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
 
@@ -1288,7 +1288,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          receiving_product_id,receiving_merchant_id)
        VALUES ('evidence-route-1','route-1','order-route-evidence',
          'allocation-route-evidence','intent-evidence','canonical-1',
-         'receiver-product-b','merchant-b')`,
+         'receiver-product-b','merchant-c')`,
     ).run();
 
     expect(() => db.query(
@@ -1297,7 +1297,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          receiving_product_id,receiving_merchant_id)
        VALUES ('evidence-route-1','route-1','order-route-evidence',
          'allocation-route-evidence','intent-evidence','canonical-1',
-         'receiver-product-b','merchant-b')`,
+         'receiver-product-b','merchant-c')`,
     ).run()).toThrow(/cannot be replaced/);
 
     expect(
@@ -1633,7 +1633,7 @@ test("referral reserve reclassification schema stays held until destinations rec
 
   try {
     insertSharedPayerOrderFixture(db, {
-      id:"order-reserve-reclass",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-reserve-reclass",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
       quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
       idempotencyKey:"order-reserve-reclass-key",status:"accepted",
@@ -1796,7 +1796,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
 
   try {
     insertSharedPayerOrderFixture(db, {
-      id:"order-reserve-reclass-success",productId:"receiver-product-b",merchantId:"merchant-b",
+      id:"order-reserve-reclass-success",productId:"receiver-product-b",merchantId:"merchant-c",
       customerName:"Test Customer",customerPhone:"0123456789",deliveryAddress:"Test delivery address",
       quantity:1,unitPriceMinor:10000,totalMinor:10000,canonicalProductId:"canonical-1",
       idempotencyKey:"order-reserve-reclass-success-key",status:"accepted",
