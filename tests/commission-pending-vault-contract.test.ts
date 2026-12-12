@@ -46,7 +46,7 @@ test("all commission fulfillment stores canonical pending-vault evidence in one 
   expect(branch).toContain("buildVaultFulfillmentGuard");
   expect(branch).toContain("verticalAncestryEvidence");
   expect(branch).toContain('loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted")');
-  expect(branch).toContain('state:"not_applicable",reason:"guest order has no authenticated customer account"');
+  expect(branch).toContain('customerPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,customerUserId,"customer","accepted")');
   expect(branch).toContain("merchantEvidenceComplete");
   expect(branch).toContain("customerEvidenceComplete");
   expect(branch).toContain("authoritativeComplete");
@@ -495,7 +495,9 @@ test("fulfilled pending-vault replay reconciles exact legacy and v3 canonical jo
   expect(fulfillment).toContain("expectedTahawyHoldCount=hasDestinationTahawySnapshot ? 1 : 0");
   expect(fulfillment).toContain("vault_source_count===expectedVaultCurrencyLedgerCount+canonicalLedgerProjection.tahawy_line_count+expectedTahawyHoldCount+expectedPayerTahawyLedgerCount");
   expect(fulfillment).toContain("e.source_table='commission_pending_vault'");
-  expect(fulfillment).toContain("e.order_id=v.order_id OR e.source_id IN (v.id,v.id||':buyer',v.id||':seller')");
+  expect(fulfillment).toContain("v.id||':tahawy:hold'");
+  expect(fulfillment).toContain("v.id||':buyer-payer-tahawy'");
+  expect(fulfillment).toContain("v.id||':seller-payer-tahawy'");
   expect(fulfillment).toContain("exact_vault_currency_count===expectedVaultCurrencyLedgerCount");
   expect(fulfillment).toContain("destination_ledger_count===canonicalLedgerProjection.destination_line_count");
   expect(fulfillment).toContain("WHERE l.vault_id=?) AS destination_line_count");

@@ -72,7 +72,7 @@ describe("customer-owned order history boundary", () => {
     expect(fulfillmentApi).toContain("SELECT ?,?,'fulfilled'");
     expect(fulfillmentApi).toContain("const fulfilledEventIndex=statements.length");
     expect(fulfillmentApi).toContain("WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')");
-    expect(fulfillmentApi).toContain("!results[fulfilledEventIndex]?.meta?.changes");
+    expect(fulfillmentApi).toContain("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
     expect(fulfillmentApi).toContain("'fulfilled_event_guard'");
     expect(fulfillmentApi).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e");
     expect(fulfillmentApi).toContain("e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=?");
@@ -132,13 +132,16 @@ describe("customer-owned order history boundary", () => {
 
 test("customer order read models expose exact TAHAWY payer amounts and hide rounded v5 payer projections", () => {
   const source = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+  const projection = readFileSync(new URL("../src/lib/commerce/customer-order-payer-projection.ts", import.meta.url), "utf8");
   const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
   expect(source).toContain("remaining_buyer_commission_tahawy");
   expect(source).toContain("remaining_seller_commission_tahawy");
   expect(source).toContain("remaining_buyer_payable_total_tahawy");
   expect(source).toContain("CASE WHEN o.commission_payer_tahawy_rule_version IS NULL THEN o.buyer_commission_minor");
-  expect(source).toContain("const canonicalUnsigned = /^(0|[1-9][0-9]*)$/");
-  expect(source).toContain("BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare");
+  expect(projection).toContain("const CANONICAL_UNSIGNED = /^(0|[1-9][0-9]*)$/");
+  expect(projection).toContain("CANONICAL_UNSIGNED.test(row.remaining_total_commission_tahawy)");
+  expect(projection).toContain("const expected = splitCommissionPayersTahawy(BigInt(row.remaining_total_minor))");
+  expect(projection).toContain("row.remaining_total_commission_tahawy !== expected.commissionTahawy.toString()");
   expect(account).toContain("formatTahawyCurrencyAmount");
   expect(account).toContain("commission_payer_tahawy_rule_version");
   expect(account).toContain("عمولة المشتري الدقيقة 1.25%");

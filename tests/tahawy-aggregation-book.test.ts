@@ -202,7 +202,7 @@ function seedReferralEntitlement(
 
   db.query(`
     INSERT INTO orders (
-      id, product_id, merchant_id, customer_name, customer_phone,
+      id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency,
       currency_minor_unit_precision, currency_definition_version_id,
       commission_basis_minor, status, commission_snapshot_required,
@@ -213,7 +213,7 @@ function seedReferralEntitlement(
       buyer_commission_minor, seller_commission_minor,
       buyer_payable_total_minor, seller_net_minor,
       referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
-    ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+    ) VALUES (?, ?, 'aggregation-merchant', 'aggregation-customer', 'Test Customer',
       '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?, ?,
       1000000, 'accepted', 1,
       'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
@@ -290,7 +290,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
   const associationShareTahawy = (commissionTahawy * 10n / 100n).toString();
 
   const orderColumns = [
-    "id", "idempotency_key", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "id", "idempotency_key", "product_id", "merchant_id", "customer_user_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor", "currency",
     "currency_minor_unit_precision", "currency_definition_version_id", "commission_basis_minor",
     "status", "canonical_product_id", "commission_snapshot_required", "commission_policy_version",
@@ -305,7 +305,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
   ];
   const orderValues = [
     "association-source-order", "association-source-order-key", "association-sold-product",
-    "aggregation-merchant", "Test Customer", "0000000000", "Test Address", 1, 1000000, 1000000,
+    "aggregation-merchant", "aggregation-customer", "Test Customer", "0000000000", "Test Address", 1, 1000000, 1000000,
     "EGP", currency.precision, currency.versionId, 1000000, "accepted", "association-canonical",
     1, "commission-policy-v5-ordinary-250bp-shared-payers", "ordinary_sale",
     "commission-rate-v2-250bp", 250, "commission-payer-v2-shared-125bp", "shared",
@@ -347,7 +347,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     const saleAllocationId = `association-beneficiary-allocation-${sourceId}-${index}`;
     db.query(`
       INSERT INTO orders (
-        id, product_id, merchant_id, customer_name, customer_phone,
+        id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         currency_minor_unit_precision, currency_definition_version_id,
         commission_basis_minor, status, canonical_product_id,
@@ -358,7 +358,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         commission_total_minor, buyer_commission_minor, seller_commission_minor,
         buyer_payable_total_minor, seller_net_minor,
         referral_tree_rule_version, referral_distribution_policy_version, commission_destination_policy_version
-      ) VALUES (?, 'association-match-product', ?, 'Test Customer',
+      ) VALUES (?, 'association-match-product', ?, 'aggregation-customer', 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP', ?, ?,
         1000000, 'accepted', 'association-canonical',
         1, 'commission-policy-v5-ordinary-250bp-shared-payers', 'ordinary_sale',
@@ -431,6 +431,7 @@ beforeEach(() => {
   }
   seedApprovedCurrencyFixtures();
   insertUser("aggregation-user");
+  insertUser("aggregation-customer");
   insertUser("other-user");
   insertUser("aggregation-merchant", "merchant");
 });
