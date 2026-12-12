@@ -2926,3 +2926,83 @@ test("terminal hide is blocked while another non-deleted listing still has merch
     db.close();
   }
 });
+
+
+test("0385 keeps the third stockout route retryable while a pending or accepted origin order remains unresolved", () => {
+  for (const status of ["pending", "accepted"] as const) {
+    const db = createDatabase();
+    try {
+      insertRoute(db,{id:"0385-route-1",attemptNo:1,idempotencyKey:"0385-route-key-1"});
+      markRouteNotified(db,"0385-route-1");
+      insertRoute(db,{id:"0385-route-2",receivingProductId:"receiver-product-b",attemptNo:2,idempotencyKey:"0385-route-key-2"});
+      markRouteNotified(db,"0385-route-2");
+      insertRoute(db,{id:"0385-route-3",receivingProductId:"receiver-product-c",attemptNo:3,idempotencyKey:"0385-route-key-3"});
+      markRouteNotified(db,"0385-route-3");
+      insertSharedPayerOrderFixture(db,{
+        id:"0385-unresolved-"+status,
+        productId:"origin-product",
+        merchantId:"merchant-a",
+        customerName:"Unresolved Order",
+        customerPhone:"0000000000",
+        deliveryAddress:"0385 migration contract",
+        quantity:1,
+        unitPriceMinor:1000,
+        totalMinor:1000,
+        canonicalProductId:"canonical-1",
+        idempotencyKey:"0385-order-key-"+status,
+        status,
+      });
+
+      expect(() => db.query(
+        "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='0385-route-3'",
+      ).run()).toThrow(/terminal stockout route requires an open episode and active zero-stock origin listing/);
+      expect(db.query(
+        "SELECT route_status FROM stockout_referral_routes WHERE id='0385-route-3'",
+      ).get()).toEqual({route_status:"restock_notified"});
+      expect(db.query(
+        "SELECT status,deleted_at,stock FROM products WHERE id='origin-product'",
+      ).get()).toMatchObject({status:"active",deleted_at:null,stock:0});
+      expect(db.query(
+        "SELECT status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1'",
+      ).get()).toEqual({status:"open"});
+    } finally {
+      db.close();
+    }
+  }
+});
+
+test("0385 permits terminal hide after the accepted origin order is fulfilled", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db,{id:"0385-resolved-route-1",attemptNo:1,idempotencyKey:"0385-resolved-route-key-1"});
+    markRouteNotified(db,"0385-resolved-route-1");
+    insertRoute(db,{id:"0385-resolved-route-2",receivingProductId:"receiver-product-b",attemptNo:2,idempotencyKey:"0385-resolved-route-key-2"});
+    markRouteNotified(db,"0385-resolved-route-2");
+    insertRoute(db,{id:"0385-resolved-route-3",receivingProductId:"receiver-product-c",attemptNo:3,idempotencyKey:"0385-resolved-route-key-3"});
+    markRouteNotified(db,"0385-resolved-route-3");
+    insertSharedPayerOrderFixture(db,{
+      id:"0385-resolved-order",
+      productId:"origin-product",
+      merchantId:"merchant-a",
+      customerName:"Resolved Order",
+      customerPhone:"0000000000",
+      deliveryAddress:"0385 migration contract",
+      quantity:1,
+      unitPriceMinor:1000,
+      totalMinor:1000,
+      canonicalProductId:"canonical-1",
+      idempotencyKey:"0385-resolved-order-key",
+      status:"accepted",
+    });
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='0385-resolved-order'").run();
+
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='0385-resolved-route-3'",
+    ).run()).not.toThrow();
+    expect(db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-product'",
+    ).get()).toMatchObject({status:"paused",stock:0});
+  } finally {
+    db.close();
+  }
+});
