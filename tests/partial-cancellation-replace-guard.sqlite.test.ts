@@ -42,10 +42,10 @@ test("SQLite REPLACE, UPDATE and DELETE cannot rewrite partial cancellation evid
     ).run()).toThrow(/cannot be replaced/);
     expect(() => db.query(
       "UPDATE order_events SET note='rewritten' WHERE id='event-a'",
-    ).run()).toThrow(/append-only/);
+    ).run()).toThrow(/append-only|immutable/);
     expect(() => db.query(
       "DELETE FROM order_events WHERE id='event-a'",
-    ).run()).toThrow(/append-only/);
+    ).run()).toThrow(/append-only|immutable/);
 
     expect(db.query("SELECT id,idempotency_key FROM order_quantity_adjustments").get())
       .toEqual({id:"adjustment-a",idempotency_key:"adjustment-key-a"});
