@@ -253,7 +253,8 @@ test("new partial-cancellation mutations require verified-IP throttling after id
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");
   expect(handler).toContain("if(!ip)");
-  expect(handler).toContain("incrementRateLimit(db,rateKey)>20");
+  expect(handler).toContain("rateCount=await incrementRateLimit(db,rateKey)");
+  expect(handler).toContain("if(rateCount>20)");
   expect(handler).toContain("let ip:string|null");
   expect(handler).toContain("let rateCount:number");
   expect(handler).toContain("ip=requestIp()");
