@@ -30,6 +30,7 @@ test("completed-order replay read quota precedes quantity, vault, route, and jou
   expect(handlerStart).toBeGreaterThanOrEqual(0);
   const handlerSource = fulfillmentSource.slice(handlerStart);
   const customerIdentityGate = handlerSource.indexOf("const customerUserId = order.customer_user_id;");
+  const replayGateIndex = handlerSource.indexOf('if (order.status === "fulfilled")');
   const replayReadLimit = handlerSource.indexOf('incrementRateLimit(db, replayRateKey) > 300');
   const adjustmentRead = handlerSource.indexOf("const adjustmentResult = await db.prepare");
   const firstVaultRead = handlerSource.indexOf("const heldVault = await db.prepare");
@@ -38,11 +39,12 @@ test("completed-order replay read quota precedes quantity, vault, route, and jou
   const acceptedStateGate = handlerSource.indexOf('if (order.status !== "accepted")');
   const newAttemptLimit = handlerSource.indexOf('incrementRateLimit(db, rateKey) > 20');
   expect(customerIdentityGate).toBeGreaterThanOrEqual(0);
-  expect(replayReadLimit).toBeGreaterThan(customerIdentityGate);
+  expect(replayGateIndex).toBeGreaterThan(customerIdentityGate);
+  expect(replayReadLimit).toBeGreaterThan(replayGateIndex);
   expect(adjustmentRead).toBeGreaterThan(replayReadLimit);
   expect(firstVaultRead).toBeGreaterThan(replayReadLimit);
-  expect(fulfilledReplayIndexes.length).toBeGreaterThanOrEqual(2);
-  expect(fulfilledReplayIndexes.every((index) => index > replayReadLimit)).toBe(true);
+  expect(fulfilledReplayIndexes.length).toBeGreaterThanOrEqual(3);
+  expect(fulfilledReplayIndexes.slice(1).every((index) => index > replayReadLimit)).toBe(true);
   expect(handlerSource).toContain('digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp)');
   expect(acceptedStateGate).toBeGreaterThan(fulfilledReplayIndexes[fulfilledReplayIndexes.length - 1]);
   expect(newAttemptLimit).toBeGreaterThan(acceptedStateGate);
