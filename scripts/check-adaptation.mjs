@@ -413,7 +413,7 @@ if (!customerOrderSnapshots.includes("CAST(o.total_minor AS TEXT) AS total_minor
     !customerOrderSnapshots.includes("o.buyer_commission_minor") ||
     !customerOrderSnapshots.includes("o.buyer_payable_total_minor") ||
     !customerOrderSnapshots.includes("o.commission_policy_version") ||
-    !customerOrderSnapshots.includes("return { ok: true as const, orders: (result.results ?? []).map(withExactPayerPayables) }") ||
+    !customerOrderSnapshots.includes("return { ok: true as const, orders: result.results.map(projectCustomerOrderPayerFields) }") ||
     !merchantDashboardHandler.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text")) {
   failures.push("Customer and merchant order retrieval must return saved gross and payer snapshots, deriving only the explicitly versioned remaining-quantity values");
 }
@@ -671,9 +671,9 @@ if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
 if (!vaultTransitionWriter.includes("UPDATE orders SET status='fulfilled'") ||
     !vaultTransitionWriter.includes("EXISTS (SELECT 1 FROM commission_pending_vault") ||
     !fulfillmentHandler.includes("const fulfilledEventIndex=statements.length") ||
-    !fulfillmentHandler.includes("results[fulfilledEventIndex]?.meta?.changes") ||
+    !fulfillmentHandler.includes("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)") ||
     !fulfillmentHandler.includes("const guardIndex=statements.length") ||
-    !fulfillmentHandler.includes("results[guardIndex]?.meta?.changes") ||
+    !fulfillmentHandler.includes("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)") ||
     !fulfillmentHandler.includes("await db.batch(statements as never)") ||
     !vaultFulfillmentGuard.includes("event_type,note,actor_user_id") ||
     !vaultFulfillmentGuard.includes("v.state='policy_review'")) {
@@ -736,10 +736,10 @@ const publicMessageEnd = commerceApi.indexOf("export const getPublicStats", publ
 const publicMessageHandler = publicMessageStart >= 0
   ? commerceApi.slice(publicMessageStart, publicMessageEnd > publicMessageStart ? publicMessageEnd : undefined)
   : "";
-if (!publicMessageHandler.includes("const ip = requestIp();") ||
+if (!publicMessageHandler.includes("ip=requestIp();") ||
     !publicMessageHandler.includes('if (!ip) return { ok: false as const') ||
     !publicMessageHandler.includes('digestKey("public-message:" + ip)') ||
-    !publicMessageHandler.includes("incrementRateLimit(requireDb(), rateKey) > 5")) {
+    !publicMessageHandler.includes("incrementRateLimit(db, rateKey) > 5")) {
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
 if (!requestSecurity.includes("export async function incrementRateLimit")) {
