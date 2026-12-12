@@ -5,12 +5,22 @@ import { join } from "node:path";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 
 const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+const d1LocalHarness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 const stockoutMigration = readFileSync(
   join(migrationDirectory, "0162_merchant_product_stockout_episodes_and_restock_events.sql"),
   "utf8",
 );
 
 const databaseSnapshots = new Map<string, Uint8Array>();
+
+test("local D1 smoke requires durable restock sequence and terminal-hide guards", () => {
+  expect(d1LocalHarness).toContain("merchant_product_restock_event_sequences");
+  expect(d1LocalHarness).toContain("trg_merchant_restock_sequence_and_close_episode");
+  expect(d1LocalHarness).toContain("trg_stockout_episode_update_guard");
+  expect(d1LocalHarness).toContain("s.sequence_id>OLD.opened_after_restock_event_sequence");
+  expect(d1LocalHarness).toContain("trg_stockout_terminal_hide_requires_open_zero_stock_origin");
+  expect(d1LocalHarness).toContain("pending_order.status IN ('pending','accepted')");
+});
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   const snapshotKey = Number.isFinite(maxMigration) ? String(maxMigration) : "all";
