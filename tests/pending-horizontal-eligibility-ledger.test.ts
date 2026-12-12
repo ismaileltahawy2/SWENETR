@@ -205,6 +205,21 @@ test("the pending-vault ledger continues the cursor consumed by permanent alloca
   } finally { db.close(); }
 });
 
+test("the pending-vault ledger rejects a sequence already occupied by the permanent eligibility ledger", () => {
+  const db = setup();
+  try {
+    db.query(
+      "INSERT INTO horizontal_referral_eligibility_decisions VALUES ('episode-a',1,2)",
+    ).run();
+
+    const duplicate = seedRoute(db, "pending-duplicate-permanent-sequence", 1);
+    expect(() => insertDecision(db, duplicate)).toThrow(/pending horizontal eligibility decision does not match/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-a'",
+    ).get()).toEqual({count:0});
+  } finally { db.close(); }
+});
+
 test("a decision cannot claim a route hop that differs from the journey snapshot", () => {
   const db = setup();
   try {
