@@ -449,7 +449,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
     try {
-        setPrivateNoStore();
+      setPrivateNoStore();
       const actor = await currentUser();
       const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
       if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
