@@ -1,35 +1,35 @@
-# Current repository and integration snapshot — 2026-12-09
+# Current repository and integration snapshot — 2026-12-12
 
 **Audited repository:** `ismaileltahawy2/SWENETR`  
 **Working review line:** `integration/issue-202-218-architecture-20261203`  
-**Exact source/tree snapshot reviewed:** `83a514d2a4691381845813ee88c09689d16f1a21`  
+**Exact source/tree snapshot reviewed:** `430f367af292bdb1e934b779c95b5b2e1f9cc846`  
 **Active integration review:** PR #238, Draft/open/unmerged at the start of this pass; base `fix/shared-commission-payer-split-20261124`.  
 **Review disposition:** repository-wide static review is still in progress against this exact tree. Nine explicit no-test job guards are active across all seven GitHub Actions workflows. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification may run until the static review is explicitly closed. Earlier workflow failures/skips remain evidence only and are not acceptance.
 
 > Counts below are Git tree facts at the exact SHA above, not runtime coverage or completion. Historical snapshots below are retained as dated provenance and are not current branch status.
 
-## Current review checkpoint — 2026-12-09
+## Current review checkpoint — 2026-12-12
 
-- Exact tree HEAD: `83a514d2a4691381845813ee88c09689d16f1a21`; 1,781 recursive paths (1,643 files, 138 directories), non-truncated.
-- Current inventory: 336 active numbered SQL migrations through 0351; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
+- Exact tree HEAD: `83a514d2a4691381845813ee88c09689d16f1a21`; 1,873 recursive paths (1,735 files, 138 directories), non-truncated.
+- Current inventory: 371 active numbered SQL migrations through 0386; 304 files in `tests/` (302 `.test.ts` files); 396 in `src/`; 427 in `packages/`; 18 in `scripts/`; 7 GitHub Actions workflow files.
 - Nine no-test guards are active across the seven workflows. The last earlier source workflow failed at the adaptation contract due to a scanner false positive on a test that inspects the compatibility facade export surface; that scanner was corrected before the guard was reinstated. The Android ARM64 run failed during Bun package download (curl exit 56) before dependency installation, checks or tests. These are environment/harness observations, not product test results.
 - PR #238 remains Draft/open/unmerged; base is `fix/shared-commission-payer-split-20261124`. No D1, production, finance or deployment action is authorized.
 - The static review is not closed. This document is a live inventory checkpoint, not a final audit certificate.
 
 ## Exact repository inventory
 
-| Measure | 2026-12-09 observed value |
+| Measure | 2026-12-12 observed value |
 |---|---:|
-| Recursive tree paths | 1,781 |
-| Files | 1,643 |
+| Recursive tree paths | 1,873 |
+| Files | 1,735 |
 | Directories | 138 |
-| Numbered active SQL migrations | 336 |
-| Migration directory entries | 337 (336 active numbered SQL files plus the archived 0300 artifact) |
-| Highest active migration prefix | 0351 |
-| Test-directory files | 252 |
-| Files matching `tests/**/*.test.ts` | 250 |
+| Numbered active SQL migrations | 371 |
+| Migration directory entries | 372 (371 active numbered SQL files plus the archived 0300 artifact) |
+| Highest active migration prefix | 0386 |
+| Test-directory files | 304 |
+| Files matching `tests/**/*.test.ts` | 302 |
 | Markdown files under `docs/` | 177 |
-| Files under `src/` | 391 |
+| Files under `src/` | 396 |
 | Files under `packages/` | 427 |
 | Files under `scripts/` | 18 |
 | Files under `public/` | 12 |
@@ -37,26 +37,26 @@
 
 ### Code and package layout
 
-- `src/`: 391 files. The reviewed PR diff changes 42 source files across agent control-plane, API, commerce, bindings and storefront/account/dashboard/developer routes.
-- `tests/`: 250 `.test.ts` specifications plus the test helper and fixture entry points counted in the 252 directory files. The reviewed PR diff changes 95 `.test.ts` specifications and one helper. Their local source imports were statically resolved against the exact repository tree.
+- `src/`: 396 files. The reviewed PR diff changes 93 source files across agent control-plane, API, commerce, bindings and storefront/account/dashboard/developer routes.
+- `tests/`: 302 `.test.ts` specifications plus two other test-directory files. The reviewed PR diff changes 161 `.test.ts` specifications and one helper. Their local source imports were statically resolved against the exact repository tree.
 - `packages/`: 427 files across the private workspace packages `fnf`, `fnf-react`, `quanta` and `app-landing`. These are vendored/pinned workspace source, not SWENETR-owned business-domain modules.
 - `scripts/`: 18 scripts. The PR diff changes six verification/adaptation scripts, including local D1, interruption rollback, backup/restore, HTTP/RPC and server-function transport.
 - `.github/workflows/`: seven workflow files. All seven contain nine explicit `[NO-TESTS-HOLD]` job guards in total. The guards are currently active and must remain active until the user authorizes the verification phase after the static audit. CircleCI is configured to exclude this integration branch, so a green CircleCI status context is not accepted as this branch's test result.
 
 ### PR #238 changed-path inventory
 
-The PR patch lists 305 changed paths. Breakdown by top-level directory:
+The PR patch lists 462 changed paths. Breakdown by top-level directory:
 
 - `.circleci`: 1
 - `.github`: 7
-- `[root]`: 3
+- `[root]`: 5
 - `docs`: 90
-- `migrations`: 60
+- `migrations`: 98
 - `scripts`: 6
-- `src`: 42
-- `tests`: 96
+- `src`: 93
+- `tests`: 162
 
-The migration portion contains 60 migration files; the source portion contains 42 files; the test portion contains 95 `.test.ts` files and 1 helper/fixture file; the scripts portion contains six files. This diff count is distinct from the current tree counts above.
+The migration portion contains 98 migration files; the source portion contains 93 files; the test portion contains 161 `.test.ts` files and 1 helper/fixture file; the scripts portion contains six files. This diff count is distinct from the current tree counts above.
 
 ### Migration-lineage flags
 
@@ -64,7 +64,7 @@ The active numeric-prefix inventory contains these repeated groups: `0116 ×2`, 
 
 Missing numeric prefixes are historical gaps, not automatic defects or permission to renumber: `0054`, `0137–0152`, `0169`, `0174`, `0292`, `0300`, `0304`, `0306` and `0319`. Preserve full filenames and lexical order. The archived 0300 artifact remains outside the active migration glob.
 
-Static review covered all 336 active migration filenames, the repeated-prefix replacement sequences, the full-budget-surplus/commission-allocation/notification/referral-held-component rebuild migrations, and the current 0345–0348 guest-order identity lineage, 0349 exact payer projection correction, and 0350 database-enforced challenge expiry plus 0351 legacy v5 partial-cancellation projection compatibility. The 0118/0119 notification transition is intentional: `IF NOT EXISTS` definitions are explicitly replaced by the scoped 0119 definitions. Migration numbering was not changed. No D1 migration was applied during static review.
+The current tree contains 371 active numbered migrations through 0386, plus the archived 0300 artifact. All eight repeated-prefix groups were enumerated; targeted source review confirmed the known ordered replacements at 0118/0119 and 0218/0218_z, while the remaining duplicate groups were checked for overlapping trigger/table/index names. The 0352–0354 forward sequence preserves non-allocating payer projection, partial-cancellation compatibility and guest-claim supersession state; 0355–0361 extend guest-claim delivery/fulfillment guards; 0362–0386 extend stockout-origin locking, terminal-route/replenishment evidence, product/identity replacement protection and cross-ledger horizontal eligibility cursors. Targeted source review also inspected 0362–0371, 0376, 0381, 0385 and 0386; this is not a claim that every migration has been replayed or runtime-accepted. Preserve full filenames and lexical application order. No D1 migration was applied during static review.
 
 ### Toolchain and package metadata
 
