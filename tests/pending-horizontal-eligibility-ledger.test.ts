@@ -161,6 +161,18 @@ test("a stale concurrent entitlement counter is rejected across pending-vault or
   } finally { db.close(); }
 });
 
+test("the pending-vault ledger continues the cursor consumed by permanent allocation decisions", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO horizontal_referral_eligibility_decisions VALUES ('episode-a',1,1)").run();
+    const next = seedRoute(db, "pending-after-permanent", 1);
+    insertDecision(db, next);
+    expect(db.query(
+      "SELECT entitlement_sequence,eligible FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id=?",
+    ).get(next.orderId)).toEqual({entitlement_sequence:2,eligible:1});
+  } finally { db.close(); }
+});
+
 test("a decision cannot claim a route hop that differs from the journey snapshot", () => {
   const db = setup();
   try {
