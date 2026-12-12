@@ -1,3 +1,0 @@
--- Preserve the table-level four-hop ceiling independently from row-level
--- journey guards. This migration is intentionally additive: no historical hop
--- records are rewritten and the append-only journey rules remain in force.
