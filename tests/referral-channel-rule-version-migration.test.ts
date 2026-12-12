@@ -184,8 +184,193 @@ function insertAllocation(db: Database, orderId: string, id: string, channelRule
 test("0155-0157 preserve historical V1, require V2 for new allocations, and freeze the stored version", () => {
   const db = createDatabaseBeforeChannelMigrations();
   try {
-    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-      .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
+import { join } from "node:path";
+import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
+import { loadVerifiedReferralV3RoleAncestry, loadVerifiedReferralV3RoleAncestryPreflight, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence, type ReferralV3HorizontalMerchantDb } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
+import { loadReferralV3FulfillmentPreflight, type ReferralV3FulfillmentPreflightDb } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
+import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
+import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../src/lib/commerce/horizontal-referral-eligibility";
+
+const HORIZONTAL_RULE = HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION;
+
+const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+const migrationNames = [
+  "0155_referral_channel_rule_version.sql",
+  "0156_commission_referral_channel_rule_version_immutable.sql",
+  "0157_new_allocations_require_current_referral_channel_rule.sql",
+] as const;
+
+const SNAPSHOT = {
+  commission_snapshot_required: 1,
+  commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+  commission_transaction_kind: "ordinary_sale",
+  commission_rate_rule_version: "commission-rate-v2-250bp",
+  commission_rate_basis_points: 250,
+  commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
+  commission_payer: "buyer",
+  commission_split_rule_version: "commission-split-v2-50-20-20-10",
+  commission_total_minor: 200,
+  buyer_commission_minor: 200,
+  seller_commission_minor: 0,
+  buyer_payable_total_minor: 8_200,
+  seller_net_minor: 8_000,
+};
+
+function insertChannelProductFixture(db: Database, id: string, ownerId: string, title: string, priceMinor: number, stock: number) {
+  const columns = new Set((db.query("PRAGMA table_info(products)").all() as Array<{ name: string }>).map(row => row.name));
+  if (columns.has("currency_minor_unit_precision") && columns.has("currency_definition_version_id")) {
+    const definition = db.query(
+      "SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'",
+    ).get() as { definition_version_id: string } | null;
+    if (!definition) throw new Error("Referral channel fixture requires the approved EGP currency definition.");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,?)")
+      .run(id,ownerId,title,priceMinor,"EGP",stock,definition.definition_version_id);
+    return;
+  }
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    .run(id,ownerId,title,priceMinor,"EGP",stock);
+}
+
+function createDatabaseBeforeChannelMigrations() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name < migrationNames[0])
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+  }
+  return db;
+}
+
+function createDatabaseAfterChannelMigrations() {
+  const db = createDatabaseBeforeChannelMigrations();
+  for (const file of migrationNames) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    applyTestMigration(db, file, sql);
+  }
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name > migrationNames[migrationNames.length - 1])
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    applyTestMigration(db, file, sql);
+  }
+  const currencyDefinitionId = seedApprovedEgpCurrencyFixture(db);
+  db.query(`UPDATE products
+    SET currency_minor_unit_precision=2,currency_definition_version_id=?
+    WHERE currency='EGP' AND currency_definition_version_id IS NULL`).run(currencyDefinitionId);
+  return db;
+}
+
+function insertOrder(db: Database, id: string, customerUserId?: string, merchantId = "channel-merchant") {
+  const fields = Object.keys(SNAPSHOT);
+  const sharedPayerGuardInstalled = Boolean(db.query(
+    "SELECT 1 AS found FROM sqlite_schema WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation'",
+  ).get());
+  const snapshot = sharedPayerGuardInstalled ? {
+    ...SNAPSHOT,
+    commission_policy_version: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commission_payer_rule_version: "commission-payer-v2-shared-125bp",
+    commission_payer: "shared",
+    buyer_commission_minor: 100,
+    seller_commission_minor: 100,
+    buyer_payable_total_minor: 8_100,
+    seller_net_minor: 7_900,
+  } : SNAPSHOT;
+  const values = fields.map((field) => snapshot[field as keyof typeof snapshot]);
+  const orderColumns = new Set(
+    (db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>).map((row) => row.name),
+  );
+  const hasCurrencySnapshot = orderColumns.has("currency_minor_unit_precision")
+    && orderColumns.has("currency_definition_version_id");
+  const currencyDefinitionId = hasCurrencySnapshot
+    ? (db.query("SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'")
+        .get() as { definition_version_id: string }).definition_version_id
+    : null;
+  const columns = [
+    "id", "product_id", "merchant_id", ...(customerUserId ? ["customer_user_id"] : []), "customer_name", "customer_phone",
+    "delivery_address", "quantity", "unit_price_minor", "total_minor",
+    "commission_basis_minor", "currency",
+    ...(hasCurrencySnapshot ? ["currency_minor_unit_precision", "currency_definition_version_id"] : []),
+    "status", ...fields,
+  ];
+  db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
+    id, "channel-product", merchantId, ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
+    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP",
+    ...(hasCurrencySnapshot ? [2, currencyDefinitionId] : []), "accepted", ...values,
+  );
+}
+
+function insertAllocation(db: Database, orderId: string, id: string, channelRuleVersion?: string) {
+  const columns = [
+    "id", "order_id", "idempotency_key", "currency", "gross_minor", "commission_minor",
+    "commission_rate_rule_version", "project_share_minor", "referral_share_minor",
+    "association_pool_minor", "referral_tree_share_minor", "transaction_referral_share_minor",
+    "commission_tahawy", "project_share_tahawy", "referral_tree_share_tahawy",
+    "transaction_referral_share_tahawy", "association_share_tahawy", "tahawy_rule_version",
+    "rule_version",
+  ];
+  const values: (string | number)[] = [
+    id, orderId, "commission:" + orderId, "EGP", 8_000, 200,
+    "commission-rate-v2-250bp", 100, 80, 20, 40, 40,
+    "20000000000", "10000000000", "4000000000", "4000000000", "2000000000",
+    "commission-tahawy-v1-50-20-20-10", "commission-split-v2-50-20-20-10",
+  ];
+  const available = new Set(
+    (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>).map(row => row.name),
+  );
+  if (channelRuleVersion !== undefined && available.has("referral_channel_rule_version")) {
+    columns.push("referral_channel_rule_version");
+    values.push(channelRuleVersion);
+  }
+  if (available.has("referral_tree_rule_version")) {
+    columns.push("referral_tree_rule_version");
+    values.push(REGISTRATION_TREE_RULE_V1);
+  }
+  for (const column of ["referral_distribution_policy_version", "commission_destination_policy_version"]) {
+    if (!available.has(column)) continue;
+    const order = db.query(`SELECT ${column} FROM orders WHERE id=?`)
+      .get(orderId) as Record<string, string | null> | null;
+    columns.push(column);
+    values.push(order?.[column] ?? null);
+  }
+  const eligibilityColumns = [
+    "horizontal_referral_rule_version",
+    "horizontal_referral_eligibility_snapshot",
+    "horizontal_referral_eligibility_snapshot_sha256",
+  ];
+  if (eligibilityColumns.every(column => available.has(column))) {
+    const order = db.query("SELECT merchant_id,canonical_product_id FROM orders WHERE id=?")
+      .get(orderId) as { merchant_id: string; canonical_product_id: string | null } | null;
+    if (order) {
+      const snapshot = JSON.stringify({
+        policyVersion: HORIZONTAL_RULE,
+        canonicalProductId: order.canonical_product_id,
+        executingMerchantId: order.merchant_id,
+        decisions: [],
+      });
+      columns.push(...eligibilityColumns);
+      values.push(HORIZONTAL_RULE, snapshot, createHash("sha256").update(snapshot).digest("hex"));
+    }
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`)
+    .run(...values);
+}
+
+test("0155-0157 preserve historical V1, require V2 for new allocations, and freeze the stored version", () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+
     insertChannelProductFixture(db,"channel-product","channel-merchant","Channel Product",4_000,20);
     insertOrder(db, "channel-historical-order");
     insertAllocation(db, "channel-historical-order", "channel-historical-allocation");
