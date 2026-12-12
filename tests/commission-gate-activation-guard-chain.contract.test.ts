@@ -32,6 +32,7 @@ test("0365 replaces the still-active 0305 ceil/floor guard with the same floor/f
   expect(repair).not.toContain("CAST((NEW.commission_total_minor+1)/2 AS INTEGER)");
   expect(repair).toContain("NEW.commission_basis_minor IS NOT NEW.total_minor");
   expect(repair).toContain("NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-v3-equal-125bp-tahawy'");
-  expect(repair).toContain("NEW.commission_payer_tahawy_snapshot_sha256 IS NOT NULL");
+  expect(repair).toContain("NEW.commission_payer_tahawy_snapshot_json IS NULL");
+  expect(repair).toContain("NEW.commission_payer_tahawy_snapshot_sha256 IS NULL");
   expect(repair).not.toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation\n");
 });
