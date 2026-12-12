@@ -96,6 +96,8 @@ export type PendingReferralV4CanonicalAuditInput = {
   tahawyV4Lines: readonly PendingReferralV4AuditLine[];
   tahawySourceLines: readonly PendingReferralV4SourceLine[];
   journalEntries: readonly PendingReferralV4JournalEntry[];
+  /** V4 projection IDs are forbidden journal sources and remain visible when journal order/table classifiers are damaged. */
+  v4ProjectionSourceIds: readonly string[];
   nonReferralCurrencySourceIds: readonly string[];
   nonReferralTahawyJournalSourceIds: readonly string[];
 };
@@ -153,6 +155,7 @@ function isReferralJournalCandidate(
   entry: PendingReferralV4JournalEntry,
   currencySourceIds: ReadonlySet<string>,
   tahawySourceIds: ReadonlySet<string>,
+  v4ProjectionSourceIds: ReadonlySet<string>,
   nonReferralCurrencySourceIds: ReadonlySet<string>,
   nonReferralTahawyJournalSourceIds: ReadonlySet<string>,
 ): boolean {
@@ -168,7 +171,9 @@ function isReferralJournalCandidate(
   const mapsToKnownSource = currencySourceIds.has(entry.source_id)
     || currencySourceIds.has(entry.line_id ?? "")
     || tahawySourceIds.has(entry.source_id)
-    || tahawySourceIds.has(entry.line_id ?? "");
+    || tahawySourceIds.has(entry.line_id ?? "")
+    || v4ProjectionSourceIds.has(entry.source_id)
+    || v4ProjectionSourceIds.has(entry.line_id ?? "");
   // A malformed referral row with the wrong entry kind is still a candidate.
   // Keep it visible so the canonical entitlement check fails closed.
   // Exclude known non-referral source identities even when source_table and
@@ -467,10 +472,11 @@ export function auditPendingReferralV4CanonicalProjection(
     input.source.vaultId + ":tahawy:line:" + line.id,
     line.id,
   ]));
+  const v4ProjectionSourceIds = new Set(input.v4ProjectionSourceIds);
   const nonReferralCurrencySourceIds = new Set(input.nonReferralCurrencySourceIds);
   const nonReferralTahawyJournalSourceIds = new Set(input.nonReferralTahawyJournalSourceIds);
   const referralJournalCandidates = input.journalEntries.filter(entry =>
-    isReferralJournalCandidate(entry, currencySourceIds, tahawySourceIds,
+    isReferralJournalCandidate(entry, currencySourceIds, tahawySourceIds, v4ProjectionSourceIds,
       nonReferralCurrencySourceIds, nonReferralTahawyJournalSourceIds),
   );
   const currencyJournal = referralJournalCandidates.filter(row => row.unit_domain === "currency_minor");
