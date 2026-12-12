@@ -654,7 +654,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
     } catch {
       return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لرحلة الإحالة؛ لم تُنشأ أي رحلة."};
     }
-    let statements: ReturnType<typeof db.prepare>[] = [];
+    let statements: ReturnType<typeof db.prepare>[];
     try {
       statements = [
         db.prepare(
