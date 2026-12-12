@@ -361,3 +361,27 @@ test("the permanent eligibility ledger rejects a duplicate pending-vault sequenc
     db.close();
   }
 });
+
+
+test("the permanent eligibility ledger rejects a snapshot with missing decision fields", () => {
+  const db = createDatabase();
+  try {
+    db.exec("CREATE TABLE commission_pending_horizontal_referral_eligibility_decisions (id TEXT PRIMARY KEY, stockout_episode_id TEXT, eligible INTEGER NOT NULL, entitlement_sequence INTEGER)");
+    db.exec(readFileSync(join(migrationDirectory, "0386_horizontal_referral_eligibility_cross_ledger_cursor.sql"), "utf8"));
+
+    const decision = prepareDecision(db, {
+      orderId: "permanent-missing-snapshot-fields",
+      countBefore: 0,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 1,
+    });
+    expect(() => insertDecision(db, { ...decision, snapshotJson: "{}" }))
+      .toThrow(/horizontal referral eligibility decision does not match current order/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE order_id='permanent-missing-snapshot-fields'",
+    ).get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
