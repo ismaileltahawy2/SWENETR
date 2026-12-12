@@ -644,3 +644,39 @@ test("audit rejects journal rows sourced from V4 Budget Surplus mirror tables wi
   expect(result.reasons).toContain("tahawy_units:unmatched_journal_entries");
 });
 
+
+test("audit keeps every V4 projection source table visible even when all row identities and referral classifiers are damaged", () => {
+  const projectionTables = [
+    "commission_pending_referral_v4_lines",
+    "commission_pending_referral_v4_tahawy_lines",
+    "commission_pending_referral_v4_budget_surplus_entries",
+    "commission_pending_referral_v4_tahawy_budget_surplus_entries",
+  ];
+  for (const sourceTable of projectionTables) {
+    const invalid = fixture();
+    invalid.journalEntries = [
+      {
+        ...invalid.journalEntries[0],
+        id: "orphan-projection-journal:" + sourceTable,
+        source_table: sourceTable,
+        source_id: "unknown-source",
+        line_id: null,
+        order_id: "order-1",
+        entry_kind: "fee",
+        account_code: "misc",
+        component: "association",
+        disposition: "retained",
+        reason: "damaged",
+      },
+      invalid.journalEntries[1],
+    ];
+    const result = auditPendingReferralV4CanonicalProjection(invalid);
+    expect(result.ok).toBe(false);
+    expect(result.reasons.some(reason =>
+      reason.includes("one_to_one_count_mismatch")
+      || reason.includes("journal_entry_missing_or_ambiguous")
+      || reason.includes("unmatched_journal_entries")
+    )).toBe(true);
+  }
+});
+
