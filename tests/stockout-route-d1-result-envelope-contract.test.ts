@@ -34,6 +34,17 @@ test("third stockout referral is blocked by open origin orders and rechecked ato
 });
 
 test("route journey creation validates session, every hop, resolution event and fail-closed sentinel", () => {
+  const start = routeApi.indexOf("export const startStockoutRouteJourney");
+  const end = routeApi.indexOf("export const appendStockoutRouteJourneyHop", start);
+  const handler = routeApi.slice(start, end);
+  const statementPreparation = handler.indexOf("statements = [");
+  const preparationFailure = handler.indexOf("تعذر تجهيز أوامر حفظ رحلة الإحالة", statementPreparation);
+  const batchExecution = handler.indexOf("await db.batch(statements)", statementPreparation);
+  expect(handler).toContain("let statements: ReturnType<typeof db.prepare>[]");
+  expect(statementPreparation).toBeGreaterThan(handler.indexOf("try {", handler.indexOf("journeyId=uuid()")));
+  expect(preparationFailure).toBeGreaterThan(statementPreparation);
+  expect(batchExecution).toBeGreaterThan(preparationFailure);
+  expect(handler.slice(statementPreparation, batchExecution)).toContain("db.prepare(");
   expect(routeApi).toContain("const expectedChanges = [1,...journeyRoutes.map(() => 1),1,0]");
   expect(routeApi).toContain("throw new Error(\"stockout route journey batch result envelope mismatch\")");
   expect(routeApi).toContain("s.status='resolved'");
