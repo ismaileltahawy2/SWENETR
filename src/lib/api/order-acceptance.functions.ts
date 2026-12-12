@@ -37,7 +37,13 @@ export async function acceptMerchantOrderAtomically(
   }
 
   let acceptanceEventId:string;
-  try { acceptanceEventId=crypto.randomUUID(); } catch { return null; }
+  let acceptanceGuardEventId:string;
+  try {
+    acceptanceEventId=crypto.randomUUID();
+    acceptanceGuardEventId=crypto.randomUUID();
+  } catch {
+    return null;
+  }
   let results: Array<{ success: boolean; meta?: { changes?: number } }>;
   try {
     results = await db.batch([
@@ -47,7 +53,7 @@ export async function acceptMerchantOrderAtomically(
         .bind(acceptanceEventId, orderId, "accepted", eventNote, merchantId),
       // Force rollback if the transition or its exact audit event did not persist.
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='accepted' WHERE o.id=? AND o.merchant_id=? AND o.status='accepted')")
-        .bind(crypto.randomUUID(), merchantId, acceptanceEventId, orderId, merchantId),
+        .bind(acceptanceGuardEventId, merchantId, acceptanceEventId, orderId, merchantId),
     ]);
   } catch {
     // Another identical request may have committed while this batch was running.
