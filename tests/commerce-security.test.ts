@@ -490,9 +490,8 @@ test("fulfillment commits the allocation, audit transition, vault and final guar
   expect(start).toBeGreaterThanOrEqual(0);
   expect(batchStart).toBeGreaterThan(start);
   expect(batchEnd).toBeGreaterThan(batchStart);
-  expect(handler.slice(batchStart, batchEnd)).toContain("Number(results[0]?.meta?.changes ?? Number.NaN) !== 1");
-  expect(handler.slice(batchStart, batchEnd)).toContain("Number(results[fulfilledEventIndex]?.meta?.changes ?? Number.NaN) !== 1");
-  expect(handler.slice(batchStart, batchEnd)).toContain("Number(results[guardIndex]?.meta?.changes ?? Number.NaN) !== 1");
+  expect(handler.slice(batchStart, batchEnd)).toContain("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
+  expect(handler.slice(batchStart, batchEnd)).toContain("results.some(result => result.success !== true)");
   expect(handler.slice(batchStart, batchEnd)).toMatch(/catch\s*\(\s*error\s*\)\s*\{[\s\S]*?return\s+\{ok:false/);
   expect(handler.slice(batchStart, batchEnd)).not.toContain("DELETE FROM commission_allocations");
   expect(handler).toContain("buildVaultFulfillmentGuard");
