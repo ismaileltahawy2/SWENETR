@@ -3038,7 +3038,7 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
       id:"terminal-route-3", receivingProductId:"receiver-product-d",
       receivingMerchantId:"merchant-d", attemptNo:3, idempotencyKey:"terminal-route-key-3",
     });
-    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='terminal-route-3'").run();
+    markRouteNotified(db, "terminal-route-3");
     db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='terminal-route-3'").run();
 
     db.query(`
