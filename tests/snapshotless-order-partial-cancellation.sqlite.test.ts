@@ -246,9 +246,9 @@ test("0351/0353 preserve legacy projections and enforce exact multi-sequence TAH
     insertAdjustment(db,{
       id:"current-v5-adjustment",orderId:"current-v5-order",sequence:1,remaining:2,
       originalCommission:8,originalBuyer:4,originalSeller:4,
-      remainingCommission:5,remainingBuyer:3,remainingSeller:2,
-      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:2,
-      cancelledCommission:3,cancelledBuyer:1,cancelledSeller:2,
+      remainingCommission:5,remainingBuyer:2,remainingSeller:2,
+      adjustmentCommission:3,adjustmentBuyer:1,adjustmentSeller:1,
+      cancelledCommission:3,cancelledBuyer:1,cancelledSeller:1,
       payerRuleVersion:"commission-payer-v3-equal-125bp-tahawy",
       payer:{
         originalTotal:"750000000",originalBuyer:"375000000",originalSeller:"375000000",
