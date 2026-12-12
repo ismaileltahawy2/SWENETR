@@ -300,7 +300,7 @@ describe("guest order claim security contract", () => {
     db.exec(supersessionGuardSource);
     db.query("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE id='challenge-exhausted-post-guard'").run();
     db.query("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE id='challenge-expired'").run();
-    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-superseded-active','guest-order-3','customer-1','email',?, ?,datetime('now','+10 minutes'),datetime('now','-1 minute'))")
+    db.query("INSERT INTO guest_order_claim_challenges (id,order_id,requested_by_user_id,contact_type,contact_digest,challenge_digest,expires_at,resend_after) VALUES ('challenge-superseded-active','guest-order-3','customer-1','email',?, ?,datetime('now','-2 minutes'),datetime('now','+10 minutes'),datetime('now','-1 minute'))")
       .run("5".repeat(64),"6".repeat(64));
     db.query("UPDATE guest_order_claim_challenges SET superseded_at=datetime('now') WHERE id='challenge-superseded-active'").run();
     expect(db.query("SELECT consumed_at,superseded_at FROM guest_order_claim_challenges WHERE id='challenge-superseded-active'").get())
