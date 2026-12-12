@@ -1534,14 +1534,14 @@ done
 # Durable restock sequence schema and episode cursor must be present after the
 # full migration replay; old rowid-only guards are not sufficient.
 RESTOCK_SEQUENCE_TABLE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='merchant_product_restock_event_sequences';")"
-printf '%s\\n' "$RESTOCK_SEQUENCE_TABLE_CHECK"
+printf '%s\n' "$RESTOCK_SEQUENCE_TABLE_CHECK"
 printf '%s' "$RESTOCK_SEQUENCE_TABLE_CHECK" | grep -Fq 'merchant_product_restock_event_sequences' || {
   echo "D1 smoke check failed: durable merchant restock sequence table is missing" >&2
   exit 1
 }
 for COLUMN in sequence_id restock_event_id; do
   RESTOCK_SEQUENCE_COLUMN_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('merchant_product_restock_event_sequences') WHERE name='$COLUMN';")"
-  printf '%s\\n' "$RESTOCK_SEQUENCE_COLUMN_CHECK"
+  printf '%s\n' "$RESTOCK_SEQUENCE_COLUMN_CHECK"
   printf '%s' "$RESTOCK_SEQUENCE_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: durable restock sequence column $COLUMN is missing" >&2
     exit 1
@@ -1549,7 +1549,7 @@ for COLUMN in sequence_id restock_event_id; do
 done
 
 RESTOCK_SEQUENCE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_merchant_restock_sequence_and_close_episode';")"
-printf '%s\\n' "$RESTOCK_SEQUENCE_TRIGGER_SQL"
+printf '%s\n' "$RESTOCK_SEQUENCE_TRIGGER_SQL"
 printf '%s' "$RESTOCK_SEQUENCE_TRIGGER_SQL" | grep -Fq 'INSERT INTO merchant_product_restock_event_sequences' || {
   echo "D1 smoke check failed: restock event trigger does not allocate a durable sequence" >&2
   exit 1
@@ -1560,7 +1560,7 @@ printf '%s' "$RESTOCK_SEQUENCE_TRIGGER_SQL" | grep -Fq 'UPDATE merchant_product_
 }
 
 EPISODE_CURSOR_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_episode_update_guard';")"
-printf '%s\\n' "$EPISODE_CURSOR_TRIGGER_SQL"
+printf '%s\n' "$EPISODE_CURSOR_TRIGGER_SQL"
 printf '%s' "$EPISODE_CURSOR_TRIGGER_SQL" | grep -Fq 'opened_after_restock_event_sequence' || {
   echo "D1 smoke check failed: episode guard lacks the durable restock cursor" >&2
   exit 1
@@ -1571,7 +1571,7 @@ printf '%s' "$EPISODE_CURSOR_TRIGGER_SQL" | grep -Fq 's.sequence_id>OLD.opened_a
 }
 
 TERMINAL_HIDE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_terminal_hide_requires_open_zero_stock_origin';")"
-printf '%s\\n' "$TERMINAL_HIDE_TRIGGER_SQL"
+printf '%s\n' "$TERMINAL_HIDE_TRIGGER_SQL"
 printf '%s' "$TERMINAL_HIDE_TRIGGER_SQL" | grep -Fq "pending_order.status IN ('pending','accepted')" || {
   echo "D1 smoke check failed: terminal hide does not preserve pending/accepted origin orders" >&2
   exit 1
