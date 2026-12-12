@@ -182,21 +182,19 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
       db.prepare(`INSERT INTO merchant_product_restock_events
         (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key)
         SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
-        WHERE (?=1 AND (
-          EXISTS (
-            SELECT 1 FROM merchant_product_stockout_episodes open_episode
-            WHERE open_episode.merchant_id=? AND open_episode.canonical_product_id=?
-              AND open_episode.status='open'
-          )
-          OR NOT EXISTS (
-            SELECT 1 FROM merchant_product_stockout_episodes closed_episode
-            WHERE closed_episode.merchant_id=? AND closed_episode.canonical_product_id=?
-              AND closed_episode.status='closed'
-              AND closed_episode.closed_by_restock_event_id=?
-          )
+        WHERE EXISTS (
+          SELECT 1 FROM merchant_product_stockout_episodes open_episode
+          WHERE open_episode.merchant_id=? AND open_episode.canonical_product_id=?
+            AND open_episode.status='open'
+        )
+        OR (?=1 AND NOT EXISTS (
+          SELECT 1 FROM merchant_product_stockout_episodes closed_episode
+          WHERE closed_episode.merchant_id=? AND closed_episode.canonical_product_id=?
+            AND closed_episode.status='closed'
+            AND closed_episode.closed_by_restock_event_id=?
         ))`).bind(
-          hasOpenStockoutEpisode ? 1 : 0,user.id,canonicalProductId,
-          user.id,canonicalProductId,initialRestockEventId!,
+          user.id,canonicalProductId,
+          hasOpenStockoutEpisode ? 1 : 0,user.id,canonicalProductId,initialRestockEventId!,
         ),
     );
   }

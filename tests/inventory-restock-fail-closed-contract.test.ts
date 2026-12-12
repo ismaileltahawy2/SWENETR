@@ -76,7 +76,9 @@ test("restock cannot report success until the exact event closes any open stocko
   expect(api).toContain("AS has_open_stockout_episode");
   expect(api).toContain("sequence.restock_event_id=event.id");
   expect(api).toContain("closed_episode.closed_by_restock_event_id=?");
-  expect(api).toContain("OR (?=1 AND (");
+  expect(api).toContain("OR EXISTS (");
+  expect(api).toContain("open_episode.status='open'");
+  expect(api).toContain("OR (?=1 AND NOT EXISTS (");
   expect(api).toContain("open_episode.status='open'");
 });
 
@@ -84,6 +86,9 @@ test("positive stock on a distinct new listing must close the prior open episode
   expect(productApi).toContain("hasOpenStockoutEpisode");
   expect(productApi).toContain("closed_by_restock_event_id=?");
   expect(productApi).toContain("const expectedChanges = data.stock > 0 ? [1,1,0] : [1]");
+  expect(productApi).toContain("WHERE EXISTS (");
+  expect(productApi).toContain("OR (?=1 AND NOT EXISTS (");
+
   expect(productApi).toContain("merchant_product_restock_event_sequences");
   expect(productApi).toContain("event.actor_user_id=? AND event.canonical_product_id IS ?");
   expect(productApi).toContain("event.event_kind='new_listing_stock' AND event.quantity_added=?");

@@ -194,23 +194,21 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
               AND event.stock_before=? AND event.stock_after=?
               AND event.idempotency_key=?
           )
-          OR (?=1 AND (
-            EXISTS (
-              SELECT 1 FROM merchant_product_stockout_episodes open_episode
-              WHERE open_episode.merchant_id=? AND open_episode.canonical_product_id=?
-                AND open_episode.status='open'
-            )
-            OR NOT EXISTS (
-              SELECT 1 FROM merchant_product_stockout_episodes closed_episode
-              WHERE closed_episode.merchant_id=? AND closed_episode.canonical_product_id=?
-                AND closed_episode.status='closed'
-                AND closed_episode.closed_by_restock_event_id=?
-            )
+          OR EXISTS (
+            SELECT 1 FROM merchant_product_stockout_episodes open_episode
+            WHERE open_episode.merchant_id=? AND open_episode.canonical_product_id=?
+              AND open_episode.status='open'
+          )
+          OR (?=1 AND NOT EXISTS (
+            SELECT 1 FROM merchant_product_stockout_episodes closed_episode
+            WHERE closed_episode.merchant_id=? AND closed_episode.canonical_product_id=?
+              AND closed_episode.status='closed'
+              AND closed_episode.closed_by_restock_event_id=?
           ))`).bind(
             eventId,actor.id,product.id,product.canonical_product_id,actor.id,eventKind,
             data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey,
-            hasOpenStockoutEpisode,actor.id,product.canonical_product_id,
-            actor.id,product.canonical_product_id,eventId,
+            actor.id,product.canonical_product_id,
+            hasOpenStockoutEpisode,actor.id,product.canonical_product_id,eventId,
           ),
       ]);
       const batchConfirmed = Array.isArray(results) && results.length === 3
