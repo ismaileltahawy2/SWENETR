@@ -131,7 +131,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
       const results = await db.batch([
         db.prepare("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=? AND stock=? AND status='active' AND deleted_at IS NULL AND stock<=?")
           .bind(data.quantity,product.id,actor.id,product.stock,Number.MAX_SAFE_INTEGER-data.quantity),
-        db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT ?,?,?,?,?,?,?, ?,?,?,? WHERE changes()=1")
+        db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=1")
           .bind(eventId,actor.id,product.id,product.canonical_product_id,actor.id,eventKind,data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey),
         db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE NOT EXISTS (SELECT 1 FROM merchant_product_restock_events WHERE id=? AND idempotency_key=?)")
           .bind(eventId,data.idempotencyKey),
