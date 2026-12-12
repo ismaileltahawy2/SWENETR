@@ -1835,12 +1835,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
         if(!Array.isArray(results) || results.length !== statements.length
           || results.some(result => result.success !== true)
-          || !results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[fulfilledEventIndex]?.meta?.changes
-          || (routeEvidenceIndex>=0 && (!results[routeEvidenceIndex]?.meta?.changes || !results[routeSessionIndex]?.meta?.changes || !results[routeEventIndex]?.meta?.changes))
-          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>!result?.meta?.changes))
-          || (v4CommitIndex>=0 && !results[v4CommitIndex]?.meta?.changes)
-          || (v4TahawyCommitIndex>=0 && !results[v4TahawyCommitIndex]?.meta?.changes)
-          || !results[guardIndex]?.meta?.changes) {
+          || [0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)
+          || (routeEvidenceIndex>=0 && [routeEvidenceIndex,routeSessionIndex,routeEventIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1))
+          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>Number(result?.meta?.changes ?? Number.NaN) !== 1))
+          || (v4CommitIndex>=0 && Number(results[v4CommitIndex]?.meta?.changes ?? Number.NaN) !== 1)
+          || (v4TahawyCommitIndex>=0 && Number(results[v4TahawyCommitIndex]?.meta?.changes ?? Number.NaN) !== 1)) {
           try {
             if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId,destinationPlanRequired:Boolean(destinationPlan),v4CurrencyPlanRequired:v4CommitIndex>=0,v4TahawyPlanRequired:v4TahawyCommitIndex>=0,horizontalEligibilityCount})) {
               return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
