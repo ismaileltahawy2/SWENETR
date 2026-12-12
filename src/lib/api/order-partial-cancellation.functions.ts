@@ -182,7 +182,8 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     if (!Number.isSafeInteger(cancelledBefore) || cancelledBefore! < 0) {
       return {ok:false as const,message:"سجل الكميات الملغاة غير موثوق؛ أوقفنا العملية دون تعديل الطلب أو المخزون."};
     }
-    const remainingBefore=order.quantity-cancelledBefore!;
+    const cancelledQuantityBefore = cancelledBefore as number;
+    const remainingBefore=order.quantity-cancelledQuantityBefore;
     if(!Number.isSafeInteger(remainingBefore) || remainingBefore<=1 || data.quantity>=remainingBefore){
       return {ok:false as const,message:"يجب أن تبقى قطعة واحدة على الأقل؛ الإلغاء الكامل له مسار منفصل."};
     }
@@ -225,7 +226,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
           buyerCommissionMinor:order.buyer_commission_minor,sellerCommissionMinor:order.seller_commission_minor,
           buyerPayableTotalMinor:order.buyer_payable_total_minor,sellerNetMinor:order.seller_net_minor,
         };
-        previousRevision=cancelledBefore>0 ? reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore}) : {
+        previousRevision=cancelledQuantityBefore>0 ? reviseBuyerPaidCommissionOrderSnapshot({original:originalSnapshotForRevision,remainingQuantity:remainingBefore}) : {
           remainingGrossMinor:order.commission_basis_minor!,remainingCommissionMinor:order.commission_total_minor!,
           remainingBuyerCommissionMinor:order.buyer_commission_minor!,remainingSellerCommissionMinor:order.seller_commission_minor!,
         };
