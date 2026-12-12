@@ -20,10 +20,12 @@ function createMigratedDatabase() {
   db.exec("DROP TRIGGER IF EXISTS trg_products_currency_definition_insert_guard; DROP TRIGGER IF EXISTS trg_orders_require_approved_currency_snapshot;");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("stock-bound-merchant", "Stock Bound Merchant", "stock-bound@example.invalid", "hash", "salt", "merchant");
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("stock-bound-customer", "Stock Bound Customer", "stock-bound-customer@example.invalid", "hash", "salt", "customer");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'EGP',2,?)")
     .run("stock-bound-product", "stock-bound-merchant", "Stock Bound Fixture", 100, 1, approvedEgpDefinitionId);
   db.query(`INSERT INTO orders (
-    id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+    id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
     quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
     currency_minor_unit_precision,currency_definition_version_id,status,commission_snapshot_required,
     commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
@@ -37,7 +39,7 @@ function createMigratedDatabase() {
     3,1,1,101,99,'registration-tree-v1-child-double-parent',
     'referral-distribution-v2-dual-vertical-independent-channels',
     'commission-destination-v2-project50-association10-horizontal20-vertical20')`).run(
-      "stock-bound-order","stock-bound-product","stock-bound-merchant","Fixture Customer","0000000000",
+      "stock-bound-order","stock-bound-product","stock-bound-merchant","stock-bound-customer","Fixture Customer","0000000000",
       "Test fixture",1,100,100,100,approvedEgpDefinitionId,
     );
   return db;
