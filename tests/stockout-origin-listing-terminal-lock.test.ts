@@ -244,7 +244,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         'EGP',0,'active','canonical-1',2,'egp-v1')
     `).run()).toThrow(/cannot be replaced|permanently retired/);
     expect(db.query("SELECT status,stock FROM products WHERE id='new-listing'").get())
-      .toEqual({status:"active",stock:1});
+      .toEqual({status:"active",stock:2});
   } finally {
     db.close();
   }
