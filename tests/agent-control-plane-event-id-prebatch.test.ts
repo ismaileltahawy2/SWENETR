@@ -106,8 +106,8 @@ test("owner approval allocates its audit event ID before building the decision b
   expect(ids).toBeGreaterThanOrEqual(0);
   expect(auditId).toBeGreaterThan(ids);
   expect(batch).toBeGreaterThan(auditId);
-  expect(handler).toContain(".bind(auditEventId,actorId,\\"agent.effect_approval_\\"+data.decision");
-  expect(handler.slice(batch)).not.toContain(".bind(uuid(),actorId,\\"agent.effect_approval_\\"");
+  expect(handler).toContain('.bind(auditEventId,actorId,"agent.effect_approval_"+data.decision');
+  expect(handler.slice(batch)).not.toContain('.bind(uuid(),actorId,"agent.effect_approval_"');
 });
 
 test("owner approval revocation prepares both append-only event IDs before its D1 batch", () => {
@@ -168,6 +168,6 @@ test("delegated human approval prepares the audit event ID with its approval ID 
   expect(ids).toBeGreaterThanOrEqual(0);
   expect(auditId).toBeGreaterThan(ids);
   expect(batch).toBeGreaterThan(auditId);
-  expect(handler).toContain(".bind(auditEventId,actorId,\\"agent.effect_human_approval_\\"+data.decision");
-  expect(handler.slice(batch)).not.toContain(".bind(uuid(),actorId,\\"agent.effect_human_approval_\\"");
+  expect(handler).toContain('.bind(auditEventId,actorId,"agent.effect_human_approval_"+data.decision');
+  expect(handler.slice(batch)).not.toContain('.bind(uuid(),actorId,"agent.effect_human_approval_"');
 });
