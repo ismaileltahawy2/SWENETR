@@ -16,7 +16,7 @@ function section(start: string, end: string) {
 
 test("agent audit statement builders consume caller-prepared IDs and never generate IDs internally", () => {
   const ordinary = section("async function auditStatement(", "const agentDraftInput");
-  const conditional = section("async function conditionalAuditStatement(", "const agentLifecycleInput");
+  const conditional = section("async function conditionalAuditStatement(", "export const changeAgentLifecycle");
   expect(ordinary).toContain("eventId: string");
   expect(ordinary).toContain(".bind(\n      eventId,");
   expect(ordinary).not.toContain("uuid()");
