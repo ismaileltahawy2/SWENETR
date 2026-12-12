@@ -342,7 +342,7 @@ test("the permanent eligibility ledger rejects a duplicate pending-vault sequenc
       "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
     ).get() as {id:string};
     db.query(
-      "INSERT INTO commission_pending_horizontal_referral_eligibility_decisions VALUES ('pending-first',?,1,1)",
+      "INSERT INTO commission_pending_horizontal_referral_eligibility_decisions VALUES ('pending-first',?,1,2)",
     ).run(episode.id);
     db.exec(readFileSync(join(migrationDirectory, "0386_horizontal_referral_eligibility_cross_ledger_cursor.sql"), "utf8"));
 
@@ -351,7 +351,7 @@ test("the permanent eligibility ledger rejects a duplicate pending-vault sequenc
       countBefore: 1,
       eligible: true,
       reason: "eligible_within_post_stockout_allowance",
-      sequence: 1,
+      sequence: 2,
     });
     expect(() => insertDecision(db, duplicate)).toThrow(/horizontal referral eligibility decision does not match current order/);
     expect(db.query(
