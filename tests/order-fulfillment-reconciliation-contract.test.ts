@@ -25,11 +25,17 @@ test("uncertain fulfillment acknowledgements reconcile the complete atomic vault
   expect(fulfillmentSource).toContain("تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة");
 });
 
-test("completed fulfillment retries are reconciled before the new-attempt rate limit", () => {
-  const fulfilledReplay = fulfillmentSource.indexOf('if (order.status === "fulfilled")');
-  const acceptedStateGate = fulfillmentSource.indexOf('if (order.status !== "accepted")');
-  const rateLimit = fulfillmentSource.indexOf('incrementRateLimit(db, rateKey) > 20');
-  expect(fulfilledReplay).toBeGreaterThanOrEqual(0);
-  expect(acceptedStateGate).toBeGreaterThan(fulfilledReplay);
+test("every completed-order replay branch is reconciled before the new-attempt rate limit", () => {
+  const handlerStart = fulfillmentSource.indexOf("export const updateOrderStatus");
+  expect(handlerStart).toBeGreaterThanOrEqual(0);
+  const handlerSource = fulfillmentSource.slice(handlerStart);
+  const fulfilledReplayIndexes = [...handlerSource.matchAll(/if \(order\.status === "fulfilled"\)/g)]
+    .map((match) => match.index ?? -1);
+  const acceptedStateGate = handlerSource.indexOf('if (order.status !== "accepted")');
+  const rateLimit = handlerSource.indexOf('incrementRateLimit(db, rateKey) > 20');
+  expect(fulfilledReplayIndexes.length).toBeGreaterThanOrEqual(2);
+  expect(fulfilledReplayIndexes.every((index) => index >= 0 && index < acceptedStateGate)).toBe(true);
+  expect(acceptedStateGate).toBeGreaterThan(0);
   expect(rateLimit).toBeGreaterThan(acceptedStateGate);
+  expect(fulfilledReplayIndexes.every((index) => index < rateLimit)).toBe(true);
 });
