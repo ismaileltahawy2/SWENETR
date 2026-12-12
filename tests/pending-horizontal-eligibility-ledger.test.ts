@@ -85,7 +85,7 @@ function seedRoute(db: Database, suffix: string, countBefore: number) {
   const snapshotJson = JSON.stringify(decision);
   const payload = JSON.stringify({ fulfillmentEvidence: { channelAvailability: {
     horizontalReferralEligibilityDecisions: [{
-      merchantId: "referrer", routeHopId: hopId, snapshotJson, eligible: true,
+      merchantId: "referrer", routeHopId: hopId, snapshotJson, eligible: decision.eligible,
     }],
   } } });
   const pathSnapshot = JSON.stringify({ policyVersion: "route-v1", hops: [{
