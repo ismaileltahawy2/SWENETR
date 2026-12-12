@@ -33,7 +33,7 @@ function createMigratedDatabase() {
     commission_split_rule_version,commission_total_minor,buyer_commission_minor,
     seller_commission_minor,buyer_payable_total_minor,seller_net_minor,
     referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
-  ) VALUES (?,?,?,?,?,?,?,?,?,?, 'EGP',2,?,'accepted',1,
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'EGP',2,?,'accepted',1,
     'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale','commission-rate-v2-250bp',
     250,'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
     3,1,1,101,99,'registration-tree-v1-child-double-parent',
