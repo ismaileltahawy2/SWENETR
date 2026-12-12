@@ -65,7 +65,7 @@ test("V5 cash and TAHAWY entitlements are snapshotted and committed in the same 
   expect(fulfillment).toContain("let destinationCommitValid:boolean;");
   expect(fulfillment).toContain("let tahawyCommitValid:boolean;");
   expect(fulfillment).toContain("const guardIndex=statements.length");
-  expect(fulfillment).toContain("!results[guardIndex]?.meta?.changes");
+  expect(fulfillment).toContain("Number(results[guardIndex]?.meta?.changes ?? Number.NaN) !== 1");
   expect(fulfillment).toContain("tahawyCommitValid");
   expect(fulfillment).toContain("commit.line_count===commit.actual_ledger_count");
   expect(fulfillment).toContain("commit.actual_ledger_count");
