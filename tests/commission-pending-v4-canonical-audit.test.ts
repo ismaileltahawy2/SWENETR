@@ -125,6 +125,16 @@ test("audit rejects values leaking across currency-minor and TAHAWY projection d
     .toContain("tahawy_units:v4_line_contains_cross_domain_amount");
 });
 
+test("audit fails closed when a referral journal candidate has an unknown unit-domain discriminator", () => {
+  const input = fixture();
+  input.journalEntries = [
+    ...input.journalEntries,
+    { ...input.journalEntries[0], id: "journal-unknown-domain", unit_domain: "unsupported" as never },
+  ];
+  expect(auditPendingReferralV4CanonicalProjection(input).reasons)
+    .toContain("journal_candidate_unknown_unit_domain:journal-unknown-domain");
+});
+
 test("audit rejects foreign unit-domain values on canonical source rows", () => {
   const currencyLeak = fixture();
   currencyLeak.currencyDestinationLines = [{
