@@ -94,3 +94,80 @@ test("owner and delegated human approval primary IDs fail closed before approval
     expect(handler.slice(guarded, after)).toContain("return {status:\"unavailable\" as const}");
   }
 });
+
+
+test("owner approval allocates its audit event ID before building the decision batch", () => {
+  const start = source.indexOf("export const decideOwnerAgentEffectApproval");
+  const end = source.indexOf("export const revokeOwnerAgentEffectApproval", start);
+  const handler = source.slice(start, end);
+  const ids = handler.indexOf("let approvalId:string,auditEventId:string;");
+  const auditId = handler.indexOf("auditEventId=uuid();", ids);
+  const batch = handler.indexOf("db.batch([", auditId);
+  expect(ids).toBeGreaterThanOrEqual(0);
+  expect(auditId).toBeGreaterThan(ids);
+  expect(batch).toBeGreaterThan(auditId);
+  expect(handler).toContain(".bind(auditEventId,actorId,\\"agent.effect_approval_\\"+data.decision");
+  expect(handler.slice(batch)).not.toContain(".bind(uuid(),actorId,\\"agent.effect_approval_\\"");
+});
+
+test("owner approval revocation prepares both append-only event IDs before its D1 batch", () => {
+  const start = source.indexOf("export const revokeOwnerAgentEffectApproval");
+  const end = source.indexOf("const humanReviewerGrantInput", start);
+  const handler = source.slice(start, end);
+  const ids = handler.indexOf("let approvalRevocationEventId:string,auditEventId:string;");
+  const firstId = handler.indexOf("approvalRevocationEventId=uuid();", ids);
+  const secondId = handler.indexOf("auditEventId=uuid();", firstId);
+  const batch = handler.indexOf("db.batch([", secondId);
+  expect(ids).toBeGreaterThanOrEqual(0);
+  expect(firstId).toBeGreaterThan(ids);
+  expect(secondId).toBeGreaterThan(firstId);
+  expect(batch).toBeGreaterThan(secondId);
+  expect(handler).toContain(".bind(approvalRevocationEventId,effect.approval_id");
+  expect(handler).toContain(".bind(auditEventId,actorId,effect.effect_id");
+  expect(handler.slice(batch)).not.toContain(".bind(uuid(),");
+});
+
+test("reviewer grant creation prepares its audit ID with the grant ID before D1 statements", () => {
+  const start = source.indexOf("export const grantAgentHumanReviewer");
+  const end = source.indexOf("export const revokeAgentHumanReviewerGrant", start);
+  const handler = source.slice(start, end);
+  const ids = handler.indexOf("let grantId:string,auditEventId:string;");
+  const auditId = handler.indexOf("auditEventId=uuid();", ids);
+  const batch = handler.indexOf("db.batch([", auditId);
+  expect(ids).toBeGreaterThanOrEqual(0);
+  expect(auditId).toBeGreaterThan(ids);
+  expect(batch).toBeGreaterThan(auditId);
+  expect(handler).toContain(".bind(auditEventId,actorId,grantId,details,payloadHash");
+  expect(handler.slice(batch)).not.toContain(".bind(uuid(),");
+});
+
+test("reviewer grant revocation prepares both event IDs before D1 batch construction", () => {
+  const start = source.indexOf("export const revokeAgentHumanReviewerGrant");
+  const end = source.indexOf("const humanEffectApprovalInput", start);
+  const handler = source.slice(start, end);
+  const ids = handler.indexOf("let reviewerRevocationEventId:string,auditEventId:string;");
+  const firstId = handler.indexOf("reviewerRevocationEventId=uuid();", ids);
+  const secondId = handler.indexOf("auditEventId=uuid();", firstId);
+  const batch = handler.indexOf("db.batch([", secondId);
+  expect(ids).toBeGreaterThanOrEqual(0);
+  expect(firstId).toBeGreaterThan(ids);
+  expect(secondId).toBeGreaterThan(firstId);
+  expect(batch).toBeGreaterThan(secondId);
+  expect(handler).toContain(".bind(reviewerRevocationEventId,data.grantId");
+  expect(handler).toContain(".bind(auditEventId,actorId,data.grantId");
+  expect(handler.slice(batch)).not.toContain(".bind(uuid(),");
+});
+
+test("delegated human approval prepares the audit event ID with its approval ID before D1 writes", () => {
+  const start = source.indexOf("export const decideHumanAgentEffectApproval");
+  const end = source.indexOf("export const listHumanAgentApprovalQueue", start);
+  const handler = source.slice(start, end);
+  const ids = handler.indexOf("let approvalId:string,auditEventId:string;");
+  const auditId = handler.indexOf("auditEventId=uuid();", ids);
+  const batch = handler.indexOf("db.batch([", auditId);
+  expect(ids).toBeGreaterThanOrEqual(0);
+  expect(auditId).toBeGreaterThan(ids);
+  expect(batch).toBeGreaterThan(auditId);
+  expect(handler).toContain(".bind(auditEventId,actorId,\\"agent.effect_human_approval_\\"+data.decision");
+  expect(handler.slice(batch)).not.toContain(".bind(uuid(),actorId,\\"agent.effect_human_approval_\\"");
+});

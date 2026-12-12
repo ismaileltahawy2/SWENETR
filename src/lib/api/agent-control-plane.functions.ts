@@ -597,8 +597,11 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
         (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
       return { status: "rejected" as const };
     }
-    let approvalId:string;
-    try { approvalId=uuid(); } catch {
+    let approvalId:string,auditEventId:string;
+    try {
+      approvalId=uuid();
+      auditEventId=uuid();
+    } catch {
       return {status:"unavailable" as const};
     }
     const expiresAt = effect.expires_at_epoch_seconds;
@@ -628,7 +631,7 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,?,?,?,?,?,?,?)`,
-        ).bind(uuid(),actorId,"agent.effect_approval_"+data.decision,"agent_effect_intent",
+        ).bind(auditEventId,actorId,"agent.effect_approval_"+data.decision,"agent_effect_intent",
           effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if (results.some(result => result.success !== true) ||
@@ -700,19 +703,26 @@ export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       effectSha256: effect.effect_sha256, reasonCode: data.reasonCode,
     });
     const payloadHash = await sha256Hex(details);
+    let approvalRevocationEventId:string,auditEventId:string;
+    try {
+      approvalRevocationEventId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     try {
       const results = await db.batch([
         db.prepare(
           `INSERT INTO agent_approval_events
            (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
            VALUES (?,?,'revoked',?,?,?,?)`,
-        ).bind(uuid(),effect.approval_id,actorId,data.reasonCode,data.idempotencyKey,now),
+        ).bind(approvalRevocationEventId,effect.approval_id,actorId,data.reasonCode,data.idempotencyKey,now),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.effect_approval_revoked','agent_effect_intent',?,?,?,?,?)`,
-        ).bind(uuid(),actorId,effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
+        ).bind(auditEventId,actorId,effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if (results.some(result => result.success !== true) ||
           results.some(result => (result.meta?.changes ?? 0) !== 1)) {
@@ -773,8 +783,11 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
     const reviewer = await db.prepare("SELECT id FROM users WHERE id=? LIMIT 1")
       .bind(data.reviewerUserId).first<{id:string}>();
     if (!capability || !reviewer) return { status: "invalid_scope" as const };
-    let grantId:string;
-    try { grantId=uuid(); } catch {
+    let grantId:string,auditEventId:string;
+    try {
+      grantId=uuid();
+      auditEventId=uuid();
+    } catch {
       return {status:"unavailable" as const};
     }
     const details=JSON.stringify({
@@ -801,7 +814,7 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.reviewer_grant_issued','agent_reviewer_grant',?,?,?,?,?)`,
-        ).bind(uuid(),actorId,grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+        ).bind(auditEventId,actorId,grantId,details,payloadHash,data.idempotencyKey+":audit",now),
         db.prepare(
           `INSERT OR IGNORE INTO agent_review_notifications
            (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
@@ -857,19 +870,26 @@ export const revokeAgentHumanReviewerGrant = createServerFn({method:"POST"})
     if(!grant || grant.status!=="active") return {status:"rejected" as const};
     const details=JSON.stringify({grantId:data.grantId,reasonCode:data.reasonCode});
     const payloadHash=await sha256Hex(details);
+    let reviewerRevocationEventId:string,auditEventId:string;
+    try {
+      reviewerRevocationEventId=uuid();
+      auditEventId=uuid();
+    } catch {
+      return {status:"unavailable" as const};
+    }
     try{
       const results=await db.batch([
         db.prepare(
           `INSERT INTO agent_reviewer_grant_events
            (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
            VALUES (?,?,'revoked',?,?,?,?)`,
-        ).bind(uuid(),data.grantId,actorId,data.reasonCode,data.idempotencyKey,now),
+        ).bind(reviewerRevocationEventId,data.grantId,actorId,data.reasonCode,data.idempotencyKey,now),
         db.prepare(
           `INSERT INTO agent_audit_events
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.reviewer_grant_revoked','agent_reviewer_grant',?,?,?,?,?)`,
-        ).bind(uuid(),actorId,data.grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+        ).bind(auditEventId,actorId,data.grantId,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
         return {status:"conflict" as const};
@@ -997,8 +1017,11 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
       effect.resource_id,effect.operation,effect.policy_version,now,effect.expires_at_epoch_seconds)
       .first<{grant_id:string}>();
     if(!reviewerGrant) return {status:"rejected" as const};
-    let approvalId:string;
-    try { approvalId=uuid(); } catch {
+    let approvalId:string,auditEventId:string;
+    try {
+      approvalId=uuid();
+      auditEventId=uuid();
+    } catch {
       return {status:"unavailable" as const};
     }
     const details=JSON.stringify({
@@ -1022,7 +1045,7 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
            (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,?,?,?,?,?,?,?)`,
-        ).bind(uuid(),actorId,"agent.effect_human_approval_"+data.decision,"agent_effect_intent",
+        ).bind(auditEventId,actorId,"agent.effect_human_approval_"+data.decision,"agent_effect_intent",
           effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
       ]);
       if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
