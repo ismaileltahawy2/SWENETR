@@ -130,7 +130,8 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("ipAttempts > 30 || accountAttempts > 10");
   expect(api).toContain('digestKey("login-ip:" + ip)');
   expect(api).toContain('digestKey("login-account:" + ip + ":" + data.email.toLowerCase())');
-  expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
+  expect(api).toContain("incrementRateLimit(db, ipRateKey)");
+  expect(api).toContain("incrementRateLimit(db, accountRateKey)");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
 
@@ -146,7 +147,8 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain("const creationEventId = uuid()");
+  expect(handler).toContain("let orderId:string,creationEventId:string;");
+  expect(handler).toContain("creationEventId=uuid();");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
   expect(handler).toContain("o.commission_snapshot_required=? AND (?=0 OR (o.buyer_payable_total_minor IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL))");
@@ -373,7 +375,8 @@ test("canonical identity review is fail-closed and server-authorized", () => {
   expect(handler).toContain("UPDATE canonical_product_identities SET verification_status=?");
   expect(handler).toContain("AND verification_status=?");
   expect(handler).toContain("canonical_product_identity_events");
-  expect(handler).toContain("const reviewEventId = uuid()");
+  expect(handler).toContain("let reviewEventId:string,reviewGuardEventId:string;");
+  expect(handler).toContain("reviewEventId=uuid();");
   expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)");
   expect(handler).toContain("SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS");
   expect(handler).toContain("تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية.");
@@ -425,7 +428,9 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  const fulfilledBranch = handler.slice(handler.indexOf('if (order.status === "fulfilled")'), handler.indexOf('if (order.status !== "accepted")'));
+  const fulfilledEnd = handler.indexOf('if (order.status !== "accepted")');
+  const fulfilledStart = handler.lastIndexOf('if (order.status === "fulfilled")', fulfilledEnd);
+  const fulfilledBranch = handler.slice(fulfilledStart, fulfilledEnd);
 
   expect(fulfilledBranch).toContain("calculateCommissionMinor(order.commission_basis_minor!)");
   expect(fulfilledBranch).toContain("calculateFixedCommissionComponents(expectedCommissionMinor)");
@@ -485,9 +490,9 @@ test("fulfillment commits the allocation, audit transition, vault and final guar
   expect(start).toBeGreaterThanOrEqual(0);
   expect(batchStart).toBeGreaterThan(start);
   expect(batchEnd).toBeGreaterThan(batchStart);
-  expect(handler.slice(batchStart, batchEnd)).toContain("!results[0]?.meta?.changes");
-  expect(handler.slice(batchStart, batchEnd)).toContain("!results[fulfilledEventIndex]?.meta?.changes");
-  expect(handler.slice(batchStart, batchEnd)).toContain("!results[guardIndex]?.meta?.changes");
+  expect(handler.slice(batchStart, batchEnd)).toContain("Number(results[0]?.meta?.changes ?? Number.NaN) !== 1");
+  expect(handler.slice(batchStart, batchEnd)).toContain("Number(results[fulfilledEventIndex]?.meta?.changes ?? Number.NaN) !== 1");
+  expect(handler.slice(batchStart, batchEnd)).toContain("Number(results[guardIndex]?.meta?.changes ?? Number.NaN) !== 1");
   expect(handler.slice(batchStart, batchEnd)).toMatch(/catch\s*\(\s*error\s*\)\s*\{[\s\S]*?return\s+\{ok:false/);
   expect(handler.slice(batchStart, batchEnd)).not.toContain("DELETE FROM commission_allocations");
   expect(handler).toContain("buildVaultFulfillmentGuard");
@@ -556,10 +561,11 @@ test("order state changes require the authenticated merchant to own the order", 
   expect(handler).toContain("WHERE id=? AND merchant_id=?");
   // Acceptance writes are delegated to the atomic writer; assert its actual
   // actor-bound transition, conditional audit event, and rollback sentinel.
-  expect(api).toContain("const acceptanceEventId = crypto.randomUUID()");
+  expect(api).toContain("let acceptanceEventId:string;");
+  expect(api).toContain("acceptanceEventId=crypto.randomUUID();");
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
   expect(api).toContain("SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS");
-  expect(api).toContain(".bind(crypto.randomUUID(), merchantId, acceptanceEventId, orderId, merchantId)");
+  expect(api).toContain(".bind(acceptanceGuardEventId, merchantId, acceptanceEventId, orderId, merchantId)");
 });
 
 test("registration and login fail closed when trusted edge client IP is absent", () => {
