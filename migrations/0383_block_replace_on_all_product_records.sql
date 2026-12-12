@@ -2,9 +2,9 @@
 -- changes use UPDATE; REPLACE would delete the old row and bypass its update guards.
 DROP TRIGGER IF EXISTS trg_products_with_order_history_reject_replacement;
 
--- Keep the lifecycle-specific REPLACE guards installed. SQLite runs same-event
--- triggers in reverse creation order, so this later general guard must yield to
--- the more precise stockout guards rather than masking their invariant messages.
+-- Keep lifecycle-specific REPLACE guards installed. The general guard's predicate
+-- is disjoint from open-episode and terminal-listing states, so specialized guards
+-- enforce those states regardless of trigger execution order.
 CREATE TRIGGER trg_products_reject_replacement
 BEFORE INSERT ON products
 WHEN EXISTS (
