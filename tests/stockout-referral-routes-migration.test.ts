@@ -3021,3 +3021,64 @@ test("0385 permits terminal hide after the accepted origin order is fulfilled", 
     db.close();
   }
 });
+
+
+test("a replacement listing starts a fresh referral attempt sequence after the terminal episode closes", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db, { id:"terminal-route-1", idempotencyKey:"terminal-route-key-1" });
+    markRouteNotified(db, "terminal-route-1");
+    insertRoute(db, {
+      id:"terminal-route-2", receivingProductId:"receiver-product-c",
+      receivingMerchantId:"merchant-c", attemptNo:2, idempotencyKey:"terminal-route-key-2",
+    });
+    markRouteNotified(db, "terminal-route-2");
+    insertRoute(db, {
+      id:"terminal-route-3", receivingProductId:"receiver-product-d",
+      receivingMerchantId:"merchant-d", attemptNo:3, idempotencyKey:"terminal-route-key-3",
+    });
+    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='terminal-route-3'").run();
+    db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='terminal-route-3'").run();
+
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,
+         currency_minor_unit_precision,currency_definition_version_id)
+      SELECT 'replacement-product','merchant-a','Replacement listing',price_minor,0,
+        'active','canonical-1',currency,currency_minor_unit_precision,currency_definition_version_id
+      FROM products WHERE id='origin-product'
+    `).run();
+
+    db.query("UPDATE products SET stock=1 WHERE id='replacement-product'").run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+      VALUES ('replacement-initial-stock','merchant-a','replacement-product','canonical-1',
+        'merchant-a','new_listing_stock',1,0,1,'replacement-initial-stock-key')
+    `).run();
+    expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' ORDER BY episode_number DESC LIMIT 1").get())
+      .toEqual({status:"closed"});
+
+    db.query("UPDATE products SET stock=0 WHERE id='replacement-product'").run();
+    expect(db.query("SELECT status,episode_number FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' ORDER BY episode_number DESC LIMIT 1").get())
+      .toEqual({status:"open",episode_number:2});
+
+    insertRoute(db, {
+      id:"replacement-route-1", originalProductId:"replacement-product",
+      receivingProductId:"receiver-product", receivingMerchantId:"merchant-b",
+      attemptNo:1, idempotencyKey:"replacement-route-key-1",
+    });
+    markRouteNotified(db, "replacement-route-1");
+
+    expect(db.query("SELECT attempt_no,route_status FROM stockout_referral_routes WHERE id='replacement-route-1'").get())
+      .toEqual({attempt_no:1,route_status:"restock_notified"});
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id='replacement-product'").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT status FROM products WHERE id='origin-product'").get())
+      .toEqual({status:"paused"});
+  } finally {
+    db.close();
+  }
+});
