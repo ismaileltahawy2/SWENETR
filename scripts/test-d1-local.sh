@@ -1531,6 +1531,31 @@ for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_even
   }
 done
 
+# The current permanent and pending-vault eligibility guards must both enforce
+# the shared per-episode cursor. Trigger-name presence alone would miss a stale
+# pre-0386 definition that silently permits cross-ledger sequence reuse.
+PERMANENT_HORIZONTAL_CURSOR_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_horizontal_referral_eligibility_decision_insert_guard';")"
+printf '%s\\n' "$PERMANENT_HORIZONTAL_CURSOR_SQL"
+printf '%s' "$PERMANENT_HORIZONTAL_CURSOR_SQL" | grep -Fq 'commission_pending_horizontal_referral_eligibility_decisions' || {
+  echo "D1 smoke check failed: permanent horizontal eligibility guard lacks the pending-vault cursor" >&2
+  exit 1
+}
+printf '%s' "$PERMANENT_HORIZONTAL_CURSOR_SQL" | grep -Fq 'prior.entitlement_sequence=NEW.entitlement_sequence' || {
+  echo "D1 smoke check failed: permanent horizontal eligibility guard lacks cross-ledger sequence collision protection" >&2
+  exit 1
+}
+
+PENDING_HORIZONTAL_CURSOR_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_pending_horizontal_eligibility_insert_guard';")"
+printf '%s\\n' "$PENDING_HORIZONTAL_CURSOR_SQL"
+printf '%s' "$PENDING_HORIZONTAL_CURSOR_SQL" | grep -Fq 'horizontal_referral_eligibility_decisions' || {
+  echo "D1 smoke check failed: pending horizontal eligibility guard lacks the permanent-ledger cursor" >&2
+  exit 1
+}
+printf '%s' "$PENDING_HORIZONTAL_CURSOR_SQL" | grep -Fq 'commission_pending_horizontal_referral_eligibility_decisions' || {
+  echo "D1 smoke check failed: pending horizontal eligibility guard lacks its own cross-ledger cursor" >&2
+  exit 1
+}
+
 # Exact referral reserve balance projection used by fulfillment replay and referral reconciliation.
 REFERRAL_BALANCE_VIEW_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='commission_referral_reserve_balances';")"
 printf '%s\n' "$REFERRAL_BALANCE_VIEW_CHECK"
