@@ -21,7 +21,8 @@ test("local D1 smoke requires durable restock sequence and terminal-hide guards"
   expect(d1LocalHarness).toContain("trg_stockout_terminal_hide_requires_open_zero_stock_origin");
   expect(d1LocalHarness).toContain("trg_merchant_restock_event_reject_replacement");
   expect(d1LocalHarness).toContain("trg_stockout_episode_reject_replacement");
-  expect(d1LocalHarness).toContain("trg_restock_sequence_reject_replacement");
+  expect(d1LocalHarness).toContain("trg_restock_sequence_reject_caller_sequence");
+  expect(d1LocalHarness).not.toContain("trg_restock_sequence_reject_replacement");
   expect(d1LocalHarness).toContain("trg_products_reject_replace_open_stockout_origin");
   expect(d1LocalHarness).toContain("trg_products_reject_replacement");
   expect(d1LocalHarness).toContain("trg_stockout_terminal_origin_restock_reject");
