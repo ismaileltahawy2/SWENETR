@@ -448,7 +448,8 @@ export const getOwnerCommissionLedgerAudit = createServerFn({ method: "GET" }).v
 export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: "GET" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    setPrivateNoStore();
+    try {
+      setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -679,4 +680,12 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       reservesChanged:false as const,
       settlementOrPayoutPerformed:false as const,
     };
+    } catch {
+      return {
+        ok:false as const,
+        reason:"commission_audit_read_unconfirmed" as const,
+        readOnly:true as const,
+        settlementOrPayoutPerformed:false as const,
+      };
+    }
   });
