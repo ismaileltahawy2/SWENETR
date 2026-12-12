@@ -63,6 +63,11 @@ function seedRoute(db: Database, suffix: string, countBefore: number) {
   const journeyId = "journey-" + suffix;
   const hopId = "hop-" + suffix;
   const pathSha = "a".repeat(64);
+  const eligible = countBefore < 3;
+  const entitlementSequence = eligible ? countBefore + 1 : null;
+  const reason = eligible
+    ? "eligible_within_post_stockout_allowance"
+    : "post_stockout_allowance_exhausted";
   const decision = {
     policyVersion: "horizontal-referral-eligibility-v1",
     merchantId: "referrer",
@@ -73,9 +78,9 @@ function seedRoute(db: Database, suffix: string, countBefore: number) {
     stockAtDecision: 0,
     stockoutEpisodeId: "episode-a",
     entitlementCountBefore: countBefore,
-    entitlementSequence: countBefore + 1,
-    eligible: true,
-    reason: "eligible_within_post_stockout_allowance",
+    entitlementSequence,
+    eligible,
+    reason,
   };
   const snapshotJson = JSON.stringify(decision);
   const payload = JSON.stringify({ fulfillmentEvidence: { channelAvailability: {
@@ -116,9 +121,11 @@ function insertDecision(db: Database, row: ReturnType<typeof seedRoute>, overrid
     stock: 0,
     episodeId: "episode-a",
     countBefore: row.countBefore,
-    sequence: row.countBefore + 1,
-    eligible: 1,
-    reason: "eligible_within_post_stockout_allowance",
+    sequence: row.countBefore < 3 ? row.countBefore + 1 : null,
+    eligible: row.countBefore < 3 ? 1 : 0,
+    reason: row.countBefore < 3
+      ? "eligible_within_post_stockout_allowance"
+      : "post_stockout_allowance_exhausted",
     snapshotJson: row.snapshotJson,
     idempotencyKey: "commission-pending-horizontal-eligibility:" + row.vaultId + ":referrer",
     ...override,
@@ -146,6 +153,31 @@ test("pending-vault eligibility requires exact fulfilled route, immutable payloa
       .toThrow(/immutable/);
     expect(() => db.query("DELETE FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id=?").run(row.orderId))
       .toThrow(/append-only/);
+  } finally { db.close(); }
+});
+
+test("pending-vault eligibility grants exactly three post-stockout entitlements and rejects the fourth", () => {
+  const db = setup();
+  try {
+    for (const countBefore of [0, 1, 2]) {
+      const row = seedRoute(db, "within-limit-" + countBefore, countBefore);
+      insertDecision(db, row);
+    }
+    const exhausted = seedRoute(db, "fourth-entitlement", 3);
+    insertDecision(db, exhausted);
+
+    expect(db.query(`SELECT entitlement_sequence,eligible FROM commission_pending_horizontal_referral_eligibility_decisions
+      WHERE stockout_episode_id='episode-a' AND entitlement_sequence IS NOT NULL ORDER BY entitlement_sequence`).all())
+      .toEqual([
+        {entitlement_sequence:1,eligible:1},
+        {entitlement_sequence:2,eligible:1},
+        {entitlement_sequence:3,eligible:1},
+      ]);
+    expect(db.query(`SELECT eligible,entitlement_sequence,reason FROM commission_pending_horizontal_referral_eligibility_decisions
+      WHERE order_id=?`).get(exhausted.orderId))
+      .toEqual({eligible:0,entitlement_sequence:null,reason:"post_stockout_allowance_exhausted"});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-a' AND eligible=1")
+      .get()).toEqual({count:3});
   } finally { db.close(); }
 });
 
