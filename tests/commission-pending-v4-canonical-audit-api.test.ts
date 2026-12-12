@@ -79,10 +79,21 @@ test("owner dashboard exposes the read-only V4 reconciliation result and both un
 test("V4 canonical audit converts thrown identity, database, and D1 read exceptions into a fail-closed result", () => {
   expect(endpoint).toContain(".handler(async ({ data }) => {");
   expect(endpoint).toContain("    try {");
+  expect(endpoint.indexOf("    try {")).toBeLessThan(endpoint.indexOf("const actor = await currentUser()"));
+  expect(endpoint.indexOf("} catch {")).toBeGreaterThan(endpoint.indexOf("const actor = await currentUser()"));
   expect(endpoint).toContain("setPrivateNoStore();");
   expect(endpoint).toContain('reason:"commission_audit_read_unconfirmed" as const');
   expect(endpoint).toContain("catch {");
   expect(endpoint).toContain("readOnly:true as const");
   expect(endpoint).toContain("settlementOrPayoutPerformed:false as const");
+});
+
+
+test("V4 canonical audit fetches journal rows by immutable V4 projection identity even when order_id is damaged", () => {
+  expect(endpoint).toContain("FROM commission_pending_referral_v4_lines");
+  expect(endpoint).toContain("FROM commission_pending_referral_v4_tahawy_lines");
+  expect(endpoint).toContain("v4ProjectionSourceIds:[");
+  expect(endpoint).toContain("...currencyV4Rows.results.map(row => row.id)");
+  expect(endpoint).toContain("...tahawyV4Rows.results.map(row => row.id)");
 });
 
