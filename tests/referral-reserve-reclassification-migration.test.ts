@@ -222,22 +222,22 @@ test("referral settlement cannot commit before both referral components are full
       'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
       ?,?,?,?,?`;
     db.query(`INSERT INTO orders
-      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
-      .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("settlement-order", "settlement-product", "settlement-merchant", "settlement-customer", "Test Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         currency.minor_unit_precision, currency.id, 1_000, 500, 500, 40_500, 39_500);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path", "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "commission-destination-v2-project50-association10-horizontal20-vertical20");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query(`INSERT INTO orders
-      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
-      .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer",
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("settlement-other-order", "settlement-product", "settlement-merchant", "settlement-customer", "Other Customer",
         "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP",
         currency.minor_unit_precision, currency.id, 2_500, 1_250, 1_250, 101_250, 98_750);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -739,11 +739,11 @@ test("referral settlement cannot commit before both referral components are full
     // original settlement-other-order was already fulfilled above, and the
     // payer-snapshot guard correctly forbids creating a later allocation for it.
     db.query(`INSERT INTO orders
-      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
-      .run("settlement-cross-target-order", "settlement-product", "settlement-merchant", "Cross Target Customer",
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("settlement-cross-target-order", "settlement-product", "settlement-merchant", "settlement-customer", "Cross Target Customer",
         "0000000002", "Cross target fixture address", 1, 100_000, 100_000, 100_000, "EGP",
         currency.minor_unit_precision, currency.id, 2_500, 1_250, 1_250, 101_250, 98_750);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -884,6 +884,8 @@ test("shared referral settlement writer commits the complete reserved pool in on
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("writer-merchant", "Writer Merchant", "writer-merchant@example.invalid", "hash", "salt", "merchant");
+     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+       .run("writer-customer", "Writer Customer", "writer-customer@example.invalid", "hash", "salt", "customer");
     const currency = currentEgpCurrencySnapshot(db);
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',?,?)")
       .run("writer-product", "writer-merchant", "Writer Fixture", 40_000, 10, currency.minor_unit_precision, currency.id);
@@ -901,11 +903,11 @@ test("shared referral settlement writer commits the complete reserved pool in on
       'commission-payer-v2-shared-125bp','shared','commission-split-v2-50-20-20-10',
       ?,?,?,?,?`;
     db.query(`INSERT INTO orders
-      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
-      .run("writer-order", "writer-product", "writer-merchant", "Writer Customer",
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("writer-order", "writer-product", "writer-merchant", "writer-customer", "Writer Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         currency.minor_unit_precision, currency.id, 1_000, 500, 500, 40_500, 39_500);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -990,6 +992,8 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("held-merchant", "Held Merchant", "held-merchant@example.invalid", "hash", "salt", "merchant");
+     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+       .run("held-customer", "Held Customer", "held-customer@example.invalid", "hash", "salt", "customer");
     const currency = currentEgpCurrencySnapshot(db);
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,currency,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,'active','EGP',?,?)")
       .run("held-product", "held-merchant", "Held Fixture", 40_000, 10, currency.minor_unit_precision, currency.id);
@@ -1006,12 +1010,12 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
       'registration-tree-v1-child-double-parent',
       'referral-distribution-v2-dual-vertical-independent-channels'`;
     db.query(`INSERT INTO orders
-      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
        currency_minor_unit_precision,currency_definition_version_id,status
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
-      .run("held-order", "held-product", "held-merchant", "Held Customer",
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("held-order", "held-product", "held-merchant", "held-customer", "Held Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         currency.minor_unit_precision, currency.id, 1_000, 500, 500, 40_500, 39_500);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
