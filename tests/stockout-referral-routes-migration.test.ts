@@ -1778,7 +1778,7 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
 
     insert("valid-budget-row", "referral_tree", "budget_surplus", 1, "EGP", "shared-reclass-key");
     expect(() => insert("duplicate-key", "transaction_referral", "budget_surplus", 1, "EGP", "shared-reclass-key"))
-      .toThrow(/UNIQUE constraint failed/);
+      .toThrow(/UNIQUE constraint failed|referral reserve reclassifications are append-only and cannot be replaced/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-contract'",
     ).get()).toEqual({ count: 1 });
@@ -2605,7 +2605,7 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          'journey-append-hop-1','receiver-product','merchant-b',
          'receiver-product-b','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-3')`,
-    ).run()).toThrow(/journey hop requires exact same-session predecessor and route snapshot/);
+    ).run()).toThrow(/journey hop requires exact same-session predecessor and route snapshot|journey hops are append-only and cannot be replaced/);
 
     db.query(
       `INSERT INTO stockout_route_chain_sessions

@@ -171,7 +171,11 @@ test("SQLite REPLACE cannot erase core financial, budget-surplus, TAHAWY or iden
         'unverified',NULL,'2026-12-11T00:00:00.000Z')
     `).run();
     expect(() => db.query(
-      "INSERT OR REPLACE INTO canonical_product_identities VALUES ('canonical-b','brand-model','verified')",
+      `INSERT OR REPLACE INTO canonical_product_identities
+        (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,
+         barcode,canonical_key,verification_status,verified_at,created_at)
+       VALUES ('canonical-b','Brand','Model','','','','','new','','','brand-model',
+         'unverified',NULL,'2026-12-12T00:00:00.000Z')`,
     ).run()).toThrow(/cannot be replaced/);
     expect(() => db.query(
       "DELETE FROM canonical_product_identities WHERE id='canonical-a'",
