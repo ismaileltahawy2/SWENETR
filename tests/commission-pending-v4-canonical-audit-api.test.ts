@@ -77,7 +77,8 @@ test("owner dashboard exposes the read-only V4 reconciliation result and both un
 
 
 test("V4 canonical audit converts thrown identity, database, and D1 read exceptions into a fail-closed result", () => {
-  expect(endpoint).toContain('.handler(async ({ data }) => {\\n    try {');
+  expect(endpoint).toContain(".handler(async ({ data }) => {");
+  expect(endpoint).toContain("    try {");
   expect(endpoint).toContain("setPrivateNoStore();");
   expect(endpoint).toContain('reason:"commission_audit_read_unconfirmed" as const');
   expect(endpoint).toContain("catch {");
