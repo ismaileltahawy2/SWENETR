@@ -455,7 +455,13 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND o.commission_snapshot_required=? AND (?=0 OR (o.buyer_payable_total_minor IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL)) AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_hops h ON h.id=i.terminal_hop_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id AND s.status='order_pending' AND s.order_id=o.id AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND h.journey_id=s.id AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='resolved') AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='order_pending'))))")
         .bind(orderCreationGuardEventId,creationEventId,orderId,product.owner_id,commissionSnapshotRequired,commissionSnapshotRequired,routeIntent?.id ?? null,routeIntent?.id ?? null),
     );
-    await db.batch(statements);
+    const results = await db.batch(statements);
+    const expectedChanges = statements.map((_,index) => index === statements.length - 1 ? 0 : 1);
+    if (!Array.isArray(results) || results.length !== statements.length
+      || !results.every((result) => result.success === true)
+      || expectedChanges.some((expected,index) => Number(results[index]?.meta?.changes ?? 0) !== expected)) {
+      throw new Error("order placement D1 batch result envelope mismatch");
+    }
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
   }
