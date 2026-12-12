@@ -1,4 +1,17 @@
-# Current controlling work order — full-backlog closure reset, 2026-12-09
+# Current controlling work order — full-backlog closure reset, 2026-12-12
+
+This checkpoint supersedes earlier priority queues and branch-status statements wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. This document remains the sole active dependency-ordered work queue; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
+
+## Current audit checkpoint — 2026-12-12
+
+- Active integration branch: `integration/issue-202-218-architecture-20261203`; exact current head `4761b84e5aa352a79c34ebcdef29307040ca2a96`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PRs #202/#218 remain preserved Draft/open histories; PRs #240/#241 remain separate Draft/open correction branches. No merge, rebase, retarget, cherry-pick, force-push or branch deletion is approved.
+- Exact tree inventory at the current head: 1,873 paths / 1,735 files / 138 directories; 371 numbered SQL migrations through 0386; 304 files in `tests/` (302 `.test.ts`); 177 Markdown files in `docs/`; 396 in `src/`; 427 in `packages/`; 18 in `scripts/`; seven GitHub Actions workflows.
+- Latest source corrections include terminal stockout replacement-listing restock classification; the migration 0378 orphan identity trigger removal and real canonical event-ledger fixture correction; partial-cancellation pre-batch failure assertions; and the read-only V4 journal audit expansion to scan table references even when projection row identity fields are malformed, with regression coverage for those rows.
+- Focused static inspection of REPLACE guards 0372–0375, 0377–0380 and 0382–0384 compared their predicates with the known unique conflict keys in the corresponding stockout, cancellation, pending-finance, canonical-ledger, order/product, association, canonical identity and user tables. No specific missing conflict key was established in that pass. This does not establish complete schema-wide coverage or runtime behavior.
+- **Verification hold:** all nine GitHub Actions job guards remain active across seven workflows. No Bun tests, lint, typecheck, build, D1 replay/rollback/backup, Worker/HTTP-RPC or Android acceptance is claimed for the current head. The latest source/test commits are authored regression changes, not executed evidence. Do not remove no-test guards or start verification until the comprehensive static review is closed and the owner explicitly authorizes the verification phase.
+- The current static review remains open. `main` remains a historical/incomplete branch and is not the active development baseline. Do not use it to overwrite or reset the integration line.
+- No production D1 migration, deployment, commission activation/collection, funding, promotion, reserve release, settlement, payout, wallet transfer, FX write or publication is authorized.
+
 
 This checkpoint supersedes earlier priority queues and branch-status statements wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. This document remains the sole active dependency-ordered work queue; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
 
