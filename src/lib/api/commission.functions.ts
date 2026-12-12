@@ -605,8 +605,33 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
               WHERE entry.source_id=source_identity.source_id
                  OR entry.line_id=source_identity.line_id
             )
+            OR EXISTS (
+              SELECT 1
+              FROM (
+                SELECT 'commission_pending_referral_v4_lines' AS source_table
+                FROM commission_pending_referral_v4_lines
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT 'commission_pending_referral_v4_tahawy_lines' AS source_table
+                FROM commission_pending_referral_v4_tahawy_lines
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT 'commission_pending_referral_v4_budget_surplus_entries' AS source_table
+                FROM commission_pending_referral_v4_budget_surplus_entries
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT 'commission_pending_referral_v4_tahawy_budget_surplus_entries' AS source_table
+                FROM commission_pending_referral_v4_tahawy_budget_surplus_entries
+                WHERE vault_id=? AND order_id=?
+              ) AS v4_source_table
+              WHERE entry.source_table=v4_source_table.source_table
+            )
           ORDER BY entry.id`).bind(
             vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
             vault.id,vault.order_id,
             vault.id,vault.order_id,
             vault.id,vault.order_id,
