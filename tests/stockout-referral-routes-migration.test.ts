@@ -2994,6 +2994,17 @@ test("0385 permits terminal hide after the accepted origin order is fulfilled", 
       idempotencyKey:"0385-resolved-order-key",
       status:"accepted",
     });
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "0385-resolved-allocation","0385-resolved-order","allocation:0385-resolved-order-key",
+      "EGP",1000,25,"commission-rate-v2-250bp",13,10,2,
+      "commission-split-v2-50-20-20-10",5,5,
+      "referral-channel-v2-full-share-to-sole-verified-path",
+      "registration-tree-v1-child-double-parent",
+      "referral-distribution-v2-dual-vertical-independent-channels",
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+    );
     db.query("UPDATE orders SET status='fulfilled' WHERE id='0385-resolved-order'").run();
 
     expect(() => db.query(
