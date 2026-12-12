@@ -40,8 +40,10 @@ function makeDbBeforeIncludedPriceMigration() {
     .run("customer-old", "Customer Old", "customer-old@example.invalid", "hash", "salt", "customer");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-old", "seller-old", "Old Product", 50_000, 2);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-    .run("historical-order", "product-old", "seller-old", "customer-old", "Customer Old", "0000000000", "Historical address", 1, 50_500, 50_500, "accepted");
+  // Before migration 0028 the orders table has no customer_user_id column.
+  // Keep this row representative of the historical schema being upgraded.
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run("historical-order", "product-old", "seller-old", "Customer Old", "0000000000", "Historical address", 1, 50_500, 50_500, "accepted");
   db.exec(readFileSync(join(dir, "0028_included_price_commission_basis.sql"), "utf8"));
   return db;
 }

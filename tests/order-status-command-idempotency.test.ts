@@ -10,9 +10,17 @@ function replayDatabase(
 ) {
   let readIndex = 0;
   return {
-    batch: async () => {
+    batch: async (statements: unknown[]) => {
       if (batchMode === "throw") throw new Error("injected competing request");
-      return [{ meta: { changes: batchMode === "success" ? 1 : 0 } }];
+      const changed = batchMode === "success";
+      // Acceptance commits [order,event,guard]; cancellation commits
+      // [order,stock,event,journey,journal,guard]. Mirror D1's full result array.
+      const changes = statements.length === 3
+        ? [changed ? 1 : 0, changed ? 1 : 0, 0]
+        : statements.length === 6
+          ? [changed ? 1 : 0, changed ? 1 : 0, changed ? 1 : 0, 0, 0, 0]
+          : statements.map(() => 0);
+      return changes.map((count) => ({success:true,meta:{changes:count}}));
     },
     prepare: (sql: string) => ({
       bind: (...values: unknown[]) => ({
