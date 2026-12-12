@@ -5,8 +5,8 @@ const coordinatorSource = await Bun.file(
 ).text();
 
 function fulfilledReplayBranch() {
-  const start = coordinatorSource.indexOf('if (order.status === "fulfilled") {');
-  const end = coordinatorSource.indexOf('if (order.status !== "accepted")', start);
+  const end = coordinatorSource.indexOf('if (order.status !== "accepted")');
+  const start = coordinatorSource.lastIndexOf('if (order.status === "fulfilled") {', end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   return coordinatorSource.slice(start, end);
