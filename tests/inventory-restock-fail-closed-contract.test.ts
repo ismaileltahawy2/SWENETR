@@ -71,3 +71,11 @@ test("restock cannot report success until the exact event closes any open stocko
   expect(api).toContain("OR (?=1 AND (");
   expect(api).toContain("open_episode.status='open'");
 });
+
+test("positive stock on a distinct new listing must close the prior open episode in the same batch", () => {
+  expect(productApi).toContain("hasOpenStockoutEpisode");
+  expect(productApi).toContain("closed_by_restock_event_id=?");
+  expect(productApi).toContain("const expectedChanges = data.stock > 0 ? [1,1,0] : [1]");
+  expect(productApi).toContain("merchant_product_restock_event_sequences");
+  expect(productApi).toContain("closedEpisode?.count !== 1");
+});

@@ -154,6 +154,23 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
       return {ok:false as const,message:"تعذر تأكيد هوية المنتج الأساسية؛ لم يتم إنشاء المنتج."};
     }
   }
+  let hasOpenStockoutEpisode = false;
+  if (data.stock > 0 && canonicalProductId) {
+    try {
+      const episodeCount = await db.prepare(
+        "SELECT COUNT(*) AS count FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open'",
+      ).bind(user.id,canonicalProductId).first<{count:number}>();
+      if (!episodeCount || ![0,1].includes(episodeCount.count)) {
+        return {ok:false as const,message:"تعذر تحديد دورة النفاد المفتوحة؛ لم يتم إنشاء الإعلان أو إضافة مخزونه."};
+      }
+      hasOpenStockoutEpisode = episodeCount.count === 1;
+      if (hasOpenStockoutEpisode && canonicalIdentityStatus !== "verified") {
+        return {ok:false as const,message:"لا يمكن إنشاء مخزون بديل لإغلاق دورة نفاد بهوية غير موثقة."};
+      }
+    } catch {
+      return {ok:false as const,message:"تعذر التحقق من دورة النفاد قبل إنشاء الإعلان؛ لم يتم إنشاء الإعلان أو إضافة مخزونه."};
+    }
+  }
   const statements = [
     db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,?,?, 'active',?,?,?)")
       .bind(id,user.id,data.title,data.description,data.category,priceMinor,data.currency,data.stock,canonicalProductId,currencyDefinition.minor_unit_precision,currencyDefinition.id),
@@ -162,6 +179,25 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     statements.push(
       db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) VALUES (?,?,?,?,?,'new_listing_stock',?,0,?,?)")
         .bind(initialRestockEventId!,user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
+      db.prepare(`INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key)
+        SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+        WHERE (?=1 AND (
+          EXISTS (
+            SELECT 1 FROM merchant_product_stockout_episodes open_episode
+            WHERE open_episode.merchant_id=? AND open_episode.canonical_product_id=?
+              AND open_episode.status='open'
+          )
+          OR NOT EXISTS (
+            SELECT 1 FROM merchant_product_stockout_episodes closed_episode
+            WHERE closed_episode.merchant_id=? AND closed_episode.canonical_product_id=?
+              AND closed_episode.status='closed'
+              AND closed_episode.closed_by_restock_event_id=?
+          )
+        ))`).bind(
+          hasOpenStockoutEpisode,user.id,canonicalProductId,
+          user.id,canonicalProductId,initialRestockEventId!,
+        ),
     );
   }
   let results;
@@ -170,21 +206,28 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   } catch {
     // A lost acknowledgement is reconciled against the product and stock evidence below.
   }
+  const expectedChanges = data.stock > 0 ? [1,1,0] : [1];
   const batchConfirmed = Array.isArray(results)
-    && results.length === statements.length
-    && results.every((result) => result.success === true && Number(result.meta?.changes ?? 0) === 1);
+    && results.length === expectedChanges.length
+    && results.every((result) => result.success === true)
+    && expectedChanges.every((expected,index) => Number(results[index]?.meta?.changes ?? 0) === expected);
   if (!batchConfirmed) {
     try {
-      const [persistedProduct, stockEvent] = await Promise.all([
+      const [persistedProduct, stockEvent, closedEpisode] = await Promise.all([
         db.prepare("SELECT id FROM products WHERE id=? AND owner_id=? AND price_minor=? AND currency=? AND stock=? AND deleted_at IS NULL LIMIT 1")
           .bind(id,user.id,priceMinor,data.currency,data.stock).first<{id:string}>(),
         data.stock > 0
-          ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_restock_events WHERE product_id=? AND merchant_id=? AND idempotency_key=?")
+          ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_restock_events event JOIN merchant_product_restock_event_sequences sequence ON sequence.restock_event_id=event.id WHERE event.product_id=? AND event.merchant_id=? AND event.idempotency_key=?")
               .bind(id,user.id,"new-listing-stock:"+id).first<{count:number}>()
           : Promise.resolve({count:0}),
+        hasOpenStockoutEpisode
+          ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='closed' AND closed_by_restock_event_id=?")
+              .bind(user.id,canonicalProductId,initialRestockEventId).first<{count:number}>()
+          : Promise.resolve({count:1}),
       ]);
-      if (!persistedProduct || (data.stock > 0 && stockEvent?.count !== 1)) {
-        return { ok: false as const, message: "تعذر تأكيد حفظ المنتج وحركة مخزونه معًا؛ لم نعلن نجاح الإنشاء." };
+      if (!persistedProduct || (data.stock > 0 && stockEvent?.count !== 1)
+        || (hasOpenStockoutEpisode && closedEpisode?.count !== 1)) {
+        return { ok: false as const, message: "تعذر تأكيد حفظ المنتج وحركة مخزونه وإغلاق دورة النفاد المرتبطة به؛ لم نعلن نجاح الإنشاء." };
       }
     } catch {
       return { ok: false as const, message: "تعذر التحقق من حفظ المنتج وحركة مخزونه؛ لم نعلن نجاح الإنشاء." };
