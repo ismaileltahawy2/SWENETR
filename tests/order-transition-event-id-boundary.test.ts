@@ -21,7 +21,7 @@ test("merchant acceptance generates every event ID before preparing its atomic b
   expect(batch).toBeGreaterThan(guardedGeneration);
   expect(acceptance.slice(firstId, batch)).toContain("catch {\n    return null;\n  }");
   expect(acceptance).toContain(".bind(acceptanceGuardEventId, merchantId, acceptanceEventId, orderId, merchantId)");
-  expect(acceptance.match(/crypto\\.randomUUID\\(\\)/g)).toHaveLength(2);
+  expect(acceptance.match(/crypto\.randomUUID\(\)/g)).toHaveLength(2);
   expect(acceptance.slice(batch)).not.toContain("crypto.randomUUID()");
 });
 
@@ -39,6 +39,6 @@ test("merchant cancellation generates every event ID before preparing its atomic
   expect(cancellation.slice(firstId, batch)).toContain("catch {\n    return null;\n  }");
   expect(cancellation).toContain(".bind(journeyCancellationEventId,\"journey-cancel:\"+orderId+\":\"+cancellationEventId,orderId,cancellationEventId)");
   expect(cancellation).toContain(".bind(cancellationGuardEventId,merchantId,cancellationEventId,orderId,merchantId)");
-  expect(cancellation.match(/crypto\\.randomUUID\\(\\)/g)).toHaveLength(3);
+  expect(cancellation.match(/crypto\.randomUUID\(\)/g)).toHaveLength(3);
   expect(cancellation.slice(batch)).not.toContain("crypto.randomUUID()");
 });
