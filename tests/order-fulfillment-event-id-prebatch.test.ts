@@ -26,7 +26,7 @@ test("fulfillment prepares every route, vault, transition, and rollback ID befor
   const payloadIdBlock = fulfillment.indexOf("let guardEventId:string,fulfilledEventId:string,fulfilledEventGuardId:string;", vaultId);
   const guardId = fulfillment.indexOf("fulfilledEventGuardId=uuid();", payloadIdBlock);
   const statements = fulfillment.indexOf("const statements:unknown[]=[];", guardId);
-  const batch = fulfillment.indexOf("db.batch(statements)", statements);
+  const batch = fulfillment.indexOf("db.batch(statements as never)", statements);
   expect(routeIdBlock).toBeGreaterThanOrEqual(0);
   expect(routeEvidenceId).toBeGreaterThan(routeIdBlock);
   expect(routeEventId).toBeGreaterThan(routeEvidenceId);
