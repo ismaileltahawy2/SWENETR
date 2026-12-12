@@ -184,7 +184,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (activatedPrice.grossSaleMinor !== order.total_minor || activatedTahawy.grossMinor !== order.total_minor) return { ok:false as const,message:"لقطة العمولة الموحدة لا تطابق إجمالي الطلب الأصلي؛ أوقفنا التنشيط." };
         const tahawyJson=JSON.stringify(activatedTahawy);
         const tahawySha=await digestHex(tahawyJson);
-        const eventId=uuid();
+        let eventId:string;
+        try { eventId=uuid(); } catch {
+          return {ok:false as const,message:"تعذر إنشاء معرف آمن لتفعيل لقطة الطلب؛ لم تتغير حالة الطلب."};
+        }
         const activationResults=await db.batch([
           db.prepare("UPDATE orders SET commission_basis_minor=?,commission_snapshot_required=1,commission_status=CASE WHEN referral_code IS NOT NULL THEN 'pending' ELSE 'not_applicable' END,commission_policy_version=?,commission_transaction_kind=?,commission_rate_rule_version=?,commission_rate_basis_points=?,commission_payer_rule_version=?,commission_payer='shared',commission_split_rule_version=?,commission_total_minor=?,buyer_commission_minor=?,seller_commission_minor=?,buyer_payable_total_minor=?,seller_net_minor=?,referral_tree_rule_version=?,referral_distribution_policy_version=?,commission_destination_policy_version=?,commission_payer_tahawy_rule_version=?,commission_total_tahawy=?,buyer_commission_tahawy=?,seller_commission_tahawy=?,budget_surplus_remainder_tahawy=?,commission_payer_tahawy_snapshot_json=?,commission_payer_tahawy_snapshot_sha256=? WHERE id=? AND merchant_id=? AND status='accepted' AND commission_snapshot_required=0 AND commission_basis_minor=0 AND commission_policy_version IS NULL AND commission_transaction_kind IS NULL AND commission_rate_rule_version IS NULL AND commission_rate_basis_points IS NULL AND commission_payer_rule_version IS NULL AND commission_payer IS NULL AND commission_split_rule_version IS NULL AND commission_total_minor IS NULL AND buyer_commission_minor IS NULL AND seller_commission_minor IS NULL AND buyer_payable_total_minor IS NULL AND seller_net_minor IS NULL AND referral_tree_rule_version=? AND referral_distribution_policy_version=? AND commission_destination_policy_version IS NULL AND commission_payer_tahawy_rule_version IS NULL AND commission_total_tahawy IS NULL AND buyer_commission_tahawy IS NULL AND seller_commission_tahawy IS NULL AND budget_surplus_remainder_tahawy IS NULL AND commission_payer_tahawy_snapshot_json IS NULL AND commission_payer_tahawy_snapshot_sha256 IS NULL").bind(order.total_minor,activatedPrice.commissionPolicyVersion,activatedPrice.commissionTransactionKind,activatedPrice.commissionRateRuleVersion,activatedPrice.commissionRateBasisPoints,activatedPrice.payerRuleVersion,activatedPrice.commissionSplitRuleVersion,activatedPrice.commissionMinor,activatedPrice.buyerCommissionMinor,activatedPrice.sellerCommissionMinor,activatedPrice.buyerPayableTotalMinor,activatedPrice.sellerNetMinor,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V2,COMMISSION_DESTINATION_POLICY_V2,activatedTahawy.payerRuleVersion,activatedTahawy.commissionTahawy,activatedTahawy.buyerCommissionTahawy,activatedTahawy.sellerCommissionTahawy,activatedTahawy.budgetSurplusRemainderTahawy,tahawyJson,tahawySha,order.id,user.id,REGISTRATION_TREE_RULE_V1,REFERRAL_DISTRIBUTION_POLICY_V1),
           db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_snapshot_activated',?,? WHERE changes()=1").bind(eventId,order.id,"Activated the original order after the protected commission gate opened; commercial snapshots were preserved; TAHAWY snapshot SHA-256="+tahawySha,user.id),
@@ -1583,9 +1586,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           } : null,
         };
         const snapshotSha256=await digestHex(JSON.stringify(snapshot));
-        const routeFulfilledEvidenceId=routeIntent ? uuid() : null;
-        const routeFulfilledEventId=routeIntent ? uuid() : null;
-        const vaultId=uuid();
+        let routeFulfilledEvidenceId:string|null;
+        let routeFulfilledEventId:string|null;
+        let vaultId:string;
+        try {
+          routeFulfilledEvidenceId=routeIntent ? uuid() : null;
+          routeFulfilledEventId=routeIntent ? uuid() : null;
+          vaultId=uuid();
+        } catch {
+          return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لأدلة إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
+        }
         let referralV4Evidence: Awaited<ReturnType<typeof buildPendingReferralV4FulfillmentEvidence>> | null = null;
         if (destinationPlan && destinationEvidenceSha256) {
           if (!referralV3RoutePreflight) {
@@ -1653,7 +1663,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             planSha256:tahawyPlanSha256,evidenceSha256:destinationEvidenceSha256,
           } : {status:"not_snapshotted",reason:"historical order has no canonical V2 destination evidence"},
         });
-        const payloadSha256=await digestHex(payloadJson),guardEventId=uuid(),fulfilledEventId=uuid();
+        const payloadSha256=await digestHex(payloadJson);
+        let guardEventId:string,fulfilledEventId:string,fulfilledEventGuardId:string;
+        try {
+          guardEventId=uuid();
+          fulfilledEventId=uuid();
+          fulfilledEventGuardId=uuid();
+        } catch {
+          return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لحفظ دليل الإتمام؛ لم تتغير حالة الطلب أو القيود."};
+        }
         const statements:unknown[]=[];
         const vaultInput={
           id:vaultId,orderId:order.id,merchantId:user.id,currency:order.currency,
@@ -1698,7 +1716,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // sentinel makes a missing customer-visible event roll back the entire
         // vault, order transition, destination, and fulfillment evidence batch.
         statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfilled_event_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=? WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled')")
-          .bind(uuid(),user.id,fulfilledEventId,user.id,order.id,user.id));
+          .bind(fulfilledEventGuardId,user.id,fulfilledEventId,user.id,order.id,user.id));
         if (destinationPlan && destinationPlanSha256 && destinationEvidenceSha256) {
           statements.push(...buildCommissionPendingDestinationStatements({
             db,
