@@ -7,18 +7,18 @@ DROP TRIGGER IF EXISTS trg_horizontal_referral_eligibility_decision_insert_guard
 CREATE TRIGGER trg_horizontal_referral_eligibility_decision_insert_guard
 BEFORE INSERT ON horizontal_referral_eligibility_decisions
 WHEN NEW.idempotency_key<>'horizontal-referral-eligibility:' || NEW.order_id || ':' || NEW.merchant_id
-  OR json_extract(NEW.snapshot_json,'$.policyVersion')<>NEW.policy_version
-  OR json_extract(NEW.snapshot_json,'$.merchantId')<>NEW.merchant_id
-  OR json_extract(NEW.snapshot_json,'$.canonicalProductId')<>NEW.canonical_product_id
-  OR json_extract(NEW.snapshot_json,'$.routeHopId')<>NEW.route_hop_id
-  OR json_extract(NEW.snapshot_json,'$.hopIndex')<>(SELECT hop_index FROM stockout_route_chain_hops WHERE id=NEW.route_hop_id)
-  OR json_extract(NEW.snapshot_json,'$.priorFulfilledSales')<>NEW.prior_fulfilled_sales
-  OR json_extract(NEW.snapshot_json,'$.stockAtDecision')<>NEW.stock_at_decision
+  OR json_extract(NEW.snapshot_json,'$.policyVersion') IS NOT NEW.policy_version
+  OR json_extract(NEW.snapshot_json,'$.merchantId') IS NOT NEW.merchant_id
+  OR json_extract(NEW.snapshot_json,'$.canonicalProductId') IS NOT NEW.canonical_product_id
+  OR json_extract(NEW.snapshot_json,'$.routeHopId') IS NOT NEW.route_hop_id
+  OR json_extract(NEW.snapshot_json,'$.hopIndex') IS NOT (SELECT hop_index FROM stockout_route_chain_hops WHERE id=NEW.route_hop_id)
+  OR json_extract(NEW.snapshot_json,'$.priorFulfilledSales') IS NOT NEW.prior_fulfilled_sales
+  OR json_extract(NEW.snapshot_json,'$.stockAtDecision') IS NOT NEW.stock_at_decision
   OR json_extract(NEW.snapshot_json,'$.stockoutEpisodeId') IS NOT NEW.stockout_episode_id
-  OR json_extract(NEW.snapshot_json,'$.entitlementCountBefore')<>NEW.entitlement_count_before
+  OR json_extract(NEW.snapshot_json,'$.entitlementCountBefore') IS NOT NEW.entitlement_count_before
   OR json_extract(NEW.snapshot_json,'$.entitlementSequence') IS NOT NEW.entitlement_sequence
-  OR json_extract(NEW.snapshot_json,'$.eligible')<>NEW.eligible
-  OR json_extract(NEW.snapshot_json,'$.reason')<>NEW.reason
+  OR json_extract(NEW.snapshot_json,'$.eligible') IS NOT NEW.eligible
+  OR json_extract(NEW.snapshot_json,'$.reason') IS NOT NEW.reason
   OR NOT EXISTS (
     SELECT 1
     FROM orders o
