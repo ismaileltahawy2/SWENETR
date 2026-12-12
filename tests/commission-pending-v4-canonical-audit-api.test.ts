@@ -74,3 +74,14 @@ test("owner dashboard exposes the read-only V4 reconciliation result and both un
   expect(dashboard).toContain("فحص مطابقة V4");
   expect(dashboard).toContain("لا ينشئ قيودًا ولا يغيّر الاحتياطيات أو حالة الأموال");
 });
+
+
+test("V4 canonical audit converts thrown identity, database, and D1 read exceptions into a fail-closed result", () => {
+  expect(endpoint).toContain('.handler(async ({ data }) => {\\n    try {');
+  expect(endpoint).toContain("setPrivateNoStore();");
+  expect(endpoint).toContain('reason:"commission_audit_read_unconfirmed" as const');
+  expect(endpoint).toContain("catch {");
+  expect(endpoint).toContain("readOnly:true as const");
+  expect(endpoint).toContain("settlementOrPayoutPerformed:false as const");
+});
+
