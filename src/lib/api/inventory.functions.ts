@@ -69,7 +69,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     }
 
     let eventKind:"merchant_restock"|"new_listing_stock"="merchant_restock";
-    let hasOpenStockoutEpisode = 0;
+    let hasOpenStockoutEpisode: number;
     try {
       const classification = await db.prepare(`
         SELECT
