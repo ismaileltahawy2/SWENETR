@@ -98,11 +98,12 @@ test("legacy referral preview and audit share the V5 policy guard through the ev
   const sourceRead = loader.indexOf("SELECT o.id AS order_id");
   expect(policyGuard).toBeGreaterThanOrEqual(0);
   expect(policyGuard).toBeLessThan(sourceRead);
-  expect(source).toContain("loadReferralSettlementPreviewEvidence(requireDb(), data.orderId)");
+  expect(source).toContain("loadReferralSettlementPreviewEvidence(db, data.orderId)");
   expect(source).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
 });
 
 test("owner referral settlement APIs require verified-IP throttles before expensive evidence work", () => {
+  const prepare = ownerV3Handler();
   const materializeStart = source.indexOf("export const materializeOwnerReferralEntitlements");
   const auditStart = source.indexOf("export const getOwnerReferralSettlementAudit");
   const previewStart = source.indexOf("export const getOwnerReferralSettlementEvidencePreview");
