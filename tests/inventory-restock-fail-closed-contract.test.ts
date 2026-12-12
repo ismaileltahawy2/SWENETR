@@ -42,6 +42,10 @@ test("a zero-stock distinct listing uses the terminal episode's required first-r
   expect(api).toContain("episode.status='open'");
   expect(api).toContain("AS is_terminal_hidden_origin");
   expect(api).toContain("AS canonical_identity_verified");
+  const retiredOriginGuard = api.indexOf("if (classification.is_terminal_hidden_origin === 1)");
+  const openEpisodeGate = api.indexOf("if (classification.has_terminal_hidden_open_episode === 1)");
+  expect(retiredOriginGuard).toBeGreaterThan(api.indexOf("if (!classification"));
+  expect(retiredOriginGuard).toBeLessThan(openEpisodeGate);
   expect(api).toContain("eventKind=\"new_listing_stock\"");
   expect(api).toContain("if (product.stock !== 0)");
   expect(api).toContain("تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون");
