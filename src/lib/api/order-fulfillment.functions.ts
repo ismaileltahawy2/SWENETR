@@ -125,6 +125,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }>();}catch{orderLookupFailed=true;return null;}})();
       if(orderLookupFailed) return {ok:false as const,message:"تعذر قراءة لقطة الطلب؛ لم يتم تحديث حالته أو إنشاء قيود مالية."};
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      const fulfilledOrderId = order.id;
       try {
       // Guest checkout is permitted, but fulfillment requires the one-time verified
       // claim to bind this order to its customer account. Never substitute a synthetic
@@ -1014,7 +1015,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
                   eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
                     ...decision,
-                    id:"horizontal-referral-eligibility-preflight:"+order.id+":"+String(decision.routeHopId ?? ""),
+                    id:"horizontal-referral-eligibility-preflight:"+fulfilledOrderId+":"+String(decision.routeHopId ?? ""),
                   })) as never,
                   fulfilledEvidenceId:fulfillment.routeFulfilledEvidenceId ?? null,
                   fulfilledEventId:fulfillment.routeFulfilledEventId ?? null,
@@ -1649,7 +1650,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
               eligibilityDecisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
                 ...decision,
-                id:"horizontal-referral-eligibility-preflight:"+order.id+":"+decision.routeHopId,
+                id:"horizontal-referral-eligibility-preflight:"+fulfilledOrderId+":"+decision.routeHopId,
               })),
               fulfilledEvidenceId:routeFulfilledEvidenceId,
               fulfilledEventId:routeFulfilledEventId,
