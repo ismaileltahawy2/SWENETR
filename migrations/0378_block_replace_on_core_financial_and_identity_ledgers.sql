@@ -74,12 +74,3 @@ BEGIN
   SELECT RAISE(ABORT,'canonical product identity review events are append-only and cannot be replaced');
 END;
 
-CREATE TRIGGER trg_identity_review_event_reject_replacement
-BEFORE INSERT ON identity_review_events
-WHEN EXISTS (
-  SELECT 1 FROM identity_review_events existing
-  WHERE existing.id=NEW.id
-)
-BEGIN
-  SELECT RAISE(ABORT,'identity review events are append-only and cannot be replaced');
-END;
