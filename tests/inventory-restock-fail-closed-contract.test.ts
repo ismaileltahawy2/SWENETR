@@ -20,6 +20,13 @@ test("restock RPC fails closed on identity, database, replay, rate-limit and sto
   expect(api).toContain("تعذر تأكيد نتيجة إعادة التزويد بعد تعثر الدفعة");
   expect(api).toContain("تعذر التحقق من نتيجة إعادة التزويد المتزامنة");
   expect(api).toContain("results.length === 3");
+  expect(api).toContain("AS has_open_stockout_episode");
+  expect(api).toContain("event.canonical_product_id IS ?");
+  expect(api).toContain("event.event_kind=? AND event.quantity_added=?");
+  expect(api).toContain("sequence.restock_event_id=event.id");
+  expect(api).toContain("closed_episode.closed_by_restock_event_id=?");
+  expect(api).toContain("open_episode.status='open'");
+  expect(api).toContain("classification.has_open_stockout_episode");
   expect(api).toContain("product.status !== \"active\"");
   expect(api).toContain("product.deleted_at !== null");
   expect(api).not.toContain("terminal_hidden_stockout");
@@ -55,3 +62,12 @@ test("a zero-stock distinct listing uses the terminal episode's required first-r
   expect(eventInsert).toContain("eventKind,data.quantity,product.stock,product.stock+data.quantity");
 });
 
+
+
+test("restock cannot report success until the exact event closes any open stockout episode", () => {
+  expect(api).toContain("AS has_open_stockout_episode");
+  expect(api).toContain("sequence.restock_event_id=event.id");
+  expect(api).toContain("closed_episode.closed_by_restock_event_id=?");
+  expect(api).toContain("OR (?=1 AND (");
+  expect(api).toContain("open_episode.status='open'");
+});

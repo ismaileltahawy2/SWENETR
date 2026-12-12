@@ -94,20 +94,28 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
           EXISTS (
             SELECT 1 FROM canonical_product_identities identity
             WHERE identity.id=? AND identity.verification_status='verified'
-          ) AS canonical_identity_verified
+          ) AS canonical_identity_verified,
+          EXISTS (
+            SELECT 1 FROM merchant_product_stockout_episodes episode
+            WHERE episode.merchant_id=? AND episode.canonical_product_id=?
+              AND episode.status='open'
+          ) AS has_open_stockout_episode
       `).bind(
         actor.id,product.canonical_product_id,
         actor.id,product.canonical_product_id,product.id,
         product.canonical_product_id,
+        actor.id,product.canonical_product_id,
       ).first<{
         has_terminal_hidden_open_episode:number;
         is_terminal_hidden_origin:number;
         canonical_identity_verified:number;
+        has_open_stockout_episode:number;
       }>();
       if (!classification
         || ![0,1].includes(classification.has_terminal_hidden_open_episode)
         || ![0,1].includes(classification.is_terminal_hidden_origin)
-        || ![0,1].includes(classification.canonical_identity_verified)) {
+        || ![0,1].includes(classification.canonical_identity_verified)
+        || ![0,1].includes(classification.has_open_stockout_episode)) {
         return {ok:false as const,message:"تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون."};
       }
       if (classification.is_terminal_hidden_origin === 1) {
@@ -140,8 +148,37 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
           .bind(data.quantity,product.id,actor.id,product.stock,Number.MAX_SAFE_INTEGER-data.quantity),
         db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=1")
           .bind(eventId,actor.id,product.id,product.canonical_product_id,actor.id,eventKind,data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey),
-        db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE NOT EXISTS (SELECT 1 FROM merchant_product_restock_events WHERE id=? AND idempotency_key=?)")
-          .bind(eventId,data.idempotencyKey),
+        db.prepare(`INSERT INTO merchant_product_restock_events
+          (id,merchant_id,product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key)
+          SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+          WHERE NOT EXISTS (
+            SELECT 1 FROM merchant_product_restock_events event
+            JOIN merchant_product_restock_event_sequences sequence
+              ON sequence.restock_event_id=event.id
+            WHERE event.id=? AND event.merchant_id=? AND event.product_id=?
+              AND event.canonical_product_id IS ? AND event.actor_user_id=?
+              AND event.event_kind=? AND event.quantity_added=?
+              AND event.stock_before=? AND event.stock_after=?
+              AND event.idempotency_key=?
+          )
+          OR (?=1 AND (
+            EXISTS (
+              SELECT 1 FROM merchant_product_stockout_episodes open_episode
+              WHERE open_episode.merchant_id=? AND open_episode.canonical_product_id=?
+                AND open_episode.status='open'
+            )
+            OR NOT EXISTS (
+              SELECT 1 FROM merchant_product_stockout_episodes closed_episode
+              WHERE closed_episode.merchant_id=? AND closed_episode.canonical_product_id=?
+                AND closed_episode.status='closed'
+                AND closed_episode.closed_by_restock_event_id=?
+            )
+          ))`).bind(
+            eventId,actor.id,product.id,product.canonical_product_id,actor.id,eventKind,
+            data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey,
+            classification.has_open_stockout_episode,actor.id,product.canonical_product_id,
+            actor.id,product.canonical_product_id,eventId,
+          ),
       ]);
       const batchConfirmed = Array.isArray(results) && results.length === 3
         && results.every((result) => result.success === true)
