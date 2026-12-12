@@ -69,7 +69,7 @@ describe("landing and workspace route contracts", () => {
 
     expect(landingRoute).toContain('productsAvailable: catalogResult.status === "fulfilled"');
     expect(landingRoute).toContain(
-      'publicStats: statsResult.status === "fulfilled" ? statsResult.value : null',
+      'publicStats: statsResult.status === "fulfilled" && statsResult.value.readError !== true ? statsResult.value : null',
     );
     expect(landingRoute).toContain("تعذر تحميل المنتجات من قاعدة البيانات");
     expect(landingRoute).toContain("البيانات غير متاحة");

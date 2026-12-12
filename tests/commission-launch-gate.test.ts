@@ -33,7 +33,7 @@ test("order placement derives commission activation from the protected Worker bi
 
 test("storefront commission preview uses the protected uncached server status", () => {
   expect(productApi).toContain('export const getCommissionLaunchStatus = createServerFn({ method: "GET" })');
-  expect(productApi).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+  expect(productApi).toContain("setPrivateNoStore()");
   expect(productApi).toContain('isCommissionLaunchEnabled(bindings().SWENETR_COMMISSION_LAUNCH_ENABLED)');
   expect(storefront).toContain('commissionStatusResult.status === "fulfilled" && commissionStatusResult.value.enabled === true');
   expect(storefront).toContain("if (!commissionPreviewEnabled || !selectedProduct");

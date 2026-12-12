@@ -48,10 +48,10 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(block.includes("rows.some((product) =>")).toBe(true);
     expect(block.includes("Number.isSafeInteger(product.price_minor)")).toBe(true);
     expect(block.includes("product.price_minor > 0")).toBe(true);
-    expect(block.includes("if (!hasEligibleEgpPrice) return { products: rows };")).toBe(true);
+    expect(block.includes("if (!hasEligibleEgpPrice) return { products: rows, readError:false as const };")).toBe(true);
     expect(block.includes("if (!targetCurrency || targetCurrency === \"EGP\"")).toBe(true);
-    expect(block.includes("return { products: rows };")).toBe(true);
-    expect(block.includes('setResponseHeader("Cache-Control", "private, no-store")')).toBe(true);
+    expect(block.includes("return { products: rows, readError:false as const };")).toBe(true);
+    expect(block.includes("setPrivateNoStore()")).toBe(true);
     expect(block).not.toMatch(/\b(?:INSERT\s+INTO|UPDATE\s+\w+|DELETE\s+FROM)\b/i);
     expect(block.includes("caches.default")).toBe(false);
     expect(api.split("fetchCbeOfficialRates").length - 1).toBe(2);

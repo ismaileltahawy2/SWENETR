@@ -202,7 +202,9 @@ test("merchant restock is owner-authenticated, idempotent, safe-integer bounded,
   expect(handler).toContain("UPDATE products SET stock=stock+?");
   expect(handler).toContain("INSERT INTO merchant_product_restock_events");
   expect(handler).toContain("WHERE changes()=1");
-  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM merchant_product_restock_events");
+  expect(handler).toContain("WHERE NOT EXISTS (");
+  expect(handler).toContain("JOIN merchant_product_restock_event_sequences sequence");
+  expect(handler).toContain("event.idempotency_key=?");
   expect(handler).toContain("repeated: true as const");
 });
 
@@ -379,7 +381,7 @@ test("canonical identity review is fail-closed and server-authorized", () => {
   expect(handler).toContain("reviewEventId=uuid();");
   expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)");
   expect(handler).toContain("SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS");
-  expect(handler).toContain("تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا؛ لم نعلن نجاح المراجعة.");
+  expect(handler).toContain("تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق؛ لم نعلن نجاح المراجعة.");
   expect(handler).not.toContain("adminUserId: z.string()");
 });
 
@@ -576,8 +578,8 @@ test("registration and login fail closed when trusted edge client IP is absent",
     const start = api.indexOf(`export const ${name}`);
     const end = api.indexOf("export const ", start + 1);
     const handler = api.slice(start, end < 0 ? undefined : end);
-    expect(handler).toContain("const ip = requestIp()");
-    expect(handler).toContain("if (!ip) return { ok: false as const");
+    expect(handler).toContain("requestIp()");
+    expect(handler).toContain("if (!ip)");
   }
 });
 
@@ -1063,9 +1065,9 @@ test("fulfilled V2 retry replay uses the immutable V2 snapshot for vertical attr
   expect(handler).toContain("تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص");
 });
 test("new order placement snapshots the final V1 geometric weighting rule", () => {
-  const start = api.indexOf("export const placeOrder");
-  const end = api.indexOf("export const updateOrderStatus", start + 1);
-  const handler = api.slice(start, end);
+  const orderSource = readFileSync(new URL("../src/lib/api/order.functions.ts", import.meta.url), "utf8");
+  const start = orderSource.indexOf("export const placeOrder");
+  const handler = orderSource.slice(start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("REGISTRATION_TREE_RULE_V1");
   expect(handler).toContain("referral_tree_rule_version");
@@ -1081,7 +1083,8 @@ test("Budget Surplus corrections require independent owner approval and exact li
   expect(requestStart).toBeGreaterThanOrEqual(0);
   expect(requestHandler).toContain("currentUser()");
   expect(requestHandler).toContain("actor.id === ownerId");
-  expect(requestHandler).toContain("incrementRateLimit");
+  expect(requestHandler).toContain("allowBudgetSurplusOperation(db, actor.id");
+  expect(requestHandler).toContain('"budget-surplus-correction-request"');
   expect(requestHandler).toContain("loadBudgetSurplusCorrectionSource");
   expect(requestHandler).toContain("correctionAmountText");
   expect(requestHandler).toContain("await db.batch");

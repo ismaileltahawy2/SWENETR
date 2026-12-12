@@ -19,6 +19,7 @@ test("checkout shows the buyer 1.25% contribution separately from merchant gross
   const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
   const orderApi = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
+  const payerResponse = readFileSync(join(import.meta.dir, "../src/lib/commerce/order-payer-response.ts"), "utf8");
 
   expect(storefront).toContain("إجمالي سعر التاجر");
   expect(storefront).toContain("عمولة المشتري 1.25%");
@@ -32,7 +33,7 @@ test("checkout shows the buyer 1.25% contribution separately from merchant gross
   expect(orderApi).toContain("buyerCommissionPrice?.buyerCommissionMinor");
   expect(orderApi).toContain("buyerCommissionPrice?.sellerCommissionMinor");
   expect(orderApi).toContain("buyerPayableTotalMinor: created.buyer_payable_total_minor");
-  expect(orderApi).toContain("buyerCommissionTahawy: row.buyer_commission_tahawy");
+  expect(payerResponse).toContain("buyerCommissionTahawy: row.buyer_commission_tahawy");
   expect(dashboard).toContain("حصة البائع 1.25%");
   expect(dashboard).toContain("حصة البائع المسجلة وفق السياسة التاريخية");
   expect(dashboard).toContain("commission-policy-v5-ordinary-250bp-shared-payers");
