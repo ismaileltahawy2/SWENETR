@@ -26,12 +26,12 @@ test("0365 replaces the still-active 0305 ceil/floor guard with the same floor/f
   expect(projection).not.toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_01");
   expect(projection).not.toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_02");
   expect(projection).not.toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_04");
-  expect(repair).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation");
-  expect(repair).toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation");
+  expect(repair).toContain("DROP TRIGGER IF EXISTS trg_orders_validate_commission_snapshot_activation_guard_03");
+  expect(repair).toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation_guard_03");
   expect(repair).toContain("CAST(NEW.commission_total_minor/2 AS INTEGER)");
   expect(repair).not.toContain("CAST((NEW.commission_total_minor+1)/2 AS INTEGER)");
-  expect(repair).toContain("NEW.total_minor IS NOT OLD.total_minor");
-  expect(repair).toContain("commission_payer_tahawy_snapshot_sha256");
-  expect(repair).toContain("json_each(NEW.commission_payer_tahawy_snapshot_json)");
-  expect(repair).toContain("NOT BETWEEN 0 AND 1");
+  expect(repair).toContain("NEW.commission_basis_minor IS NOT NEW.total_minor");
+  expect(repair).toContain("NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-v3-equal-125bp-tahawy'");
+  expect(repair).toContain("NEW.commission_payer_tahawy_snapshot_sha256 IS NOT NULL");
+  expect(repair).not.toContain("CREATE TRIGGER trg_orders_validate_commission_snapshot_activation\n");
 });
