@@ -12,7 +12,7 @@ import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snap
 type OrderReferralChannelAvailabilityStatement = {
   bind(...values: unknown[]): OrderReferralChannelAvailabilityStatement;
   first<T>(): Promise<T | null>;
-  all<T>(): Promise<{ results: T[] }>;
+  all<T>(): Promise<{ success: boolean; results: T[] }>;
 };
 
 export type OrderReferralChannelAvailabilityDb = {
@@ -91,7 +91,16 @@ export async function loadOrderReferralChannelAvailability(
         (SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id=?) AS evidence_count`)
       .bind(order.id,order.id).first<{session_count:number;evidence_count:number}>(),
   ]);
-  const intents = intentResult.results ?? [];
+  if (intentResult.success !== true || !Array.isArray(intentResult.results)) {
+    return {
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
+  }
+  const intents = intentResult.results;
   if (intents.length === 0) {
     const noOrphans = orphanResult?.session_count === 0 && orphanResult?.evidence_count === 0;
     const horizontal = await resolveHorizontalReferralEligibilityEvidence({
@@ -149,7 +158,16 @@ export async function loadOrderReferralChannelAvailability(
       receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
       route_status_snapshot:"restock_notified"|"listing_hidden";
     }>();
-  const rows = hopResult.results ?? [];
+  if (hopResult.success !== true || !Array.isArray(hopResult.results)) {
+    return {
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
+  }
+  const rows = hopResult.results;
   if (rows.length < 1 || rows.length > 4 || rows[0]?.route_id !== intent.starting_route_id
     || rows[rows.length-1]?.id !== intent.session_terminal_hop_id
     || rows[rows.length-1]?.route_id !== intent.intent_route_id
