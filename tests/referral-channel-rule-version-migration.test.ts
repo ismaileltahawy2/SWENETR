@@ -898,8 +898,6 @@ test("V3 horizontal merchant SQL reader executes against the migrated SQLite sch
       .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("channel-customer", "Channel Customer", "channel-customer@example.invalid", "hash", "salt", "customer");
-    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-      .run("channel-customer", "Channel Customer", "channel-customer@example.invalid", "hash", "salt", "customer");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,currency_minor_unit_precision,currency_definition_version_id) VALUES (?,?,?,?,?,?,'active',2,(SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'))")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-sql-reader-order", "channel-customer");
