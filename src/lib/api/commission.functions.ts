@@ -579,12 +579,22 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
               SELECT id AS source_id,id AS line_id
               FROM commission_pending_tahawy_lines
               WHERE vault_id=? AND order_id=?
+              UNION
+              SELECT id AS source_id,id AS line_id
+              FROM commission_pending_referral_v4_lines
+              WHERE vault_id=? AND order_id=?
+              UNION
+              SELECT id AS source_id,id AS line_id
+              FROM commission_pending_referral_v4_tahawy_lines
+              WHERE vault_id=? AND order_id=?
             ) AS source_identity
             WHERE entry.source_id=source_identity.source_id
                OR entry.line_id=source_identity.line_id
           )
         ORDER BY entry.id`).bind(
           vault.order_id,
+          vault.id,vault.order_id,
+          vault.id,vault.order_id,
           vault.id,vault.order_id,
           vault.id,vault.order_id,
           vault.id,vault.order_id,
@@ -664,6 +674,10 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       nonReferralCurrencySourceIds:nonReferralCurrencyRows.results.map(row => row.id),
       tahawyV4Lines:tahawyV4Rows.results,
       tahawySourceLines:tahawySourceRows.results,
+      v4ProjectionSourceIds:[
+        ...currencyV4Rows.results.map(row => row.id),
+        ...tahawyV4Rows.results.map(row => row.id),
+      ],
       nonReferralTahawyJournalSourceIds:nonReferralTahawyRows.results.flatMap(row => [
         vault.id + ":tahawy:line:" + row.id,
         row.id,
