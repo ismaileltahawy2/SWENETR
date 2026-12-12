@@ -132,14 +132,16 @@ test("inserts V2 evidence immediately after the transition without shifting its 
     .toContain("'fulfillment_guard'");
 });
 
-test("merchant fulfillment API throttles expensive fulfillment attempts before loading order evidence", () => {
+test("merchant fulfillment API throttles accepted attempts before quantity and financial evidence while preserving replay", () => {
   const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
   const start = source.indexOf("export const updateOrderStatus");
   const handler = source.slice(start);
   const auth = handler.indexOf('user.role !== "merchant"');
   const fulfillmentGate = handler.indexOf('if (data.status === "fulfilled")');
   const limiter = handler.indexOf('digestKey("merchant-order-fulfillment:" + user.id + ":" + ip)');
-  const orderEvidenceRead = handler.indexOf('let order = await (async()=>{try{return await db.prepare("SELECT id,product_id,merchant_id');
+  const orderStateRead = handler.indexOf('let order = await (async()=>{try{return await db.prepare("SELECT id,product_id,merchant_id');
+  const replayLimiter = handler.indexOf('digestKey("merchant-order-fulfillment-replay:"');
+  const quantityEvidenceRead = handler.indexOf("SELECT id,sequence_number,accepted_quantity,remaining_quantity");
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");
@@ -147,7 +149,10 @@ test("merchant fulfillment API throttles expensive fulfillment attempts before l
   expect(auth).toBeGreaterThanOrEqual(0);
   expect(fulfillmentGate).toBeGreaterThan(auth);
   expect(limiter).toBeGreaterThan(fulfillmentGate);
-  expect(orderEvidenceRead).toBeGreaterThan(limiter);
+  expect(orderStateRead).toBeGreaterThan(fulfillmentGate);
+  expect(replayLimiter).toBeGreaterThan(orderStateRead);
+  expect(limiter).toBeGreaterThan(replayLimiter);
+  expect(quantityEvidenceRead).toBeGreaterThan(limiter);
 });
 
 test("merchant acceptance and cancellation throttle new mutations only after actor-bound replay reconciliation", () => {
@@ -155,8 +160,8 @@ test("merchant acceptance and cancellation throttle new mutations only after act
   const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
   const endpoint = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
   for (const [source, replay, scope, mutation] of [
-    [acceptance, "hasCommittedAcceptance(db, orderId, merchantId)", "merchant-order-acceptance:", "const acceptanceEventId"],
-    [cancellation, "hasCommittedCancellation(db, orderId, merchantId)", "merchant-order-cancellation:", "const cancellationEventId"],
+    [acceptance, "hasCommittedAcceptance(db, orderId, merchantId)", "merchant-order-acceptance:", "acceptanceEventId=crypto.randomUUID()"],
+    [cancellation, "hasCommittedCancellation(db, orderId, merchantId)", "merchant-order-cancellation:", "cancellationEventId=crypto.randomUUID()"],
   ] as const) {
     const replayIndex = source.indexOf(replay);
     const ipGate = source.indexOf("if (!clientIp) return null;");
