@@ -2633,9 +2633,9 @@ test("0362 freezes the origin merchant listing while preserving inventory-only u
     markRouteNotified(db, "route-1");
 
     expect(() => db.query("UPDATE products SET title='Changed origin' WHERE id='origin-product'").run())
-      .toThrow(/original merchant listing is immutable while its stockout referral episode is open/);
+      .toThrow(/original merchant listing remains immutable until its stockout referral episode is closed/);
     expect(() => db.query("UPDATE products SET price_minor=200 WHERE id='origin-product'").run())
-      .toThrow(/original merchant listing is immutable while its stockout referral episode is open/);
+      .toThrow(/original merchant listing remains immutable until its stockout referral episode is closed/);
 
     expect(() => db.query("UPDATE products SET stock=stock+1 WHERE id='origin-product'").run()).not.toThrow();
     expect(db.query("SELECT stock,title,price_minor FROM products WHERE id='origin-product'").get())
