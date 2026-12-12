@@ -13,6 +13,7 @@ const customerUi = readFileSync(new URL("../src/routes/account.tsx", import.meta
 const merchantUi = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
 const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 const legacyProjectionCompatibilityMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
+const nonAllocatingAdjustmentProjectionMigration = readFileSync(new URL("../migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql", import.meta.url), "utf8");
 const d1SmokeScript = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 test("partial cancellation schema is append-only, actor-bound, idempotent and pre-fulfillment only", () => {
@@ -89,6 +90,21 @@ test("new shared-payer minor projections never allocate an indivisible unit to e
   expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_01");
   expect(d1SmokeScript).toContain("trg_order_quantity_adjustment_commission_math_required_guard_02");
   expect(d1SmokeScript).toContain("legacy ceil payer projection remains");
+});
+
+test("partial cancellation preserves the unallocated minor-unit remainder instead of assigning it to either payer", () => {
+  for (const constraint of [
+    "original_commission_minor-original_buyer_commission_minor-original_seller_commission_minor BETWEEN 0 AND 1",
+    "remaining_commission_minor-remaining_buyer_commission_minor-remaining_seller_commission_minor BETWEEN 0 AND 1",
+    "adjustment_cancelled_commission_minor-adjustment_cancelled_buyer_commission_minor-adjustment_cancelled_seller_commission_minor BETWEEN 0 AND 1",
+    "cancelled_commission_minor-cancelled_buyer_commission_minor-cancelled_seller_commission_minor BETWEEN 0 AND 1",
+  ]) expect(nonAllocatingAdjustmentProjectionMigration).toContain(constraint);
+
+  expect(api).toContain("const legacyAsymmetricSharedProjection=order.commission_policy_version===\"commission-policy-v5-ordinary-250bp-shared-payers\"");
+  expect(api).toContain("? previousRevision.remainingBuyerCommissionMinor-revised.remainingBuyerCommissionMinor");
+  expect(api).toContain("? previousRevision.remainingSellerCommissionMinor-revised.remainingSellerCommissionMinor");
+  expect(api).toContain(": Math.floor(adjustmentCancelledCommissionMinor/2)");
+  expect(api).toContain("const adjustmentCancelledSellerCommissionMinor=snapshotlessOrder||legacyBuyerPaidProjection");
 });
 
 test("customer and merchant identity are derived from the authenticated server session", () => {
