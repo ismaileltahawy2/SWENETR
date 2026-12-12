@@ -17,7 +17,7 @@ export function requireSameOriginRequest() {
   const origin = getRequestHeader("origin");
   const referer = getRequestHeader("referer");
   const secFetchSite = getRequestHeader("sec-fetch-site");
-  const requestUrl = getRequest().url;
+  const requestUrl = getRequest().url ?? null;
   if (!isSameOriginRequest(origin, referer, secFetchSite, requestUrl)) {
     setResponseStatus(403, "Forbidden");
     throw new Error("Same-origin request is required.");
