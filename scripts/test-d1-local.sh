@@ -1522,7 +1522,7 @@ for TRIGGER in trg_orders_registration_tree_rule_version_immutable trg_commissio
 done
 
 # Merchant stockout episode and explicit restock ledger guards.
-for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_event_no_update trg_merchant_restock_event_no_delete trg_stockout_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_episode_no_delete trg_products_open_stockout_episode_after_depletion trg_stockout_route_requires_open_merchant_product_episode trg_commission_allocation_horizontal_snapshot_insert_guard trg_commission_allocation_horizontal_snapshot_immutable trg_horizontal_referral_eligibility_decision_insert_guard trg_horizontal_referral_eligibility_decision_no_update trg_horizontal_referral_eligibility_decision_no_delete; do
+for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_event_no_update trg_merchant_restock_event_no_delete trg_stockout_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_episode_no_delete trg_stockout_episode_capture_restock_sequence trg_stockout_episode_reject_caller_sequence trg_restock_sequence_reject_caller_sequence trg_restock_sequence_no_update trg_restock_sequence_no_delete trg_merchant_restock_sequence_and_close_episode trg_products_open_stockout_episode_after_depletion trg_stockout_route_requires_open_merchant_product_episode trg_stockout_terminal_hidden_listing_no_reopen trg_stockout_terminal_hidden_listing_no_delete trg_stockout_terminal_hidden_listing_no_replace trg_stockout_terminal_hide_requires_open_zero_stock_origin trg_commission_allocation_horizontal_snapshot_insert_guard trg_commission_allocation_horizontal_snapshot_immutable trg_horizontal_referral_eligibility_decision_insert_guard trg_horizontal_referral_eligibility_decision_no_update trg_horizontal_referral_eligibility_decision_no_delete; do
   STOCKOUT_EPISODE_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$STOCKOUT_EPISODE_TRIGGER_CHECK"
   printf '%s' "$STOCKOUT_EPISODE_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -1530,6 +1530,52 @@ for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_even
     exit 1
   }
 done
+
+# Durable restock sequence schema and episode cursor must be present after the
+# full migration replay; old rowid-only guards are not sufficient.
+RESTOCK_SEQUENCE_TABLE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='merchant_product_restock_event_sequences';")"
+printf '%s\\n' "$RESTOCK_SEQUENCE_TABLE_CHECK"
+printf '%s' "$RESTOCK_SEQUENCE_TABLE_CHECK" | grep -Fq 'merchant_product_restock_event_sequences' || {
+  echo "D1 smoke check failed: durable merchant restock sequence table is missing" >&2
+  exit 1
+}
+for COLUMN in sequence_id restock_event_id; do
+  RESTOCK_SEQUENCE_COLUMN_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('merchant_product_restock_event_sequences') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$RESTOCK_SEQUENCE_COLUMN_CHECK"
+  printf '%s' "$RESTOCK_SEQUENCE_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: durable restock sequence column $COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+RESTOCK_SEQUENCE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_merchant_restock_sequence_and_close_episode';")"
+printf '%s\\n' "$RESTOCK_SEQUENCE_TRIGGER_SQL"
+printf '%s' "$RESTOCK_SEQUENCE_TRIGGER_SQL" | grep -Fq 'INSERT INTO merchant_product_restock_event_sequences' || {
+  echo "D1 smoke check failed: restock event trigger does not allocate a durable sequence" >&2
+  exit 1
+}
+printf '%s' "$RESTOCK_SEQUENCE_TRIGGER_SQL" | grep -Fq 'UPDATE merchant_product_stockout_episodes' || {
+  echo "D1 smoke check failed: restock event trigger does not close the matching episode" >&2
+  exit 1
+}
+
+EPISODE_CURSOR_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_episode_update_guard';")"
+printf '%s\\n' "$EPISODE_CURSOR_TRIGGER_SQL"
+printf '%s' "$EPISODE_CURSOR_TRIGGER_SQL" | grep -Fq 'opened_after_restock_event_sequence' || {
+  echo "D1 smoke check failed: episode guard lacks the durable restock cursor" >&2
+  exit 1
+}
+printf '%s' "$EPISODE_CURSOR_TRIGGER_SQL" | grep -Fq 's.sequence_id>OLD.opened_after_restock_event_sequence' || {
+  echo "D1 smoke check failed: episode guard does not require a post-opening durable restock sequence" >&2
+  exit 1
+}
+
+TERMINAL_HIDE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_terminal_hide_requires_open_zero_stock_origin';")"
+printf '%s\\n' "$TERMINAL_HIDE_TRIGGER_SQL"
+printf '%s' "$TERMINAL_HIDE_TRIGGER_SQL" | grep -Fq "pending_order.status IN ('pending','accepted')" || {
+  echo "D1 smoke check failed: terminal hide does not preserve pending/accepted origin orders" >&2
+  exit 1
+}
 
 # The current permanent and pending-vault eligibility guards must both enforce
 # the shared per-episode cursor. Trigger-name presence alone would miss a stale
