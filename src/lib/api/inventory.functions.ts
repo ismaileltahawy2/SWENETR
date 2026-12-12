@@ -110,7 +110,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         || ![0,1].includes(classification.canonical_identity_verified)) {
         return {ok:false as const,message:"تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون."};
       }
-      if (classification.has_terminal_hidden_listing === 1) {
+      if (classification.has_terminal_hidden_open_episode === 1) {
         if (classification.is_terminal_hidden_origin === 1) {
           return {ok:false as const,message:"هذا الإعلان أُحيل نهائيًا ولا يمكن إعادة فتحه؛ أنشئ إعلانًا مستقلًا للهوية نفسها."};
         }
