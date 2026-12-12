@@ -18,10 +18,12 @@ test("logout clears the browser cookie only after the server session is confirme
 });
 
 test("product creation confirms both listing and initial-stock evidence or reconciles both", () => {
-  expect(products).toContain("results.length === statements.length");
-  expect(products).toContain("result.success === true && Number(result.meta?.changes ?? 0) === 1");
-  expect(products).toContain("merchant_product_restock_events WHERE product_id=? AND merchant_id=? AND idempotency_key=?");
-  expect(products).toContain("if (!persistedProduct || (data.stock > 0 && stockEvent?.count !== 1))");
+  expect(products).toContain("const expectedChanges = data.stock > 0 ? [1,1,0] : [1]");
+  expect(products).toContain("expectedChanges.every((expected,index) => Number(results[index]?.meta?.changes ?? 0) === expected)");
+  expect(products).toContain("merchant_product_restock_event_sequences sequence ON sequence.restock_event_id=event.id");
+  expect(products).toContain("event.actor_user_id=? AND event.canonical_product_id IS ?");
+  expect(products).toContain("event.event_kind='new_listing_stock' AND event.quantity_added=?");
+  expect(products).toContain("closedEpisode?.count !== 1");
 });
 
 test("canonical product identity review confirms the audit sentinel and reconciles exact event evidence", () => {

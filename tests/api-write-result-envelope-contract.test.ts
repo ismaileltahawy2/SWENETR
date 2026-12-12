@@ -12,7 +12,11 @@ test("merchant restock validates all three batch results and the rollback sentin
   expect(inventory).toContain("Number(results[0]?.meta?.changes ?? 0) === 1");
   expect(inventory).toContain("Number(results[1]?.meta?.changes ?? 0) === 1");
   expect(inventory).toContain("Number(results[2]?.meta?.changes ?? 0) === 0");
-  expect(inventory).toContain("WHERE idempotency_key=? LIMIT 1");
+  expect(inventory).toContain("const readRestockReplay = async ()");
+  expect(inventory).toContain("WHERE event.idempotency_key=? LIMIT 1");
+  expect(inventory).toContain("const isDurableRestockReplay");
+  expect(inventory).toContain("isDurableRestockReplay(existing)");
+  expect(inventory).toContain("LEFT JOIN merchant_product_restock_event_sequences restock_sequence");
 });
 
 test("notification read mutation confirms ownership-bound persisted read state", () => {

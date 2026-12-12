@@ -317,7 +317,11 @@ test("partial cancellation preflight database and rate-limit failures fail close
   expect(api).toContain("تعذر قراءة لقطة الطلب؛ لم يتم تعديل الطلب أو المخزون");
   expect(api).toContain("تعذر قراءة سجل الكميات الملغاة");
   expect(api).toContain("تعذر تحديد تسلسل الإلغاء الجزئي");
-  expect(api).not.toContain("await db.prepare(\"SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?\").bind(order.id).first");
+  expect(api).toContain("const nextSequence=cancelledQuantityBefore===0?1:await (async()=>{");
+  expect(api).toContain("SELECT COALESCE(MAX(sequence_number),0)+1 AS next_sequence FROM order_quantity_adjustments WHERE order_id=?");
+  expect(api).toContain('throw new Error("unable to resolve adjustment sequence")');
+  expect(api).toContain("if (nextSequence===null) return {ok:false as const,message:");
+  expect(api).toContain("تعذر تحديد تسلسل الإلغاء الجزئي؛ لم يتم تعديل الطلب أو المخزون.");
 });
 
 

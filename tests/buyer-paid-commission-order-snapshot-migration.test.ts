@@ -459,7 +459,7 @@ test("legacy orders keep NULL commission payer snapshots and cannot be partially
     });
     expect(() => db.query(
       "UPDATE orders SET commission_snapshot_required=1 WHERE id='buyer-fee-legacy'",
-    ).run()).toThrow(/order commission payer and amount snapshots are immutable|existing order activation must preserve its commercial snapshot and attach a complete exact v5\/TAHAWY commission snapshot/);
+    ).run()).toThrow(/order commission payer and amount snapshots are immutable|existing order activation must preserve its commercial snapshot and attach a complete exact v5\/TAHAWY (?:floor-floor )?commission snapshot/);
   } finally {
     db.close();
   }

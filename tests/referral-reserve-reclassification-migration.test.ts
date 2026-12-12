@@ -337,7 +337,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/UNIQUE constraint failed: commission_referral_settlements\.(allocation_id|reserve_id)/);
+    )).toThrow(/UNIQUE constraint failed: commission_referral_settlements\.(allocation_id|reserve_id)|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
