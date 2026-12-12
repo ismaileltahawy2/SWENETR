@@ -19,6 +19,11 @@ test("local D1 smoke requires durable restock sequence and terminal-hide guards"
   expect(d1LocalHarness).toContain("trg_stockout_episode_update_guard");
   expect(d1LocalHarness).toContain("s.sequence_id>OLD.opened_after_restock_event_sequence");
   expect(d1LocalHarness).toContain("trg_stockout_terminal_hide_requires_open_zero_stock_origin");
+  expect(d1LocalHarness).toContain("trg_merchant_restock_event_reject_replacement");
+  expect(d1LocalHarness).toContain("trg_stockout_episode_reject_replacement");
+  expect(d1LocalHarness).toContain("trg_restock_sequence_reject_replacement");
+  expect(d1LocalHarness).toContain("trg_products_reject_replace_open_stockout_origin");
+  expect(d1LocalHarness).toContain("trg_products_reject_replacement");
   expect(d1LocalHarness).toContain("pending_order.status IN ('pending','accepted')");
 });
 
