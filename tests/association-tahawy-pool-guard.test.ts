@@ -154,7 +154,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       const saleOrderId = `association-merchant-sale-${index}`;
       db.query(`
         INSERT INTO orders (
-          id, product_id, merchant_id, customer_name, customer_phone,
+          id, product_id, merchant_id, customer_user_id, customer_name, customer_phone,
           delivery_address, quantity, unit_price_minor, total_minor, commission_basis_minor, currency,
           currency_minor_unit_precision, currency_definition_version_id,
           status, canonical_product_id, commission_snapshot_required,commission_policy_version,
@@ -163,7 +163,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
           commission_total_minor,buyer_commission_minor,seller_commission_minor,
           buyer_payable_total_minor,seller_net_minor,
           referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
-        ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
+        ) VALUES (?, 'association-product', 'association-merchant', 'customer', ?, '0000000000',
           'Test Address', 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted', 'canonical-product',1,
           'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
           'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
@@ -198,7 +198,7 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
         commission_total_minor,buyer_commission_minor,seller_commission_minor,
         buyer_payable_total_minor,seller_net_minor,
       referral_tree_rule_version,referral_distribution_policy_version,commission_destination_policy_version
-      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000, 10000,
+      ) VALUES (?, ?, ?, 'customer', ?, '0000000000', 'Test Address', 1, 10000, 10000, 10000,
         'EGP', ?, ?, 'accepted', 'canonical-product',1,
         'commission-policy-v5-ordinary-250bp-shared-payers','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v2-shared-125bp','shared',
