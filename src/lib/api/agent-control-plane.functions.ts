@@ -87,6 +87,7 @@ async function auditStatement(
   entityId: string,
   details: Record<string, string>,
   idempotencyKey: string,
+  eventId: string,
 ) {
   const detailsJson = JSON.stringify(details);
   const payloadHash = await sha256Hex(detailsJson);
@@ -95,7 +96,7 @@ async function auditStatement(
       "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES (?,'user',?,?,?,?,?,?,?,?)",
     )
     .bind(
-      uuid(),
+      eventId,
       actorId,
       eventType,
       entityType,
@@ -180,7 +181,13 @@ export const createAgentDraft = createServerFn({ method: "POST" })
     requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
-    const agentId = "agent:" + uuid();
+    let agentId:string,auditEventId:string;
+    try {
+      agentId="agent:"+uuid();
+      auditEventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمسودة الوكيل وسجل التدقيق؛ لم يتم حفظ أي تغيير."};
+    }
     const statements = [
       db.prepare(
         "INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,lifecycle_state,input_schema_version,output_schema_version,risk_ceiling) VALUES (?,?,?,?,?,?,'draft',?,?,?)",
@@ -202,6 +209,7 @@ export const createAgentDraft = createServerFn({ method: "POST" })
         agentId,
         { agentKey: data.agentKey, agentVersion: data.agentVersion, lifecycleState: "draft" },
         data.idempotencyKey,
+        auditEventId,
       ),
     ];
     const changes = confirmedBatchChanges(await db.batch(statements),2,
@@ -220,7 +228,13 @@ export const createCapabilityDraft = createServerFn({ method: "POST" })
     requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
-    const capabilityId = "capability:" + uuid();
+    let capabilityId:string,auditEventId:string;
+    try {
+      capabilityId="capability:"+uuid();
+      auditEventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمسودة الصلاحية وسجل التدقيق؛ لم يتم حفظ أي تغيير."};
+    }
     const statements = [
       db.prepare(
         "INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES (?,?,?,?,?,?,?,?,'draft')",
@@ -241,6 +255,7 @@ export const createCapabilityDraft = createServerFn({ method: "POST" })
         capabilityId,
         { capabilityKey: data.capabilityKey, policyVersion: data.policyVersion, status: "draft" },
         data.idempotencyKey,
+        auditEventId,
       ),
     ];
     const changes = confirmedBatchChanges(await db.batch(statements),2,
@@ -287,6 +302,7 @@ async function conditionalAuditStatement(
   entityId: string,
   details: Record<string, string>,
   idempotencyKey: string,
+  eventId: string,
 ) {
   const detailsJson = JSON.stringify(details);
   const payloadHash = await sha256Hex(detailsJson);
@@ -295,7 +311,7 @@ async function conditionalAuditStatement(
       "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) SELECT ?,'user',?,?,?,?,?,?,?,? WHERE changes()=1",
     )
     .bind(
-      uuid(),
+      eventId,
       actorId,
       eventType,
       entityType,
@@ -315,6 +331,10 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
     requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
+    let auditEventId:string;
+    try { auditEventId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لسجل تغيير حالة الوكيل؛ لم تتغير الحالة."};
+    }
     const update = db.prepare(
       "UPDATE agent_registry SET lifecycle_state=?,activated_at=CASE WHEN ?='active' THEN COALESCE(activated_at,datetime('now')) ELSE activated_at END,retired_at=CASE WHEN ?='retired' THEN datetime('now') ELSE NULL END,updated_at=datetime('now') WHERE agent_id=? AND lifecycle_state<>? AND ((?='active' AND lifecycle_state IN ('draft','suspended')) OR (?='suspended' AND lifecycle_state='active') OR (?='retired' AND lifecycle_state IN ('draft','active','suspended')))",
     ).bind(
@@ -334,6 +354,7 @@ export const changeAgentLifecycle = createServerFn({ method: "POST" })
       data.agentId,
       { lifecycleState: data.lifecycleState },
       data.idempotencyKey,
+      auditEventId,
     );
     const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
       "Agent lifecycle update and audit were not confirmed by D1.");
@@ -350,6 +371,10 @@ export const changeCapabilityStatus = createServerFn({ method: "POST" })
     requireSameOriginRequest();
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
+    let auditEventId:string;
+    try { auditEventId=uuid(); } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرف آمن لسجل تغيير حالة الصلاحية؛ لم تتغير الحالة."};
+    }
     const update = db.prepare(
       "UPDATE agent_capability_definitions SET status=?,updated_at=datetime('now') WHERE capability_id=? AND ((?='active' AND status='draft') OR (?='deprecated' AND status IN ('draft','active')))",
     ).bind(data.status, data.capabilityId, data.status, data.status);
@@ -360,6 +385,7 @@ export const changeCapabilityStatus = createServerFn({ method: "POST" })
       data.capabilityId,
       { status: data.status },
       data.idempotencyKey,
+      auditEventId,
     );
     const changes = confirmedBatchChanges(await db.batch([update,audit]),2,
       "Capability lifecycle update and audit were not confirmed by D1.");
@@ -407,8 +433,14 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
       data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds
     ) throw new Error("Invalid capability grant validity interval.");
 
-    const grantId = "grant:" + uuid();
-    const details = {
+    let grantId:string,auditEventId:string;
+    try {
+      grantId="grant:"+uuid();
+      auditEventId=uuid();
+    } catch {
+      return {ok:false as const,message:"تعذر إنشاء معرفات آمنة لمنح الصلاحية وسجل التدقيق؛ لم يتم إنشاء المنحة."};
+    }
+    const details = [
       workloadId: data.workloadId,
       capabilityId: data.capabilityId,
       tenantId: data.tenantId,
@@ -436,6 +468,7 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
       grantId,
       details,
       data.idempotencyKey,
+      auditEventId,
     );
     const changes = confirmedBatchChanges(await db.batch([insert,audit]),2,
       "Capability grant creation and audit were not confirmed by D1.");
@@ -559,7 +592,10 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
         (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
       return { status: "rejected" as const };
     }
-    const approvalId = uuid();
+    let approvalId:string;
+    try { approvalId=uuid(); } catch {
+      return {status:"unavailable" as const};
+    }
     const expiresAt = effect.expires_at_epoch_seconds;
     const evidence = JSON.stringify({
       authority: "configured_owner_session", actorId, effectId: effect.effect_id,
@@ -732,7 +768,10 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
     const reviewer = await db.prepare("SELECT id FROM users WHERE id=? LIMIT 1")
       .bind(data.reviewerUserId).first<{id:string}>();
     if (!capability || !reviewer) return { status: "invalid_scope" as const };
-    const grantId=uuid();
+    let grantId:string;
+    try { grantId=uuid(); } catch {
+      return {status:"unavailable" as const};
+    }
     const details=JSON.stringify({
       grantId,reviewerUserId:data.reviewerUserId,tenantId:data.tenantId,
       capabilityId:data.capabilityId,resourceType:capability.resource_type,
@@ -953,7 +992,10 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
       effect.resource_id,effect.operation,effect.policy_version,now,effect.expires_at_epoch_seconds)
       .first<{grant_id:string}>();
     if(!reviewerGrant) return {status:"rejected" as const};
-    const approvalId=uuid();
+    let approvalId:string;
+    try { approvalId=uuid(); } catch {
+      return {status:"unavailable" as const};
+    }
     const details=JSON.stringify({
       authority:"tenant_scoped_reviewer_grant",actorId,reviewerGrantId:reviewerGrant.grant_id,
       effectId:effect.effect_id,effectSha256:effect.effect_sha256,policyVersion:effect.policy_version,
