@@ -119,10 +119,10 @@ test("V4 journal audit scans known projection tables even when order, source, an
     "commission_pending_referral_v4_tahawy_budget_surplus_entries",
   ]) {
     expect(journalRead).toContain("SELECT '" + table + "' AS source_table");
-    expect(journalRead).toContain("FROM " + table + "\\n                WHERE vault_id=? AND order_id=?");
+    expect(journalRead).toContain("FROM " + table + "\n                WHERE vault_id=? AND order_id=?");
   }
-  expect((journalRead.match(/\\?/g) ?? []).length).toBe(23);
-  expect((journalBind.match(/vault\\.id,vault\\.order_id/g) ?? []).length).toBe(11);
+  expect((journalRead.match(/\?/g) ?? []).length).toBe(23);
+  expect((journalBind.match(/vault\.id,vault\.order_id/g) ?? []).length).toBe(11);
   expect(journalBind).toContain("vault.order_id");
 });
 
