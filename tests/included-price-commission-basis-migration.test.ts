@@ -40,7 +40,7 @@ function makeDbBeforeIncludedPriceMigration() {
     .run("customer-old", "Customer Old", "customer-old@example.invalid", "hash", "salt", "customer");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
     .run("product-old", "seller-old", "Old Product", 50_000, 2);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run("historical-order", "product-old", "seller-old", "Customer Old", "0000000000", "Historical address", 1, 50_500, 50_500, "accepted");
   db.exec(readFileSync(join(dir, "0028_included_price_commission_basis.sql"), "utf8"));
   return db;
@@ -55,7 +55,7 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
   ).get() as { currency_minor_unit_precision:number|null; currency_definition_version_id:string|null } | null;
   const policyColumns = new Set((db.query("PRAGMA table_info(orders)").all() as Array<{name:string}>).map(row=>row.name));
   const columns = [
-    "id","product_id","merchant_id","customer_name","customer_phone","delivery_address",
+    "id","product_id","merchant_id","customer_user_id","customer_name","customer_phone","delivery_address",
     "quantity","unit_price_minor","total_minor","commission_basis_minor","currency","status",
     "commission_snapshot_required","commission_policy_version","commission_transaction_kind",
     "commission_rate_rule_version","commission_rate_basis_points","commission_payer_rule_version",
@@ -63,7 +63,7 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
     "buyer_commission_minor","seller_commission_minor","buyer_payable_total_minor","seller_net_minor",
   ];
   const values:unknown[]=[
-    id,"product-a","seller-a","Customer A","0000000000","Test address",quantity,50_500,
+    id,"product-a","seller-a","customer-a","Customer A","0000000000","Test address",quantity,50_500,
     payableTotal,basis,"EGP","accepted",1,"commission-policy-v4-ordinary-250bp-buyer-pays",
     "ordinary_sale","commission-rate-v2-250bp",250,"commission-payer-v1-buyer-full-fee",
     "buyer","commission-split-v2-50-20-20-10",commissionMinor,commissionMinor,0,
