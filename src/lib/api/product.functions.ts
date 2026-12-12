@@ -195,7 +195,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
               AND closed_episode.closed_by_restock_event_id=?
           )
         ))`).bind(
-          hasOpenStockoutEpisode,user.id,canonicalProductId,
+          hasOpenStockoutEpisode ? 1 : 0,user.id,canonicalProductId,
           user.id,canonicalProductId,initialRestockEventId!,
         ),
     );
@@ -217,8 +217,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
         db.prepare("SELECT id FROM products WHERE id=? AND owner_id=? AND price_minor=? AND currency=? AND stock=? AND deleted_at IS NULL LIMIT 1")
           .bind(id,user.id,priceMinor,data.currency,data.stock).first<{id:string}>(),
         data.stock > 0
-          ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_restock_events event JOIN merchant_product_restock_event_sequences sequence ON sequence.restock_event_id=event.id WHERE event.product_id=? AND event.merchant_id=? AND event.idempotency_key=?")
-              .bind(id,user.id,"new-listing-stock:"+id).first<{count:number}>()
+          ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_restock_events event JOIN merchant_product_restock_event_sequences sequence ON sequence.restock_event_id=event.id WHERE event.product_id=? AND event.merchant_id=? AND event.actor_user_id=? AND event.canonical_product_id IS ? AND event.event_kind='new_listing_stock' AND event.quantity_added=? AND event.stock_before=0 AND event.stock_after=? AND event.idempotency_key=?")
+              .bind(id,user.id,user.id,canonicalProductId,data.stock,data.stock,"new-listing-stock:"+id).first<{count:number}>()
           : Promise.resolve({count:0}),
         hasOpenStockoutEpisode
           ? db.prepare("SELECT COUNT(*) AS count FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='closed' AND closed_by_restock_event_id=?")

@@ -77,5 +77,7 @@ test("positive stock on a distinct new listing must close the prior open episode
   expect(productApi).toContain("closed_by_restock_event_id=?");
   expect(productApi).toContain("const expectedChanges = data.stock > 0 ? [1,1,0] : [1]");
   expect(productApi).toContain("merchant_product_restock_event_sequences");
+  expect(productApi).toContain("event.actor_user_id=? AND event.canonical_product_id IS ?");
+  expect(productApi).toContain("event.event_kind='new_listing_stock' AND event.quantity_added=?");
   expect(productApi).toContain("closedEpisode?.count !== 1");
 });
