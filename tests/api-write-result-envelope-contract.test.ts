@@ -34,6 +34,7 @@ test("public message submission confirms persisted content before issuing a refe
 });
 
 test("owner policy replay confirms the persisted setting version before returning success", () => {
-  expect(ownerPolicy).toContain("const replaySetting = await db.prepare(");
+  expect(ownerPolicy).toContain("let replaySetting: {enabled:number;version:number}|null;");
+  expect(ownerPolicy).toContain("replaySetting = await db.prepare(");
   expect(ownerPolicy).toContain("replaySetting.version === replay.next_version");
 });
