@@ -35,6 +35,8 @@ WHEN OLD.commission_snapshot_required=0
    OR NEW.commission_payer_tahawy_rule_version IS NOT 'commission-payer-v3-equal-125bp-tahawy'
    OR NEW.commission_total_tahawy IS NULL
    OR NEW.buyer_commission_tahawy IS NULL
+   OR NEW.commission_payer_tahawy_snapshot_json IS NULL
+   OR NEW.commission_payer_tahawy_snapshot_sha256 IS NULL
    OR NEW.seller_commission_tahawy IS NULL
  )
 BEGIN
