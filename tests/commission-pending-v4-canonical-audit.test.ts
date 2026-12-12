@@ -88,6 +88,7 @@ function fixture(): PendingReferralV4CanonicalAuditInput {
     nonReferralCurrencySourceIds: [],
     tahawyV4Lines,
     tahawySourceLines: tahawySourceLines.map(row => ({ ...row, idempotency_key: "canonical-tahawy-source-idempotency" })),
+    v4ProjectionSourceIds: ["v4-cash-1", "v4-tahawy-1"],
     nonReferralTahawyJournalSourceIds: [],
     journalEntries,
   };
@@ -574,3 +575,37 @@ test("currency held lines follow the canonical destination row permitted by SQL"
   expect(result.reasons).not.toContain("currency_minor:journal_provenance_or_disposition_mismatch:v4-cash-1");
   expect(result.ok).toBe(true);
 });
+
+
+test("audit retains journal rows sourced from V4 projections even when their order, table, unit, and classifiers are corrupted", () => {
+  const invalid = fixture();
+  invalid.journalEntries = [
+    {
+      ...invalid.journalEntries[0],
+      id: "journal-from-v4-projection",
+      source_table: "damaged_source_table",
+      source_id: "damaged-source-id",
+      line_id: "v4-cash-1",
+      order_id: "another-order",
+      entry_kind: "fee",
+      account_code: "commission_pending",
+      component: "commission",
+      unit_domain: "tahawy_units",
+      currency: null,
+      currency_minor_unit_precision: null,
+      currency_definition_version_id: null,
+      amount_minor: null,
+      amount_tahawy: "100",
+      source_currency: "EGP",
+      source_currency_minor_unit_precision: 2,
+      source_currency_definition_version_id: "egp-v1",
+      source_amount_minor: "8000",
+    },
+    invalid.journalEntries[1],
+  ];
+  const result = auditPendingReferralV4CanonicalProjection(invalid);
+  expect(result.ok).toBe(false);
+  expect(result.reasons).toContain("currency_minor:one_to_one_count_mismatch");
+  expect(result.reasons).toContain("tahawy_units:unmatched_journal_entries");
+});
+
