@@ -474,7 +474,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       const vault = vaultRows.results[0];
       const [destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
         currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
-        nonReferralTahawyRows,journalRows] = await Promise.all([
+        nonReferralTahawyRows,currencyV4SurplusRows,tahawyV4SurplusRows,journalRows] = await Promise.all([
         db.prepare(`SELECT evidence_sha256 FROM commission_pending_destination_plan_commits
           WHERE vault_id=? AND order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{evidence_sha256:string}>(),
         db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
@@ -556,6 +556,12 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
         db.prepare(`SELECT id FROM commission_pending_tahawy_lines
           WHERE vault_id=? AND order_id=? AND component NOT IN ('vertical','horizontal')`)
           .bind(vault.id,vault.order_id).all<{id:string}>(),
+        db.prepare(`SELECT id FROM commission_pending_referral_v4_budget_surplus_entries
+          WHERE vault_id=? AND order_id=?`)
+          .bind(vault.id,vault.order_id).all<{id:string}>(),
+        db.prepare(`SELECT id FROM commission_pending_referral_v4_tahawy_budget_surplus_entries
+          WHERE vault_id=? AND order_id=?`)
+          .bind(vault.id,vault.order_id).all<{id:string}>(),
         db.prepare(`SELECT id,source_table,source_id,order_id,line_id,entry_kind,account_code,
             component,recipient_id,disposition,reason,unit_domain,currency,
             currency_minor_unit_precision,currency_definition_version_id,
@@ -587,12 +593,22 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
                 SELECT id AS source_id,id AS line_id
                 FROM commission_pending_referral_v4_tahawy_lines
                 WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT id AS source_id,id AS line_id
+                FROM commission_pending_referral_v4_budget_surplus_entries
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT id AS source_id,id AS line_id
+                FROM commission_pending_referral_v4_tahawy_budget_surplus_entries
+                WHERE vault_id=? AND order_id=?
               ) AS source_identity
               WHERE entry.source_id=source_identity.source_id
                  OR entry.line_id=source_identity.line_id
             )
           ORDER BY entry.id`).bind(
             vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
             vault.id,vault.order_id,
             vault.id,vault.order_id,
             vault.id,vault.order_id,
@@ -613,7 +629,7 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
       const readResults = [
         destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
         currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
-        nonReferralTahawyRows,journalRows,
+        nonReferralTahawyRows,currencyV4SurplusRows,tahawyV4SurplusRows,journalRows,
       ];
       if (readResults.some((result) => result.success !== true || !Array.isArray(result.results))) {
         return {
@@ -677,6 +693,8 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
         v4ProjectionSourceIds:[
           ...currencyV4Rows.results.map(row => row.id),
           ...tahawyV4Rows.results.map(row => row.id),
+          ...currencyV4SurplusRows.results.map(row => row.id),
+          ...tahawyV4SurplusRows.results.map(row => row.id),
         ],
         nonReferralTahawyJournalSourceIds:nonReferralTahawyRows.results.flatMap(row => [
           vault.id + ":tahawy:line:" + row.id,
