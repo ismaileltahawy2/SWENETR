@@ -69,6 +69,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     }
 
     let eventKind:"merchant_restock"|"new_listing_stock"="merchant_restock";
+    let hasOpenStockoutEpisode = 0;
     try {
       const classification = await db.prepare(`
         SELECT
@@ -118,6 +119,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         || ![0,1].includes(classification.has_open_stockout_episode)) {
         return {ok:false as const,message:"تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون."};
       }
+      hasOpenStockoutEpisode = classification.has_open_stockout_episode;
       if (classification.is_terminal_hidden_origin === 1) {
         return {ok:false as const,message:"هذا الإعلان أُحيل نهائيًا ولا يمكن إعادة فتحه؛ أنشئ إعلانًا مستقلًا للهوية نفسها."};
       }
@@ -176,7 +178,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
           ))`).bind(
             eventId,actor.id,product.id,product.canonical_product_id,actor.id,eventKind,
             data.quantity,product.stock,product.stock+data.quantity,data.idempotencyKey,
-            classification.has_open_stockout_episode,actor.id,product.canonical_product_id,
+            hasOpenStockoutEpisode,actor.id,product.canonical_product_id,
             actor.id,product.canonical_product_id,eventId,
           ),
       ]);
