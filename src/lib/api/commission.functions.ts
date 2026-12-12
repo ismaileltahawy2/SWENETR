@@ -449,251 +449,251 @@ export const getOwnerPendingReferralV4CanonicalAudit = createServerFn({ method: 
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
     try {
-      setPrivateNoStore();
-    const actor = await currentUser();
-    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
-    if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
-      return { ok: false as const, message: "مطابقة دفتر إحالات V4 متاحة لصاحب المشروع فقط." };
-    }
-    const db = requireDb();
-    const vaultRows = await db.prepare(`
-      SELECT id,order_id,payload_sha256,commission_policy_version,destination_policy_version,
-        currency,currency_minor_unit_precision,currency_definition_version_id,
-        CAST(gross_minor AS TEXT) AS gross_minor
-      FROM commission_pending_vault
-      WHERE order_id=?
-      LIMIT 2
-    `).bind(data.orderId).all<{
-      id:string;order_id:string;payload_sha256:string;commission_policy_version:string;
-      destination_policy_version:string;currency:string;currency_minor_unit_precision:number;
-      currency_definition_version_id:string;gross_minor:string;
-    }>();
-    if (vaultRows.success !== true || !Array.isArray(vaultRows.results) || vaultRows.results.length !== 1) {
-      return { ok:false as const, reason:"commission_vault_missing_or_ambiguous" as const };
-    }
-    const vault = vaultRows.results[0];
-    const [destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
-      currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
-      nonReferralTahawyRows,journalRows] = await Promise.all([
-      db.prepare(`SELECT evidence_sha256 FROM commission_pending_destination_plan_commits
-        WHERE vault_id=? AND order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{evidence_sha256:string}>(),
-      db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
-          p.line_count,CAST(p.vertical_pool_minor AS TEXT) AS vertical_pool_minor,
-          CAST(p.horizontal_pool_minor AS TEXT) AS horizontal_pool_minor,
-          c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
-          c.line_count AS committed_line_count,
-          CAST(c.vertical_pool_minor AS TEXT) AS committed_vertical_pool,
-          CAST(c.horizontal_pool_minor AS TEXT) AS committed_horizontal_pool
-        FROM commission_pending_referral_v4_plans p
-        LEFT JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
-          AND c.vault_id=p.vault_id AND c.order_id=p.order_id
-        WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{
-          plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
-          line_count:number;vertical_pool_minor:string;horizontal_pool_minor:string;
-          committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
-          committed_vertical_pool:string|null;committed_horizontal_pool:string|null;
-        }>(),
-      db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
-          p.line_count,p.vertical_pool_tahawy,p.horizontal_pool_tahawy,
-          c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
-          c.line_count AS committed_line_count,
-          c.vertical_pool_tahawy AS committed_vertical_pool,
-          c.horizontal_pool_tahawy AS committed_horizontal_pool
-        FROM commission_pending_referral_v4_tahawy_plans p
-        LEFT JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
-          AND c.vault_id=p.vault_id AND c.order_id=p.order_id
-        WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{
-          plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
-          line_count:number;vertical_pool_tahawy:string;horizontal_pool_tahawy:string;
-          committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
-          committed_vertical_pool:string|null;committed_horizontal_pool:string|null;
-        }>(),
-      db.prepare(`SELECT id,vault_id,order_id,mechanism,subpath,recipient_id,disposition,
-          disposition_reason,CAST(amount_minor AS TEXT) AS amount_minor,depth_from_root
-        FROM commission_pending_referral_v4_lines
-        WHERE vault_id=? AND order_id=? ORDER BY line_index`).bind(vault.id,vault.order_id)
-        .all<{
-          id:string;vault_id:string;order_id:string;mechanism:"vertical"|"horizontal";
-          subpath:"vertical_merchant"|"vertical_customer"|"horizontal_merchant"|null;
-          recipient_id:string|null;disposition:"reward"|"budget_surplus"|"held";
-          disposition_reason:"eligible_beneficiary"|"verified_absent"|"fractional_remainder"|"evidence_unverified";
-          amount_minor:string;depth_from_root:number|null;
-        }>(),
-      db.prepare(`SELECT id,vault_id,order_id,source_component,destination,recipient_id,
-          disposition,reason,CAST(amount_minor AS TEXT) AS amount_minor,currency,
-          currency_minor_unit_precision,currency_definition_version_id,depth_from_root,idempotency_key
-        FROM commission_pending_destination_lines
-        WHERE vault_id=? AND order_id=? AND source_component IN ('vertical','horizontal')
-        ORDER BY id`).bind(vault.id,vault.order_id).all<{
-          id:string;vault_id:string;order_id:string;source_component:"vertical"|"horizontal";
-          destination:string;recipient_id:string|null;disposition:string;reason:string;
-          amount_minor:string;currency:string;currency_minor_unit_precision:number;
-          currency_definition_version_id:string;depth_from_root:number|null;idempotency_key:string;
-        }>(),
-      db.prepare(`SELECT id FROM commission_pending_destination_lines
-        WHERE vault_id=? AND order_id=? AND source_component NOT IN ('vertical','horizontal')`)
-        .bind(vault.id,vault.order_id).all<{id:string}>(),
-      db.prepare(`SELECT id,vault_id,order_id,mechanism,subpath,recipient_id,disposition,
-          disposition_reason,amount_tahawy,depth_from_root
-        FROM commission_pending_referral_v4_tahawy_lines
-        WHERE vault_id=? AND order_id=? ORDER BY line_index`).bind(vault.id,vault.order_id)
-        .all<{
-          id:string;vault_id:string;order_id:string;mechanism:"vertical"|"horizontal";
-          subpath:"vertical_merchant"|"vertical_customer"|"horizontal_merchant"|null;
-          recipient_id:string|null;disposition:"reward"|"budget_surplus"|"held";
-          disposition_reason:"eligible_beneficiary"|"verified_absent"|"fractional_remainder"|"evidence_unverified";
-          amount_tahawy:string;depth_from_root:number|null;
-        }>(),
-      db.prepare(`SELECT id,vault_id,order_id,component,destination,recipient_id,disposition,
-          reason,amount_tahawy,depth_from_root,idempotency_key
-        FROM commission_pending_tahawy_lines
-        WHERE vault_id=? AND order_id=? AND component IN ('vertical','horizontal')
-        ORDER BY line_index`).bind(vault.id,vault.order_id).all<{
-          id:string;vault_id:string;order_id:string;component:"vertical"|"horizontal";
-          destination:string;recipient_id:string|null;disposition:string;reason:string;
-          amount_tahawy:string;depth_from_root:number|null;idempotency_key:string;
-        }>(),
-      db.prepare(`SELECT id FROM commission_pending_tahawy_lines
-        WHERE vault_id=? AND order_id=? AND component NOT IN ('vertical','horizontal')`)
-        .bind(vault.id,vault.order_id).all<{id:string}>(),
-      db.prepare(`SELECT id,source_table,source_id,order_id,line_id,entry_kind,account_code,
-          component,recipient_id,disposition,reason,unit_domain,currency,
-          currency_minor_unit_precision,currency_definition_version_id,
-          CAST(amount_minor AS TEXT) AS amount_minor,amount_tahawy,direction,
-          commission_policy_version,destination_policy_version,source_sha256,source_currency,
-          source_currency_minor_unit_precision,source_currency_definition_version_id,
-          CAST(source_amount_minor AS TEXT) AS source_amount_minor,idempotency_key
-        FROM commission_ledger_entries AS entry
-        WHERE entry.order_id=?
-          OR EXISTS (
-            SELECT 1
-            FROM (
-              SELECT id AS source_id,id AS line_id
-              FROM commission_pending_destination_lines
-              WHERE vault_id=? AND order_id=?
-              UNION
-              SELECT vault_id || ':tahawy:line:' || id AS source_id,id AS line_id
-              FROM commission_pending_tahawy_lines
-              WHERE vault_id=? AND order_id=?
-              UNION
-              SELECT id AS source_id,id AS line_id
-              FROM commission_pending_tahawy_lines
-              WHERE vault_id=? AND order_id=?
-              UNION
-              SELECT id AS source_id,id AS line_id
-              FROM commission_pending_referral_v4_lines
-              WHERE vault_id=? AND order_id=?
-              UNION
-              SELECT id AS source_id,id AS line_id
-              FROM commission_pending_referral_v4_tahawy_lines
-              WHERE vault_id=? AND order_id=?
-            ) AS source_identity
-            WHERE entry.source_id=source_identity.source_id
-               OR entry.line_id=source_identity.line_id
-          )
-        ORDER BY entry.id`).bind(
-          vault.order_id,
-          vault.id,vault.order_id,
-          vault.id,vault.order_id,
-          vault.id,vault.order_id,
-          vault.id,vault.order_id,
-          vault.id,vault.order_id,
-        ).all<{
-          id:string;source_table:string;source_id:string;order_id:string|null;line_id:string|null;
-          entry_kind:string;account_code:string;component:string;recipient_id:string|null;
-          disposition:string;reason:string|null;unit_domain:"currency_minor"|"tahawy_units";
-          currency:string|null;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
-          amount_minor:string|null;amount_tahawy:string|null;direction:string;
-          commission_policy_version:string|null;destination_policy_version:string|null;source_sha256:string|null;
-          source_currency:string|null;source_currency_minor_unit_precision:number|null;
-          source_currency_definition_version_id:string|null;source_amount_minor:string|null;
-          idempotency_key:string;
-        }>(),
-    ]);
-    const readResults = [
-      destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
-      currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
-      nonReferralTahawyRows,journalRows,
-    ];
-    if (readResults.some((result) => result.success !== true || !Array.isArray(result.results))) {
-      return {
-        ok:false as const,
-        reason:"commission_audit_read_unconfirmed" as const,
-        readOnly:true as const,
-        settlementOrPayoutPerformed:false as const,
-      };
-    }
-    const destinationCommits = destinationCommitRows.results;
-    const currencyPlans = currencyPlanRows.results;
-    const tahawyPlans = tahawyPlanRows.results;
-    if (destinationCommits.length !== 1 || currencyPlans.length !== 1 || tahawyPlans.length !== 1) {
-      return {
-        ok:false as const,
-        reason:"v4_plan_or_source_commit_missing_or_ambiguous" as const,
-        counts:{
-          destinationCommits:destinationCommits.length,
-          currencyPlans:currencyPlans.length,
-          tahawyPlans:tahawyPlans.length,
+        setPrivateNoStore();
+      const actor = await currentUser();
+      const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+      if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+        return { ok: false as const, message: "مطابقة دفتر إحالات V4 متاحة لصاحب المشروع فقط." };
+      }
+      const db = requireDb();
+      const vaultRows = await db.prepare(`
+        SELECT id,order_id,payload_sha256,commission_policy_version,destination_policy_version,
+          currency,currency_minor_unit_precision,currency_definition_version_id,
+          CAST(gross_minor AS TEXT) AS gross_minor
+        FROM commission_pending_vault
+        WHERE order_id=?
+        LIMIT 2
+      `).bind(data.orderId).all<{
+        id:string;order_id:string;payload_sha256:string;commission_policy_version:string;
+        destination_policy_version:string;currency:string;currency_minor_unit_precision:number;
+        currency_definition_version_id:string;gross_minor:string;
+      }>();
+      if (vaultRows.success !== true || !Array.isArray(vaultRows.results) || vaultRows.results.length !== 1) {
+        return { ok:false as const, reason:"commission_vault_missing_or_ambiguous" as const };
+      }
+      const vault = vaultRows.results[0];
+      const [destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
+        currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
+        nonReferralTahawyRows,journalRows] = await Promise.all([
+        db.prepare(`SELECT evidence_sha256 FROM commission_pending_destination_plan_commits
+          WHERE vault_id=? AND order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{evidence_sha256:string}>(),
+        db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
+            p.line_count,CAST(p.vertical_pool_minor AS TEXT) AS vertical_pool_minor,
+            CAST(p.horizontal_pool_minor AS TEXT) AS horizontal_pool_minor,
+            c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+            c.line_count AS committed_line_count,
+            CAST(c.vertical_pool_minor AS TEXT) AS committed_vertical_pool,
+            CAST(c.horizontal_pool_minor AS TEXT) AS committed_horizontal_pool
+          FROM commission_pending_referral_v4_plans p
+          LEFT JOIN commission_pending_referral_v4_plan_commits c ON c.plan_id=p.id
+            AND c.vault_id=p.vault_id AND c.order_id=p.order_id
+          WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{
+            plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
+            line_count:number;vertical_pool_minor:string;horizontal_pool_minor:string;
+            committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
+            committed_vertical_pool:string|null;committed_horizontal_pool:string|null;
+          }>(),
+        db.prepare(`SELECT p.plan_sha256,p.evidence_sha256,p.source_fulfillment_evidence_sha256,
+            p.line_count,p.vertical_pool_tahawy,p.horizontal_pool_tahawy,
+            c.plan_sha256 AS committed_plan_sha256,c.evidence_sha256 AS committed_evidence_sha256,
+            c.line_count AS committed_line_count,
+            c.vertical_pool_tahawy AS committed_vertical_pool,
+            c.horizontal_pool_tahawy AS committed_horizontal_pool
+          FROM commission_pending_referral_v4_tahawy_plans p
+          LEFT JOIN commission_pending_referral_v4_tahawy_plan_commits c ON c.plan_id=p.id
+            AND c.vault_id=p.vault_id AND c.order_id=p.order_id
+          WHERE p.vault_id=? AND p.order_id=? LIMIT 2`).bind(vault.id,vault.order_id).all<{
+            plan_sha256:string;evidence_sha256:string;source_fulfillment_evidence_sha256:string;
+            line_count:number;vertical_pool_tahawy:string;horizontal_pool_tahawy:string;
+            committed_plan_sha256:string|null;committed_evidence_sha256:string|null;committed_line_count:number|null;
+            committed_vertical_pool:string|null;committed_horizontal_pool:string|null;
+          }>(),
+        db.prepare(`SELECT id,vault_id,order_id,mechanism,subpath,recipient_id,disposition,
+            disposition_reason,CAST(amount_minor AS TEXT) AS amount_minor,depth_from_root
+          FROM commission_pending_referral_v4_lines
+          WHERE vault_id=? AND order_id=? ORDER BY line_index`).bind(vault.id,vault.order_id)
+          .all<{
+            id:string;vault_id:string;order_id:string;mechanism:"vertical"|"horizontal";
+            subpath:"vertical_merchant"|"vertical_customer"|"horizontal_merchant"|null;
+            recipient_id:string|null;disposition:"reward"|"budget_surplus"|"held";
+            disposition_reason:"eligible_beneficiary"|"verified_absent"|"fractional_remainder"|"evidence_unverified";
+            amount_minor:string;depth_from_root:number|null;
+          }>(),
+        db.prepare(`SELECT id,vault_id,order_id,source_component,destination,recipient_id,
+            disposition,reason,CAST(amount_minor AS TEXT) AS amount_minor,currency,
+            currency_minor_unit_precision,currency_definition_version_id,depth_from_root,idempotency_key
+          FROM commission_pending_destination_lines
+          WHERE vault_id=? AND order_id=? AND source_component IN ('vertical','horizontal')
+          ORDER BY id`).bind(vault.id,vault.order_id).all<{
+            id:string;vault_id:string;order_id:string;source_component:"vertical"|"horizontal";
+            destination:string;recipient_id:string|null;disposition:string;reason:string;
+            amount_minor:string;currency:string;currency_minor_unit_precision:number;
+            currency_definition_version_id:string;depth_from_root:number|null;idempotency_key:string;
+          }>(),
+        db.prepare(`SELECT id FROM commission_pending_destination_lines
+          WHERE vault_id=? AND order_id=? AND source_component NOT IN ('vertical','horizontal')`)
+          .bind(vault.id,vault.order_id).all<{id:string}>(),
+        db.prepare(`SELECT id,vault_id,order_id,mechanism,subpath,recipient_id,disposition,
+            disposition_reason,amount_tahawy,depth_from_root
+          FROM commission_pending_referral_v4_tahawy_lines
+          WHERE vault_id=? AND order_id=? ORDER BY line_index`).bind(vault.id,vault.order_id)
+          .all<{
+            id:string;vault_id:string;order_id:string;mechanism:"vertical"|"horizontal";
+            subpath:"vertical_merchant"|"vertical_customer"|"horizontal_merchant"|null;
+            recipient_id:string|null;disposition:"reward"|"budget_surplus"|"held";
+            disposition_reason:"eligible_beneficiary"|"verified_absent"|"fractional_remainder"|"evidence_unverified";
+            amount_tahawy:string;depth_from_root:number|null;
+          }>(),
+        db.prepare(`SELECT id,vault_id,order_id,component,destination,recipient_id,disposition,
+            reason,amount_tahawy,depth_from_root,idempotency_key
+          FROM commission_pending_tahawy_lines
+          WHERE vault_id=? AND order_id=? AND component IN ('vertical','horizontal')
+          ORDER BY line_index`).bind(vault.id,vault.order_id).all<{
+            id:string;vault_id:string;order_id:string;component:"vertical"|"horizontal";
+            destination:string;recipient_id:string|null;disposition:string;reason:string;
+            amount_tahawy:string;depth_from_root:number|null;idempotency_key:string;
+          }>(),
+        db.prepare(`SELECT id FROM commission_pending_tahawy_lines
+          WHERE vault_id=? AND order_id=? AND component NOT IN ('vertical','horizontal')`)
+          .bind(vault.id,vault.order_id).all<{id:string}>(),
+        db.prepare(`SELECT id,source_table,source_id,order_id,line_id,entry_kind,account_code,
+            component,recipient_id,disposition,reason,unit_domain,currency,
+            currency_minor_unit_precision,currency_definition_version_id,
+            CAST(amount_minor AS TEXT) AS amount_minor,amount_tahawy,direction,
+            commission_policy_version,destination_policy_version,source_sha256,source_currency,
+            source_currency_minor_unit_precision,source_currency_definition_version_id,
+            CAST(source_amount_minor AS TEXT) AS source_amount_minor,idempotency_key
+          FROM commission_ledger_entries AS entry
+          WHERE entry.order_id=?
+            OR EXISTS (
+              SELECT 1
+              FROM (
+                SELECT id AS source_id,id AS line_id
+                FROM commission_pending_destination_lines
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT vault_id || ':tahawy:line:' || id AS source_id,id AS line_id
+                FROM commission_pending_tahawy_lines
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT id AS source_id,id AS line_id
+                FROM commission_pending_tahawy_lines
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT id AS source_id,id AS line_id
+                FROM commission_pending_referral_v4_lines
+                WHERE vault_id=? AND order_id=?
+                UNION
+                SELECT id AS source_id,id AS line_id
+                FROM commission_pending_referral_v4_tahawy_lines
+                WHERE vault_id=? AND order_id=?
+              ) AS source_identity
+              WHERE entry.source_id=source_identity.source_id
+                 OR entry.line_id=source_identity.line_id
+            )
+          ORDER BY entry.id`).bind(
+            vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
+            vault.id,vault.order_id,
+          ).all<{
+            id:string;source_table:string;source_id:string;order_id:string|null;line_id:string|null;
+            entry_kind:string;account_code:string;component:string;recipient_id:string|null;
+            disposition:string;reason:string|null;unit_domain:"currency_minor"|"tahawy_units";
+            currency:string|null;currency_minor_unit_precision:number|null;currency_definition_version_id:string|null;
+            amount_minor:string|null;amount_tahawy:string|null;direction:string;
+            commission_policy_version:string|null;destination_policy_version:string|null;source_sha256:string|null;
+            source_currency:string|null;source_currency_minor_unit_precision:number|null;
+            source_currency_definition_version_id:string|null;source_amount_minor:string|null;
+            idempotency_key:string;
+          }>(),
+      ]);
+      const readResults = [
+        destinationCommitRows,currencyPlanRows,tahawyPlanRows,currencyV4Rows,
+        currencyDestinationRows,nonReferralCurrencyRows,tahawyV4Rows,tahawySourceRows,
+        nonReferralTahawyRows,journalRows,
+      ];
+      if (readResults.some((result) => result.success !== true || !Array.isArray(result.results))) {
+        return {
+          ok:false as const,
+          reason:"commission_audit_read_unconfirmed" as const,
+          readOnly:true as const,
+          settlementOrPayoutPerformed:false as const,
+        };
+      }
+      const destinationCommits = destinationCommitRows.results;
+      const currencyPlans = currencyPlanRows.results;
+      const tahawyPlans = tahawyPlanRows.results;
+      if (destinationCommits.length !== 1 || currencyPlans.length !== 1 || tahawyPlans.length !== 1) {
+        return {
+          ok:false as const,
+          reason:"v4_plan_or_source_commit_missing_or_ambiguous" as const,
+          counts:{
+            destinationCommits:destinationCommits.length,
+            currencyPlans:currencyPlans.length,
+            tahawyPlans:tahawyPlans.length,
+          },
+          readOnly:true as const,
+          settlementOrPayoutPerformed:false as const,
+        };
+      }
+      const currencyPlan=currencyPlans[0], tahawyPlan=tahawyPlans[0];
+      const result=auditPendingReferralV4CanonicalProjection({
+        source:{
+          vaultId:vault.id,orderId:vault.order_id,payloadSha256:vault.payload_sha256,
+          commissionPolicyVersion:vault.commission_policy_version,
+          destinationPolicyVersion:vault.destination_policy_version,currency:vault.currency,
+          currencyMinorUnitPrecision:vault.currency_minor_unit_precision,
+          currencyDefinitionVersionId:vault.currency_definition_version_id,
+          grossMinor:vault.gross_minor,destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
         },
+        currencyPlan:{
+          planSha256:currencyPlan.plan_sha256,committedPlanSha256:currencyPlan.committed_plan_sha256 ?? "",
+          evidenceSha256:currencyPlan.evidence_sha256,committedEvidenceSha256:currencyPlan.committed_evidence_sha256 ?? "",
+          sourceFulfillmentEvidenceSha256:currencyPlan.source_fulfillment_evidence_sha256,
+          destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
+          lineCount:currencyPlan.line_count,committedLineCount:currencyPlan.committed_line_count ?? -1,
+          verticalPool:currencyPlan.vertical_pool_minor,horizontalPool:currencyPlan.horizontal_pool_minor,
+          committedVerticalPool:currencyPlan.committed_vertical_pool ?? "",
+          committedHorizontalPool:currencyPlan.committed_horizontal_pool ?? "",
+        },
+        tahawyPlan:{
+          planSha256:tahawyPlan.plan_sha256,committedPlanSha256:tahawyPlan.committed_plan_sha256 ?? "",
+          evidenceSha256:tahawyPlan.evidence_sha256,committedEvidenceSha256:tahawyPlan.committed_evidence_sha256 ?? "",
+          sourceFulfillmentEvidenceSha256:tahawyPlan.source_fulfillment_evidence_sha256,
+          destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
+          lineCount:tahawyPlan.line_count,committedLineCount:tahawyPlan.committed_line_count ?? -1,
+          verticalPool:tahawyPlan.vertical_pool_tahawy,horizontalPool:tahawyPlan.horizontal_pool_tahawy,
+          committedVerticalPool:tahawyPlan.committed_vertical_pool ?? "",
+          committedHorizontalPool:tahawyPlan.committed_horizontal_pool ?? "",
+        },
+        currencyV4Lines:currencyV4Rows.results,
+        currencyDestinationLines:currencyDestinationRows.results,
+        nonReferralCurrencySourceIds:nonReferralCurrencyRows.results.map(row => row.id),
+        tahawyV4Lines:tahawyV4Rows.results,
+        tahawySourceLines:tahawySourceRows.results,
+        v4ProjectionSourceIds:[
+          ...currencyV4Rows.results.map(row => row.id),
+          ...tahawyV4Rows.results.map(row => row.id),
+        ],
+        nonReferralTahawyJournalSourceIds:nonReferralTahawyRows.results.flatMap(row => [
+          vault.id + ":tahawy:line:" + row.id,
+          row.id,
+        ]),
+        journalEntries:journalRows.results,
+      });
+      return {
+        ok:true as const,
+        sourceOfTruth:"commission_ledger_entries" as const,
+        audit:result,
+        unitDomainsSeparated:true as const,
         readOnly:true as const,
+        ledgerRowsInserted:false as const,
+        reservesChanged:false as const,
         settlementOrPayoutPerformed:false as const,
       };
-    }
-    const currencyPlan=currencyPlans[0], tahawyPlan=tahawyPlans[0];
-    const result=auditPendingReferralV4CanonicalProjection({
-      source:{
-        vaultId:vault.id,orderId:vault.order_id,payloadSha256:vault.payload_sha256,
-        commissionPolicyVersion:vault.commission_policy_version,
-        destinationPolicyVersion:vault.destination_policy_version,currency:vault.currency,
-        currencyMinorUnitPrecision:vault.currency_minor_unit_precision,
-        currencyDefinitionVersionId:vault.currency_definition_version_id,
-        grossMinor:vault.gross_minor,destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
-      },
-      currencyPlan:{
-        planSha256:currencyPlan.plan_sha256,committedPlanSha256:currencyPlan.committed_plan_sha256 ?? "",
-        evidenceSha256:currencyPlan.evidence_sha256,committedEvidenceSha256:currencyPlan.committed_evidence_sha256 ?? "",
-        sourceFulfillmentEvidenceSha256:currencyPlan.source_fulfillment_evidence_sha256,
-        destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
-        lineCount:currencyPlan.line_count,committedLineCount:currencyPlan.committed_line_count ?? -1,
-        verticalPool:currencyPlan.vertical_pool_minor,horizontalPool:currencyPlan.horizontal_pool_minor,
-        committedVerticalPool:currencyPlan.committed_vertical_pool ?? "",
-        committedHorizontalPool:currencyPlan.committed_horizontal_pool ?? "",
-      },
-      tahawyPlan:{
-        planSha256:tahawyPlan.plan_sha256,committedPlanSha256:tahawyPlan.committed_plan_sha256 ?? "",
-        evidenceSha256:tahawyPlan.evidence_sha256,committedEvidenceSha256:tahawyPlan.committed_evidence_sha256 ?? "",
-        sourceFulfillmentEvidenceSha256:tahawyPlan.source_fulfillment_evidence_sha256,
-        destinationEvidenceSha256:destinationCommits[0].evidence_sha256,
-        lineCount:tahawyPlan.line_count,committedLineCount:tahawyPlan.committed_line_count ?? -1,
-        verticalPool:tahawyPlan.vertical_pool_tahawy,horizontalPool:tahawyPlan.horizontal_pool_tahawy,
-        committedVerticalPool:tahawyPlan.committed_vertical_pool ?? "",
-        committedHorizontalPool:tahawyPlan.committed_horizontal_pool ?? "",
-      },
-      currencyV4Lines:currencyV4Rows.results,
-      currencyDestinationLines:currencyDestinationRows.results,
-      nonReferralCurrencySourceIds:nonReferralCurrencyRows.results.map(row => row.id),
-      tahawyV4Lines:tahawyV4Rows.results,
-      tahawySourceLines:tahawySourceRows.results,
-      v4ProjectionSourceIds:[
-        ...currencyV4Rows.results.map(row => row.id),
-        ...tahawyV4Rows.results.map(row => row.id),
-      ],
-      nonReferralTahawyJournalSourceIds:nonReferralTahawyRows.results.flatMap(row => [
-        vault.id + ":tahawy:line:" + row.id,
-        row.id,
-      ]),
-      journalEntries:journalRows.results,
-    });
-    return {
-      ok:true as const,
-      sourceOfTruth:"commission_ledger_entries" as const,
-      audit:result,
-      unitDomainsSeparated:true as const,
-      readOnly:true as const,
-      ledgerRowsInserted:false as const,
-      reservesChanged:false as const,
-      settlementOrPayoutPerformed:false as const,
-    };
     } catch {
       return {
         ok:false as const,
