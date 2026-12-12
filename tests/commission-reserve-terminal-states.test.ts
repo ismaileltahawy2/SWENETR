@@ -53,7 +53,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
   if (hasCurrencySnapshot) {
     const reserveCurrency = db.query("SELECT currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='product-reserve-test'").get() as { currency_minor_unit_precision: number; currency_definition_version_id: string };
     const baseColumns = [
-      "id","idempotency_key","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
+      "id","idempotency_key","product_id","merchant_id","customer_user_id","customer_name","customer_phone","delivery_address","quantity",
       "unit_price_minor","total_minor","commission_basis_minor","currency","currency_minor_unit_precision",
       "currency_definition_version_id","status","commission_snapshot_required","commission_policy_version",
       "commission_transaction_kind","commission_rate_rule_version","commission_rate_basis_points",
@@ -82,7 +82,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
     });
     const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
     const baseValues: unknown[] = [
-      "order-reserve-test","test-current-v5-fixture:order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
+      "order-reserve-test","test-current-v5-fixture:order-reserve-test","product-reserve-test","merchant-reserve-test","customer-reserve-test","Test Customer",
       "0000000000","Disposable test fixture",1,1000,1000,1000,"EGP",
       reserveCurrency.currency_minor_unit_precision,reserveCurrency.currency_definition_version_id,"accepted",1,
       "commission-policy-v5-ordinary-250bp-shared-payers","ordinary_sale","commission-rate-v2-250bp",250,
@@ -95,7 +95,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       .run(...baseValues);
   } else if (orderColumns.has("commission_snapshot_required")) {
     const baseColumns = [
-      "id","product_id","merchant_id","customer_name","customer_phone","delivery_address","quantity",
+      "id","product_id","merchant_id","customer_user_id","customer_name","customer_phone","delivery_address","quantity",
       "unit_price_minor","total_minor","currency","commission_basis_minor","status","commission_snapshot_required",
       "commission_policy_version","commission_transaction_kind","commission_rate_rule_version",
       "commission_rate_basis_points","commission_payer_rule_version","commission_payer",
@@ -104,7 +104,7 @@ function createMigratedDatabase(stopBeforeMigration?: string) {
       ...orderPolicyColumns,
     ];
     const baseValues: unknown[] = [
-      "order-reserve-test","product-reserve-test","merchant-reserve-test","Test Customer",
+      "order-reserve-test","product-reserve-test","merchant-reserve-test","customer-reserve-test","Test Customer",
       "0000000000","Disposable test fixture",1,1000,1000,"EGP",1000,"accepted",1,
       "commission-policy-v4-ordinary-250bp-buyer-pays","ordinary_sale","commission-rate-v2-250bp",
       250,"commission-payer-v1-buyer-full-fee","buyer","commission-split-v2-50-20-20-10",
@@ -208,15 +208,15 @@ function createEligibleAssociationRewardDatabase() {
       .run(...values);
   };
 
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "customer-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
 
   // Association rewards are eligible only after the receiving merchant has
   // three completed sales of this exact verified canonical product.
   for (let index = 1; index <= 3; index += 1) {
     const saleOrderId = `association-eligible-sale-${index}`;
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run(saleOrderId, "association-eligible-product", "association-eligible-merchant", `Customer ${index}`, "0000000000", "Test Address", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run(saleOrderId, "association-eligible-product", "association-eligible-merchant", "customer-reserve-test", `Customer ${index}`, "0000000000", "Test Address", 1, 2000, 2000, 2000, "pending", "association-canonical-product");
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(saleOrderId);
     insertFixtureAllocation(`allocation-${saleOrderId}`,saleOrderId,2000,50,25,20,5,10,10);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
