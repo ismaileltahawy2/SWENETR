@@ -17,7 +17,6 @@ concurrency:
 
 jobs:
   verify:
-    if: false # Hold verification until the comprehensive source and fixture review is closed.
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
