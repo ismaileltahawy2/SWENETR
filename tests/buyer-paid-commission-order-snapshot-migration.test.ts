@@ -633,7 +633,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     const destinationPolicyVersion = "commission-destination-v2-project50-association10-horizontal20-vertical20";
     const referralPaths = {
       sellerMerchantId: "buyer-fee-merchant",
-      customerId: "guest-order:" + orderId,
+      customerId: "buyer-fee-customer",
       associationMerchantIds: [] as string[],
       associationState: "verified_absent" as const,
       verticalMerchant: { state: "verified_absent" as const, recipients: [] as {id:string;depthFromRoot:number}[] },
@@ -648,9 +648,9 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     const tahawyPlanSha256 = createHash("sha256").update(JSON.stringify(tahawyPlan)).digest("hex");
     const tahawyEvidenceSha256 = destinationEvidenceSha256;
     const orderEvidence: ReferralV3OrderEvidence = {
-      orderId, merchantId:"buyer-fee-merchant", customerId:"guest-order:"+orderId,
+      orderId, merchantId:"buyer-fee-merchant", customerId:"buyer-fee-customer",
       verticalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",evidenceIds:["merchant-absence"],beneficiaryIds:[],snapshotDigest:"a".repeat(64),authoritativeComplete:true},
-      verticalCustomer:{state:"verified_absent",orderId,subjectId:"guest-order:"+orderId,source:"orders.customer_user_id.null_guest_order",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
+      verticalCustomer:{state:"verified_absent",orderId,subjectId:"buyer-fee-customer",source:"orders.customer_user_id.authenticated_customer_no_referral_path",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
       horizontalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"stockout_route_order_intents.accepted_order_preflight",evidenceIds:["route-absence"],beneficiaryIds:[],snapshotDigest:"c".repeat(64),authoritativeComplete:true},
     };
     const snapshot = {
@@ -659,7 +659,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
       merchantId: "buyer-fee-merchant",
       productId: "buyer-fee-product",
       canonicalProductId: null,
-      customerUserId: null,
+      customerUserId: "buyer-fee-customer",
       currency: "EGP",
       currencyMinorUnitPrecision: payerTahawy.row.currency_minor_unit_precision,
       currencyDefinitionVersionId: payerTahawy.row.currency_definition_version_id,

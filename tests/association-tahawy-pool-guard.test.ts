@@ -390,6 +390,9 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("rejects both Association reward ledgers when verified identity has no timestamp", () => {
+    // Simulate a legacy/corrupt row that predates the current status/timestamp
+    // invariant. Keep the production trigger intact outside this isolated fixture.
+    db.exec("DROP TRIGGER trg_canonical_product_identity_review_timestamp_guard");
     db.query("UPDATE canonical_product_identities SET verified_at=NULL WHERE id='canonical-product'").run();
 
     expect(() => insertAssociationReward("100", "missing-identity-timestamp-tahawy"))
