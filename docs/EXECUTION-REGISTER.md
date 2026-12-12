@@ -8357,3 +8357,10 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - Reconciled V3 referral settlement against `guardLegacyReferralSettlementPolicy`: V5 shared-payer orders or any order with a destination-policy version are rejected by the legacy V3/V2 path before allocation/reserve reads; any pending-vault order is separately rejected with promotion-not-implemented. The owner UI calls only the V3 plan-preparation endpoint and labels its result as held; reserve release, payout, SWENETR issuance, and live currency movement remain disabled. Existing source-contract tests cover V5 rejection, pending-vault rejection, and the held-plan boundary.
 - No source or migration change was needed for these historical-only tools. Their test specifications were inspected but not executed under the active no-test hold.
 - PR #238 remains Draft/open/unmerged. No historical source allocation, reserve, payout, collection, or production financial record was modified by this review.
+
+### 2026-12-12 — exact-head verification-hold reconciliation
+
+- Re-read all seven workflow files at the integration branch head and counted the actual job-level `if: false` guards, rather than searching for a marker string: commission-payer focused (1), D1 backup/restore (1), D1 interrupted migration (1), D1 local migration (1), D1 verify (3), DroidRunner Android (1), and main verify (1). **All nine no-test guards remain active.**
+- Exact head `2512dc4166c25dcdf56f3258c0728b21e22feccf`: GitHub Actions push run `48940797869` and pull-request run `48940801412` both completed as `skipped`; neither is test evidence.
+- The same-head combined GitHub commit status reports CircleCI `build-and-test/verify` as `pending` and `verify-execution` as `success`. The latter is a separate context and does not establish that the test/build workflow completed.
+- No workflow was enabled or re-run. Full tests, lint, typecheck, build, D1 replay/upgrade/rollback/backup-restore, Worker, HTTP/RPC, and Android remain unverified. Preserve the hold until the static review and test-fixture reconciliation is complete and an explicit comprehensive verification authorization is provided.
