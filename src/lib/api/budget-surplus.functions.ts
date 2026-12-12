@@ -265,7 +265,6 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   if (ledgerReads.some((result) => result.success !== true || !Array.isArray(result.results))) {
     return {ok:false as const,message:"تعذر تأكيد قراءة جميع مكونات دفتر فائض الميزانية؛ أوقفنا عرض دفتر جزئي أو إجماليات غير مكتملة."};
   }
-  }>();
   return {
     ok: true as const,
     entries: rows.results ?? [],
