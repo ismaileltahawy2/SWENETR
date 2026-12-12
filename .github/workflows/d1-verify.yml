@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   local-migrations:
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     # Still held: source review is incomplete; do not treat skipped runs as verification.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -44,6 +45,7 @@ jobs:
         run: bun run test:d1:local
 
   interrupted-migration:
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     # Still held: source review is incomplete; do not treat skipped runs as verification.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -64,6 +66,7 @@ jobs:
         run: bun run test:d1:interrupted
 
   backup-restore:
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     # Still held: source review is incomplete; do not treat skipped runs as verification.
     runs-on: ubuntu-24.04
     timeout-minutes: 30

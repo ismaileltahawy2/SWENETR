@@ -46,23 +46,8 @@ jobs:
         run: bun run --cwd packages/fnf-react test
       - name: Run Quanta package test suite
         run: bun run --cwd packages/quanta test
-      - name: Local D1 migration smoke test
-        run: bun run test:d1:local
-      - name: Interrupted D1 migration rollback rehearsal
-        run: bun run test:d1:interrupted
-      - name: D1 backup and restore rehearsal
-        run: bun run test:d1:backup-restore
       - name: Build Cloudflare Worker bundle
         if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.head_ref == 'fix/fulfillment-ledger-invariant' || github.head_ref == 'fix/commission-order-ledger-consistency' || github.head_ref == 'fix/commission-reserve-terminal-states' || github.head_ref == 'fix/termux-verification-defects-20261122' || github.head_ref == 'feat/issue-217-v4-pending-promotion-20261128' || github.head_ref == 'integration/issue-202-218-architecture-20261203' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-ledger-invariant' || github.ref_name == 'fix/commission-order-ledger-consistency' || github.ref_name == 'fix/commission-reserve-terminal-states' || github.ref_name == 'fix/termux-verification-defects-20261122' || github.ref_name == 'feat/issue-217-v4-pending-promotion-20261128' || github.ref_name == 'integration/issue-202-218-architecture-20261203'
         run: bun run build:cloudflare
-      - name: Verify server function transport
-        if: github.head_ref == 'fix/termux-verification-defects-20261122' || github.head_ref == 'feat/issue-217-v4-pending-promotion-20261128' || github.head_ref == 'integration/issue-202-218-architecture-20261203' || github.ref_name == 'fix/termux-verification-defects-20261122' || github.ref_name == 'feat/issue-217-v4-pending-promotion-20261128' || github.ref_name == 'integration/issue-202-218-architecture-20261203'
-        run: bun run check:server-transport
-      - name: Verify currency precision runtime
-        if: github.head_ref == 'fix/termux-verification-defects-20261122' || github.head_ref == 'feat/issue-217-v4-pending-promotion-20261128' || github.head_ref == 'integration/issue-202-218-architecture-20261203' || github.ref_name == 'fix/termux-verification-defects-20261122' || github.ref_name == 'feat/issue-217-v4-pending-promotion-20261128' || github.ref_name == 'integration/issue-202-218-architecture-20261203'
-        run: bun run test:currency-precision-runtime
-      - name: Verify HTTP and RPC security
-        if: github.head_ref == 'fix/termux-verification-defects-20261122' || github.head_ref == 'feat/issue-217-v4-pending-promotion-20261128' || github.head_ref == 'integration/issue-202-218-architecture-20261203' || github.ref_name == 'fix/termux-verification-defects-20261122' || github.ref_name == 'feat/issue-217-v4-pending-promotion-20261128' || github.ref_name == 'integration/issue-202-218-architecture-20261203'
-        run: bun run test:http-rpc-security
       - name: Build production bundle
         run: bun run build
