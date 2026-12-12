@@ -74,11 +74,15 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         SELECT
           EXISTS (
             SELECT 1 FROM stockout_referral_routes terminal
+            JOIN merchant_product_stockout_episodes episode
+              ON episode.merchant_id=terminal.original_merchant_id
+             AND episode.canonical_product_id=terminal.canonical_product_id
+             AND episode.status='open'
             WHERE terminal.original_merchant_id=?
               AND terminal.canonical_product_id=?
               AND terminal.attempt_no=3
               AND terminal.route_status='listing_hidden'
-          ) AS has_terminal_hidden_listing,
+          ) AS has_terminal_hidden_open_episode,
           EXISTS (
             SELECT 1 FROM stockout_referral_routes terminal
             WHERE terminal.original_merchant_id=?
@@ -96,12 +100,12 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
         actor.id,product.canonical_product_id,product.id,
         product.canonical_product_id,
       ).first<{
-        has_terminal_hidden_listing:number;
+        has_terminal_hidden_open_episode:number;
         is_terminal_hidden_origin:number;
         canonical_identity_verified:number;
       }>();
       if (!classification
-        || ![0,1].includes(classification.has_terminal_hidden_listing)
+        || ![0,1].includes(classification.has_terminal_hidden_open_episode)
         || ![0,1].includes(classification.is_terminal_hidden_origin)
         || ![0,1].includes(classification.canonical_identity_verified)) {
         return {ok:false as const,message:"تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون."};
