@@ -38,6 +38,10 @@ jobs:
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
+      - name: Run local HTTP/RPC security and workflow integration tests
+        run: bun run test:http-rpc-security
+      - name: Verify local Bun/Workerd currency precision parity
+        run: bun run test:currency-precision-runtime
       - name: Run complete automated test suite
         run: bun run test
       - name: Run FNF package test suite
@@ -51,3 +55,5 @@ jobs:
         run: bun run build:cloudflare
       - name: Build production bundle
         run: bun run build
+      - name: Verify generated server-function transport
+        run: bun run check:server-transport

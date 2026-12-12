@@ -67,8 +67,6 @@ concurrency:
 
 jobs:
   focused:
-    if: false # Hold verification until the comprehensive source and fixture review is closed.
-    # Still held: source review is incomplete; do not treat skipped runs as verification.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
