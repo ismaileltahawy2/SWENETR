@@ -25,17 +25,21 @@ test("uncertain fulfillment acknowledgements reconcile the complete atomic vault
   expect(fulfillmentSource).toContain("تعذر التحقق من جميع أدلة إتمام الطلب أو تثبيت لقطة العمولة");
 });
 
-test("every completed-order replay branch is reconciled before the new-attempt rate limit", () => {
+test("completed-order replay is separately bounded before its first ledger read", () => {
   const handlerStart = fulfillmentSource.indexOf("export const updateOrderStatus");
   expect(handlerStart).toBeGreaterThanOrEqual(0);
   const handlerSource = fulfillmentSource.slice(handlerStart);
   const fulfilledReplayIndexes = [...handlerSource.matchAll(/if \(order\.status === "fulfilled"\)/g)]
     .map((match) => match.index ?? -1);
+  const replayReadLimit = handlerSource.indexOf('incrementRateLimit(db, replayRateKey) > 300');
+  const firstVaultRead = handlerSource.indexOf("const heldVault = await db.prepare", fulfilledReplayIndexes[0] ?? 0);
   const acceptedStateGate = handlerSource.indexOf('if (order.status !== "accepted")');
-  const rateLimit = handlerSource.indexOf('incrementRateLimit(db, rateKey) > 20');
+  const newAttemptLimit = handlerSource.indexOf('incrementRateLimit(db, rateKey) > 20');
   expect(fulfilledReplayIndexes.length).toBeGreaterThanOrEqual(2);
-  expect(fulfilledReplayIndexes.every((index) => index >= 0 && index < acceptedStateGate)).toBe(true);
-  expect(acceptedStateGate).toBeGreaterThan(0);
-  expect(rateLimit).toBeGreaterThan(acceptedStateGate);
-  expect(fulfilledReplayIndexes.every((index) => index < rateLimit)).toBe(true);
+  expect(replayReadLimit).toBeGreaterThan(fulfilledReplayIndexes[0] ?? -1);
+  expect(firstVaultRead).toBeGreaterThan(replayReadLimit);
+  expect(handlerSource).toContain('digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp)');
+  expect(acceptedStateGate).toBeGreaterThan(fulfilledReplayIndexes[fulfilledReplayIndexes.length - 1]);
+  expect(newAttemptLimit).toBeGreaterThan(acceptedStateGate);
+  expect(handlerSource).toContain('digestKey("merchant-order-fulfillment:" + user.id + ":" + ip)');
 });
