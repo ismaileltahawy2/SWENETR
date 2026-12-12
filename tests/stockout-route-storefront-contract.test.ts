@@ -74,10 +74,12 @@ test("merchant dashboard exposes owner-only explicit restock with a stable retry
 
 test("stockout route authentication is enforced before idempotency replay", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/order.functions.ts"), "utf8");
-  expect(api).toContain("const actor = await currentUser()");
+  expect(api).toContain("actor = await currentUser()");
   expect(api).toContain('const customerUserId = actor?.role === "customer" ? actor.id : null');
-  const routeAuthGate = api.indexOf("if (data.stockoutRouteId && !customerUserId)");
-  const idempotencyLookup = api.indexOf("const prior = await db.prepare(");
+  // Guest checkout remains allowed; an authenticated non-customer role cannot
+  // use a stockout route as a buyer, and the gate precedes idempotency replay.
+  const routeAuthGate = api.indexOf('if (data.stockoutRouteId && actor && actor.role !== "customer")');
+  const idempotencyLookup = api.indexOf("const prior = await (async () => {");
   expect(routeAuthGate).toBeGreaterThanOrEqual(0);
   expect(idempotencyLookup).toBeGreaterThanOrEqual(0);
   expect(routeAuthGate).toBeLessThan(idempotencyLookup);
@@ -119,7 +121,8 @@ test("stockout journey start and hop retries reconcile before consuming rate-lim
   expect(startLimiter).toBeGreaterThan(startReplay);
   expect(appendReplay).toBeGreaterThanOrEqual(0);
   expect(appendLimiter).toBeGreaterThan(appendReplay);
-  expect(startBranch).toContain("incrementRateLimit(db, rateKey) > 30");
+  expect(startBranch).toContain("rateCount = await incrementRateLimit(db, rateKey)");
+  expect(startBranch).toContain("if (rateCount > 30)");
   expect(appendBranch).toContain("incrementRateLimit(db, rateKey) > 30");
 });
 
@@ -143,7 +146,7 @@ test("merchant restock reconciles idempotent replay before applying its IP throt
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/inventory.functions.ts"), "utf8");
   const replay = api.indexOf("if (existing)");
   const limiter = api.indexOf('digestKey("merchant-restock:" + actor.id + ":" + ip)');
-  const productRead = api.indexOf("const product = await db.prepare(");
+  const productRead = api.indexOf("product = await db.prepare(");
   const stockWrite = api.indexOf("UPDATE products SET stock=stock+?");
   expect(api).toContain("requireSameOriginRequest()");
   expect(api).toContain('actor.role !== "merchant"');

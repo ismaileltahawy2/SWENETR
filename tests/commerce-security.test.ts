@@ -809,7 +809,7 @@ test("stockout referral replay requires notifications for both distinct merchant
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  expect(handler.match(/COUNT\(DISTINCT n\.user_id\)/g)).toHaveLength(2);
+  expect(handler.match(/COUNT\(DISTINCT n\.user_id\)/g)).toHaveLength(3);
   expect(handler).toContain("existing.original_merchant_id !== actor.id");
   expect(handler).toContain("retry.original_merchant_id === actor.id");
   expect(handler).toContain("existing.original_product_id !== data.originalProductId");
@@ -839,8 +839,10 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(batch).toContain("route_status='listing_hidden'");
   expect(batch).toContain("INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)");
   expect(batch).toContain("SELECT ?,NULL,'stockout_referral'");
-  expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
-  expect(handler).toContain("(finalAttempt && !results[4]?.meta?.changes)");
+  expect(handler).toContain("const expectedChanges = finalAttempt ? [1,1,1,1,1,0] : [1,1,1,1,0]");
+  expect(handler).toContain("results.length !== expectedChanges.length");
+  expect(handler).toContain("expectedChanges.some((expected,index) => Number(results[index]?.meta?.changes ?? 0) !== expected)");
+  expect(handler).toContain("!results.every((result) => result.success === true)");
 });
 
 
@@ -877,7 +879,7 @@ test("stockout-routed order creation atomically binds the route intent to the ex
   expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id");
   expect(handler).toContain("i.order_id=o.id AND i.route_id=?");
   expect(handler).toContain("s.path_snapshot_sha256=i.path_snapshot_sha256");
-  expect(handler).toContain("const prior = await db.prepare");
+  expect(handler).toContain("const prior = await (async () => {");
   expect(handler).toContain("stockout_route_id: string | null");
   expect(handler).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
 });
