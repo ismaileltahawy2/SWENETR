@@ -304,6 +304,36 @@ test("partial cancellation preflight database and rate-limit failures fail close
 });
 
 
+test("partial cancellation converts every pre-batch infrastructure failure into a no-write result", () => {
+  const start = api.indexOf("export const partiallyCancelOrder");
+  const handler = api.slice(start);
+  const batch = handler.indexOf("const results = await db.batch([");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(batch).toBeGreaterThan(0);
+  const preBatch = handler.slice(0, batch);
+  const failureBoundaries = [
+    ["actor=await currentUser()", "تعذر التحقق من جلسة المستخدم"],
+    ["db=requireDb()", "خدمة الإلغاء الجزئي غير متاحة حاليًا"],
+    ["prior=await findCommittedReplay(db,data.idempotencyKey)", "تعذر التحقق من سجل الإلغاء السابق"],
+    ["rateCount=await incrementRateLimit(db,rateKey)", "تعذر التحقق من حد محاولات الإلغاء الجزئي بأمان"],
+    ["order=await db.prepare(", "تعذر قراءة لقطة الطلب"],
+    ["existing=await db.prepare(", "تعذر قراءة سجل الكميات الملغاة"],
+    ["adjustmentId=crypto.randomUUID()", "تعذر إنشاء هوية آمنة لتعديل الكمية"],
+    ["originalSnapshotSha256=await digestHex(JSON.stringify(originalSnapshot))", "تعذر إنشاء بصمة لقطة الطلب الأصلية"],
+    ["adjustmentSnapshotSha256=await digestHex(JSON.stringify(adjustmentEvidence))", "تعذر إنشاء بصمة إثبات الإلغاء الجزئي"],
+  ] as const;
+
+  for (const [operation, failureMessage] of failureBoundaries) {
+    const operationIndex = preBatch.indexOf(operation);
+    const failureIndex = preBatch.indexOf(failureMessage);
+    expect(operationIndex).toBeGreaterThanOrEqual(0);
+    expect(failureIndex).toBeGreaterThan(operationIndex);
+  }
+
+  expect(handler.slice(batch)).toContain("results.length !== 6");
+  expect(preBatch).not.toContain("await db.batch([");
+});
+
 const replaceProtectionMigration = readFileSync(
   new URL("../migrations/0373_block_replace_on_partial_cancellation_evidence.sql", import.meta.url),
   "utf8",
