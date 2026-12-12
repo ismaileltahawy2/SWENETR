@@ -233,10 +233,6 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   ).all<{
     allocation_id:string;component_key:string;currency:string;amount_text:string;entry_side:"credit"|"reversal";
   }>();
-  const ledgerReads = [rows,totals,canonicalBudgetSurplusEntries,canonicalBudgetSurplusTotals,pendingDestinationSurplus,pendingDestinationSurplusTotals,tahawyEntries,tahawyCounts,cashNetTotals,tahawyNetRows,correctionCases,correctionReversals,projectShareAudit];
-  if (ledgerReads.some((result) => result.success !== true || !Array.isArray(result.results))) {
-    return {ok:false as const,message:"تعذر تأكيد قراءة جميع مكونات دفتر فائض الميزانية؛ أوقفنا عرض دفتر جزئي أو إجماليات غير مكتملة."};
-  }
   const tahawyNetCalculation = calculateTahawyNetTotals(tahawyNetRows.results);
   if (!tahawyNetCalculation.ok) {
     return { ok: false as const, message: tahawyNetCalculation.message };
@@ -264,6 +260,11 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   ).all<{
     id:string;actor_user_id:string;action:"enabled"|"disabled";previous_enabled:number;next_enabled:number;
     previous_version:number;next_version:number;reason:string;created_at:string;
+  }>();
+  const ledgerReads = [rows,totals,canonicalBudgetSurplusEntries,canonicalBudgetSurplusTotals,pendingDestinationSurplus,pendingDestinationSurplusTotals,tahawyEntries,tahawyCounts,cashNetTotals,tahawyNetRows,correctionCases,correctionReversals,projectShareAudit];
+  if (ledgerReads.some((result) => result.success !== true || !Array.isArray(result.results))) {
+    return {ok:false as const,message:"تعذر تأكيد قراءة جميع مكونات دفتر فائض الميزانية؛ أوقفنا عرض دفتر جزئي أو إجماليات غير مكتملة."};
+  }
   }>();
   return {
     ok: true as const,
