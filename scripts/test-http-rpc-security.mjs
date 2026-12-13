@@ -773,6 +773,15 @@ async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint =
   return { status: response.status, responseHeadersReceived: true, responseBodyIntentionallyDiscarded: true };
 }
 
+function isControlledBusinessDenial(result) {
+  const payload = result?.okValue?.v;
+  return result?.response?.status < 500
+    && result?.okValue?.s === 2
+    && payload?.ok === false
+    && typeof payload.message === "string"
+    && payload.message.length > 0;
+}
+
 async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
   const headers = {
     "x-tsr-serverFn": "true",
@@ -1492,15 +1501,18 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
+  if (!isControlledBusinessDenial(nonOwnerLedgerRead)
+    || !nonOwnerLedgerRead.okValue.v.message.includes("متاح لصاحب المشروع فقط.")) {
     throw new Error("Non-owner was not denied private Budget Surplus/owner-policy audit read: " + nonOwnerLedgerRead.body.slice(0, 900));
   }
   const unauthenticatedLedgerRead = await getServerFunction(ownerLedgerId);
-  if (unauthenticatedLedgerRead.response.status >= 500 || unauthenticatedLedgerRead.okValue?.s !== 3) {
+  if (!isControlledBusinessDenial(unauthenticatedLedgerRead)
+    || !unauthenticatedLedgerRead.okValue.v.message.includes("متاح لصاحب المشروع فقط.")) {
     throw new Error("Unauthenticated caller was not denied private Budget Surplus/owner-policy audit read: " + unauthenticatedLedgerRead.body.slice(0, 900));
   }
   const expiredSessionLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-expired" });
-  if (expiredSessionLedgerRead.response.status >= 500 || expiredSessionLedgerRead.okValue?.s !== 3) {
+  if (!isControlledBusinessDenial(expiredSessionLedgerRead)
+    || !expiredSessionLedgerRead.okValue.v.message.includes("متاح لصاحب المشروع فقط.")) {
     throw new Error("Expired session was not denied private Budget Surplus/owner-policy audit read: " + expiredSessionLedgerRead.body.slice(0, 900));
   }
   const configuredOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-owner-policy" });
@@ -1516,7 +1528,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const legacyGapStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components) AS state;"]);
   const nonOwnerLegacyGap = await getServerFunction(legacyOrderSnapshotGapPreviewId, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (nonOwnerLegacyGap.response.status >= 500 || nonOwnerLegacyGap.okValue?.s !== 3) {
+  if (!isControlledBusinessDenial(nonOwnerLegacyGap)
+    || !nonOwnerLegacyGap.okValue.v.message.includes("متاحة لصاحب المشروع فقط.")) {
     throw new Error("Non-owner was not denied the legacy order snapshot-gap inventory: " + nonOwnerLegacyGap.body.slice(0, 900));
   }
   const configuredOwnerLegacyGap = await getServerFunction(legacyOrderSnapshotGapPreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
@@ -1543,7 +1556,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const batchPreviewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
   const nonOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (nonOwnerBatchPreview.response.status >= 500 || nonOwnerBatchPreview.okValue?.s !== 3) {
+  if (!isControlledBusinessDenial(nonOwnerBatchPreview)) {
     throw new Error("Non-owner was not denied historical commission batch preview: " + nonOwnerBatchPreview.body.slice(0, 900));
   }
   const configuredOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
