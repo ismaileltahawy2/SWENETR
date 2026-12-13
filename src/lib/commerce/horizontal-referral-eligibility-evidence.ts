@@ -56,7 +56,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
   executingMerchantId: string;
   expectedJourneyStatus: "order_pending" | "fulfilled";
   allocationId?: string;
-  journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string }>;
+  journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string; stockoutEpisodeId: string }>;
   referrers: ReturnType<typeof deriveHorizontalRouteReferrers>;
 }): Promise<{
   transactionAvailable: boolean;
@@ -249,17 +249,29 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
   }>;
   try {
     evidence=await Promise.all(input.referrers.map(async(referrer)=>{
+    const routeHop=input.journeyHops[referrer.hopIndex-1];
+    if (!routeHop || routeHop.originalMerchantId!==referrer.merchantId
+      || typeof routeHop.stockoutEpisodeId!=="string" || !routeHop.stockoutEpisodeId.trim()) {
+      throw new Error("horizontal eligibility route is missing its immutable stockout episode");
+    }
     const state=await input.db.prepare(
       `SELECT
         (SELECT COUNT(*) FROM orders completed
          WHERE completed.merchant_id=? AND completed.canonical_product_id=? AND completed.status='fulfilled') AS prior_fulfilled_sales,
         (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
          WHERE inventory.owner_id=? AND inventory.canonical_product_id=? AND inventory.deleted_at IS NULL) AS stock_at_decision,
-        (SELECT episode.id FROM merchant_product_stockout_episodes episode
-         WHERE episode.merchant_id=? AND episode.canonical_product_id=? AND episode.status='open' LIMIT 1) AS stockout_episode_id`,
-    ).bind(referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId)
-      .first<{prior_fulfilled_sales:number;stock_at_decision:number;stockout_episode_id:string|null}>();
-    const stockoutEpisodeId=state?.stockout_episode_id ?? null;
+        route_episode.id AS route_episode_id,
+        CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END AS stockout_episode_id
+       FROM merchant_product_stockout_episodes route_episode
+       WHERE route_episode.id=? AND route_episode.merchant_id=?
+         AND route_episode.canonical_product_id=?`,
+    ).bind(referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId,
+      routeHop.stockoutEpisodeId,referrer.merchantId,canonicalProductId)
+      .first<{prior_fulfilled_sales:number;stock_at_decision:number;route_episode_id:string;stockout_episode_id:string|null}>();
+    if (!state || state.route_episode_id!==routeHop.stockoutEpisodeId) {
+      throw new Error("horizontal eligibility episode does not match its immutable route");
+    }
+    const stockoutEpisodeId=state.stockout_episode_id;
     const entitlementCount=stockoutEpisodeId
       ? await input.db.prepare(
           "SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) + (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) AS count",
