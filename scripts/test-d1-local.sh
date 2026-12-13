@@ -611,11 +611,11 @@ contains_sql_fragment "$EXACT_PAYER_CAPTURE_SQL" "source_currency_minor_unit_pre
   exit 1
 }
 PENDING_SOURCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_insert_requires_pending_source';")"
-contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "commission_ledger_pending_source_projection" || {
+contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "commission_ledger_pending_vault_hold_projection" || {
   echo "D1 smoke check failed: canonical journal pending-source guard lost its bounded source projection" >&2
   exit 1
 }
-PENDING_SOURCE_PROJECTION_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='commission_ledger_pending_source_projection';")"
+PENDING_SOURCE_PROJECTION_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT group_concat(sql,' ') FROM sqlite_master WHERE type='view' AND name LIKE 'commission_ledger_pending_%_projection';")"
 for PROJECTION_FRAGMENT in \
   "commission-hold-tahawy:" \
   "commission-buyer-payer-tahawy:" \
