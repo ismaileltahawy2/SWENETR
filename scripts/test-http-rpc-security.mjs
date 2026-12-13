@@ -677,7 +677,7 @@ function assertSessionCookieSecurity(cookie, context) {
 function decodeSerovalValue(value) {
   if (value === null || typeof value !== "object") return value;
   if (value.t === 1) return value.s;
-  if (value.t === 2) return value.s === 2;
+  if (value.t === 2) return value.s === 0 ? null : value.s === 2;
   if (value.t === 10 && Array.isArray(value.p?.k) && Array.isArray(value.p?.v)) {
     const result = {};
     for (let index = 0; index < value.p.k.length; index++) {
