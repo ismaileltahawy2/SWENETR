@@ -4081,8 +4081,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Concurrent acceptance/cancellation returned an unexpected RPC result: "
       + JSON.stringify(acceptanceCancellationResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
   }
-  const acceptanceWon = acceptanceCancellationResults[0].okValue?.s === 2;
-  const cancellationWon = acceptanceCancellationResults[1].okValue?.s === 2;
+  const acceptanceWon = isSuccessfulServerFunctionResult(acceptanceCancellationResults[0]);
+  const cancellationWon = isSuccessfulServerFunctionResult(acceptanceCancellationResults[1]);
   const acceptanceCancellationState = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", configPath, "--command",
