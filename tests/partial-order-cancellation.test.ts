@@ -150,6 +150,7 @@ test("customer and merchant order projections expose remaining quantity and fina
   expect(fullCancellation).toContain("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)");
   expect(customerUi).toContain("partiallyCancelOrder");
   expect(merchantUi).toContain("partiallyCancelOrder");
+  expect(merchantUi).toContain("async function refreshDashboard(): Promise<boolean>");
   const merchantHandler = merchantUi.slice(
     merchantUi.indexOf("async function partiallyCancelMerchantOrder"),
     merchantUi.indexOf("async function loadReferralCandidates"),
