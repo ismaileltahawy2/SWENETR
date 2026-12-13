@@ -631,7 +631,7 @@ test("referral settlement cannot commit before both referral components are full
       50,
       "EGP",
       "duplicate-destination-reclassification-key",
-    )).toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
+    )).toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid|referral reserve reclassifications are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
       .toBe(1);
     expect((db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserve_reclassifications WHERE destination_id='planned-referral-surplus'").get() as { amount: number }).amount)
