@@ -1531,3 +1531,16 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added `tests/guest-order-fulfillment-claim-gate.sqlite.test.ts`; updated both V4 guest integration contracts; added all three effective-trigger assertions and the focused fixture to `scripts/test-d1-local.sh`.
 - Source correction: `88076833b2c10733d10aad5cc2d0e585aa13c242`; customer ancestry non-null follow-up: `f9c55e26da1c945773636c5dca0bda784eca1524`; migration: `a36e356177ae8de818fa700259ce701b2442de4d`; SQLite contract: `8d32e5fd6e01d52d2c249c3f707b996618ec44ca`; D1 harness: `fd322244fdba837a0d967ae48ff354c4601689a9`.
 - Static authoring/review only. No Bun test, D1 migration replay, lint, typecheck, build, Worker, HTTP/RPC or Android verification was run. All verification holds remain active; skipped Actions are not passes.
+
+
+## CI failure-contract reconciliation — 2026-12-13
+
+- Reconciled the order acceptance/cancellation helper fixture with the current security boundary: test requests now supply a deterministic documentation-range client IP, and the in-memory D1 adapter answers the rate-limit cleanup, increment, and read statements. Production IP requirements and rate ceilings are unchanged.
+- Corrected the guest/customer V3 evidence fixture to use the accepted-preflight, order-bound customer ancestry provenance recognized by the evidence validator.
+- Updated the fulfilled-order replay contract to include the preceding v5 pending-vault fail-closed guard instead of slicing from the later legacy replay reader. The production v5 guard remains unchanged.
+- Updated the fulfillment replay throttle contract to distinguish the completed-order replay quota from the new accepted-order attempt limiter; the latter is expected before adjustment and vault reads.
+- Aligned the owner restatement-preview contract with the existing predeclared previewId assignment, and aligned the fulfillment batch contract with the final atomic-batch success branch.
+- Corrected the partial-cancellation SQLite fixture: migration 0135 makes all order events append-only, so ordinary events are verified as insertable rather than mutable.
+- Isolated blank/whitespace idempotency-key and empty-attribution negative settlement cases against a second fulfilled allocation with its own full held referral reserve. This lets the intended source guard be reached rather than an earlier duplicate-settlement no-replacement guard. Earlier wrong-currency, order-mismatch, and direct-commit assertions remain strict.
+- These are test/fixture/contract reconciliations. No production source, commission policy, stockout lifecycle, migration guard, payout behavior, or financial activation was changed in this checkpoint. Runtime verification has not yet been rerun on this head; prior failures remain unaccepted pending exact-head results.
+- Parent checkpoint: 7a500a2fb028d9d150db1b6df48d7571774934ac.

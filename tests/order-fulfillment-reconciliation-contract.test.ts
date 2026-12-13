@@ -46,7 +46,9 @@ test("completed-order replay read quota precedes quantity, vault, route, and jou
   expect(fulfilledReplayIndexes.length).toBeGreaterThanOrEqual(3);
   expect(fulfilledReplayIndexes.slice(1).every((index) => index > replayReadLimit)).toBe(true);
   expect(handlerSource).toContain('digestKey("merchant-order-fulfillment-replay:" + user.id + ":" + replayIp)');
-  expect(acceptedStateGate).toBeGreaterThan(fulfilledReplayIndexes[fulfilledReplayIndexes.length - 1]);
+  expect(acceptedStateGate).toBeGreaterThan(replayReadLimit);
   expect(newAttemptLimit).toBeGreaterThan(acceptedStateGate);
+  expect(newAttemptLimit).toBeLessThan(adjustmentRead);
+  expect(newAttemptLimit).toBeLessThan(firstVaultRead);
   expect(handlerSource).toContain('digestKey("merchant-order-fulfillment:" + user.id + ":" + ip)');
 });

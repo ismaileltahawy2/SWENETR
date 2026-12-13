@@ -249,6 +249,8 @@ test("referral settlement cannot commit before both referral components are full
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-other-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("settlement-other-reserve", "settlement-other-allocation", "referral", 1_000, "held_for_review");
 
     const reserveBalance = db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get() as { gross_minor: number; consumed_minor: number; pending_minor: number };
     expect(reserveBalance.gross_minor).toBe(400);
@@ -268,7 +270,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
@@ -282,7 +284,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
@@ -296,7 +298,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "committed",
       "2026-10-28 17:00:00",
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
@@ -343,43 +345,43 @@ test("referral settlement cannot commit before both referral components are full
 
     expect(() => insertSettlement.run(
       "settlement-empty-idempotency-key",
-      "settlement-allocation",
-      "settlement-order",
-      "settlement-reserve",
+      "settlement-other-allocation",
+      "settlement-other-order",
+      "settlement-other-reserve",
       "",
       "EGP",
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
     expect(() => insertSettlement.run(
       "settlement-whitespace-idempotency-key",
-      "settlement-allocation",
-      "settlement-order",
-      "settlement-reserve",
+      "settlement-other-allocation",
+      "settlement-other-order",
+      "settlement-other-reserve",
       "   ",
       "EGP",
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
     expect(() => insertSettlement.run(
       "settlement-empty-attribution-snapshot",
-      "settlement-allocation",
-      "settlement-order",
-      "settlement-reserve",
+      "settlement-other-allocation",
+      "settlement-other-order",
+      "settlement-other-reserve",
       "settlement-empty-snapshot-key",
       "EGP",
       "   ",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
