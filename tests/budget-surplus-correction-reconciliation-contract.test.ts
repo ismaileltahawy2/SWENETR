@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
+const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
 test("budget surplus correction request does not treat an unavailable replay read as a conflict or success", () => {
   expect(api).toContain("request_reconciliation_unconfirmed");
@@ -25,4 +26,18 @@ test("budget surplus correction throttling and identifier generation fail closed
   expect(api).toContain("requestEventId=uuid()");
   expect(api).toContain("approvedEventId=uuid()");
   expect(api).toContain("reversedEventId=uuid()");
+});
+
+test("HTTP/RPC correction idempotency fixtures satisfy the API UUID validator", () => {
+  const keys = [
+    "d60c6f60-a1f4-4d44-8162-ae9180716d54",
+    "e71d7071-b205-4e55-9273-bf0291827e65",
+    "f82e8182-c316-4f66-a384-c01392838f76",
+    "091f9293-d427-4077-8495-d124a9498f87",
+  ];
+  const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  for (const key of keys) {
+    expect(uuidV4.test(key)).toBe(true);
+    expect(httpRpcHarness).toContain(key);
+  }
 });

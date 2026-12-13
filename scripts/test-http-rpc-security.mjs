@@ -5118,10 +5118,10 @@ INSERT INTO orders (
   }
   const concurrentCorrectionApprovals=await Promise.all([
     postServerFunction(correctionApprovalId,
-      {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"d60c6f60-a1f4-4d44-c162-ae9180716d54",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
+      {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"d60c6f60-a1f4-4d44-8162-ae9180716d54",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
       {cookie:"swenetr_session=rpc-session-owner-policy"}),
     postServerFunction(correctionApprovalId,
-      {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"e71d7071-b205-4e55-d273-bf0291827e65",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
+      {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"e71d7071-b205-4e55-9273-bf0291827e65",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
       {cookie:"swenetr_session=rpc-session-owner-policy"}),
   ]);
   const concurrentCorrectionSuccesses=concurrentCorrectionApprovals.filter(x=>x.response.status<500 && x.okValue?.s===2).length;
@@ -5140,7 +5140,7 @@ INSERT INTO orders (
 
   // Force a failure inside the atomic approval/reversal/event batch. All three
   // writes must roll back, after which the same approval key must be retryable.
-  const rollbackRequestPayload={...correctionRequestPayload,sourceEntryId:rollbackSourceId,idempotencyKey:"f82e8182-c316-4f66-e384-c01392838f76"};
+  const rollbackRequestPayload={...correctionRequestPayload,sourceEntryId:rollbackSourceId,idempotencyKey:"f82e8182-c316-4f66-a384-c01392838f76"};
   const rollbackRequest=await postServerFunction(
     correctionRequestId,rollbackRequestPayload,
     {cookie:"swenetr_session=rpc-session-merchant-a"},
@@ -5149,7 +5149,7 @@ INSERT INTO orders (
     throw new Error("Could not create isolated rollback correction request: "+rollbackRequest.body.slice(0,1200));
   }
   const rollbackCaseId=rollbackRequest.okValue.v.caseId;
-  const rollbackApprovalPayload={caseId:rollbackCaseId,approvalReason:"Atomic rollback correction regression",idempotencyKey:"091f9293-d427-4077-f495-d124a9498f87",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"};
+  const rollbackApprovalPayload={caseId:rollbackCaseId,approvalReason:"Atomic rollback correction regression",idempotencyKey:"091f9293-d427-4077-8495-d124a9498f87",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"};
   runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,"--command",
     "CREATE TRIGGER rpc_force_budget_surplus_correction_rollback BEFORE INSERT ON budget_surplus_correction_reversal_entries WHEN NEW.case_id='"+rollbackCaseId+"' BEGIN SELECT RAISE(ABORT,'forced isolated correction rollback'); END;"]);
   const forcedCorrectionFailure=await postServerFunction(
