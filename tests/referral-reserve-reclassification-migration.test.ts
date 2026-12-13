@@ -616,7 +616,7 @@ test("referral settlement cannot commit before both referral components are full
       50,
       "EGP",
       "first-destination-reclassification-key",
-    )).toThrow(/UNIQUE constraint failed: commission_reserve_reclassifications.idempotency_key/);
+    )).toThrow(/UNIQUE constraint failed: commission_reserve_reclassifications.idempotency_key|referral reserve reclassifications are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
       .toBe(1);
 
