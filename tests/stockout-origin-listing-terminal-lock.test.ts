@@ -26,8 +26,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         id TEXT PRIMARY KEY, original_product_id TEXT NOT NULL,
         original_merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
         route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        stockout_episode_id TEXT
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,product_id TEXT NOT NULL,status TEXT NOT NULL
@@ -58,6 +57,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       VALUES ('episode-1','merchant-1','canonical-1',1,'open','stock_depletion',
         '2026-12-11T00:00:00.000Z',0);
       INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no)
         VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3);
       INSERT INTO orders VALUES
         ('pending-origin-order','origin-1','pending'),
