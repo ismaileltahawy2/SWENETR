@@ -203,11 +203,6 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.query(
       "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-1'",
     ).run();
-    // A depletion observed while canonical identity was unverified cannot open
-    // an episode retroactively. Reproduce a fresh verified depletion cycle.
-    db.query("UPDATE products SET stock=1 WHERE id='new-listing'").run();
-    db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
-
     const classification = db.query(`
       SELECT
         EXISTS (
@@ -261,6 +256,11 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
 
     expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
       .toEqual({status:"closed"});
+
+    // The earlier depletion occurred while identity was unverified, so it could
+    // not open an episode. Only a fresh verified depletion after episode-1 closes
+    // may create episode-2.
+    db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
 
     // A later stockout cycle for the replacement listing must not inherit the
     // historical terminal route from episode-1.
