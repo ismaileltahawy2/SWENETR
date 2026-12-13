@@ -692,23 +692,26 @@ function decodeSerovalValue(value) {
 }
 
 function decodeOkValue(wire) {
+  // Current TanStack Start transport wraps the function result in a
+  // { result, error, context } envelope. Check this shape first because the
+  // result object itself may also contain an "ok" property.
+  const envelopeKeys = wire?.p?.k;
+  const envelopeValues = wire?.p?.v;
+  const resultIndex = Array.isArray(envelopeKeys) ? envelopeKeys.indexOf("result") : -1;
+  if (resultIndex >= 0 && Array.isArray(envelopeValues)) {
+    const result = envelopeValues[resultIndex];
+    if (result?.t === 10) return { s: 2, v: decodeSerovalValue(result) };
+    return result;
+  }
+
   // Legacy server-function wire shape: the result object directly exposes
-  // its "ok" discriminator. Keep this path for older TanStack transports.
+  // its "ok" discriminator.
   const legacyKeys = wire?.p?.v?.[0]?.p?.k;
   const legacyValues = wire?.p?.v?.[0]?.p?.v;
   const legacyOkIndex = Array.isArray(legacyKeys) ? legacyKeys.indexOf("ok") : -1;
-  if (legacyOkIndex >= 0 && Array.isArray(legacyValues)) return legacyValues[legacyOkIndex];
-
-  // Current TanStack Start transport wraps the function result in a
-  // { result, error, context } envelope. Decode the result object instead
-  // of mistaking its first property ("ok") for the whole RPC return value.
-  const keys = wire?.p?.k;
-  const values = wire?.p?.v;
-  const resultIndex = Array.isArray(keys) ? keys.indexOf("result") : -1;
-  if (resultIndex < 0 || !Array.isArray(values)) return undefined;
-  const result = values[resultIndex];
-  if (result?.t === 10) return { s: 2, v: decodeSerovalValue(result) };
-  return result;
+  return legacyOkIndex >= 0 && Array.isArray(legacyValues)
+    ? legacyValues[legacyOkIndex]
+    : undefined;
 }
 
 async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
