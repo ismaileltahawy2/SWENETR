@@ -10,7 +10,7 @@ import {
 
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
   first<T>(): Promise<T | null>;
 };
 
@@ -104,7 +104,7 @@ export async function loadReferralV3FulfillmentPreflight(
     const rows = await db.prepare(
       "SELECT id,merchant_id,customer_user_id,status FROM orders WHERE id=? AND status='accepted' LIMIT 2",
     ).bind(orderId).all<AcceptedOrderPrincipal>();
-    if (!Array.isArray(rows.results) || rows.results.length !== 1) return unavailable();
+    if (rows.success !== true || !Array.isArray(rows.results) || rows.results.length !== 1) return unavailable();
     const order = rows.results[0];
     if (!order || order.id !== orderId || order.status !== "accepted" || !clean(order.merchant_id)) {
       return unavailable();
