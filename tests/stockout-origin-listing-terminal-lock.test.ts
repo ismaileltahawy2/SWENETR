@@ -266,9 +266,10 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     // historical terminal route from episode-1.
     db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
     const secondEpisode = db.query(
-      "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-1' AND canonical_product_id='canonical-1' AND status='open'",
-    ).get() as {id:string;episode_number:number;status:string}|null;
+      "SELECT id,episode_number,status,opened_at FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-1' AND canonical_product_id='canonical-1' AND status='open'",
+    ).get() as {id:string;episode_number:number;status:string;opened_at:string}|null;
     expect(secondEpisode?.episode_number).toBe(2);
+    expect(secondEpisode?.opened_at).toBeTruthy();
     const secondCycleClassification = db.query(`
       SELECT EXISTS (
         SELECT 1 FROM stockout_referral_routes terminal
