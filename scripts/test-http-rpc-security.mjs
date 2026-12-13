@@ -1173,9 +1173,9 @@ END;
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
   const restoredLegacyGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot','trg_orders_fulfillment_requires_buyer_commission_snapshot');"]);
-  if (!restoredLegacyGuardState.includes("4")) {
-    throw new Error("Legacy v1 test fixture did not restore all current commission/snapshot guards before Worker startup: " + restoredLegacyGuardState);
+    "SELECT CASE WHEN COUNT(*)=8 THEN 'all-eight-commission-and-customer-claim-guards-present' ELSE 'missing-commission-or-customer-claim-guard' END FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot','trg_orders_fulfillment_requires_buyer_commission_snapshot','trg_orders_unclaimed_guest_fulfillment_insert_guard','trg_orders_unclaimed_guest_fulfillment_guard','trg_commission_pending_vault_requires_claimed_customer','trg_commission_allocations_requires_claimed_customer');"]);
+  if (!restoredLegacyGuardState.includes("all-eight-commission-and-customer-claim-guards-present")) {
+    throw new Error("HTTP/RPC seed did not preserve all commission/snapshot/customer-claim guards before Worker startup: " + restoredLegacyGuardState);
   }
   const legacyFixtureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT o.status||'|'||a.commission_rate_rule_version||'|'||a.rule_version||'|'||a.commission_minor FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-legacy-restatement';"]);
