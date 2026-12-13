@@ -3213,7 +3213,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const acceptedTerminalHideState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
     "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin-f' AND r.attempt_no=3)||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095');"]);
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin-f' AND r.attempt_no=3)||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000096');"]);
   if (!acceptedTerminalHideState.includes("2|0|active|0|accepted")) {
     throw new Error("Accepted-order terminal-hide rejection changed route/notification evidence or retired the origin: "
       + acceptedTerminalHideState);
@@ -3243,7 +3243,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
         "HTTP " + result.response.status + " " + result.body.slice(0, 800)).join(" | "));
   }
   const independentFinalRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.route_status||'|'||r.attempt_no||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id))||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095')||'|'||(SELECT COUNT(*) FROM orders pending_order WHERE pending_order.product_id=p.id AND pending_order.status IN ('pending','accepted')) FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065';"]);
+    "SELECT r.route_status||'|'||r.attempt_no||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id))||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000096')||'|'||(SELECT COUNT(*) FROM orders pending_order WHERE pending_order.product_id=p.id AND pending_order.status IN ('pending','accepted')) FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065';"]);
   if (!independentFinalRouteState.includes("listing_hidden|3|2|paused|1|0|fulfilled|0")) {
     throw new Error("Third route attempt did not wait for the origin order to fulfill before persisting both notifications and hiding the exhausted origin listing: " + independentFinalRouteState);
   }
