@@ -12,7 +12,7 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(api).toContain("next_episode.id=next.stockout_episode_id");
   expect(api).toContain("r.stockout_episode_id");
   expect(episodeBinding).toContain("stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id)");
-  expect(episodeBinding).toContain("stockout route episode identity is immutable");
+  expect(episodeBinding).toContain("NEW.stockout_episode_id IS NOT OLD.stockout_episode_id");
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
   expect(api).toContain("origin.stock=0");
