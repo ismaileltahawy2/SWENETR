@@ -1,3 +1,11 @@
+## 2026-12-13 — verification-hold consistency and partial-cancellation transport gap
+
+- Static inspection found six runnable verification jobs that contradicted the recorded nine-job hold: the full source workflow, all three jobs in the aggregate D1 workflow, Android DroidRunner, and focused TAHAWY verification. Added job-level `if: false` guards to those six jobs. The three standalone D1 workflows already had the guard.
+- Guard-restoration commits, in order: `7e2f6544efbc56e1c83ce86db411f80eadde710c`, `a15b7c16e31877a4c497be9492f64dd0f0f76d0f`, `3e717a56b050a5a2640bd0e1f3c3ec07213f0799`, `b52c7ea7e734454729192dba21a3899e53147e31`.
+- Exact push-triggered GitHub Actions runs on the intermediate commits were inspected. The affected jobs were skipped or cancelled before any test steps ran; cancelled jobs exposed no executed steps. On the final guard commit, all seven workflow runs concluded skipped. No test, D1 migration, Worker, build, or Android result is claimed.
+- **OPEN HTTP/RPC coverage gap:** `scripts/verify-server-function-transport.mjs` does not include `partiallyCancelOrder` in its generated transport targets, and `scripts/test-http-rpc-security.mjs` does not invoke that endpoint or assert `order_quantity_adjustments` / `partially_cancelled` state. Add real local Worker/D1 cases for authenticated customer and merchant ownership, guest/unauthorized denial, same-key replay, changed-payload replay rejection, concurrent requests, injected batch failure/rollback, stock restoration exactly once, and cumulative commission/TAHAWY conservation. Keep this as CODED-TEST-GAP / NOT VERIFIED until those cases execute on one exact SHA.
+- The authenticated restock HTTP/RPC path is already exercised for concurrent exact retries, altered-key payload rejection, wrong-owner denial, and atomic episode closure; this does not replace the missing partial-cancellation endpoint coverage.
+
 ## Same-origin architecture traceability count and signal correction — 2026-12-10
 
 **Source review checkpoint:** `3e7f2c80877c8dba8e8b0a03743bb77c08f553b7`.
