@@ -11,7 +11,7 @@ async function sha256Hex(value: string): Promise<string> {
 
 type Statement = {
   bind(...values: unknown[]): Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
   first<T>(): Promise<T | null>;
 };
 
@@ -47,16 +47,16 @@ function createFulfilledEvidenceDb(options: {
               executingMerchantId: "merchant-executor",
               decisions: [],
             });
-            return { results: [{
+            return { success: true, results: [{
               horizontal_referral_rule_version: "horizontal-referral-eligibility-v1",
               horizontal_referral_eligibility_snapshot: snapshot,
               horizontal_referral_eligibility_snapshot_sha256: await sha256Hex(snapshot),
             }] as T[] };
           }
-          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) return { results: [] };
+          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) return { success: true, results: [] };
           if (sql.includes("FROM orders o") && sql.includes("JOIN commission_allocations a") && sql.includes("a.id AS allocation_id")) {
             return {
-              results: order.allocation_id === values[0] && order.id === values[1] ? [order] as T[] : [],
+              success: true, results: order.allocation_id === values[0] && order.id === values[1] ? [order] as T[] : [],
             };
           }
           if (sql.includes("SELECT id FROM orders WHERE id=? AND status=?")) {
@@ -65,22 +65,22 @@ function createFulfilledEvidenceDb(options: {
             const matches = role === "merchant"
               ? subject === order.merchant_id
               : subject === order.customer_user_id;
-            return { results: matches ? [{ id: order.id }] as T[] : [] };
+            return { success: true, results: matches ? [{ id: order.id }] as T[] : [] };
           }
           if (sql.includes("SELECT id,role FROM users WHERE id=?")) {
             const id = values[0];
             const role = id === "merchant-executor"
               ? options.merchantRole ?? "merchant"
               : options.customerRole ?? "customer";
-            return { results: [{ id, role }] as T[] };
+            return { success: true, results: [{ id, role }] as T[] };
           }
           if (sql.includes("SELECT e.id,e.parent_user_id")) {
-            return { results: [] };
+            return { success: true, results: [] };
           }
           if (sql.includes("stockout_route_chain_sessions")) {
             if (options.failHorizontal) throw new Error("simulated horizontal evidence read failure");
             return {
-              results: [{
+              success: true, results: [{
                 orderId: order.id,
                 orderStatus: "fulfilled",
                 orderMerchantId: order.merchant_id,
