@@ -1574,3 +1574,5 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added an HTTP/RPC boundary case proving that a partial-cancellation request equal to the entire remaining quantity is rejected without changing stock, adjustment rows or events. Commit `a0aeecabbf9254d46e99e3ba7ed6ff8e55fffa9a`. Static only; the Worker script remains unexecuted pending completion of the review hold.
 
 - The partial-cancellation UI contract now also asserts that the merchant dashboard refresh API exposes an explicit `Promise<boolean>` result, so the handler cannot regress to treating a swallowed read failure as a successful readback. Contract commit `1eb6e9c33fc348f19e15b96e651b6af350d53fc0`. Static only.
+
+- Added a cross-actor replay boundary to the HTTP/RPC suite: after a customer commits a partial cancellation, a different authenticated merchant attempts to reuse the same key and payload; the request must be denied, and the subsequent D1 evidence check must still show one stock restoration, one adjustment and one event. Commit `eda00b60279fc2b75e757377b27317783b88bc62`. Static only; no tests run.
