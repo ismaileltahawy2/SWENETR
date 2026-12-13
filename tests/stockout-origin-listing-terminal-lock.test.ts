@@ -29,7 +29,24 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE TABLE orders (
-        id TEXT PRIMARY KEY,product_id TEXT NOT NULL,status TEXT NOT NULL
+        id TEXT PRIMARY KEY,product_id TEXT NOT NULL,status TEXT NOT NULL,
+        idempotency_key TEXT
+      );
+      CREATE TABLE stockout_route_chain_sessions (
+        id TEXT PRIMARY KEY,starting_route_id TEXT NOT NULL,idempotency_key TEXT NOT NULL,
+        resolution_policy_version TEXT NOT NULL,status TEXT NOT NULL,order_id TEXT,
+        terminal_hop_id TEXT,path_snapshot_json TEXT,path_snapshot_sha256 TEXT,created_at TEXT
+      );
+      CREATE TABLE stockout_route_chain_hops (
+        id TEXT PRIMARY KEY,journey_id TEXT NOT NULL,hop_index INTEGER NOT NULL,
+        route_id TEXT NOT NULL,predecessor_hop_id TEXT,original_product_id TEXT NOT NULL,
+        original_merchant_id TEXT NOT NULL,receiving_product_id TEXT NOT NULL,
+        receiving_merchant_id TEXT NOT NULL,canonical_product_id TEXT NOT NULL,
+        manufacturing_year TEXT NOT NULL,route_status_snapshot TEXT NOT NULL
+      );
+      CREATE TABLE stockout_route_order_intents (
+        id TEXT PRIMARY KEY,journey_id TEXT,terminal_hop_id TEXT,path_snapshot_sha256 TEXT,
+        route_id TEXT NOT NULL,order_id TEXT NOT NULL,idempotency_key TEXT NOT NULL
       );
       CREATE TABLE merchant_product_stockout_episodes (
         id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
@@ -59,7 +76,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       INSERT INTO stockout_referral_routes
         (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no,created_at)
         VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3,'2026-12-11T00:00:30.000Z');
-      INSERT INTO orders VALUES
+      INSERT INTO orders (id,product_id,status) VALUES
         ('pending-origin-order','origin-1','pending'),
         ('accepted-origin-order','origin-1','accepted');
     `);
