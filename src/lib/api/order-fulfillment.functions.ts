@@ -1860,13 +1860,22 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           }
           return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};
         }
-        if(!Array.isArray(results) || results.length !== statements.length
+        const requiredChangeIndexes=[0,1,fulfilledEventIndex,guardIndex,
+          ...(routeEvidenceIndex>=0?[routeEvidenceIndex,routeSessionIndex,routeEventIndex]:[]),
+          ...(horizontalEligibilityStartIndex>=0?Array.from({length:horizontalEligibilityCount},(_,offset)=>horizontalEligibilityStartIndex+offset):[]),
+          ...(v4CommitIndex>=0?[v4CommitIndex]:[]),
+          ...(v4TahawyCommitIndex>=0?[v4TahawyCommitIndex]:[])];
+        const failedBatchResults=Array.isArray(results)
+          ? results.map((result,index)=>({index,success:result?.success===true,error:result?.error??null,changes:result?.meta?.changes??null}))
+            .filter(result=>!result.success||result.error!==null||requiredChangeIndexes.includes(result.index)&&Number(result.changes??Number.NaN)!==1)
+          : [];
+        const batchResultInvalid=!Array.isArray(results) || results.length !== statements.length
           || results.some(result => result.success !== true)
-          || [0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)
-          || (routeEvidenceIndex>=0 && [routeEvidenceIndex,routeSessionIndex,routeEventIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1))
-          || (horizontalEligibilityStartIndex>=0 && results.slice(horizontalEligibilityStartIndex,horizontalEligibilityStartIndex+horizontalEligibilityCount).some((result)=>Number(result?.meta?.changes ?? Number.NaN) !== 1))
-          || (v4CommitIndex>=0 && Number(results[v4CommitIndex]?.meta?.changes ?? Number.NaN) !== 1)
-          || (v4TahawyCommitIndex>=0 && Number(results[v4TahawyCommitIndex]?.meta?.changes ?? Number.NaN) !== 1)) {
+          || requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1);
+        if(batchResultInvalid){
+          console.error("[order-fulfillment] pending-vault atomic batch returned incomplete results",
+            JSON.stringify({statementCount:statements.length,resultCount:Array.isArray(results)?results.length:null,
+              requiredChangeIndexes,failedBatchResults}));
           try {
             if (await hasCommittedVaultFulfillment({db,orderId:order.id,merchantId:user.id,vaultId,payloadSha256,fulfilledEventId,guardEventId,destinationPlanRequired:Boolean(destinationPlan),v4CurrencyPlanRequired:v4CommitIndex>=0,v4TahawyPlanRequired:v4TahawyCommitIndex>=0,horizontalEligibilityCount})) {
               return {ok:true as const,message:"تم تأكيد إتمام الطلب من السجل الذري المحفوظ؛ لم نكرر أي قيد مالي."};
