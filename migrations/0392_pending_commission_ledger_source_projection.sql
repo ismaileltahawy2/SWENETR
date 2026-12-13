@@ -4,6 +4,7 @@
 -- family is now a single-SELECT view; the trigger checks each projection with
 -- a NULL-safe row-value comparison and no compound SELECT is required.
 DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source;
+DROP VIEW IF EXISTS commission_ledger_pending_source_projection;
 DROP VIEW IF EXISTS commission_ledger_pending_vault_hold_projection;
 DROP VIEW IF EXISTS commission_ledger_pending_vault_buyer_payer_projection;
 DROP VIEW IF EXISTS commission_ledger_pending_vault_seller_payer_projection;
