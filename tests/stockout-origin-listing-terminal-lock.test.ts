@@ -24,9 +24,15 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       );
       CREATE TABLE stockout_referral_routes (
         id TEXT PRIMARY KEY, original_product_id TEXT NOT NULL,
-        original_merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
-        route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        original_merchant_id TEXT NOT NULL, receiving_product_id TEXT,
+        receiving_merchant_id TEXT, canonical_product_id TEXT NOT NULL,
+        manufacturing_year TEXT, confirmed_fulfilled_sales INTEGER,
+        identity_verified INTEGER, original_stock_at_route INTEGER,
+        attempt_no INTEGER NOT NULL, idempotency_key TEXT,
+        route_status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE user_notifications (
+        id TEXT PRIMARY KEY,route_id TEXT,kind TEXT,user_id TEXT
       );
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,product_id TEXT NOT NULL,status TEXT NOT NULL,
