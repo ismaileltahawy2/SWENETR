@@ -13,7 +13,7 @@ type ReferralV3AncestryRow = {
   current_parent_role: string | null;
   current_child_role: string | null;
 };
-type D1Rows<T> = { results?: T[] };
+type D1Rows<T> = { success: boolean; results?: T[] };
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
   first<T>(): Promise<T | null>;
@@ -96,14 +96,14 @@ export async function loadVerifiedReferralV3RoleAncestry(
     const order = await db.prepare(
       "SELECT id FROM orders WHERE id=? AND status=? AND ((?='merchant' AND merchant_id=?) OR (?='customer' AND customer_user_id=?)) LIMIT 2",
     ).bind(orderId, expectedOrderStatus, requiredRole, subjectUserId, requiredRole, subjectUserId).all<{ id: string }>();
-    if (!Array.isArray(order.results) || order.results.length !== 1 || order.results[0].id !== orderId) {
+    if (order.success !== true || !Array.isArray(order.results) || order.results.length !== 1 || order.results[0].id !== orderId) {
       return unverified(orderId, subjectUserId, requiredRole);
     }
 
     const principal = await db.prepare(
       "SELECT id,role FROM users WHERE id=? LIMIT 2",
     ).bind(subjectUserId).all<{ id: string; role: string }>();
-    if (!Array.isArray(principal.results) || principal.results.length !== 1
+    if (principal.success !== true || !Array.isArray(principal.results) || principal.results.length !== 1
       || principal.results[0].id !== subjectUserId
       || principal.results[0].role !== requiredRole) {
       return unverified(orderId, subjectUserId, requiredRole);
@@ -119,7 +119,7 @@ export async function loadVerifiedReferralV3RoleAncestry(
       const response = await db.prepare(
         "SELECT e.id,e.parent_user_id,e.child_user_id,e.status,e.rule_version,e.parent_role_at_creation,e.child_role_at_creation,p.role AS current_parent_role,c.role AS current_child_role FROM referral_tree_edges e LEFT JOIN users p ON p.id=e.parent_user_id JOIN users c ON c.id=e.child_user_id WHERE e.child_user_id=? LIMIT 2",
       ).bind(cursor).all<ReferralV3AncestryRow>();
-      if (!Array.isArray(response.results)) return unverified(orderId, subjectUserId, requiredRole);
+      if (response.success !== true || !Array.isArray(response.results)) return unverified(orderId, subjectUserId, requiredRole);
       if (response.results.length === 0) {
         completed = true;
         break;
