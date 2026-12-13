@@ -17,7 +17,13 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(episodeBinding).toContain("pending_order.status IN ('pending','accepted')");
   expect(episodeBinding).toContain("episode.id=NEW.stockout_episode_id");
   expect(episodeBinding).toContain("episode.status='open'");
+  expect(episodeBinding).toContain("DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_insert_guard");
   expect(episodeBinding).toContain("DROP TRIGGER IF EXISTS trg_stockout_route_chain_hop_insert_guard");
+  expect(episodeBinding).toContain("DROP TRIGGER IF EXISTS trg_stockout_route_intent_journey_insert_guard");
+  expect(episodeBinding).toContain("active_episode.id=active_route.stockout_episode_id");
+  expect(episodeBinding).toContain("active_episode.status='open'");
+  expect(episodeBinding).toContain("episode.id=r.stockout_episode_id");
+  expect(episodeBinding).toContain("episode.id=route.stockout_episode_id");
   expect(episodeBinding).toContain("active_episode.id=active_route.stockout_episode_id");
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
