@@ -4,6 +4,15 @@ import { readFileSync } from "node:fs";
 const api = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
+test("owner-only read RPCs assert controlled business denials rather than transport failures", () => {
+  expect(httpRpcHarness).toContain("function isControlledBusinessDenial(result)");
+  expect(httpRpcHarness).toContain("isControlledBusinessDenial(nonOwnerLedgerRead)");
+  expect(httpRpcHarness).toContain("isControlledBusinessDenial(unauthenticatedLedgerRead)");
+  expect(httpRpcHarness).toContain("isControlledBusinessDenial(expiredSessionLedgerRead)");
+  expect(httpRpcHarness).toContain("isControlledBusinessDenial(nonOwnerLegacyGap)");
+  expect(httpRpcHarness).toContain("isControlledBusinessDenial(nonOwnerBatchPreview)");
+});
+
 test("budget surplus correction request does not treat an unavailable replay read as a conflict or success", () => {
   expect(api).toContain("request_reconciliation_unconfirmed");
   expect(api).toContain("لا تستخدم مفتاحًا جديدًا قبل مراجعة سجل التصحيحات");
