@@ -250,6 +250,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                WHERE episode.merchant_id=p.owner_id
                  AND episode.canonical_product_id=p.canonical_product_id
                  AND episode.status='open') AS open_stockout_episode_count,
+              (SELECT episode.id FROM merchant_product_stockout_episodes episode
+               WHERE episode.merchant_id=p.owner_id
+                 AND episode.canonical_product_id=p.canonical_product_id
+                 AND episode.status='open' LIMIT 1) AS open_stockout_episode_id,
               (SELECT COUNT(*) FROM orders pending_order
                WHERE pending_order.product_id=p.id
                  AND pending_order.status IN ('pending','accepted')) AS open_order_count
@@ -262,6 +266,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       manufacturing_year:string|null; fulfilled_sales:number;
       merchant_product_stock:number; open_stockout_episode_count:number;
       open_order_count:number;
+      open_stockout_episode_id:string|null;
     }>();
 
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
@@ -323,11 +328,11 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
             (id,original_product_id,original_merchant_id,receiving_product_id,
              receiving_merchant_id,canonical_product_id,manufacturing_year,
              confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-             attempt_no,idempotency_key)
-           VALUES (?,?,?,?,?,?,?,?,1,0,?,?)`,
+             attempt_no,idempotency_key,stockout_episode_id)
+           VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?)`,
         ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
           origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-          attemptNo,data.idempotencyKey),
+          attemptNo,data.idempotencyKey,origin.open_stockout_episode_id),
         db.prepare(
           "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
         ).bind(originNotificationId,actor.id,routeId,title,originMessage),
