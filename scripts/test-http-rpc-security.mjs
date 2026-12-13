@@ -5816,6 +5816,36 @@ INSERT INTO orders (
 
 
 
+  // The terminally hidden origin is permanently retired. A distinct listing for
+  // the same verified canonical identity must close that exact episode through
+  // new_listing_stock, and the HTTP/RPC path must persist the sequenced evidence.
+  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
+    "--command",
+    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) SELECT 'rpc-product-stockout-replacement','rpc-merchant-b','RPC replacement listing',price_minor,currency,0,'active',canonical_product_id,currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='rpc-product-stockout-receiver';"]);
+  const replacementListingRestockPayload = {
+    productId: "rpc-product-stockout-replacement",
+    quantity: 5,
+    idempotencyKey: "10000000-0000-4000-8000-000000000091",
+  };
+  const replacementListingRestock = await postServerFunction(
+    restockMerchantProductId,replacementListingRestockPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-b"},
+  );
+  if(replacementListingRestock.response.status>=500 || replacementListingRestock.okValue?.s!==2) {
+    throw new Error("A distinct verified replacement listing could not close the terminal stockout episode through Worker RPC: "
+      + replacementListingRestock.body.slice(0,1100));
+  }
+  const replacementListingRestockState = runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
+    "--command",
+    "SELECT p.stock||'|'||e.status||'|'||r.event_kind||'|'||r.stock_before||'|'||r.stock_after||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events exact_event WHERE exact_event.product_id=p.id AND exact_event.idempotency_key='10000000-0000-4000-8000-000000000091')||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver') FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id JOIN merchant_product_restock_events r ON r.id=e.closed_by_restock_event_id WHERE p.id='rpc-product-stockout-replacement';",
+  ]);
+  if(!replacementListingRestockState.includes("5|closed|new_listing_stock|0|5|1|paused|0")) {
+    throw new Error("Replacement-listing restock did not persist one exact new_listing_stock event, close the prior episode, and preserve the retired origin: "
+      + replacementListingRestockState);
+  }
+  console.log("[http-rpc-security] terminal stockout recovery used a distinct verified replacement listing and one sequenced new_listing_stock event through Worker RPC.");
+
   // Exercise the real order limiter on one isolated IP after all other checkout
   // scenarios. The first 20 invalid-product attempts must reach product validation;
   // attempt 21 must be blocked, and no order/event may be written.
