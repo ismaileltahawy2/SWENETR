@@ -1296,6 +1296,15 @@ END;
 `));
   assertAuthenticatedFulfillmentOrderFixtures(readFileSync(seedSqlPath, "utf8"));
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
+  const partialCancellationFixtureState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||SUM(CASE WHEN o.customer_user_id='rpc-customer-a' AND o.quantity=3 AND o.unit_price_minor=1000 AND o.total_minor=3000 AND o.commission_snapshot_required=1 AND o.commission_total_minor=75 AND o.buyer_commission_minor=37 AND o.seller_commission_minor=37 AND o.commission_payer_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy' AND o.commission_total_tahawy IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL THEN 1 ELSE 0 END)||'|'||SUM(CASE WHEN p.stock=2 THEN 1 ELSE 0 END) FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id IN ('rpc-order-partial-customer','rpc-order-partial-concurrent','rpc-order-partial-failure');",
+  ]);
+  if (!partialCancellationFixtureState.includes("3|3|3")) {
+    throw new Error("Partial-cancellation Worker fixtures must have authenticated customer ownership, exact current minor/TAHAWY snapshots, and the expected reserved stock before Worker startup: "
+      + partialCancellationFixtureState);
+  }
 
   const restoredLegacyGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT CASE WHEN COUNT(*)=8 THEN 'all-eight-commission-and-customer-claim-guards-present' ELSE 'missing-commission-or-customer-claim-guard' END FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot','trg_orders_fulfillment_requires_buyer_commission_snapshot','trg_orders_unclaimed_guest_fulfillment_insert_guard','trg_orders_unclaimed_guest_fulfillment_guard','trg_commission_pending_vault_requires_claimed_customer','trg_commission_allocations_requires_claimed_customer');"]);
