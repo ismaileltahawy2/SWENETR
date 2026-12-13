@@ -55,14 +55,14 @@ function createEvidenceDb(options: {
               executingMerchantId: "merchant-executor",
               decisions,
             });
-            return { results: [{
+            return { success: true, results: [{
               horizontal_referral_rule_version: "horizontal-referral-eligibility-v1",
               horizontal_referral_eligibility_snapshot: snapshot,
               horizontal_referral_eligibility_snapshot_sha256: await sha256Hex(snapshot),
             }] as T[] };
           }
           if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
-            if (!options.routePresent || options.omitEligibilityDecision) return { results: [] };
+            if (!options.routePresent || options.omitEligibilityDecision) return { success: true, results: [] };
             const eligible = !options.insufficientSales;
             const snap = {
               policyVersion: "horizontal-referral-eligibility-v1",
@@ -78,7 +78,7 @@ function createEvidenceDb(options: {
               eligible,
               reason: options.insufficientSales ? "insufficient_sales" : "eligible_in_stock",
             };
-            return { results: [{
+            return { success: true, results: [{
               id: "eligibility-decision-1",
               order_id: "order-fulfilled",
               allocation_id: "allocation-1",
@@ -100,11 +100,11 @@ function createEvidenceDb(options: {
           }
           const [allocationId, orderId, executingMerchantId] = values;
           if (allocationId !== "allocation-1" || orderId !== "order-fulfilled"
-            || executingMerchantId !== "merchant-executor") return { results: [] };
+            || executingMerchantId !== "merchant-executor") return { success: true, results: [] };
 
           if (!options.routePresent) {
             return {
-              results: [{
+              success: true, results: [{
                 orderId,
                 orderStatus: "fulfilled",
                 orderMerchantId: executingMerchantId,
@@ -167,7 +167,7 @@ function createEvidenceDb(options: {
           const sessionPathSnapshotJson = buildStockoutRouteJourneySnapshot("route-policy-v1", [hop]);
           const pathSnapshotSha256 = await sha256Hex(sessionPathSnapshotJson);
           return {
-            results: [{
+            success: true, results: [{
               orderId,
               orderStatus: "fulfilled",
               orderMerchantId: executingMerchantId,
