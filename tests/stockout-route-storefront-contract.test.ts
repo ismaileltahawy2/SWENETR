@@ -13,6 +13,8 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(api).toContain("r.stockout_episode_id");
   expect(episodeBinding).toContain("stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id)");
   expect(episodeBinding).toContain("NEW.stockout_episode_id IS NOT OLD.stockout_episode_id");
+  expect(episodeBinding).toContain("episode.id=NEW.stockout_episode_id");
+  expect(episodeBinding).toContain("pending_order.status IN ('pending','accepted')");
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
   expect(api).toContain("origin.stock=0");
