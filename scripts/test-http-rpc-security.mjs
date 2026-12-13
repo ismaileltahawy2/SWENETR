@@ -3164,9 +3164,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Independent merchant F could not create its third permitted route attempt: HTTP " + independentAttemptThree.response.status + " " + independentAttemptThree.body.slice(0, 900));
   }
   const independentFinalRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.route_status||'|'||r.attempt_no||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id))||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065';"]);
-  if (!independentFinalRouteState.includes("listing_hidden|3|2|paused|1|0")) {
-    throw new Error("Third route attempt did not persist both notifications and hide the exhausted origin listing: " + independentFinalRouteState);
+    "SELECT r.route_status||'|'||r.attempt_no||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id))||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095')||'|'||(SELECT COUNT(*) FROM orders pending_order WHERE pending_order.product_id=p.id AND pending_order.status IN ('pending','accepted')) FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065';"]);
+  if (!independentFinalRouteState.includes("listing_hidden|3|2|paused|1|0|fulfilled|0")) {
+    throw new Error("Third route attempt did not wait for the origin order to fulfill before persisting both notifications and hiding the exhausted origin listing: " + independentFinalRouteState);
   }
   const independentFinalReplay = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin-f",
