@@ -65,7 +65,7 @@ test("acceptance retry succeeds only for the persisted original merchant event",
       "order-1", "merchant-1", "retry",
       "192.0.2.10",
     ),
-  ).resolves.toBe(false);
+  ).resolves.toBeNull();
 });
 
 test("cancellation retry succeeds only for the persisted original merchant event", async () => {
@@ -82,7 +82,7 @@ test("cancellation retry succeeds only for the persisted original merchant event
       "order-1", "merchant-1", "retry",
       "192.0.2.10",
     ),
-  ).resolves.toBe(false);
+  ).resolves.toBeNull();
 });
 
 test("first acceptance and cancellation transitions return without a replay event", async () => {
