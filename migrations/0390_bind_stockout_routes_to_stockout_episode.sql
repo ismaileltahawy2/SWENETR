@@ -148,7 +148,6 @@ WHEN (NEW.journey_id IS NULL AND (NEW.terminal_hop_id IS NOT NULL OR NEW.path_sn
   OR (NEW.journey_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM stockout_route_chain_sessions s
     JOIN stockout_route_chain_hops h ON h.id = NEW.terminal_hop_id
-    JOIN stockout_route_chain_hops route_hop ON route_hop.id=NEW.terminal_hop_id
     JOIN stockout_referral_routes route ON route.id=NEW.route_id
     JOIN orders o ON o.id = NEW.order_id
     WHERE s.id = NEW.journey_id AND s.status = 'resolved'
