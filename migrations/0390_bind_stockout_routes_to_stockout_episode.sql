@@ -11,8 +11,8 @@ SET stockout_episode_id=(
   FROM merchant_product_stockout_episodes episode
   WHERE episode.merchant_id=stockout_referral_routes.original_merchant_id
     AND episode.canonical_product_id=stockout_referral_routes.canonical_product_id
-    AND episode.opened_at<=stockout_referral_routes.created_at
-    AND (episode.closed_at IS NULL OR episode.closed_at>=stockout_referral_routes.created_at)
+    AND datetime(episode.opened_at)<=datetime(stockout_referral_routes.created_at)
+    AND (episode.closed_at IS NULL OR datetime(episode.closed_at)>=datetime(stockout_referral_routes.created_at))
   ORDER BY episode.episode_number DESC
   LIMIT 1
 );
