@@ -487,7 +487,7 @@ test("fulfillment commits the allocation, audit transition, vault and final guar
   const start = source.indexOf("export const updateOrderStatus");
   const handler = source.slice(start);
   const batchStart = handler.indexOf("results=await db.batch(statements as never)");
-  const batchEnd = handler.indexOf("return {ok:true as const,message:", batchStart);
+  const batchEnd = handler.indexOf("return {ok:true as const,message:destinationPlan ?", batchStart);
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(batchStart).toBeGreaterThan(start);

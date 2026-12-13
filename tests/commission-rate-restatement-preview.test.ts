@@ -375,7 +375,7 @@ test("owner historical commission preview preserves idempotent replay before thr
   const auth = handler.indexOf("canReadBudgetSurplus(actor.id, ownerId)");
   const replay = handler.indexOf("if (existing)");
   const limiter = handler.indexOf('digestKey("owner-commission-restatement-preview:" + actor.id + ":" + ip)');
-  const write = handler.indexOf("const previewId = uuid()");
+  const write = handler.indexOf("previewId = uuid()");
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requireSameOriginRequest()");
   expect(handler).toContain("requestIp()");

@@ -650,7 +650,7 @@ test("0279 permits a matching pending vault as the atomic fulfillment anchor and
     const orderEvidence: ReferralV3OrderEvidence = {
       orderId, merchantId:"buyer-fee-merchant", customerId:"buyer-fee-customer",
       verticalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",evidenceIds:["merchant-absence"],beneficiaryIds:[],snapshotDigest:"a".repeat(64),authoritativeComplete:true},
-      verticalCustomer:{state:"verified_absent",orderId,subjectId:"buyer-fee-customer",source:"orders.customer_user_id.authenticated_customer_no_referral_path",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
+      verticalCustomer:{state:"verified_absent",orderId,subjectId:"buyer-fee-customer",source:"referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound",evidenceIds:["customer-absence"],beneficiaryIds:[],snapshotDigest:"b".repeat(64),authoritativeComplete:true},
       horizontalMerchant:{state:"verified_absent",orderId,subjectId:"buyer-fee-merchant",source:"stockout_route_order_intents.accepted_order_preflight",evidenceIds:["route-absence"],beneficiaryIds:[],snapshotDigest:"c".repeat(64),authoritativeComplete:true},
     };
     const snapshot = {

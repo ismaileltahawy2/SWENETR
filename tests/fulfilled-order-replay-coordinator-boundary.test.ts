@@ -5,10 +5,12 @@ const coordinatorSource = await Bun.file(
 ).text();
 
 function fulfilledReplayBranch() {
-  const start = coordinatorSource.indexOf("const replayAllocation = await loadFulfilledOrderReplayAllocation");
-  const end = coordinatorSource.indexOf('if (order.status !== "accepted")', start);
+  const legacyReader = coordinatorSource.indexOf("const replayAllocation = await loadFulfilledOrderReplayAllocation");
+  const start = coordinatorSource.lastIndexOf('if (order.status === "fulfilled")', legacyReader);
+  const end = coordinatorSource.indexOf('if (order.status !== "accepted")', legacyReader);
+  expect(legacyReader).toBeGreaterThanOrEqual(0);
   expect(start).toBeGreaterThanOrEqual(0);
-  expect(end).toBeGreaterThan(start);
+  expect(end).toBeGreaterThan(legacyReader);
   return coordinatorSource.slice(start, end);
 }
 

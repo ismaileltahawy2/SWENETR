@@ -36,8 +36,8 @@ test("completed-order replay read quota precedes quantity, vault, route, and jou
   const firstVaultRead = handlerSource.indexOf("const heldVault = await db.prepare");
   const fulfilledReplayIndexes = [...handlerSource.matchAll(/if \(order\.status === "fulfilled"\)/g)]
     .map((match) => match.index ?? -1);
-  const acceptedStateGate = handlerSource.indexOf('if (order.status !== "accepted")');
-  const newAttemptLimit = handlerSource.indexOf('incrementRateLimit(db, rateKey) > 20');
+  const acceptedStateGate = handlerSource.indexOf('if (order.status === "accepted") {', replayReadLimit);
+  const newAttemptLimit = handlerSource.indexOf('incrementRateLimit(db, rateKey) > 20', acceptedStateGate);
   expect(customerIdentityGate).toBeGreaterThanOrEqual(0);
   expect(replayGateIndex).toBeGreaterThan(customerIdentityGate);
   expect(replayReadLimit).toBeGreaterThan(replayGateIndex);

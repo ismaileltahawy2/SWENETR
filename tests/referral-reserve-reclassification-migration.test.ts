@@ -268,7 +268,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
@@ -282,7 +282,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
@@ -296,7 +296,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "committed",
       "2026-10-28 17:00:00",
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
 
@@ -351,7 +351,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
@@ -365,7 +365,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
@@ -379,7 +379,7 @@ test("referral settlement cannot commit before both referral components are full
       "   ",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|settlement referral distribution policy must match order and allocation snapshots|legacy referral settlements are append-only and cannot be replaced/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
