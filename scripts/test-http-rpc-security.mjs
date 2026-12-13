@@ -677,7 +677,19 @@ function assertSessionCookieSecurity(cookie, context) {
 function decodeSerovalValue(value) {
   if (value === null || typeof value !== "object") return value;
   if (value.t === 1) return value.s;
-  if (value.t === 2) return value.s === 0 ? null : value.s === 2;
+  if (value.t === 2) {
+    switch (value.s) {
+      case 0: return null;
+      case 1: return undefined;
+      case 2: return true;
+      case 3: return false;
+      case 4: return -0;
+      case 5: return Infinity;
+      case 6: return -Infinity;
+      case 7: return NaN;
+      default: return value;
+    }
+  }
   if (value.t === 10 && Array.isArray(value.p?.k) && Array.isArray(value.p?.v)) {
     const result = {};
     for (let index = 0; index < value.p.k.length; index++) {
@@ -774,7 +786,7 @@ async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint =
 }
 
 function isSuccessfulServerFunctionResult(result) {
-  return result?.response?.status < 500
+  return result?.response?.status < 400
     && result?.okValue?.s === 2
     && result?.okValue?.v?.ok !== false;
 }
