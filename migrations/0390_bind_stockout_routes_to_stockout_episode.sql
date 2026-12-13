@@ -82,7 +82,7 @@ WHEN NEW.route_status='restock_notified'
     )
   )
 BEGIN
-  SELECT RAISE(ABORT,'stockout route requires both notifications and its exact open episode');
+  SELECT RAISE(ABORT,'stockout route cannot be marked notified until both merchants have durable notifications');
 END;
 
 -- Terminal hiding is valid only inside the exact episode captured by the route.
