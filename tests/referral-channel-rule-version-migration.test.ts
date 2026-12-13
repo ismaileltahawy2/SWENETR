@@ -631,15 +631,14 @@ function fakeV3AncestryDb(
                 const valid = orderMatches && (expectedStatus === "fulfilled" || expectedStatus === "accepted")
                   && firstRole === secondRole && firstSubject === secondSubject
                   && roles[String(firstSubject)] === firstRole;
-                return { results: valid ? [{ id: String(orderId) } as T] : [] };
+                return { success: true, results: valid ? [{ id: String(orderId) } as T] : [] };
               }
               if (sql.includes("FROM users WHERE id=?")) {
                 const id = String(values[0]);
-                return { results: roles[id] ? [{ id, role: roles[id] } as T] : [] };
+                return { success: true, results: roles[id] ? [{ id, role: roles[id] } as T] : [] };
               }
               const childId = String(values[0]);
-              return {
-                results: edges.filter((edge) => edge.child_user_id === childId).map((edge) => ({
+              return { success: true, results: edges.filter((edge) => edge.child_user_id === childId).map((edge) => ({
                   ...edge,
                   parent_role_at_creation: edge.parent_user_id ? roles[edge.parent_user_id] ?? null : null,
                   child_role_at_creation: roles[edge.child_user_id] ?? null,
@@ -741,7 +740,7 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
           bind(...values: unknown[]) {
             return {
               async all<T>() {
-                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+                return { success: true, results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
               },
             };
           },
@@ -794,7 +793,7 @@ test("V3 horizontal merchant preflight executes against SQLite and proves accept
           bind(...values: unknown[]) {
             return {
               async all<T>() {
-                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+                return { success: true, results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
               },
             };
           },
@@ -849,7 +848,7 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
       else if (sql.includes("FROM horizontal_referral_eligibility_decisions")) rows = [eligibilityRow];
       return {
         bind() { return this; },
-        async all<T>() { return { results: rows as T[] }; },
+        async all<T>() { return { success: true, results: rows as T[] }; },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -867,7 +866,7 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
     prepare() {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [{ ...row, journeyEventCount: 3 } as T] }; },
+        async all<T>() { return { success: true, results: [{ ...row, journeyEventCount: 3 } as T] }; },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -880,7 +879,7 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
     prepare() {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [{ ...row, originalMerchantRole: "customer" } as T] }; },
+        async all<T>() { return { success: true, results: [{ ...row, originalMerchantRole: "customer" } as T] }; },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -910,7 +909,7 @@ test("V3 horizontal merchant SQL reader executes against the migrated SQLite sch
           bind(...values: unknown[]) {
             return {
               async all<T>() {
-                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+                return { success: true, results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
               },
             };
           },
@@ -957,13 +956,13 @@ test("V3 horizontal merchant database reader proves route absence only from a co
       return {
         bind() { return this; },
         async all<T>() {
-          if (sql.includes("FROM commission_allocations")) return { results: [{
+          if (sql.includes("FROM commission_allocations")) return { success: true, results: [{
             horizontal_referral_rule_version: HORIZONTAL_RULE,
             horizontal_referral_eligibility_snapshot: eligibilitySnapshot,
             horizontal_referral_eligibility_snapshot_sha256: eligibilitySnapshotSha256,
           } as T] };
-          if (sql.includes("horizontal_referral_eligibility_decisions")) return { results: [] as T[] };
-          return { results: [row as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { success: true, results: [] as T[] };
+          return { success: true, results: [row as T] };
         },
       };
     },
@@ -988,7 +987,7 @@ test("V3 horizontal merchant database reader fails closed on partial or mismatch
     prepare() {
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() { return { success: true, results: [row as T] }; },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -1077,9 +1076,9 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
       return {
         bind() { return this; },
         async all<T>() {
-          if (sql.includes("FROM commission_allocations")) return { results: [allocationRow as T] };
-          if (sql.includes("horizontal_referral_eligibility_decisions")) return { results: [eligibilityRow as T] };
-          return { results: [mainRow as T] };
+          if (sql.includes("FROM commission_allocations")) return { success: true, results: [allocationRow as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { success: true, results: [eligibilityRow as T] };
+          return { success: true, results: [mainRow as T] };
         },
       };
     },
@@ -1338,7 +1337,7 @@ test("V3 fulfillment preflight composes all three paths without producing settle
           bind(...values: unknown[]) {
             return {
               async all<T>() {
-                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+                return { success: true, results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
               },
               async first<T>() {
                 return (db.query(sql).get(...(values as (string | number | null)[])) as T | null) ?? null;
@@ -1390,7 +1389,7 @@ test("V3 fulfillment preflight fails closed when the accepted order has no custo
           bind(...values: unknown[]) {
             return {
               async all<T>() {
-                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+                return { success: true, results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
               },
               async first<T>() {
                 return (db.query(sql).get(...(values as (string | number | null)[])) as T | null) ?? null;
