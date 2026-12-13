@@ -4,7 +4,6 @@ import {
 } from "./referral-v3-role-ancestry-loader";
 import {
   loadReferralV3HorizontalMerchantEvidence,
-  type ReferralV3HorizontalMerchantDb,
 } from "./referral-v3-horizontal-merchant-evidence";
 import {
   digestReferralV3OrderEvidenceSnapshot,
