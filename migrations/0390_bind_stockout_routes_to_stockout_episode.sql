@@ -145,6 +145,15 @@ DROP TRIGGER IF EXISTS trg_stockout_route_intent_journey_insert_guard;
 CREATE TRIGGER trg_stockout_route_intent_journey_insert_guard
 BEFORE INSERT ON stockout_route_order_intents
 WHEN (NEW.journey_id IS NULL AND (NEW.terminal_hop_id IS NOT NULL OR NEW.path_snapshot_sha256 IS NOT NULL))
+  OR NOT EXISTS (
+    SELECT 1 FROM stockout_referral_routes active_route
+    JOIN merchant_product_stockout_episodes active_episode
+      ON active_episode.id=active_route.stockout_episode_id
+     AND active_episode.merchant_id=active_route.original_merchant_id
+     AND active_episode.canonical_product_id=active_route.canonical_product_id
+     AND active_episode.status='open'
+    WHERE active_route.id=NEW.route_id
+  )
   OR (NEW.journey_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM stockout_route_chain_sessions s
     JOIN stockout_route_chain_hops h ON h.id = NEW.terminal_hop_id
