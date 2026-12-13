@@ -1279,6 +1279,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   writeFileSync(stockoutSalesSeedPath, stockoutSalesSeed);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
+  const stockoutFixtureSnapshotState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||SUM(CASE WHEN customer_user_id='rpc-customer-a' THEN 1 ELSE 0 END)||'|'||SUM(CASE WHEN commission_payer_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy' AND commission_total_tahawy='2500000000' AND buyer_commission_tahawy='1250000000' AND seller_commission_tahawy='1250000000' AND budget_surplus_remainder_tahawy='0' AND commission_payer_tahawy_snapshot_sha256 IS NOT NULL AND commission_destination_policy_version='commission-destination-v2-project50-association10-horizontal20-vertical20' AND referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels' AND currency_minor_unit_precision=2 AND currency_definition_version_id IS NOT NULL THEN 1 ELSE 0 END) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3','rpc-stockout-sale-b-1','rpc-stockout-sale-b-2','rpc-stockout-sale-c-1','rpc-stockout-sale-c-2','rpc-stockout-sale-d-1','rpc-stockout-sale-d-2','rpc-stockout-sale-d-3','rpc-stockout-sale-f-1','rpc-stockout-sale-f-2','rpc-stockout-sale-f-3');"]);
+  if (!stockoutFixtureSnapshotState.includes("13|13|13")) {
+    throw new Error("Stockout fulfillment fixtures must retain all 13 verified customer identities and complete current shared-payer/destination snapshots before Worker startup: " + stockoutFixtureSnapshotState);
+  }
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
@@ -1304,7 +1309,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   );
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   const restockMerchantProductId = findRpcId("restockMerchantProduct");
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "info"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
@@ -4296,7 +4301,7 @@ INSERT INTO orders (
     const v2Worker = worker;
     await stopChild(v2Worker, "V2 local Worker");
   }
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "info"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
