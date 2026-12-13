@@ -21,6 +21,11 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
               origin.title AS original_product_title,
               original_owner.full_name AS original_merchant_name
        FROM stockout_referral_routes r
+       JOIN merchant_product_stockout_episodes route_episode
+         ON route_episode.id=r.stockout_episode_id
+        AND route_episode.merchant_id=r.original_merchant_id
+        AND route_episode.canonical_product_id=r.canonical_product_id
+        AND route_episode.status='open'
        JOIN products receiving
          ON receiving.id=r.receiving_product_id
         AND receiving.owner_id=r.receiving_merchant_id
@@ -85,6 +90,11 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
         AND next.canonical_product_id=p.canonical_product_id
         AND next.manufacturing_year=p.manufacturing_year
         AND next.route_status IN ('restock_notified','listing_hidden')
+       JOIN merchant_product_stockout_episodes next_episode
+         ON next_episode.id=next.stockout_episode_id
+        AND next_episode.merchant_id=next.original_merchant_id
+        AND next_episode.canonical_product_id=next.canonical_product_id
+        AND next_episode.status='open'
        JOIN products source
          ON source.id=next.original_product_id
         AND source.owner_id=next.original_merchant_id
@@ -524,7 +534,12 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
            AND c.verification_status='verified'
            AND json_extract(c.canonical_key,'$[2]')=r.manufacturing_year
          WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
-           AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
+           AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+                       WHERE episode.id=r.stockout_episode_id
+                         AND episode.merchant_id=r.original_merchant_id
+                         AND episode.canonical_product_id=r.canonical_product_id
+                         AND episode.status='open')
+          AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
                        WHERE episode.merchant_id=r.original_merchant_id
                          AND episode.canonical_product_id=r.canonical_product_id
                          AND episode.status='open')=1
@@ -552,6 +567,11 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
           AND next.canonical_product_id=p.canonical_product_id
           AND next.manufacturing_year=p.manufacturing_year
           AND next.route_status IN ('restock_notified','listing_hidden')
+         JOIN merchant_product_stockout_episodes next_episode
+           ON next_episode.id=next.stockout_episode_id
+          AND next_episode.merchant_id=next.original_merchant_id
+          AND next_episode.canonical_product_id=next.canonical_product_id
+          AND next_episode.status='open'
          JOIN products source
            ON source.id=next.original_product_id
           AND source.owner_id=next.original_merchant_id
@@ -562,6 +582,11 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
           ))
           AND source.canonical_product_id=next.canonical_product_id
+          AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+            WHERE episode.id=next.stockout_episode_id
+              AND episode.merchant_id=next.original_merchant_id
+              AND episode.canonical_product_id=next.canonical_product_id
+              AND episode.status='open')
           AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
             WHERE episode.merchant_id=next.original_merchant_id
               AND episode.canonical_product_id=next.canonical_product_id
@@ -839,6 +864,11 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
               receiving.stock AS receiving_stock,receiving.status AS receiving_status,
               receiving.deleted_at AS receiving_deleted_at
        FROM stockout_referral_routes r
+       JOIN merchant_product_stockout_episodes route_episode
+         ON route_episode.id=r.stockout_episode_id
+        AND route_episode.merchant_id=r.original_merchant_id
+        AND route_episode.canonical_product_id=r.canonical_product_id
+        AND route_episode.status='open'
        JOIN products receiving ON receiving.id=r.receiving_product_id
        JOIN users receiver_owner ON receiver_owner.id=receiving.owner_id AND receiver_owner.role='merchant'
        WHERE r.id=? AND r.receiving_merchant_id=receiving.owner_id
