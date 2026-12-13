@@ -5179,6 +5179,15 @@ INSERT INTO orders (
     throw new Error("Exact partial-cancellation replay was not idempotently acknowledged: "
       + partialCancellationReplay.body.slice(0, 1000));
   }
+  const partialCancellationForeignActorReplay = await postServerFunction(
+    partiallyCancelOrderId, partialCancellationPayload,
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (partialCancellationForeignActorReplay.response.status >= 500
+    || !isRejectedServerFunctionResult(partialCancellationForeignActorReplay)) {
+    throw new Error("A different authenticated actor reused another user's partial-cancellation idempotency key: "
+      + partialCancellationForeignActorReplay.body.slice(0, 1000));
+  }
   const partialCancellationChangedReplay = await postServerFunction(
     partiallyCancelOrderId,
     { ...partialCancellationPayload, quantity: 2 },
