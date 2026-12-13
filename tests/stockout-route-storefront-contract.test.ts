@@ -5,8 +5,14 @@ import { join } from "node:path";
 test("storefront exposes only verified, available stockout route choices", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
+  const episodeBinding = readFileSync(join(import.meta.dir, "../migrations/0390_bind_stockout_routes_to_stockout_episode.sql"), "utf8");
 
   expect(api).toContain("export const listPublicStockoutRouteOptions");
+  expect(api).toContain("route_episode.id=r.stockout_episode_id");
+  expect(api).toContain("next_episode.id=next.stockout_episode_id");
+  expect(api).toContain("route.stockout_episode_id");
+  expect(episodeBinding).toContain("stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id)");
+  expect(episodeBinding).toContain("stockout route episode identity is immutable");
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
   expect(api).toContain("origin.stock=0");
@@ -69,6 +75,7 @@ test("merchant dashboard exposes owner-only explicit restock with a stable retry
   expect(inventory).toContain('actor.role !== "merchant"');
   expect(inventory).toContain("product.owner_id !== actor.id");
   expect(inventory).toContain("merchant_product_restock_events");
+  expect(inventory).toContain("episode.id=terminal.stockout_episode_id");
 });
 
 
