@@ -1580,6 +1580,6 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 ## Replacement-listing restock HTTP/RPC coverage — 2026-12-13
 
 - Extended the Worker HTTP/RPC harness beyond migration-only coverage for terminal stockout recovery: it creates a distinct listing for the same verified canonical identity, restocks it through the authenticated merchant endpoint, and checks the exact new_listing_stock event closes the prior episode while the terminal origin remains paused and deleted.
-- Added exact replay, changed-payload replay rejection, and denial of restock against the permanently retired origin listing.
+- Added concurrent exact retries, exact replay, changed-payload replay rejection, and denial of restock against the permanently retired origin listing.
 - Test-harness commits: 2467a4e737a76f88fca4e25c903f5392140cade1, 45c0ea9b816c1ac38f4c70a6499a99b0aeb4f7f5.
 - Static review only. HTTP/RPC, D1 replay, test, lint, typecheck and build execution remain unverified on this head; skipped workflows are not passes.
