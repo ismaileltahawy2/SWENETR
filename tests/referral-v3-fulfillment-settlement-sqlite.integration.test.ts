@@ -144,7 +144,7 @@ function createD1Adapter(sqlite: Database) {
       let values: unknown[] = [];
       return {
         bind(...next: unknown[]) { values = next; return this; },
-        async all<T>() { return { results: sqlite.query(sql).all(...values) as T[] }; },
+        async all<T>() { return { success: true, results: sqlite.query(sql).all(...values) as T[] }; },
         async first<T>() { return (sqlite.query(sql).get(...values) as T | undefined) ?? null; },
         run() { return sqlite.query(sql).run(...values); },
       };
