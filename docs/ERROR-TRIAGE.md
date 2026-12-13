@@ -1593,6 +1593,6 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 ## Pending-order protection for terminal stockout hide — 2026-12-13
 
-- Extended the Worker HTTP/RPC scenario for the third referral attempt: replenish the origin, place a real customer order against its last unit, verify the third attempt is rejected while the order is pending and again after it is accepted, then fulfill the order through the merchant RPC and retry the same third-attempt idempotency key concurrently.
+- Extended the Worker HTTP/RPC scenario for the third referral attempt: replenish the origin, place a real customer order against its last unit, verify the third attempt is rejected while pending, cancel through the merchant RPC and verify the reserved unit is restored exactly once, place a second order against that restored unit, verify the guard again while pending and after acceptance, then fulfill through the merchant RPC and retry the same third-attempt idempotency key concurrently.
 - The final D1 assertion verifies one terminal route, two recipient notifications, a paused/deleted zero-stock origin, and no remaining pending/accepted orders; exact terminal replay must not duplicate records.
 - This is source-level test coverage only until the Worker HTTP/RPC harness and its D1 fixtures are executed successfully.
