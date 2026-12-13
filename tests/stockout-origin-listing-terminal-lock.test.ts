@@ -97,7 +97,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
     db.exec(readFileSync("migrations/0385_defer_terminal_stockout_hide_until_origin_orders_resolve.sql","utf8"));
     db.exec(readFileSync("migrations/0390_bind_stockout_routes_to_stockout_episode.sql","utf8"));
-    const depletionTrigger = migration0162.match(/CREATE TRIGGER trg_products_open_stockout_episode_after_depletion[\\s\\S]*?END;/)?.[0];
+    const depletionTrigger = migration0162.match(/CREATE TRIGGER trg_products_open_stockout_episode_after_depletion[\s\S]*?END;/)?.[0];
     if (!depletionTrigger) throw new Error("stockout episode depletion trigger is missing from migration 0162");
     db.exec(depletionTrigger);
     expect(db.query("SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='route-3'").get())
