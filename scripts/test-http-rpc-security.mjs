@@ -596,6 +596,32 @@ function runWrangler(args) {
   });
 }
 
+function runD1ScalarState(command) {
+  const output = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--json", "--command", command,
+  ]);
+  let payload;
+  try { payload = JSON.parse(output); } catch {
+    throw new Error("D1 JSON state query returned invalid JSON: " + output.slice(0, 500));
+  }
+  const rows = [];
+  function collect(value) {
+    if (Array.isArray(value)) {
+      for (const item of value) collect(item);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    if (typeof value.state === "string") rows.push(value.state);
+    for (const item of Object.values(value)) collect(item);
+  }
+  collect(payload);
+  if (rows.length !== 1) {
+    throw new Error("D1 JSON state query expected exactly one scalar row; received " + rows.length);
+  }
+  return rows[0];
+}
+
 async function waitForChildExit(child, timeoutMs) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return true;
   return new Promise((resolve) => {
@@ -1523,7 +1549,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] expired session resolved to an unauthenticated account while its expired D1 row remained present.");
 
-  const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const ownerLedgerReadStateBefore = runD1ScalarState("SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;");
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (!isControlledBusinessDenial(nonOwnerLedgerRead)
     || !nonOwnerLedgerRead.okValue.v.message.includes("متاح لصاحب المشروع فقط.")) {
@@ -1543,14 +1569,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (configuredOwnerLedgerRead.response.status >= 500 || configuredOwnerLedgerRead.okValue?.s !== 2) {
     throw new Error("Configured owner could not read the private owner policy ledger: " + configuredOwnerLedgerRead.body.slice(0, 900));
   }
-  const ownerLedgerReadStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const ownerLedgerReadStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;");
   if (ownerLedgerReadStateAfter !== ownerLedgerReadStateBefore) {
     throw new Error("Private Budget Surplus ledger reads changed financial state: before=" + ownerLedgerReadStateBefore + " after=" + ownerLedgerReadStateAfter);
   }
   console.log("[http-rpc-security] private Budget Surplus ledger read denied unauthenticated/non-owner callers, allowed configured owner, and preserved financial row counts and surplus amount.");
 
-  const legacyGapStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components) AS state;"]);
+  const legacyGapStateBefore = runD1ScalarState("SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components) AS state;");
   const nonOwnerLegacyGap = await getServerFunction(legacyOrderSnapshotGapPreviewId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (!isControlledBusinessDenial(nonOwnerLegacyGap)
     || !nonOwnerLegacyGap.okValue.v.message.includes("متاحة لصاحب المشروع فقط.")) {
@@ -1560,8 +1585,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (configuredOwnerLegacyGap.response.status >= 500 || configuredOwnerLegacyGap.okValue?.s !== 2) {
     throw new Error("Configured owner could not read the legacy order snapshot-gap inventory: " + configuredOwnerLegacyGap.body.slice(0, 900));
   }
-  const legacyGapStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
+  const legacyGapStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;");
   if (legacyGapStateAfter !== legacyGapStateBefore) {
     throw new Error("Legacy snapshot-gap preview changed order or financial ledgers: before=" + legacyGapStateBefore + " after=" + legacyGapStateAfter);
   }
@@ -1577,8 +1601,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] merchant dashboard exposes fulfilled-order count and no cross-currency monetary scalar.");
 
-  const batchPreviewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
+  const batchPreviewStateBefore = runD1ScalarState("SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;");
   const nonOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (!isControlledBusinessDenial(nonOwnerBatchPreview)) {
     throw new Error("Non-owner was not denied historical commission batch preview: " + nonOwnerBatchPreview.body.slice(0, 900));
@@ -1593,8 +1616,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !configuredOwnerBatchPreview.body.includes('"currency":"USD"')) {
     throw new Error("Configured owner could not read the populated historical commission batch preview: " + configuredOwnerBatchPreview.body.slice(0, 1200));
   }
-  const batchPreviewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
+  const batchPreviewStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;");
   if (batchPreviewStateAfter !== batchPreviewStateBefore) {
     throw new Error("Historical commission batch preview changed financial or preview ledgers: before=" + batchPreviewStateBefore + " after=" + batchPreviewStateAfter);
   }
