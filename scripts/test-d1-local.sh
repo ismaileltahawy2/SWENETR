@@ -615,6 +615,23 @@ contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "source_amount_minor" || {
   echo "D1 smoke check failed: canonical journal pending-source guard lost source amount identity" >&2
   exit 1
 }
+PENDING_SOURCE_PROJECTION_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='commission_ledger_pending_source_projection';")"
+for PROJECTION_FRAGMENT in \
+  "commission-hold-tahawy:" \
+  "commission-buyer-payer-tahawy:" \
+  "commission-seller-payer-tahawy:" \
+  "commission-tahawy-entry:" \
+  "commission-entry:" \
+  "effective_payer_snapshot_sha256; do
+  contains_sql_fragment "$PENDING_SOURCE_PROJECTION_SQL" "$PROJECTION_FRAGMENT" || {
+    echo "D1 smoke check failed: canonical pending-source projection lost $PROJECTION_FRAGMENT" >&2
+    exit 1
+  }
+done
+contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "commission_ledger_pending_source_projection" || {
+  echo "D1 smoke check failed: canonical journal guard does not use the bounded pending-source projection" >&2
+  exit 1
+}
 INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
 ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
 for GUARD_SQL in "$INSERT_PAYER_GUARD_SQL" "$ACTIVATION_PAYER_GUARD_SQL"; do
