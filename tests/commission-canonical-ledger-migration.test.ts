@@ -108,7 +108,16 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
 
 test("0392 keeps pending-source provenance checks below SQLite expression depth limits", () => {
   expect(pendingSourceProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source");
-  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_source_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_hold_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_buyer_payer_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_seller_payer_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_hold_tahawy_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_buyer_payer_tahawy_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_seller_payer_tahawy_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_tahawy_hold_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_vault_tahawy_line_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_destination_line_projection");
+  expect(pendingSourceProjectionMigration).not.toContain("UNION ALL");
   expect(pendingSourceProjectionMigration).toContain("CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source");
   expect(pendingSourceProjectionMigration).toContain(") IS (");
   expect(pendingSourceProjectionMigration).toContain("commission_pending_tahawy_lines");
