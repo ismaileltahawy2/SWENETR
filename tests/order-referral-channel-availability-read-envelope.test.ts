@@ -78,6 +78,59 @@ test("fulfilled horizontal eligibility does not accept an unconfirmed empty ledg
   expect(result.horizontalReferralEligibilityDecisions).toEqual([]);
 });
 
+
+test("horizontal eligibility never borrows a newer open episode for an older route", async () => {
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(..._values: unknown[]) {
+          return {
+            first: async () => sql.includes("verification_status")
+              ? { verification_status: "verified" }
+              : {
+                  prior_fulfilled_sales: 3,
+                  stock_at_decision: 4,
+                  route_episode_id: "episode-from-route",
+                  stockout_episode_id: null,
+                },
+            all: async () => ({ success: true, results: [] }),
+          };
+        },
+      };
+    },
+  };
+  const result = await resolveHorizontalReferralEligibilityEvidence({
+    db: db as never,
+    order: { id: "old-route-order", canonical_product_id: "canonical-product" },
+    executingMerchantId: "merchant-executor",
+    expectedJourneyStatus: "order_pending",
+    journeyHops: [{
+      id: "old-route-hop",
+      hopIndex: 1,
+      originalProductId: "old-origin",
+      originalMerchantId: "merchant-referrer",
+      receivingProductId: "next-listing",
+      receivingMerchantId: "merchant-executor",
+      canonicalProductId: "canonical-product",
+      manufacturingYear: "2025",
+      routeStatus: "restock_notified",
+      stockoutEpisodeId: "episode-from-route",
+    }],
+    referrers: [{
+      merchantId: "merchant-referrer",
+      hopIndex: 1,
+      role: "horizontal_route_referrer",
+    }],
+  });
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.horizontalReferralEligibilityDecisions[0]).toMatchObject({
+    stockoutEpisodeId: null,
+    entitlementSequence: null,
+    eligible: true,
+    reason: "eligible_in_stock",
+  });
+});
+
 test("the route availability and horizontal eligibility loaders explicitly require successful D1 result envelopes", () => {
   const routeLoader = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
   const eligibilityLoader = readFileSync(new URL("../src/lib/commerce/horizontal-referral-eligibility-evidence.ts", import.meta.url), "utf8");
