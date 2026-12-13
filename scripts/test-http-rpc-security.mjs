@@ -46,6 +46,8 @@ function assertAuthenticatedFulfillmentOrderFixtures(sql) {
     "rpc-order-association-remainder",
     "rpc-order-association-no-eligible",
     "rpc-order-association-race",
+    "rpc-order-legacy-restatement",
+    "rpc-order-legacy-restatement-usd",
   ];
   const expected = new Set(expectedOrderIds);
   const found = new Set();
@@ -110,7 +112,7 @@ function assertAuthenticatedFulfillmentOrderFixtures(sql) {
   if (missing.length) {
     throw new Error("Missing authenticated customer identity in fulfillment fixtures: " + missing.join(", "));
   }
-  console.log("[http-rpc-security] preflight verified all seven fulfillment/Association fixtures use the authenticated customer principal.");
+  console.log("[http-rpc-security] preflight verified all nine fulfillment and legacy-allocation fixtures use the authenticated customer principal.");
 }
 
 function addApprovedCurrencySnapshotToProductInserts(sql) {
@@ -1066,9 +1068,9 @@ DROP TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot;
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-legacy-restatement','rpc-merchant-a','RPC legacy restatement fixture',1000,'EGP',1,'active');
 INSERT INTO orders
-  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,customer_user_id)
 VALUES
-  ('rpc-order-legacy-restatement','rpc-product-legacy-restatement','rpc-merchant-a','Legacy Restatement Customer','01000000030','Local legacy restatement test',1,1000,1000,1000,'EGP','accepted','pending');
+  ('rpc-order-legacy-restatement','rpc-product-legacy-restatement','rpc-merchant-a','Legacy Restatement Customer','01000000030','Local legacy restatement test',1,1000,1000,1000,'EGP','accepted','pending','rpc-customer-a');
 INSERT INTO commission_allocations
   (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,
    project_share_minor,referral_share_minor,association_pool_minor,rule_version,status)
@@ -1079,9 +1081,9 @@ UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement';
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-legacy-restatement-usd','rpc-merchant-a','RPC legacy USD restatement fixture',1000,'USD',1,'active');
 INSERT INTO orders
-  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,customer_user_id)
 VALUES
-  ('rpc-order-legacy-restatement-usd','rpc-product-legacy-restatement-usd','rpc-merchant-a','Legacy USD Restatement Customer','01000000031','Local legacy USD restatement test',1,1000,1000,1000,'USD','accepted','pending');
+  ('rpc-order-legacy-restatement-usd','rpc-product-legacy-restatement-usd','rpc-merchant-a','Legacy USD Restatement Customer','01000000031','Local legacy USD restatement test',1,1000,1000,1000,'USD','accepted','pending','rpc-customer-a');
 INSERT INTO commission_allocations
   (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,
    project_share_minor,referral_share_minor,association_pool_minor,rule_version,status)
