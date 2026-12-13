@@ -3098,6 +3098,57 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (independentAttemptTwo.response.status >= 500 || !isSuccessfulServerFunctionResult(independentAttemptTwo)) {
     throw new Error("Independent merchant F could not create its second permitted route attempt: HTTP " + independentAttemptTwo.response.status + " " + independentAttemptTwo.body.slice(0, 900));
   }
+  // A pending customer order must defer the third-route terminal hide. Replenish
+  // the origin, reserve its only unit through real checkout, then prove the same
+  // third-attempt key succeeds only after the customer order is fulfilled.
+  const independentOriginRestock = await postServerFunction(restockMerchantProductId, {
+    productId: "rpc-product-stockout-origin-f",
+    quantity: 1,
+    idempotencyKey: "10000000-0000-4000-8000-000000000094",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (independentOriginRestock.response.status >= 500 || independentOriginRestock.okValue?.s !== 2) {
+    throw new Error("Merchant F could not replenish the independent origin before the unresolved-order terminal-hide case: "
+      + independentOriginRestock.body.slice(0, 900));
+  }
+  const terminalHidePendingOrder = await postOrder({
+    productId: "rpc-product-stockout-origin-f",
+    customerName: "Terminal Hide Pending Order",
+    phone: "01000000094",
+    address: "Local terminal-hide pending-order fixture",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000095",
+  }, { cookie: "swenetr_session=rpc-session-customer-a" });
+  if (terminalHidePendingOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(terminalHidePendingOrder)) {
+    throw new Error("Authenticated customer could not reserve the replenished origin unit for terminal-hide deferral: "
+      + terminalHidePendingOrder.body.slice(0, 1000));
+  }
+  const pendingTerminalHideAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-i",
+    idempotencyKey: "10000000-0000-4000-8000-000000000065",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (pendingTerminalHideAttempt.response.status >= 500 || !isRejectedServerFunctionResult(pendingTerminalHideAttempt)) {
+    throw new Error("Third stockout route hid an origin listing while a pending customer order still depended on it: "
+      + pendingTerminalHideAttempt.body.slice(0, 1000));
+  }
+  const pendingTerminalHideState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin-f' AND r.attempt_no=3)||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095')||'|'||(SELECT status FROM merchant_product_stockout_episodes WHERE merchant_id='rpc-merchant-f' AND canonical_product_id='rpc-canonical-stockout' AND episode_number=2);"]);
+  if (!pendingTerminalHideState.includes("2|0|active|0|pending|open")) {
+    throw new Error("Deferred third-route attempt changed route/notification evidence or retired an origin with an unresolved order: "
+      + pendingTerminalHideState);
+  }
+  const terminalHideOrderId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095';"])
+    .match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!terminalHideOrderId) throw new Error("Could not recover the pending customer order ID for terminal-hide deferral.");
+  const resolveTerminalHideOrder = await postServerFunction(id, { orderId: terminalHideOrderId, status: "fulfilled" },
+    { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (resolveTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(resolveTerminalHideOrder)) {
+    throw new Error("Merchant F could not fulfill the pending origin order before retrying terminal hide: "
+      + resolveTerminalHideOrder.body.slice(0, 1100));
+  }
   const independentAttemptThree = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin-f",
     receivingProductId: "rpc-product-stockout-receiver-i",
