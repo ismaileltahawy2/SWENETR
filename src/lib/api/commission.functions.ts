@@ -62,7 +62,7 @@ import { summarizeCommissionRestatementRowsByCurrency } from "../commerce/commis
 export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ method: "GET" }).validator(z.object({
   offset: z.number().int().min(0).max(1_000_000).default(0),
   limit: z.number().int().min(1).max(250).default(100),
-})).handler(async ({ data }) => {
+}).default({ offset: 0, limit: 100 })).handler(async ({ data }) => {
   setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
