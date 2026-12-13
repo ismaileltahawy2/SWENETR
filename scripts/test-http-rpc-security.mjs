@@ -1410,6 +1410,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
 
   const id = findRpcId("updateOrderStatus");
+  const partiallyCancelOrderId = findRpcId("partiallyCancelOrder");
   const placeOrderId = findRpcId("placeOrder");
   // This disposable integration worker explicitly tests the post-launch 250bp path.
   // Production remains default-off; the protected test binding is set in its isolated Wrangler config.
@@ -5117,6 +5118,132 @@ INSERT INTO orders (
     throw new Error("Restock did not atomically add stock, close the exact episode, and preserve one event: " + restockState);
   }
   console.log("[http-rpc-security] authenticated merchant restock closed its exact stockout episode, exact replay was idempotent, altered replay was rejected, and cross-merchant restock was denied.");
+
+  const partialCancellationPayload = {
+    orderId: "rpc-order-partial-customer",
+    quantity: 1,
+    reason: "Customer requested one-unit cancellation",
+    idempotencyKey: "rpc-partial-customer-0001",
+  };
+  const unauthenticatedPartialCancellation = await postServerFunction(
+    partiallyCancelOrderId, partialCancellationPayload,
+  );
+  if (unauthenticatedPartialCancellation.response.status >= 500
+    || !isRejectedServerFunctionResult(unauthenticatedPartialCancellation)) {
+    throw new Error("Unauthenticated caller was not denied partial cancellation: "
+      + unauthenticatedPartialCancellation.body.slice(0, 1000));
+  }
+  const foreignMerchantPartialCancellation = await postServerFunction(
+    partiallyCancelOrderId,
+    { ...partialCancellationPayload, idempotencyKey: "rpc-partial-foreign-0001" },
+    { cookie: "swenetr_session=rpc-session-merchant-b" },
+  );
+  if (foreignMerchantPartialCancellation.response.status >= 500
+    || !isRejectedServerFunctionResult(foreignMerchantPartialCancellation)) {
+    throw new Error("A non-owning merchant was allowed to partially cancel another merchant's order: "
+      + foreignMerchantPartialCancellation.body.slice(0, 1000));
+  }
+  const partialCancellation = await postServerFunction(
+    partiallyCancelOrderId, partialCancellationPayload,
+    { cookie: "swenetr_session=rpc-session-customer-a" },
+  );
+  if (partialCancellation.response.status >= 500
+    || !isSuccessfulServerFunctionResult(partialCancellation)) {
+    throw new Error("Authenticated customer partial cancellation failed through Worker RPC: HTTP "
+      + partialCancellation.response.status + " " + partialCancellation.body.slice(0, 1200));
+  }
+  const partialCancellationState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||o.quantity||'|'||o.total_minor||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='partially_cancelled')||'|'||(SELECT remaining_quantity FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT remaining_gross_minor FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT cancelled_gross_minor FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT CASE WHEN original_commission_minor=remaining_commission_minor+cancelled_commission_minor AND original_buyer_commission_minor>=remaining_buyer_commission_minor+cancelled_buyer_commission_minor AND original_seller_commission_minor>=remaining_seller_commission_minor+cancelled_seller_commission_minor THEN 1 ELSE 0 END FROM order_quantity_adjustments WHERE order_id=o.id) FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-partial-customer';",
+  ]);
+  if (!partialCancellationState.includes("3|3|3000|1|1|2|2000|1000|1")) {
+    throw new Error("Partial cancellation did not preserve immutable order facts, restore exactly one unit, and append one conserving adjustment/event: "
+      + partialCancellationState);
+  }
+  const partialCancellationReplay = await postServerFunction(
+    partiallyCancelOrderId, partialCancellationPayload,
+    { cookie: "swenetr_session=rpc-session-customer-a" },
+  );
+  if (partialCancellationReplay.response.status >= 500
+    || !isSuccessfulServerFunctionResult(partialCancellationReplay)) {
+    throw new Error("Exact partial-cancellation replay was not idempotently acknowledged: "
+      + partialCancellationReplay.body.slice(0, 1000));
+  }
+  const partialCancellationChangedReplay = await postServerFunction(
+    partiallyCancelOrderId,
+    { ...partialCancellationPayload, quantity: 2 },
+    { cookie: "swenetr_session=rpc-session-customer-a" },
+  );
+  if (partialCancellationChangedReplay.response.status >= 500
+    || !isRejectedServerFunctionResult(partialCancellationChangedReplay)) {
+    throw new Error("Changed partial-cancellation payload reused a committed idempotency key: "
+      + partialCancellationChangedReplay.body.slice(0, 1000));
+  }
+  const partialCancellationReplayState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-partial-customer';",
+  ]);
+  if (!partialCancellationReplayState.includes("3|1|1")) {
+    throw new Error("Partial-cancellation replay or altered-payload denial changed stock or append-only evidence: "
+      + partialCancellationReplayState);
+  }
+
+  const concurrentPartialPayload = {
+    orderId: "rpc-order-partial-concurrent",
+    quantity: 1,
+    reason: "Concurrent exact retry",
+    idempotencyKey: "rpc-partial-concurrent-0001",
+  };
+  const concurrentPartialAttempts = await Promise.all([
+    postServerFunction(partiallyCancelOrderId, concurrentPartialPayload,
+      { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(partiallyCancelOrderId, concurrentPartialPayload,
+      { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  if (concurrentPartialAttempts.some(result => result.response.status >= 500
+    || !isSuccessfulServerFunctionResult(result))) {
+    throw new Error("Concurrent exact partial-cancellation requests did not converge through Worker RPC: "
+      + JSON.stringify(concurrentPartialAttempts.map(result => ({
+        status: result.response.status, body: result.body.slice(0, 900),
+      }))));
+  }
+  const concurrentPartialState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-partial-concurrent';",
+  ]);
+  if (!concurrentPartialState.includes("3|1|1")) {
+    throw new Error("Concurrent partial-cancellation replay duplicated stock restoration or adjustment evidence: "
+      + concurrentPartialState);
+  }
+
+  const failedPartialCancellation = await postServerFunction(
+    partiallyCancelOrderId,
+    {
+      orderId: "rpc-order-partial-failure",
+      quantity: 1,
+      reason: "Injected atomic rollback",
+      idempotencyKey: "rpc-partial-failure-0001",
+    },
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (failedPartialCancellation.response.status >= 500
+    || !isRejectedServerFunctionResult(failedPartialCancellation)) {
+    throw new Error("Injected partial-cancellation stock failure was not returned as a safe denial: "
+      + failedPartialCancellation.body.slice(0, 1000));
+  }
+  const failedPartialState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-partial-failure';",
+  ]);
+  if (!failedPartialState.includes("2|0|0")) {
+    throw new Error("Injected partial-cancellation failure left a partial adjustment, event, or stock mutation: "
+      + failedPartialState);
+  }
+  console.log("[http-rpc-security] partial cancellation covered customer/merchant ownership, unauthenticated denial, exact and altered replay, concurrent same-key convergence, immutable order snapshots, one-time stock restoration, and atomic D1 rollback.");
 
   console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
 
