@@ -155,7 +155,8 @@ test("customer and merchant order projections expose remaining quantity and fina
     merchantUi.indexOf("async function loadReferralCandidates"),
   );
   expect(merchantHandler).toContain("Keep the committed idempotency key until the refreshed order state is confirmed.");
-  expect(merchantHandler.indexOf("await refresh();"))
+  expect(merchantHandler).toContain("const refreshed = await refresh();");
+  expect(merchantHandler.indexOf("if (!refreshed)"))
     .toBeLessThan(merchantHandler.indexOf("delete next[orderId]"));
   const customerHandler = customerUi.slice(
     customerUi.indexOf("async function submitPartialCancellation"),
