@@ -157,6 +157,13 @@ test("customer and merchant order projections expose remaining quantity and fina
   expect(merchantHandler).toContain("Keep the committed idempotency key until the refreshed order state is confirmed.");
   expect(merchantHandler.indexOf("await refresh();"))
     .toBeLessThan(merchantHandler.indexOf("delete next[orderId]"));
+  const customerHandler = customerUi.slice(
+    customerUi.indexOf("async function submitPartialCancellation"),
+    customerUi.indexOf("async function requestGuestClaim"),
+  );
+  expect(customerHandler).toContain("if (!refreshed.ok)");
+  expect(customerHandler.indexOf("if (!refreshed.ok)"))
+    .toBeLessThan(customerHandler.indexOf("delete next[orderId]"));
 });
 
 test("adjustment events are bound to the exact immutable actor and order", () => {
