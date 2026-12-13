@@ -1447,7 +1447,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const unauthenticatedGuestClaimVerification = await postServerFunction(verifyGuestOrderClaimId, {
     orderId: "rpc-guest-claim-nonexistent",
-    requestToken: "rpc-guest-claim-invalid-request-token",
+    requestToken: "00000000-0000-4000-8000-000000000002",
     challengeId: "00000000-0000-4000-8000-000000000001",
     code: "00000000",
   });
