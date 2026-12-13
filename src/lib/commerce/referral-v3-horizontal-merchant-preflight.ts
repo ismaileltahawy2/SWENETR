@@ -143,7 +143,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       ORDER BY h.hop_index ASC, h.id ASC
     `).bind(orderId, executingMerchantId).all<PreflightRow>();
     const rows = response.results;
-    if (!Array.isArray(rows) || rows.length === 0) return unverified();
+    if (response.success !== true || !Array.isArray(rows) || rows.length === 0) return unverified();
     const first = rows[0];
     if (!first || first.orderId !== orderId || first.orderStatus !== "accepted"
       || first.orderMerchantId !== executingMerchantId
