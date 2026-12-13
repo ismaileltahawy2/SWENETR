@@ -1590,3 +1590,9 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - The same order is then accepted and fulfilled through the merchant Worker RPC. Two concurrent requests with the exact third-route key must converge on one terminal route, persist both notifications, and retire the origin; the final assertion also requires the order to be fulfilled and no pending/accepted origin orders to remain.
 - HTTP/RPC harness commits: 11b05bd3d2ecad4d4bbbd6f1d659a399d1d1e250, ef6566c37ce8565cc4c79760180c33579918d806, c989312dd24dcafc65b8d2d69a2a97a14b418dd2.
 - Static review only. The HTTP/RPC harness, D1 replay, tests, lint, typecheck and build have not been executed on this head.
+
+## Pending-order protection for terminal stockout hide — 2026-12-13
+
+- Extended the Worker HTTP/RPC scenario for the third referral attempt: replenish the origin, place a real customer order against its last unit, verify the third attempt is rejected without a route/notification/hide side effect, accept and fulfill that order through the merchant RPC, then retry the same third-attempt idempotency key concurrently.
+- The final D1 assertion verifies one terminal route, two recipient notifications, a paused/deleted zero-stock origin, and no remaining pending/accepted orders; exact terminal replay must not duplicate records.
+- This is source-level test coverage only until the Worker HTTP/RPC harness and its D1 fixtures are executed successfully.
