@@ -1,7 +1,8 @@
 -- Bind each referral route to the exact merchant/canonical stockout episode
 -- that authorized it. Historical rows are associated only when their creation
--- timestamp falls inside an episode's observed lifetime; ambiguous rows remain
--- NULL and therefore cannot authorize a later episode's special restock path.
+-- timestamp falls inside an episode's observed lifetime. A uniquely backfillable
+-- open episode is used for legacy rows; ambiguous rows remain NULL and force
+-- restock closure to fail closed instead of guessing which cycle owns the route.
 ALTER TABLE stockout_referral_routes
   ADD COLUMN stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id);
 
