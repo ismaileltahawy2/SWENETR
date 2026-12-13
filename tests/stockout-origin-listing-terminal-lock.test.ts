@@ -82,7 +82,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
 
     // A caller cannot insert a route directly into a terminal state.
     expect(() => db.query(
-      "INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no) VALUES ('forged-route','origin-1','merchant-1','canonical-1','listing_hidden',3)",
+      "INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no,stockout_episode_id) VALUES ('forged-route','origin-1','merchant-1','canonical-1','listing_hidden',3,'episode-1')",
     ).run()).toThrow(/must begin in created status/);
 
     // Do not retire an origin while a pending order still depends on its reserved stock.
