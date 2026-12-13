@@ -671,9 +671,10 @@ if (!fulfillmentTransition.includes("UPDATE orders SET status='fulfilled'") ||
 if (!vaultTransitionWriter.includes("UPDATE orders SET status='fulfilled'") ||
     !vaultTransitionWriter.includes("EXISTS (SELECT 1 FROM commission_pending_vault") ||
     !fulfillmentHandler.includes("const fulfilledEventIndex=statements.length") ||
-    !fulfillmentHandler.includes("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)") ||
     !fulfillmentHandler.includes("const guardIndex=statements.length") ||
-    !fulfillmentHandler.includes("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)") ||
+    !fulfillmentHandler.includes("const requiredChangeIndexes=[0,1,fulfilledEventIndex,guardIndex") ||
+    !fulfillmentHandler.includes("requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)") ||
+    !fulfillmentHandler.includes("const batchResultInvalid=!Array.isArray(results)") ||
     !fulfillmentHandler.includes("await db.batch(statements as never)") ||
     !vaultFulfillmentGuard.includes("event_type,note,actor_user_id") ||
     !vaultFulfillmentGuard.includes("v.state='policy_review'")) {
