@@ -257,6 +257,16 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       ) AS has_terminal_hidden_open_episode
     `).get() as {has_terminal_hidden_open_episode:number};
     expect(secondCycleClassification.has_terminal_hidden_open_episode).toBe(0);
+    db.query("UPDATE products SET stock=1 WHERE id='new-listing'").run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('second-cycle-merchant-restock','merchant-1','new-listing','canonical-1',
+        'merchant-1','merchant_restock',1,0,1,'second-cycle-restock-key','2026-12-13T00:03:00.000Z')
+    `).run();
+    expect(db.query("SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?")
+      .get(secondEpisode?.id)).toEqual({status:"closed",closed_by_restock_event_id:"second-cycle-merchant-restock"});
 
     // Once the episode is closed, the terminal route remains historical evidence
     // but must no longer force the first-restock event kind.
