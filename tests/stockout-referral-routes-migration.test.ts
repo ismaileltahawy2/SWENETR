@@ -406,6 +406,7 @@ for (const [maxMigration, seedRouteSales] of [
   [Number.POSITIVE_INFINITY, true],
   [120, true],
   [135, true],
+  [389, true],
   [Number.POSITIVE_INFINITY, false],
 ] as const) {
   const baseline = createDatabase(maxMigration, seedRouteSales);
