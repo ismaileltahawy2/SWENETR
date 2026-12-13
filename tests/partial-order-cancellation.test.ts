@@ -150,6 +150,13 @@ test("customer and merchant order projections expose remaining quantity and fina
   expect(fullCancellation).toContain("o.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=o.id),0)");
   expect(customerUi).toContain("partiallyCancelOrder");
   expect(merchantUi).toContain("partiallyCancelOrder");
+  const merchantHandler = merchantUi.slice(
+    merchantUi.indexOf("async function partiallyCancelMerchantOrder"),
+    merchantUi.indexOf("async function loadReferralCandidates"),
+  );
+  expect(merchantHandler).toContain("Keep the committed idempotency key until the refreshed order state is confirmed.");
+  expect(merchantHandler.indexOf("await refresh();"))
+    .toBeLessThan(merchantHandler.indexOf("delete next[orderId]"));
 });
 
 test("adjustment events are bound to the exact immutable actor and order", () => {
