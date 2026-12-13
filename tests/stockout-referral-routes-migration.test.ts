@@ -3111,6 +3111,47 @@ test("0385 permits terminal hide after the accepted origin order is fulfilled", 
 });
 
 
+test("0385 permits terminal hide after cancellation once the origin stock is exhausted again", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db,{id:"0385-cancelled-route-1",attemptNo:1,idempotencyKey:"0385-cancelled-route-key-1"});
+    markRouteNotified(db,"0385-cancelled-route-1");
+    insertRoute(db,{id:"0385-cancelled-route-2",receivingProductId:"receiver-product-b",attemptNo:2,idempotencyKey:"0385-cancelled-route-key-2"});
+    markRouteNotified(db,"0385-cancelled-route-2");
+    insertRoute(db,{id:"0385-cancelled-route-3",receivingProductId:"receiver-product-c",attemptNo:3,idempotencyKey:"0385-cancelled-route-key-3"});
+    markRouteNotified(db,"0385-cancelled-route-3");
+    insertSharedPayerOrderFixture(db,{
+      id:"0385-cancelled-order",
+      productId:"origin-product",
+      merchantId:"merchant-a",
+      customerName:"Cancelled Order",
+      customerPhone:"0000000000",
+      deliveryAddress:"0385 migration cancellation contract",
+      quantity:1,
+      unitPriceMinor:1000,
+      totalMinor:1000,
+      canonicalProductId:"canonical-1",
+      idempotencyKey:"0385-cancelled-order-key",
+      status:"cancelled",
+    });
+
+    // Cancellation removes the unresolved-order blocker. The origin remains
+    // at zero stock here because the restored unit has since been consumed.
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='0385-cancelled-route-3'",
+    ).run()).not.toThrow();
+    expect(db.query(
+      "SELECT route_status FROM stockout_referral_routes WHERE id='0385-cancelled-route-3'",
+    ).get()).toEqual({route_status:"listing_hidden"});
+    expect(db.query(
+      "SELECT status,deleted_at,stock FROM products WHERE id='origin-product'",
+    ).get()).toMatchObject({status:"paused",stock:0});
+  } finally {
+    db.close();
+  }
+});
+
+
 test("a replacement listing starts a fresh referral attempt sequence after the terminal episode closes", () => {
   const db = createDatabase();
 
