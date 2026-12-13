@@ -1,18 +1,28 @@
 -- 0392: keep canonical pending-source provenance checks below SQLite's
--- expression-tree limit. The previous guard joined every projection family
--- into one 220-conjunction WHEN expression. This view emits the exact rows
--- that are permitted to enter the canonical memo journal; the trigger uses
--- one NULL-safe row-value comparison instead of a deeply nested predicate.
+-- expression-tree and compound-SELECT limits. The former guard joined every
+-- projection family into one 220-conjunction predicate. Each exact source
+-- family is now a single-SELECT view; the trigger checks each projection with
+-- a NULL-safe row-value comparison and no compound SELECT is required.
 DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source;
-DROP VIEW IF EXISTS commission_ledger_pending_source_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_hold_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_buyer_payer_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_seller_payer_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_hold_tahawy_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_buyer_payer_tahawy_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_seller_payer_tahawy_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_tahawy_hold_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_vault_tahawy_line_projection;
+DROP VIEW IF EXISTS commission_ledger_pending_destination_line_projection;
 
-CREATE VIEW commission_ledger_pending_source_projection (
+CREATE VIEW commission_ledger_pending_vault_hold_projection (
+
   id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
   entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
   currency,currency_minor_unit_precision,currency_definition_version_id,
   amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
   source_currency_definition_version_id,source_amount_minor,direction,
   commission_policy_version,destination_policy_version,source_sha256
+
 ) AS
 SELECT
   'commission-hold:'||v.id,'commission_pending_vault',v.id,v.order_id,NULL,
@@ -21,9 +31,18 @@ SELECT
   'currency_minor',v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   v.commission_total_minor,NULL,NULL,NULL,NULL,NULL,'memo',
   v.commission_policy_version,v.destination_policy_version,v.payload_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_buyer_payer_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-buyer-payer:'||v.id,'commission_pending_vault',v.id||':buyer',v.order_id,NULL,
   'commission-ledger:buyer-payer:'||v.id,v.created_at,
@@ -31,9 +50,18 @@ SELECT
   'currency_minor',v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   v.buyer_commission_minor,NULL,NULL,NULL,NULL,NULL,'memo',
   v.commission_policy_version,v.destination_policy_version,v.payload_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_seller_payer_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-seller-payer:'||v.id,'commission_pending_vault',v.id||':seller',v.order_id,NULL,
   'commission-ledger:seller-payer:'||v.id,v.created_at,
@@ -41,9 +69,18 @@ SELECT
   'currency_minor',v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   v.seller_commission_minor,NULL,NULL,NULL,NULL,NULL,'memo',
   v.commission_policy_version,v.destination_policy_version,v.payload_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_hold_tahawy_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-hold-tahawy:'||v.id,'commission_pending_vault',v.id||':commission-total-tahawy',v.order_id,NULL,
   'commission-ledger:hold-tahawy:'||v.id,v.created_at,
@@ -53,9 +90,18 @@ SELECT
   v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   CAST(v.gross_minor AS TEXT),'memo',v.commission_policy_version,v.destination_policy_version,
   v.effective_payer_snapshot_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_buyer_payer_tahawy_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-buyer-payer-tahawy:'||v.id,'commission_pending_vault',v.id||':buyer-payer-tahawy',v.order_id,NULL,
   'commission-ledger:buyer-payer-tahawy:'||v.id,v.created_at,
@@ -65,9 +111,18 @@ SELECT
   v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   CAST(v.gross_minor AS TEXT),'memo',v.commission_policy_version,v.destination_policy_version,
   v.effective_payer_snapshot_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_seller_payer_tahawy_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-seller-payer-tahawy:'||v.id,'commission_pending_vault',v.id||':seller-payer-tahawy',v.order_id,NULL,
   'commission-ledger:seller-payer-tahawy:'||v.id,v.created_at,
@@ -77,9 +132,18 @@ SELECT
   v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   CAST(v.gross_minor AS TEXT),'memo',v.commission_policy_version,v.destination_policy_version,
   v.effective_payer_snapshot_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_tahawy_hold_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-tahawy-hold:'||v.id,'commission_pending_vault',v.id||':tahawy:hold',v.order_id,NULL,
   'commission-ledger:tahawy-hold:'||v.id,v.created_at,
@@ -88,9 +152,18 @@ SELECT
   v.currency,v.currency_minor_unit_precision,v.currency_definition_version_id,
   CAST(v.gross_minor AS TEXT),'memo',v.commission_policy_version,v.destination_policy_version,
   v.payload_sha256
-FROM commission_pending_vault v
+FROM commission_pending_vault v;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_vault_tahawy_line_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-tahawy-entry:'||l.id,'commission_pending_vault',v.id||':tahawy:line:'||l.id,l.order_id,l.id,
   l.idempotency_key,l.created_at,
@@ -111,9 +184,18 @@ SELECT
   v.payload_sha256
 FROM commission_pending_tahawy_lines l
 JOIN commission_pending_vault v ON v.id=l.vault_id
-WHERE l.order_id IS v.order_id
+WHERE l.order_id IS v.order_id;
 
-UNION ALL
+CREATE VIEW commission_ledger_pending_destination_line_projection (
+
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+
+) AS
 SELECT
   'commission-entry:'||l.id,'commission_pending_destination_lines',l.id,l.order_id,l.id,
   'commission-ledger:entitlement:'||l.id,l.created_at,
@@ -135,26 +217,203 @@ JOIN commission_pending_vault v ON v.id=l.vault_id;
 
 CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source
 BEFORE INSERT ON commission_ledger_entries
-WHEN NOT EXISTS (
-  SELECT 1
-  FROM commission_ledger_pending_source_projection s
-  WHERE s.id=NEW.id AND s.source_table=NEW.source_table
-    AND (
-    NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
-    NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
-    NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
-    NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
-    NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
-    NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
-    NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
-    NEW.destination_policy_version,NEW.source_sha256
-  ) IS (
-    s.id,s.source_table,s.source_id,s.order_id,s.line_id,
-    s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
-    s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
-    s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
-    s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
-    s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+WHEN NOT (
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_hold_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_buyer_payer_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_seller_payer_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_hold_tahawy_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_buyer_payer_tahawy_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_seller_payer_tahawy_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_tahawy_hold_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_vault_tahawy_line_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
+  )
+  OR
+  EXISTS (
+    SELECT 1 FROM commission_ledger_pending_destination_line_projection s
+    WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+      AND (
+        NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
+        NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
+        NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
+        NEW.currency,NEW.currency_minor_unit_precision,NEW.currency_definition_version_id,
+        NEW.amount_minor,NEW.amount_tahawy,NEW.source_currency,
+        NEW.source_currency_minor_unit_precision,NEW.source_currency_definition_version_id,
+        NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
+        NEW.destination_policy_version,NEW.source_sha256
+      ) IS (
+        s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+        s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+        s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+        s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+        s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+        s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
+      )
   )
 )
 BEGIN
