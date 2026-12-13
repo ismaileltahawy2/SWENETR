@@ -116,6 +116,50 @@ test("canonical journal guard accepts exact vault and destination projections on
     insertPayer("seller", 125);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 3 });
 
+    const payerSnapshotSha = "b".repeat(64);
+    db.query(`UPDATE commission_pending_vault SET
+      effective_payer_snapshot_sha256=?,
+      effective_payer_commission_total_tahawy='1000000',
+      effective_payer_buyer_commission_tahawy='500000',
+      effective_payer_seller_commission_tahawy='500000'
+      WHERE id='vault-1'`).run(payerSnapshotSha);
+    const insertTahawyPayer = (
+      side: "hold" | "buyer" | "seller",
+      amount: string,
+      sourceHash = payerSnapshotSha,
+      reason = "exact_equal_125bp_tahawy_payer_snapshot",
+    ) => {
+      const hold = side === "hold";
+      const buyer = side === "buyer";
+      const idPrefix = hold ? "commission-hold-tahawy" : `commission-${side}-payer-tahawy`;
+      const sourceSuffix = hold ? "commission-total-tahawy" : `${side}-payer-tahawy`;
+      const keyPrefix = hold ? "hold-tahawy" : `${side}-payer-tahawy`;
+      db.query(`
+        INSERT INTO commission_ledger_entries (
+          id,source_table,source_id,order_id,entry_kind,account_code,component,
+          disposition,reason,unit_domain,amount_tahawy,direction,
+          commission_policy_version,destination_policy_version,source_sha256,
+          idempotency_key,created_at,source_currency,
+          source_currency_minor_unit_precision,source_currency_definition_version_id,source_amount_minor
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        `${idPrefix}:vault-1`, "commission_pending_vault", `vault-1:${sourceSuffix}`, "order-1",
+        hold ? "commission_hold" : "entitlement",
+        hold ? "commission_pending" : buyer ? "buyer_commission" : "seller_commission",
+        hold ? "commission_total" : buyer ? "buyer_payer" : "seller_payer",
+        "policy_review", reason, "tahawy_units", amount, "memo",
+        "commission-policy-v5", "destination-v2", sourceHash,
+        `commission-ledger:${keyPrefix}:vault-1`, "2026-11-26T12:00:00.000Z",
+        "EGP", 2, "egp-v1", "10000",
+      );
+    };
+    expect(() => insertTahawyPayer("buyer", "500001")).toThrow();
+    expect(() => insertTahawyPayer("seller", "500000", "c".repeat(64))).toThrow();
+    insertTahawyPayer("hold", "1000000");
+    insertTahawyPayer("buyer", "500000");
+    insertTahawyPayer("seller", "500000");
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 9 });
+
     db.query(`INSERT INTO commission_pending_destination_lines VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run("line-1", "vault-1", "order-1", "destination-v2", "project", "project", "swenetr_project",
         "retained", "project_share", "EGP", 2, "egp-v1", 125, "2026-11-26T12:01:00.000Z");
@@ -141,7 +185,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { recipient: "forged-recipient" })).toThrow();
     expect(() => insertDestination("commission-ledger:entitlement:line-1", { includeTahawySource: true })).toThrow();
     insertDestination("commission-ledger:entitlement:line-1");
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 4 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 7 });
 
     const insertTahawyHold = (sourceAmount: string, precision = 2) => db.query(`
       INSERT INTO commission_ledger_entries (
@@ -159,7 +203,7 @@ test("canonical journal guard accepts exact vault and destination projections on
     expect(() => insertTahawyHold("10001")).toThrow();
     expect(() => insertTahawyHold("10000", 3)).toThrow();
     insertTahawyHold("10000");
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 5 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_ledger_entries").get()).toEqual({ count: 8 });
 
     db.query(`INSERT INTO commission_pending_tahawy_lines
       (id,vault_id,order_id,component,destination,recipient_id,disposition,reason,amount_tahawy,created_at,idempotency_key)
