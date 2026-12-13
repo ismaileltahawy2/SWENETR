@@ -1572,3 +1572,5 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added a pre-Worker D1 fixture preflight for all three partial-cancellation scenarios. It now refuses to start the HTTP/RPC worker unless each fixture has the authenticated customer principal, exact current minor-unit and TAHAWY payer snapshots, and the expected pre-reserved stock. Commit `ab3cd69d7fd35df6357e834ee0ada4915192f0a1`. Static only; no tests were run.
 
 - Added an HTTP/RPC boundary case proving that a partial-cancellation request equal to the entire remaining quantity is rejected without changing stock, adjustment rows or events. Commit `a0aeecabbf9254d46e99e3ba7ed6ff8e55fffa9a`. Static only; the Worker script remains unexecuted pending completion of the review hold.
+
+- The partial-cancellation UI contract now also asserts that the merchant dashboard refresh API exposes an explicit `Promise<boolean>` result, so the handler cannot regress to treating a swallowed read failure as a successful readback. Contract commit `1eb6e9c33fc348f19e15b96e651b6af350d53fc0`. Static only.
