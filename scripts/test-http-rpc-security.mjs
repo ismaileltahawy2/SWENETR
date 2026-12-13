@@ -240,6 +240,9 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
 
 const CURRENT_FULFILLMENT_FIXTURE_IDS = new Set([
   "rpc-order-fulfill",
+  "rpc-order-partial-customer",
+  "rpc-order-partial-concurrent",
+  "rpc-order-partial-failure",
   "rpc-order-referral-settlement",
   "rpc-order-referral-tree-settlement",
   "rpc-order-fulfill-failure",
@@ -1082,6 +1085,12 @@ VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-cancel','rpc-merchant-a','RPC cancellation fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-partial-customer','rpc-merchant-a','RPC partial cancellation customer fixture',1000,'EGP',2,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-partial-concurrent','rpc-merchant-a','RPC partial cancellation concurrency fixture',1000,'EGP',2,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-partial-failure','rpc-merchant-a','RPC partial cancellation rollback fixture',1000,'EGP',2,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-fulfill','rpc-merchant-a','RPC fulfillment fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-fulfill-failure','rpc-merchant-a','RPC ledger rollback fixture',1000,'EGP',4,'active');
@@ -1134,6 +1143,9 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-cancel','rpc-product-cancel','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,customer_user_id) VALUES ('rpc-order-partial-customer','rpc-product-partial-customer','rpc-merchant-a','RPC Partial Customer','01000000000','Local test only',3,1000,3000,3000,'EGP','accepted','pending','rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,customer_user_id) VALUES ('rpc-order-partial-concurrent','rpc-product-partial-concurrent','rpc-merchant-a','RPC Partial Customer','01000000000','Local test only',3,1000,3000,3000,'EGP','accepted','pending','rpc-customer-a');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,customer_user_id) VALUES ('rpc-order-partial-failure','rpc-product-partial-failure','rpc-merchant-a','RPC Partial Customer','01000000000','Local test only',3,1000,3000,3000,'EGP','accepted','pending','rpc-customer-a');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-cancel-event-failure','rpc-merchant-a','RPC cancellation rollback fixture',1000,'EGP',3,'active');
 INSERT INTO orders
@@ -1244,6 +1256,12 @@ BEFORE INSERT ON order_events
 WHEN NEW.event_type='cancelled' AND NEW.order_id='rpc-order-cancel-event-failure'
 BEGIN
   SELECT RAISE(ABORT, 'forced cancellation audit failure');
+END;
+CREATE TRIGGER rpc_force_partial_stock_restore_failure
+BEFORE UPDATE OF stock ON products
+WHEN OLD.id='rpc-product-partial-failure' AND NEW.stock>OLD.stock
+BEGIN
+  SELECT RAISE(ABORT, 'forced partial stock restore failure');
 END;
 CREATE TRIGGER rpc_force_order_insert_failure
 BEFORE INSERT ON orders
