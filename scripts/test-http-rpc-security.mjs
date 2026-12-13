@@ -5198,6 +5198,30 @@ INSERT INTO orders (
     throw new Error("Partial-cancellation replay or altered-payload denial changed stock or append-only evidence: "
       + partialCancellationReplayState);
   }
+  const partialCancellationWouldCloseOrder = await postServerFunction(
+    partiallyCancelOrderId,
+    {
+      orderId: "rpc-order-partial-customer",
+      quantity: 2,
+      reason: "Must leave one unit open",
+      idempotencyKey: "rpc-partial-close-guard-0001",
+    },
+    { cookie: "swenetr_session=rpc-session-customer-a" },
+  );
+  if (partialCancellationWouldCloseOrder.response.status >= 500
+    || !isRejectedServerFunctionResult(partialCancellationWouldCloseOrder)) {
+    throw new Error("Partial cancellation accepted a quantity that would cancel the entire remaining order: "
+      + partialCancellationWouldCloseOrder.body.slice(0, 1000));
+  }
+  const partialCancellationCloseGuardState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-partial-customer';",
+  ]);
+  if (!partialCancellationCloseGuardState.includes("3|1|1")) {
+    throw new Error("Rejected full-remainder partial cancellation changed stock or adjustment evidence: "
+      + partialCancellationCloseGuardState);
+  }
 
   const concurrentPartialPayload = {
     orderId: "rpc-order-partial-concurrent",
