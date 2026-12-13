@@ -15,11 +15,11 @@ import {
 
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
   first<T>(): Promise<T | null>;
 };
 
-export type ReferralV3FulfilledOrderEvidenceDb = ReferralV3HorizontalMerchantDb & {
+export type ReferralV3FulfilledOrderEvidenceDb = {
   prepare(sql: string): D1Statement;
 };
 
@@ -110,7 +110,7 @@ export async function loadReferralV3FulfilledOrderEvidence(
     const response = await db.prepare(
       "SELECT o.id,o.merchant_id,o.customer_user_id,o.status,a.id AS allocation_id FROM orders o JOIN commission_allocations a ON a.id=? AND a.order_id=o.id WHERE o.id=? AND o.status='fulfilled' LIMIT 2",
     ).bind(allocationId, orderId).all<FulfilledOrderRow>();
-    if (!Array.isArray(response.results) || response.results.length !== 1) return unavailable();
+    if (response.success !== true || !Array.isArray(response.results) || response.results.length !== 1) return unavailable();
     const order = response.results[0];
     if (!order || order.id !== orderId || order.status !== "fulfilled"
       || order.allocation_id !== allocationId || !clean(order.merchant_id)) return unavailable();
