@@ -611,8 +611,8 @@ contains_sql_fragment "$EXACT_PAYER_CAPTURE_SQL" "source_currency_minor_unit_pre
   exit 1
 }
 PENDING_SOURCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_ledger_insert_requires_pending_source';")"
-contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "source_amount_minor" || {
-  echo "D1 smoke check failed: canonical journal pending-source guard lost source amount identity" >&2
+contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "commission_ledger_pending_source_projection" || {
+  echo "D1 smoke check failed: canonical journal pending-source guard lost its bounded source projection" >&2
   exit 1
 }
 PENDING_SOURCE_PROJECTION_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='commission_ledger_pending_source_projection';")"
@@ -622,7 +622,8 @@ for PROJECTION_FRAGMENT in \
   "commission-seller-payer-tahawy:" \
   "commission-tahawy-entry:" \
   "commission-entry:" \
-  "effective_payer_snapshot_sha256"; do
+  "effective_payer_snapshot_sha256" \
+  "source_amount_minor"; do
   contains_sql_fragment "$PENDING_SOURCE_PROJECTION_SQL" "$PROJECTION_FRAGMENT" || {
     echo "D1 smoke check failed: canonical pending-source projection lost $PROJECTION_FRAGMENT" >&2
     exit 1
