@@ -120,6 +120,14 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
             SELECT 1 FROM stockout_referral_routes terminal
             WHERE terminal.original_merchant_id=?
               AND terminal.canonical_product_id=?
+              AND terminal.attempt_no=3
+              AND terminal.route_status='listing_hidden'
+              AND terminal.stockout_episode_id IS NULL
+          ) AS has_unbound_terminal_hidden_route,
+          EXISTS (
+            SELECT 1 FROM stockout_referral_routes terminal
+            WHERE terminal.original_merchant_id=?
+              AND terminal.canonical_product_id=?
               AND terminal.original_product_id=?
               AND terminal.attempt_no=3
               AND terminal.route_status='listing_hidden'
@@ -135,23 +143,29 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
           ) AS has_open_stockout_episode
       `).bind(
         actor.id,product.canonical_product_id,
+        actor.id,product.canonical_product_id,
         actor.id,product.canonical_product_id,product.id,
         product.canonical_product_id,
         actor.id,product.canonical_product_id,
       ).first<{
         has_terminal_hidden_open_episode:number;
+        has_unbound_terminal_hidden_route:number;
         is_terminal_hidden_origin:number;
         canonical_identity_verified:number;
         has_open_stockout_episode:number;
       }>();
       if (!classification
         || ![0,1].includes(classification.has_terminal_hidden_open_episode)
+        || ![0,1].includes(classification.has_unbound_terminal_hidden_route)
         || ![0,1].includes(classification.is_terminal_hidden_origin)
         || ![0,1].includes(classification.canonical_identity_verified)
         || ![0,1].includes(classification.has_open_stockout_episode)) {
         return {ok:false as const,message:"تعذر تحديد مسار إعادة التزويد بأمان؛ لم يتم تعديل المخزون."};
       }
       hasOpenStockoutEpisode = classification.has_open_stockout_episode;
+      if (classification.has_unbound_terminal_hidden_route === 1) {
+        return {ok:false as const,message:"تعذر ربط إحالة نهائية تاريخية بدورة نفاد محددة؛ أوقفنا إعادة التخزين لحين تسوية سجل الدورة دون تغيير المخزون."};
+      }
       if (classification.is_terminal_hidden_origin === 1) {
         return {ok:false as const,message:"هذا الإعلان أُحيل نهائيًا ولا يمكن إعادة فتحه؛ أنشئ إعلانًا مستقلًا للهوية نفسها."};
       }
