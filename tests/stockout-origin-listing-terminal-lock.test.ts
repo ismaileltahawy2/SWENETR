@@ -203,6 +203,10 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.query(
       "UPDATE canonical_product_identities SET verification_status='verified' WHERE id='canonical-1'",
     ).run();
+    // A depletion observed while canonical identity was unverified cannot open
+    // an episode retroactively. Reproduce a fresh verified depletion cycle.
+    db.query("UPDATE products SET stock=1 WHERE id='new-listing'").run();
+    db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
 
     const classification = db.query(`
       SELECT
