@@ -711,7 +711,9 @@ function decodeOkValue(wire) {
       // deliberate business-level result (for example, a non-disclosing
       // guest-claim verification denial), not a transport failure.
       const status = transportError != null && transportError !== false ? 3 : 2;
-      return { s: status, v: decoded };
+      // Preserve the harness discriminator used by existing assertions while exposing
+      // the decoded application payload separately from the transport status.
+      return { t: 2, s: status, v: decoded };
     }
     return result;
   }
