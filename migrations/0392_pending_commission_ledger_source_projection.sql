@@ -138,7 +138,8 @@ BEFORE INSERT ON commission_ledger_entries
 WHEN NOT EXISTS (
   SELECT 1
   FROM commission_ledger_pending_source_projection s
-  WHERE (
+  WHERE s.id=NEW.id AND s.source_table=NEW.source_table
+    AND (
     NEW.id,NEW.source_table,NEW.source_id,NEW.order_id,NEW.line_id,
     NEW.idempotency_key,NEW.created_at,NEW.entry_kind,NEW.account_code,
     NEW.component,NEW.recipient_id,NEW.disposition,NEW.reason,NEW.unit_domain,
