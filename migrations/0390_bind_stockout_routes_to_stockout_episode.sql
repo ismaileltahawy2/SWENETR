@@ -74,13 +74,6 @@ BEGIN
   SELECT RAISE(ABORT,'stockout referral route requires its exact open stockout episode');
 END;
 
-CREATE TRIGGER trg_stockout_route_episode_immutable
-BEFORE UPDATE OF stockout_episode_id ON stockout_referral_routes
-WHEN NEW.stockout_episode_id IS NOT OLD.stockout_episode_id
-BEGIN
-  SELECT RAISE(ABORT,'stockout route episode identity is immutable');
-END;
-
 -- The terminal-hide exception is scoped to the episode that owns the terminal
 -- route. Historical terminal routes must not force every later episode to use
 -- new_listing_stock; ordinary replenishment closes subsequent episodes normally.
