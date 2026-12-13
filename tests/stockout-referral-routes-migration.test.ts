@@ -245,7 +245,7 @@ function insertRoute(
   const hasEpisodes = Boolean(db.query(
     "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='merchant_product_stockout_episodes'",
   ).get());
-  const existingEpisode = hasEpisodes ? db.query(
+  let existingEpisode = hasEpisodes ? db.query(
     "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open' LIMIT 1",
   ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null : null;
   if (hasEpisodes && !existingEpisode) {
@@ -258,6 +258,9 @@ function insertRoute(
       db.query("UPDATE products SET stock=1 WHERE id=? AND stock=0").run(origin.id);
       db.query("UPDATE products SET stock=0 WHERE id=? AND stock=1").run(origin.id);
     }
+    existingEpisode = db.query(
+      "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open' LIMIT 1",
+    ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null;
   }
 
   const route = {
@@ -273,6 +276,7 @@ function insertRoute(
     originalStockAtRoute: 0,
     attemptNo: 1,
     idempotencyKey: "route-idempotency-1",
+    stockoutEpisodeId: existingEpisode?.id ?? "",
     ...overrides,
   };
   if (!Object.prototype.hasOwnProperty.call(overrides, "receivingMerchantId")) {
@@ -280,28 +284,28 @@ function insertRoute(
     if (receiver?.owner_id) route.receivingMerchantId = receiver.owner_id;
   }
 
+  const hasEpisodeBinding = (db.query("PRAGMA table_info(stockout_referral_routes)").all() as Array<{name:string}>)
+    .some((column) => column.name === "stockout_episode_id");
+  const routeColumns = [
+    "id", "original_product_id", "original_merchant_id",
+    "receiving_product_id", "receiving_merchant_id",
+    "canonical_product_id", "manufacturing_year",
+    "confirmed_fulfilled_sales", "identity_verified",
+    "original_stock_at_route", "attempt_no", "idempotency_key",
+    ...(hasEpisodeBinding ? ["stockout_episode_id"] : []),
+  ];
+  const routeValues: Array<string|number> = [
+    route.id, route.originalProductId, route.originalMerchantId,
+    route.receivingProductId, route.receivingMerchantId,
+    route.canonicalProductId, route.manufacturingYear,
+    route.confirmedFulfilledSales, route.identityVerified,
+    route.originalStockAtRoute, route.attemptNo, route.idempotencyKey,
+    ...(hasEpisodeBinding ? [String(route.stockoutEpisodeId)] : []),
+  ];
   db.query(
-    `INSERT INTO stockout_referral_routes
-      (id, original_product_id, original_merchant_id,
-       receiving_product_id, receiving_merchant_id,
-       canonical_product_id, manufacturing_year,
-       confirmed_fulfilled_sales, identity_verified,
-       original_stock_at_route, attempt_no, idempotency_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    route.id,
-    route.originalProductId,
-    route.originalMerchantId,
-    route.receivingProductId,
-    route.receivingMerchantId,
-    route.canonicalProductId,
-    route.manufacturingYear,
-    route.confirmedFulfilledSales,
-    route.identityVerified,
-    route.originalStockAtRoute,
-    route.attemptNo,
-    route.idempotencyKey,
-  );
+    `INSERT INTO stockout_referral_routes (${routeColumns.join(",")})
+     VALUES (${routeValues.map(() => "?").join(",")})`,
+  ).run(...routeValues);
 }
 
 function markRouteNotified(db: Database, routeId: string) {
