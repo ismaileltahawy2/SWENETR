@@ -4,6 +4,13 @@ import { readFileSync } from "node:fs";
 const api = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
+test("HTTP/RPC rejection assertions accept either transport errors or returned business denials", () => {
+  expect(httpRpcHarness).toContain("function isRejectedServerFunctionResult(result)");
+  expect(httpRpcHarness).toContain("result?.okValue?.s === 3");
+  expect(httpRpcHarness).toContain("result?.okValue?.v?.ok === false");
+  expect(httpRpcHarness).toContain("x.okValue?.v?.ok === true");
+});
+
 test("owner-only read RPCs assert controlled business denials rather than transport failures", () => {
   expect(httpRpcHarness).toContain("function isControlledBusinessDenial(result)");
   expect(httpRpcHarness).toContain("isControlledBusinessDenial(nonOwnerLedgerRead)");
