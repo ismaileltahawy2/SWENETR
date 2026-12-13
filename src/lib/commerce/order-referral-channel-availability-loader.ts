@@ -148,15 +148,22 @@ export async function loadOrderReferralChannelAvailability(
       horizontalReferralEligibilityDecisions:[],
     };
   }
-  const hopResult = await db.prepare(`SELECT id,journey_id,hop_index,route_id,predecessor_hop_id,
-      original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
-      canonical_product_id,manufacturing_year,route_status_snapshot
-    FROM stockout_route_chain_hops WHERE journey_id=? ORDER BY hop_index`)
+  const hopResult = await db.prepare(`SELECT hop.id,hop.journey_id,hop.hop_index,hop.route_id,hop.predecessor_hop_id,
+      hop.original_product_id,hop.original_merchant_id,hop.receiving_product_id,hop.receiving_merchant_id,
+      hop.canonical_product_id,hop.manufacturing_year,hop.route_status_snapshot,
+      route.stockout_episode_id AS route_stockout_episode_id
+    FROM stockout_route_chain_hops hop
+    JOIN stockout_referral_routes route ON route.id=hop.route_id
+      AND route.original_product_id=hop.original_product_id
+      AND route.original_merchant_id=hop.original_merchant_id
+      AND route.canonical_product_id=hop.canonical_product_id
+      AND route.stockout_episode_id IS NOT NULL
+    WHERE hop.journey_id=? ORDER BY hop.hop_index`)
     .bind(intent.session_id).all<{
       id:string;journey_id:string;hop_index:number;route_id:string;predecessor_hop_id:string|null;
       original_product_id:string;original_merchant_id:string;receiving_product_id:string;
       receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
-      route_status_snapshot:"restock_notified"|"listing_hidden";
+      route_status_snapshot:"restock_notified"|"listing_hidden";route_stockout_episode_id:string;
     }>();
   if (hopResult.success !== true || !Array.isArray(hopResult.results)) {
     return {
@@ -192,8 +199,8 @@ export async function loadOrderReferralChannelAvailability(
     };
   }
   try {
-    const journeyHops: Array<StockoutJourneyHopAttributionInput & { routeId: string }> = rows.map(hop=>({
-      hopIndex:hop.hop_index,routeId:hop.route_id,originalProductId:hop.original_product_id,
+    const journeyHops: Array<StockoutJourneyHopAttributionInput & { routeId: string; stockoutEpisodeId:string }> = rows.map(hop=>({
+      hopIndex:hop.hop_index,routeId:hop.route_id,stockoutEpisodeId:hop.route_stockout_episode_id,originalProductId:hop.original_product_id,
       originalMerchantId:hop.original_merchant_id,receivingProductId:hop.receiving_product_id,
       receivingMerchantId:hop.receiving_merchant_id,canonicalProductId:hop.canonical_product_id,
       manufacturingYear:hop.manufacturing_year,routeStatus:hop.route_status_snapshot,
@@ -211,7 +218,7 @@ export async function loadOrderReferralChannelAvailability(
       };
     }
     const journeyHopRows = rows.map((hop) => ({
-      id:hop.id,hopIndex:hop.hop_index,originalProductId:hop.original_product_id,
+      id:hop.id,hopIndex:hop.hop_index,stockoutEpisodeId:hop.route_stockout_episode_id,originalProductId:hop.original_product_id,
       originalMerchantId:hop.original_merchant_id,receivingProductId:hop.receiving_product_id,
       receivingMerchantId:hop.receiving_merchant_id,canonicalProductId:hop.canonical_product_id,
       manufacturingYear:hop.manufacturing_year,routeStatus:hop.route_status_snapshot,
