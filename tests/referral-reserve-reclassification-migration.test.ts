@@ -840,8 +840,8 @@ test("referral settlement cannot commit before both referral components are full
     // Exercise the same production batch writer called by the owner API.
     // The final reclassification deliberately exceeds the referral-tree cap;
     // the writer's batch must roll back the preparing header as well.
-    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("atomic-failure-reserve", "settlement-other-allocation", "referral", 1_000, "held_for_review");
+    // Reuse the existing held reserve for this allocation. A second reserve
+    // for the same allocation is correctly rejected by the canonical reserve guard.
     const writerDb = createD1BatchAdapter(db);
     const invalidMaterialization = {
       settlementId: "atomic-failure-settlement",
@@ -865,7 +865,7 @@ test("referral settlement cannot commit before both referral components are full
     await expect(writeReferralSettlementMaterialization(writerDb as never, {
       allocationId: "settlement-other-allocation",
       orderId: "settlement-other-order",
-      reserveId: "atomic-failure-reserve",
+      reserveId: "settlement-other-reserve",
       currency: "EGP",
       referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
     }, invalidMaterialization)).rejects.toThrow(/source, component cap, or destination identity is invalid/);
@@ -873,7 +873,7 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(0);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='atomic-failure-reclassification'").get() as { count: number }).count)
       .toBe(0);
-    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='atomic-failure-reserve'").get())
+    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='settlement-other-reserve'").get())
       .toEqual({ status: "reserved", amount_minor: 1_000 });
   } finally {
     db.close();
