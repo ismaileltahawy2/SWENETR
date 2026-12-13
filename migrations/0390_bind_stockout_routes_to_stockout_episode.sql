@@ -11,8 +11,18 @@ SET stockout_episode_id=(
   FROM merchant_product_stockout_episodes episode
   WHERE episode.merchant_id=stockout_referral_routes.original_merchant_id
     AND episode.canonical_product_id=stockout_referral_routes.canonical_product_id
-    AND datetime(episode.opened_at)<=datetime(stockout_referral_routes.created_at)
-    AND (episode.closed_at IS NULL OR datetime(episode.closed_at)>=datetime(stockout_referral_routes.created_at))
+    AND (
+      (
+        datetime(episode.opened_at)<=datetime(stockout_referral_routes.created_at)
+        AND (episode.closed_at IS NULL OR datetime(episode.closed_at)>=datetime(stockout_referral_routes.created_at))
+      )
+      OR (
+        episode.status='open'
+        AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes only_episode
+             WHERE only_episode.merchant_id=stockout_referral_routes.original_merchant_id
+               AND only_episode.canonical_product_id=stockout_referral_routes.canonical_product_id)=1
+      )
+    )
   ORDER BY episode.episode_number DESC
   LIMIT 1
 );
@@ -99,7 +109,7 @@ WHEN NEW.id IS NOT OLD.id
           AND (
             NOT EXISTS (
               SELECT 1 FROM stockout_referral_routes terminal
-              WHERE terminal.stockout_episode_id=OLD.id
+              WHERE (terminal.stockout_episode_id=OLD.id OR terminal.stockout_episode_id IS NULL)
                 AND terminal.original_merchant_id=OLD.merchant_id
                 AND terminal.canonical_product_id=OLD.canonical_product_id
                 AND terminal.attempt_no=3
@@ -114,7 +124,7 @@ WHEN NEW.id IS NOT OLD.id
               )
               AND NOT EXISTS (
                 SELECT 1 FROM stockout_referral_routes terminal
-                WHERE terminal.stockout_episode_id=OLD.id
+                WHERE (terminal.stockout_episode_id=OLD.id OR terminal.stockout_episode_id IS NULL)
                   AND terminal.original_product_id=r.product_id
                   AND terminal.original_merchant_id=OLD.merchant_id
                   AND terminal.canonical_product_id=OLD.canonical_product_id
