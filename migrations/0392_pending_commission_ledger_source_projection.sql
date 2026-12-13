@@ -6,7 +6,14 @@
 DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source;
 DROP VIEW IF EXISTS commission_ledger_pending_source_projection;
 
-CREATE VIEW commission_ledger_pending_source_projection AS
+CREATE VIEW commission_ledger_pending_source_projection (
+  id,source_table,source_id,order_id,line_id,idempotency_key,created_at,
+  entry_kind,account_code,component,recipient_id,disposition,reason,unit_domain,
+  currency,currency_minor_unit_precision,currency_definition_version_id,
+  amount_minor,amount_tahawy,source_currency,source_currency_minor_unit_precision,
+  source_currency_definition_version_id,source_amount_minor,direction,
+  commission_policy_version,destination_policy_version,source_sha256
+) AS
 SELECT
   'commission-hold:'||v.id,'commission_pending_vault',v.id,v.order_id,NULL,
   'commission-ledger:hold:'||v.id,v.created_at,
@@ -141,12 +148,12 @@ WHEN NOT EXISTS (
     NEW.source_amount_minor,NEW.direction,NEW.commission_policy_version,
     NEW.destination_policy_version,NEW.source_sha256
   ) IS (
-    s.column1,s.column2,s.column3,s.column4,s.column5,
-    s.column6,s.column7,s.column8,s.column9,s.column10,
-    s.column11,s.column12,s.column13,s.column14,s.column15,
-    s.column16,s.column17,s.column18,s.column19,s.column20,
-    s.column21,s.column22,s.column23,s.column24,s.column25,
-    s.column26,s.column27
+    s.id,s.source_table,s.source_id,s.order_id,s.line_id,
+    s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.id0,
+    s.id1,s.id2,s.id3,s.id4,s.id5,
+    s.id6,s.id7,s.id8,s.id9,s.source_table0,
+    s.source_table1,s.source_table2,s.source_table3,s.source_table4,s.source_table5,
+    s.source_table6,s.source_table7
   )
 )
 BEGIN
