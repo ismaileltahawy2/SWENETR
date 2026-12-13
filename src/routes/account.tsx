@@ -240,9 +240,16 @@ function AccountPage() {
         getMyOrderDetails({ data: { orderId } }),
       ]);
       if (history.ok) setOrders(history.orders);
-      if (refreshed.ok) {
-        setOrderDetails(current => ({ ...current, [orderId]: { order: refreshed.order, events: refreshed.events } }));
+      if (!refreshed.ok) {
+        // The mutation may already be committed. Retain its key until the
+        // authoritative order-detail readback confirms the new remaining quantity.
+        setDetailsMessage(t(
+          "تم إرسال الإلغاء، لكن تعذر تأكيد تحديث تفاصيل الطلب. أعد المحاولة بنفس البيانات لتأكيد النتيجة دون تكرارها.",
+          "The cancellation was submitted, but the updated order details could not be confirmed. Retry with the same inputs to reconcile it without duplicating the operation.",
+        ));
+        return;
       }
+      setOrderDetails(current => ({ ...current, [orderId]: { order: refreshed.order, events: refreshed.events } }));
       setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
       setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
       setDetailsMessage(t("تم تنفيذ الإلغاء الجزئي تلقائيًا. لم يحتج إلى موافقة التاجر.", "Partial cancellation was executed automatically without merchant approval."));
