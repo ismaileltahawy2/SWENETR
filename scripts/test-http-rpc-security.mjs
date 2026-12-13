@@ -3143,10 +3143,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095';"])
     .match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!terminalHideOrderId) throw new Error("Could not recover the pending customer order ID for terminal-hide deferral.");
+  const acceptTerminalHideOrder = await postServerFunction(id, { orderId: terminalHideOrderId, status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (acceptTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(acceptTerminalHideOrder)) {
+    throw new Error("Merchant F could not accept the pending origin order before resolving terminal hide: "
+      + acceptTerminalHideOrder.body.slice(0, 1000));
+  }
   const resolveTerminalHideOrder = await postServerFunction(id, { orderId: terminalHideOrderId, status: "fulfilled" },
     { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (resolveTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(resolveTerminalHideOrder)) {
-    throw new Error("Merchant F could not fulfill the pending origin order before retrying terminal hide: "
+    throw new Error("Merchant F could not fulfill the accepted origin order before retrying terminal hide: "
       + resolveTerminalHideOrder.body.slice(0, 1100));
   }
   const independentAttemptThree = await postServerFunction(createStockoutReferralId, {
