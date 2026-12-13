@@ -5827,13 +5827,17 @@ INSERT INTO orders (
     quantity: 5,
     idempotencyKey: "10000000-0000-4000-8000-000000000091",
   };
-  const replacementListingRestock = await postServerFunction(
-    restockMerchantProductId,replacementListingRestockPayload,
-    {cookie:"swenetr_session=rpc-session-merchant-b"},
-  );
-  if(replacementListingRestock.response.status>=500 || replacementListingRestock.okValue?.s!==2) {
-    throw new Error("A distinct verified replacement listing could not close the terminal stockout episode through Worker RPC: "
-      + replacementListingRestock.body.slice(0,1100));
+  const [replacementListingRestock,replacementListingConcurrentReplay] = await Promise.all([
+    postServerFunction(restockMerchantProductId,replacementListingRestockPayload,
+      {cookie:"swenetr_session=rpc-session-merchant-b"}),
+    postServerFunction(restockMerchantProductId,replacementListingRestockPayload,
+      {cookie:"swenetr_session=rpc-session-merchant-b"}),
+  ]);
+  if([replacementListingRestock,replacementListingConcurrentReplay].some(result =>
+    result.response.status>=500 || result.okValue?.s!==2)) {
+    throw new Error("Concurrent exact replacement-listing restocks did not converge through Worker RPC: "
+      + [replacementListingRestock,replacementListingConcurrentReplay].map(result =>
+        "HTTP "+result.response.status+" "+result.body.slice(0,700)).join(" | "));
   }
   const replacementListingRestockReplay = await postServerFunction(
     restockMerchantProductId,replacementListingRestockPayload,
