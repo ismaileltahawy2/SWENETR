@@ -128,8 +128,14 @@ function DashboardPage() {
       } catch {
         setRouteHistory([]);
       }
-      if (!d.user) window.location.replace("/login");
-      else if (d.user.role !== "merchant") window.location.replace("/");
+      if (!d.user) {
+        window.location.replace("/login");
+        return false;
+      }
+      if (d.user.role !== "merchant") {
+        window.location.replace("/");
+        return false;
+      }
       return true;
     } catch {
       if (!hasLoadedData.current) setLoadError(true);
