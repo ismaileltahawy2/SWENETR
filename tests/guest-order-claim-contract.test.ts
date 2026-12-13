@@ -23,6 +23,10 @@ const requestHandlerSource = claimSource.slice(claimSource.indexOf("export const
 const verificationHandlerSource = claimSource.slice(claimSource.indexOf("export const verifyGuestOrderClaim"));
 
 describe("guest order claim security contract", () => {
+  test("HTTP/RPC Seroval decoding preserves null separately from false", () => {
+    expect(httpRpcHarnessSource).toContain("if (value.t === 2) return value.s === 0 ? null : value.s === 2;");
+  });
+
   test("HTTP/RPC verification fixture passes the request-token UUID validator", () => {
     expect(httpRpcHarnessSource).toContain('requestToken: "00000000-0000-4000-8000-000000000002"');
     expect(httpRpcHarnessSource).not.toContain("rpc-guest-claim-invalid-request-token");
