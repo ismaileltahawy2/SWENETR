@@ -1576,3 +1576,10 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - The partial-cancellation UI contract now also asserts that the merchant dashboard refresh API exposes an explicit `Promise<boolean>` result, so the handler cannot regress to treating a swallowed read failure as a successful readback. Contract commit `1eb6e9c33fc348f19e15b96e651b6af350d53fc0`. Static only.
 
 - Added a cross-actor replay boundary to the HTTP/RPC suite: after a customer commits a partial cancellation, a different authenticated merchant attempts to reuse the same key and payload; the request must be denied, and the subsequent D1 evidence check must still show one stock restoration, one adjustment and one event. Commit `eda00b60279fc2b75e757377b27317783b88bc62`. Static only; no tests run.
+
+## Replacement-listing restock HTTP/RPC coverage — 2026-12-13
+
+- Extended the Worker HTTP/RPC harness beyond migration-only coverage for terminal stockout recovery: it creates a distinct listing for the same verified canonical identity, restocks it through the authenticated merchant endpoint, and checks the exact new_listing_stock event closes the prior episode while the terminal origin remains paused and deleted.
+- Added exact replay, changed-payload replay rejection, and denial of restock against the permanently retired origin listing.
+- Test-harness commits: 2467a4e737a76f88fca4e25c903f5392140cade1, 45c0ea9b816c1ac38f4c70a6499a99b0aeb4f7f5.
+- Static review only. HTTP/RPC, D1 replay, test, lint, typecheck and build execution remain unverified on this head; skipped workflows are not passes.
