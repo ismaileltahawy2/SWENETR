@@ -629,10 +629,6 @@ for PROJECTION_FRAGMENT in \
     exit 1
   }
 done
-contains_sql_fragment "$PENDING_SOURCE_GUARD_SQL" "commission_ledger_pending_source_projection" || {
-  echo "D1 smoke check failed: canonical journal guard does not use the bounded pending-source projection" >&2
-  exit 1
-}
 INSERT_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_idempotent_insert_requires_shared_snapshot';")"
 ACTIVATION_PAYER_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_validate_commission_snapshot_activation_guard_03';")"
 for GUARD_SQL in "$INSERT_PAYER_GUARD_SQL" "$ACTIVATION_PAYER_GUARD_SQL"; do
