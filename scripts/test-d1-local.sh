@@ -622,7 +622,7 @@ for PROJECTION_FRAGMENT in \
   "commission-seller-payer-tahawy:" \
   "commission-tahawy-entry:" \
   "commission-entry:" \
-  "effective_payer_snapshot_sha256; do
+  "effective_payer_snapshot_sha256"; do
   contains_sql_fragment "$PENDING_SOURCE_PROJECTION_SQL" "$PROJECTION_FRAGMENT" || {
     echo "D1 smoke check failed: canonical pending-source projection lost $PROJECTION_FRAGMENT" >&2
     exit 1
