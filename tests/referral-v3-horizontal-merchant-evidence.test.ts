@@ -7,7 +7,7 @@ import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-
 
 type Statement = {
   bind(...values: unknown[]): Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
 };
 
 async function sha256Hex(value: string): Promise<string> {
@@ -20,6 +20,7 @@ function createEvidenceDb(options: {
   wrongRole?: boolean;
   wrongAllocation?: boolean;
   failQuery?: boolean;
+  failEnvelope?: boolean;
   insufficientSales?: boolean;
   omitEligibilityDecision?: boolean;
   wrongEligibilityProduct?: boolean;
@@ -34,6 +35,7 @@ function createEvidenceDb(options: {
         },
         async all<T>() {
           if (options.failQuery) throw new Error("simulated D1 read failure");
+          if (options.failEnvelope) return { success: false, results: [] };
           if (sql.includes("SELECT horizontal_referral_rule_version")) {
             const decisions = options.routePresent ? [{
               policyVersion: "horizontal-referral-eligibility-v1",
@@ -312,4 +314,16 @@ test("horizontal eligibility snapshot for a different product remains unverified
   );
   expect(result.evidence.state).toBe("unverified");
   expect(result.recipientIdsInJourneyOrder).toEqual([]);
+});
+
+
+test("failed D1 result envelopes cannot verify an absent horizontal route", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({ failEnvelope: true }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.evidence.snapshotDigest).toBeNull();
 });
