@@ -3139,10 +3139,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Deferred third-route attempt changed route/notification evidence or retired an origin with an unresolved order: "
       + pendingTerminalHideState);
   }
+  const originalTerminalHideOrderId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095';"])
+    .match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!originalTerminalHideOrderId) throw new Error("Could not recover the original pending customer order ID before cancellation.");
   const cancelTerminalHideOrder = await postServerFunction(id, {
-    orderId: runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-      "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095';"])
-      .match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1] ?? "",
+    orderId: originalTerminalHideOrderId,
     status: "cancelled",
   }, { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (cancelTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(cancelTerminalHideOrder)) {
@@ -3155,6 +3157,21 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!cancelledTerminalHideState.includes("cancelled|1|1")) {
     throw new Error("Cancellation did not atomically resolve the pending order and restore exactly one origin unit: "
       + cancelledTerminalHideState);
+  }
+  const cancelTerminalHideOrderReplay = await postServerFunction(id, {
+    orderId: originalTerminalHideOrderId,
+    status: "cancelled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (cancelTerminalHideOrderReplay.response.status >= 500 || !isSuccessfulServerFunctionResult(cancelTerminalHideOrderReplay)) {
+    throw new Error("Exact cancellation replay did not reconcile the already-cancelled origin order: "
+      + cancelTerminalHideOrderReplay.body.slice(0, 1000));
+  }
+  const cancelledTerminalHideReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key='10000000-0000-4000-8000-000000000095' AND e.event_type='cancelled' AND e.actor_user_id='rpc-merchant-f');"]);
+  if (!cancelledTerminalHideReplayState.includes("cancelled|1|1")) {
+    throw new Error("Exact cancellation replay duplicated stock restoration or the durable cancellation event: "
+      + cancelledTerminalHideReplayState);
   }
   const replacementPendingTerminalHideOrder = await postOrder({
     productId: "rpc-product-stockout-origin-f",
