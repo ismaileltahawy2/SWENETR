@@ -72,7 +72,8 @@ describe("customer-owned order history boundary", () => {
     expect(fulfillmentApi).toContain("SELECT ?,?,'fulfilled'");
     expect(fulfillmentApi).toContain("const fulfilledEventIndex=statements.length");
     expect(fulfillmentApi).toContain("WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled')");
-    expect(fulfillmentApi).toContain("[0,1,fulfilledEventIndex,guardIndex].some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
+    expect(fulfillmentApi).toContain("const requiredChangeIndexes=[0,1,fulfilledEventIndex,guardIndex,");
+    expect(fulfillmentApi).toContain("requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
     expect(fulfillmentApi).toContain("'fulfilled_event_guard'");
     expect(fulfillmentApi).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e");
     expect(fulfillmentApi).toContain("e.id=? AND e.event_type='fulfilled' AND e.actor_user_id=?");
