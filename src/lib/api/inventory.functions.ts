@@ -107,7 +107,8 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
           EXISTS (
             SELECT 1 FROM stockout_referral_routes terminal
             JOIN merchant_product_stockout_episodes episode
-              ON episode.merchant_id=terminal.original_merchant_id
+              ON episode.id=terminal.stockout_episode_id
+             AND episode.merchant_id=terminal.original_merchant_id
              AND episode.canonical_product_id=terminal.canonical_product_id
              AND episode.status='open'
             WHERE terminal.original_merchant_id=?
