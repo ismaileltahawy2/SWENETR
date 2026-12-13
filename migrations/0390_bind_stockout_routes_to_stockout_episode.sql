@@ -12,7 +12,7 @@ DROP TRIGGER IF EXISTS trg_stockout_route_immutable;
 
 UPDATE stockout_referral_routes
 SET stockout_episode_id=(
-  SELECT episode.id
+  SELECT CASE WHEN COUNT(*)=1 THEN MAX(episode.id) ELSE NULL END
   FROM merchant_product_stockout_episodes episode
   WHERE episode.merchant_id=stockout_referral_routes.original_merchant_id
     AND episode.canonical_product_id=stockout_referral_routes.canonical_product_id
@@ -28,8 +28,6 @@ SET stockout_episode_id=(
                AND only_episode.canonical_product_id=stockout_referral_routes.canonical_product_id)=1
       )
     )
-  ORDER BY episode.episode_number DESC
-  LIMIT 1
 );
 
 CREATE TRIGGER trg_stockout_route_immutable
