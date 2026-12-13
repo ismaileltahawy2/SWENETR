@@ -4,6 +4,17 @@ import { readFileSync } from "node:fs";
 const api = readFileSync(new URL("../src/lib/api/budget-surplus.functions.ts", import.meta.url), "utf8");
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
+test("Seroval primitive constants preserve null, undefined, booleans, and numeric sentinels", () => {
+  expect(httpRpcHarness).toContain("case 0: return null;");
+  expect(httpRpcHarness).toContain("case 1: return undefined;");
+  expect(httpRpcHarness).toContain("case 2: return true;");
+  expect(httpRpcHarness).toContain("case 3: return false;");
+  expect(httpRpcHarness).toContain("case 4: return -0;");
+  expect(httpRpcHarness).toContain("case 5: return Infinity;");
+  expect(httpRpcHarness).toContain("case 6: return -Infinity;");
+  expect(httpRpcHarness).toContain("case 7: return NaN;");
+});
+
 test("HTTP/RPC success assertions exclude returned business denials", () => {
   expect(httpRpcHarness).toContain("function isSuccessfulServerFunctionResult(result)");
   expect(httpRpcHarness).toContain("result?.okValue?.v?.ok !== false");
