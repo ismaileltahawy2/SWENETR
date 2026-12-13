@@ -9,6 +9,7 @@ const migration0371 = readFileSync("migrations/0371_replace_rowid_with_durable_r
 const migration0112 = readFileSync("migrations/0112_stockout_route_hide_requires_final_notified_attempt.sql", "utf8");
 const migration0115 = readFileSync("migrations/0115_stockout_final_route_hides_origin_product.sql", "utf8");
 const migration0376 = readFileSync("migrations/0376_permanently_retire_terminal_stockout_listing.sql", "utf8");
+const migration0162 = readFileSync("migrations/0162_merchant_product_stockout_episodes_and_restock_events.sql", "utf8");
 
 bunTest("terminal stockout origin remains retired after a distinct new listing closes the episode", () => {
   const db = new Database(":memory:");
@@ -96,6 +97,9 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
     db.exec(readFileSync("migrations/0385_defer_terminal_stockout_hide_until_origin_orders_resolve.sql","utf8"));
     db.exec(readFileSync("migrations/0390_bind_stockout_routes_to_stockout_episode.sql","utf8"));
+    const depletionTrigger = migration0162.match(/CREATE TRIGGER trg_products_open_stockout_episode_after_depletion[\\s\\S]*?END;/)?.[0];
+    if (!depletionTrigger) throw new Error("stockout episode depletion trigger is missing from migration 0162");
+    db.exec(depletionTrigger);
     expect(db.query("SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='route-3'").get())
       .toEqual({stockout_episode_id:"episode-1"});
     expect(() => db.query(
@@ -260,8 +264,6 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     // The earlier depletion occurred while identity was unverified, so it could
     // not open an episode. Only a fresh verified depletion after episode-1 closes
     // may create episode-2.
-    db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
-
     // A later stockout cycle for the replacement listing must not inherit the
     // historical terminal route from episode-1.
     db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
