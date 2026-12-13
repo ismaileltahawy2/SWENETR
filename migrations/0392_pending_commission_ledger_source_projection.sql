@@ -149,11 +149,11 @@ WHEN NOT EXISTS (
     NEW.destination_policy_version,NEW.source_sha256
   ) IS (
     s.id,s.source_table,s.source_id,s.order_id,s.line_id,
-    s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.id0,
-    s.id1,s.id2,s.id3,s.id4,s.id5,
-    s.id6,s.id7,s.id8,s.id9,s.source_table0,
-    s.source_table1,s.source_table2,s.source_table3,s.source_table4,s.source_table5,
-    s.source_table6,s.source_table7
+    s.idempotency_key,s.created_at,s.entry_kind,s.account_code,s.component,
+    s.recipient_id,s.disposition,s.reason,s.unit_domain,s.currency,
+    s.currency_minor_unit_precision,s.currency_definition_version_id,s.amount_minor,s.amount_tahawy,
+    s.source_currency,s.source_currency_minor_unit_precision,s.source_currency_definition_version_id,
+    s.source_amount_minor,s.direction,s.commission_policy_version,s.destination_policy_version,s.source_sha256
   )
 )
 BEGIN
