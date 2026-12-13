@@ -6,6 +6,10 @@
 ALTER TABLE stockout_referral_routes
   ADD COLUMN stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id);
 
+-- The original immutable trigger must be temporarily removed for this one-time
+-- schema backfill, then restored with the new episode identity included.
+DROP TRIGGER IF EXISTS trg_stockout_route_immutable;
+
 UPDATE stockout_referral_routes
 SET stockout_episode_id=(
   SELECT episode.id
@@ -27,6 +31,31 @@ SET stockout_episode_id=(
   ORDER BY episode.episode_number DESC
   LIMIT 1
 );
+
+CREATE TRIGGER trg_stockout_route_immutable
+BEFORE UPDATE ON stockout_referral_routes
+WHEN NEW.id <> OLD.id
+  OR NEW.original_product_id <> OLD.original_product_id
+  OR NEW.original_merchant_id <> OLD.original_merchant_id
+  OR NEW.receiving_product_id <> OLD.receiving_product_id
+  OR NEW.receiving_merchant_id <> OLD.receiving_merchant_id
+  OR NEW.canonical_product_id <> OLD.canonical_product_id
+  OR NEW.manufacturing_year <> OLD.manufacturing_year
+  OR NEW.confirmed_fulfilled_sales <> OLD.confirmed_fulfilled_sales
+  OR NEW.identity_verified <> OLD.identity_verified
+  OR NEW.original_stock_at_route <> OLD.original_stock_at_route
+  OR NEW.attempt_no <> OLD.attempt_no
+  OR NEW.idempotency_key <> OLD.idempotency_key
+  OR NEW.created_at <> OLD.created_at
+  OR NEW.stockout_episode_id IS NOT OLD.stockout_episode_id
+  OR NOT (
+    (OLD.route_status='created' AND NEW.route_status IN ('created','restock_notified','listing_hidden'))
+    OR (OLD.route_status='restock_notified' AND NEW.route_status IN ('restock_notified','listing_hidden'))
+    OR (OLD.route_status='listing_hidden' AND NEW.route_status='listing_hidden')
+  )
+BEGIN
+  SELECT RAISE(ABORT,'stockout route identity is immutable or status transition is invalid');
+END;
 
 CREATE INDEX idx_stockout_routes_episode
   ON stockout_referral_routes(stockout_episode_id,route_status);
