@@ -15,6 +15,7 @@ const requestTokenGuardSource = readFileSync("migrations/0356_guest_order_claim_
 const deliveryConfirmationGuardSource = readFileSync("migrations/0357_guest_order_claim_delivery_confirmation.sql", "utf8");
 const legacyTokenCompatibilityGuardSource = readFileSync("migrations/0358_preserve_legacy_guest_claim_tokens.sql", "utf8");
 const d1SmokeSource = readFileSync("scripts/test-d1-local.sh", "utf8");
+const httpRpcHarnessSource = readFileSync("scripts/test-http-rpc-security.mjs", "utf8");
 const fulfillmentSource = readFileSync("src/lib/api/order-fulfillment.functions.ts", "utf8");
 const orderPlacementSource = readFileSync("src/lib/api/order.functions.ts", "utf8");
 const accountUiSource = readFileSync("src/routes/account.tsx", "utf8");
@@ -22,6 +23,11 @@ const requestHandlerSource = claimSource.slice(claimSource.indexOf("export const
 const verificationHandlerSource = claimSource.slice(claimSource.indexOf("export const verifyGuestOrderClaim"));
 
 describe("guest order claim security contract", () => {
+  test("HTTP/RPC verification fixture passes the request-token UUID validator", () => {
+    expect(httpRpcHarnessSource).toContain('requestToken: "00000000-0000-4000-8000-000000000002"');
+    expect(httpRpcHarnessSource).not.toContain("rpc-guest-claim-invalid-request-token");
+  });
+
   test("delivery and HMAC pepper are server-only optional bindings and fail closed", () => {
     expect(bindingSource).toContain("SWENETR_GUEST_ORDER_CLAIM_PEPPER?: string");
     expect(bindingSource).toContain("GUEST_ORDER_CLAIM_DELIVERY?: { fetch(request: Request): Promise<Response> }");
