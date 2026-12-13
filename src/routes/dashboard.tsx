@@ -298,9 +298,12 @@ function DashboardPage() {
       });
       setMessage(result.ok ? "تم تنفيذ الإلغاء الجزئي وإعادة الكمية المحددة إلى المخزون." : result.message);
       if (result.ok) {
+        // Keep the committed idempotency key until the refreshed order state is
+        // confirmed. If refresh fails, the user must retry the same operation,
+        // not accidentally create a second partial cancellation with a new key.
+        await refresh();
         setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
         setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
-        await refresh();
       }
     } catch {
       setMessage("تعذر تأكيد النتيجة. أعد المحاولة بنفس الكمية والسبب حتى لا يتكرر الإلغاء.");
