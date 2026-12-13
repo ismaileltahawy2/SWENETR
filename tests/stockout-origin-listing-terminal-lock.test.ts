@@ -25,7 +25,9 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       CREATE TABLE stockout_referral_routes (
         id TEXT PRIMARY KEY, original_product_id TEXT NOT NULL,
         original_merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
-        route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL
+        route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        stockout_episode_id TEXT
       );
       CREATE TABLE orders (
         id TEXT PRIMARY KEY,product_id TEXT NOT NULL,status TEXT NOT NULL
@@ -70,6 +72,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(migration0376);
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
     db.exec(readFileSync("migrations/0385_defer_terminal_stockout_hide_until_origin_orders_resolve.sql","utf8"));
+    db.exec(readFileSync("migrations/0390_bind_stockout_routes_to_stockout_episode.sql","utf8"));
     db.exec(readFileSync("migrations/0388_reject_restock_on_terminal_origin_listing.sql","utf8"));
 
     // A caller cannot insert a route directly into a terminal state.
@@ -226,6 +229,29 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
 
     expect(db.query("SELECT status FROM merchant_product_stockout_episodes WHERE id='episode-1'").get())
       .toEqual({status:"closed"});
+
+    // A later stockout cycle for the replacement listing must not inherit the
+    // historical terminal route from episode-1.
+    db.query("UPDATE products SET stock=0 WHERE id='new-listing'").run();
+    const secondEpisode = db.query(
+      "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-1' AND canonical_product_id='canonical-1' AND status='open'",
+    ).get() as {id:string;episode_number:number;status:string}|null;
+    expect(secondEpisode?.episode_number).toBe(2);
+    const secondCycleClassification = db.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM stockout_referral_routes terminal
+        JOIN merchant_product_stockout_episodes episode
+          ON episode.id=terminal.stockout_episode_id
+         AND episode.merchant_id=terminal.original_merchant_id
+         AND episode.canonical_product_id=terminal.canonical_product_id
+         AND episode.status='open'
+        WHERE terminal.original_merchant_id='merchant-1'
+          AND terminal.canonical_product_id='canonical-1'
+          AND terminal.attempt_no=3
+          AND terminal.route_status='listing_hidden'
+      ) AS has_terminal_hidden_open_episode
+    `).get() as {has_terminal_hidden_open_episode:number};
+    expect(secondCycleClassification.has_terminal_hidden_open_episode).toBe(0);
 
     // Once the episode is closed, the terminal route remains historical evidence
     // but must no longer force the first-restock event kind.
