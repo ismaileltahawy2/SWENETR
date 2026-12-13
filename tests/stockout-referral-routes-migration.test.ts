@@ -340,6 +340,67 @@ function markRouteNotified(db: Database, routeId: string) {
   ).run(routeId);
 }
 
+test("0390 leaves a legacy route unbound when second-precision timestamps match two adjacent stockout episodes", () => {
+  const db = createDatabase(389, true);
+  try {
+    const boundary = "2026-12-13 12:00:00";
+    db.query(`
+      INSERT INTO merchant_product_stockout_episodes
+        (id,merchant_id,canonical_product_id,episode_number,status,opening_reason,opened_at)
+      VALUES ('episode-before-boundary','merchant-a','canonical-1',1,'open','stock_depletion',?)
+    `).run(boundary);
+
+    db.query(`
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+         attempt_no,idempotency_key,created_at)
+      VALUES ('ambiguous-legacy-route','origin-product','merchant-a','receiver-product',
+        'merchant-b','canonical-1','2025',3,1,0,1,'ambiguous-legacy-route-key',?)
+    `).run(boundary);
+
+    db.query("UPDATE products SET stock=1 WHERE id='origin-product'").run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key,created_at)
+      VALUES ('boundary-restock','merchant-a','origin-product','canonical-1','merchant-a',
+        'merchant_restock',1,0,1,'boundary-restock-key',?)
+    `).run(boundary);
+    expect(db.query(
+      "SELECT status,closed_at FROM merchant_product_stockout_episodes WHERE id='episode-before-boundary'",
+    ).get()).toEqual({status:"closed",closed_at:boundary});
+
+    db.query("DROP TRIGGER IF EXISTS trg_products_open_stockout_episode_after_depletion").run();
+    db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
+    db.query(`
+      INSERT INTO merchant_product_stockout_episodes
+        (id,merchant_id,canonical_product_id,episode_number,status,opening_reason,opened_at)
+      VALUES ('episode-after-boundary','merchant-a','canonical-1',2,'open','stock_depletion',?)
+    `).run(boundary);
+
+    expect(db.query(`
+      SELECT COUNT(*) AS count FROM merchant_product_stockout_episodes episode
+      WHERE episode.merchant_id='merchant-a' AND episode.canonical_product_id='canonical-1'
+        AND datetime(episode.opened_at)<=datetime(?)
+        AND (episode.closed_at IS NULL OR datetime(episode.closed_at)>=datetime(?))
+    `).get(boundary,boundary)).toEqual({count:2});
+
+    const migration = readFileSync(
+      new URL("../migrations/0390_bind_stockout_routes_to_stockout_episode.sql", import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0390_bind_stockout_routes_to_stockout_episode.sql",migration);
+
+    expect(db.query(
+      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='ambiguous-legacy-route'",
+    ).get()).toEqual({stockout_episode_id:null});
+  } finally {
+    db.close();
+  }
+});
+
 // Prebuild every migration fixture variant before timed test callbacks begin.
 for (const [maxMigration, seedRouteSales] of [
   [Number.POSITIVE_INFINITY, true],
