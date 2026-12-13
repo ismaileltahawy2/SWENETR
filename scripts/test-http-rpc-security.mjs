@@ -674,11 +674,41 @@ function assertSessionCookieSecurity(cookie, context) {
   }
 }
 
+function decodeSerovalValue(value) {
+  if (value === null || typeof value !== "object") return value;
+  if (value.t === 1) return value.s;
+  if (value.t === 2) return value.s === 2;
+  if (value.t === 10 && Array.isArray(value.p?.k) && Array.isArray(value.p?.v)) {
+    const result = {};
+    for (let index = 0; index < value.p.k.length; index++) {
+      result[value.p.k[index]] = decodeSerovalValue(value.p.v[index]);
+    }
+    return result;
+  }
+  if (value.t === 11 && Array.isArray(value.p?.v)) {
+    return value.p.v.map(decodeSerovalValue);
+  }
+  return value;
+}
+
 function decodeOkValue(wire) {
-  const keys = wire?.p?.v?.[0]?.p?.k;
-  const values = wire?.p?.v?.[0]?.p?.v;
-  const okIndex = Array.isArray(keys) ? keys.indexOf("ok") : -1;
-  return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
+  // Legacy server-function wire shape: the result object directly exposes
+  // its "ok" discriminator. Keep this path for older TanStack transports.
+  const legacyKeys = wire?.p?.v?.[0]?.p?.k;
+  const legacyValues = wire?.p?.v?.[0]?.p?.v;
+  const legacyOkIndex = Array.isArray(legacyKeys) ? legacyKeys.indexOf("ok") : -1;
+  if (legacyOkIndex >= 0 && Array.isArray(legacyValues)) return legacyValues[legacyOkIndex];
+
+  // Current TanStack Start transport wraps the function result in a
+  // { result, error, context } envelope. Decode the result object instead
+  // of mistaking its first property ("ok") for the whole RPC return value.
+  const keys = wire?.p?.k;
+  const values = wire?.p?.v;
+  const resultIndex = Array.isArray(keys) ? keys.indexOf("result") : -1;
+  if (resultIndex < 0 || !Array.isArray(values)) return undefined;
+  const result = values[resultIndex];
+  if (result?.t === 10) return { s: 2, v: decodeSerovalValue(result) };
+  return result;
 }
 
 async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
