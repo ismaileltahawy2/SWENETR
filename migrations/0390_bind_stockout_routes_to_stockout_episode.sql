@@ -60,6 +60,119 @@ END;
 CREATE INDEX idx_stockout_routes_episode
   ON stockout_referral_routes(stockout_episode_id,route_status);
 
+-- Journey sessions, hops and order intents may only be created against the
+-- exact still-open episode captured by their reusable route.
+DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_insert_guard;
+CREATE TRIGGER trg_stockout_route_chain_session_insert_guard
+BEFORE INSERT ON stockout_route_chain_sessions
+WHEN NEW.status <> 'resolved'
+  OR NEW.order_id IS NOT NULL
+  OR NEW.terminal_hop_id IS NOT NULL
+  OR NEW.path_snapshot_json IS NOT NULL
+  OR NEW.path_snapshot_sha256 IS NOT NULL
+  OR NOT EXISTS (
+    SELECT 1 FROM stockout_referral_routes r
+    WHERE r.id = NEW.starting_route_id
+      AND r.route_status IN ('restock_notified','listing_hidden')
+      AND EXISTS (
+        SELECT 1 FROM merchant_product_stockout_episodes episode
+        WHERE episode.id=r.stockout_episode_id
+          AND episode.merchant_id=r.original_merchant_id
+          AND episode.canonical_product_id=r.canonical_product_id
+          AND episode.status='open'
+      )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'journey session must start unresolved from a notified reusable route');
+END;
+
+DROP TRIGGER IF EXISTS trg_stockout_route_chain_hop_insert_guard;
+CREATE TRIGGER trg_stockout_route_chain_hop_insert_guard
+BEFORE INSERT ON stockout_route_chain_hops
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM stockout_route_chain_sessions s
+  JOIN stockout_referral_routes r ON r.id = NEW.route_id
+  WHERE s.id = NEW.journey_id
+    AND s.status = 'resolved'
+    AND s.order_id IS NULL
+    AND r.route_status IN ('restock_notified','listing_hidden')
+    AND r.original_product_id = NEW.original_product_id
+    AND r.original_merchant_id = NEW.original_merchant_id
+    AND r.receiving_product_id = NEW.receiving_product_id
+    AND r.receiving_merchant_id = NEW.receiving_merchant_id
+    AND r.canonical_product_id = NEW.canonical_product_id
+    AND r.manufacturing_year = NEW.manufacturing_year
+    AND r.route_status = NEW.route_status_snapshot
+    AND EXISTS (
+      SELECT 1 FROM merchant_product_stockout_episodes episode
+      WHERE episode.id=r.stockout_episode_id
+        AND episode.merchant_id=r.original_merchant_id
+        AND episode.canonical_product_id=r.canonical_product_id
+        AND episode.status='open'
+    )
+    AND (
+      (NEW.hop_index = 1 AND NEW.predecessor_hop_id IS NULL
+        AND s.starting_route_id = NEW.route_id)
+      OR
+      (NEW.hop_index > 1 AND EXISTS (
+        SELECT 1 FROM stockout_route_chain_hops prior
+        WHERE prior.id = NEW.predecessor_hop_id
+          AND prior.journey_id = NEW.journey_id
+          AND prior.hop_index = NEW.hop_index - 1
+          AND prior.receiving_product_id = NEW.original_product_id
+          AND prior.receiving_merchant_id = NEW.original_merchant_id
+          AND prior.canonical_product_id = NEW.canonical_product_id
+          AND prior.manufacturing_year = NEW.manufacturing_year
+      ))
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM stockout_route_chain_hops visited
+      WHERE visited.journey_id = NEW.journey_id
+        AND (
+          visited.original_product_id = NEW.receiving_product_id
+          OR visited.receiving_product_id = NEW.receiving_product_id
+          OR visited.original_merchant_id = NEW.receiving_merchant_id
+          OR visited.receiving_merchant_id = NEW.receiving_merchant_id
+        )
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'journey hop requires exact same-session predecessor and route snapshot');
+END;
+
+DROP TRIGGER IF EXISTS trg_stockout_route_intent_journey_insert_guard;
+CREATE TRIGGER trg_stockout_route_intent_journey_insert_guard
+BEFORE INSERT ON stockout_route_order_intents
+WHEN (NEW.journey_id IS NULL AND (NEW.terminal_hop_id IS NOT NULL OR NEW.path_snapshot_sha256 IS NOT NULL))
+  OR (NEW.journey_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM stockout_route_chain_sessions s
+    JOIN stockout_route_chain_hops h ON h.id = NEW.terminal_hop_id
+    JOIN stockout_route_chain_hops route_hop ON route_hop.id=NEW.terminal_hop_id
+    JOIN stockout_referral_routes route ON route.id=NEW.route_id
+    JOIN orders o ON o.id = NEW.order_id
+    WHERE s.id = NEW.journey_id AND s.status = 'resolved'
+      AND s.starting_route_id IS NOT NULL
+      AND h.journey_id = s.id
+      AND h.route_id = NEW.route_id
+      AND h.hop_index = (SELECT MAX(last_hop.hop_index)
+                         FROM stockout_route_chain_hops last_hop
+                         WHERE last_hop.journey_id = s.id)
+      AND o.status = 'pending'
+      AND o.idempotency_key = NEW.idempotency_key
+      AND length(NEW.path_snapshot_sha256) = 64
+      AND EXISTS (
+        SELECT 1 FROM merchant_product_stockout_episodes episode
+        WHERE episode.id=route.stockout_episode_id
+          AND episode.merchant_id=route.original_merchant_id
+          AND episode.canonical_product_id=route.canonical_product_id
+          AND episode.status='open'
+      )
+  ))
+BEGIN
+  SELECT RAISE(ABORT, 'journey route intent requires pending order and exact terminal hop');
+END;
+
 -- A route may become notified only while its own stockout episode is still open.
 DROP TRIGGER IF EXISTS trg_stockout_route_status_requires_both_notifications;
 CREATE TRIGGER trg_stockout_route_status_requires_both_notifications
