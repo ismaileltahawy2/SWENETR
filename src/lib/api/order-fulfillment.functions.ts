@@ -1858,7 +1858,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           } catch {
             return {ok:false as const,message:"تعذر تأكيد نتيجة إتمام الطلب بعد انقطاع الاتصال؛ لا تبدأ طلبًا بديلًا قبل مراجعة حالة الطلب الأصلي."};
           }
-          return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."};
+          const testDiagnostic = (bindings() as unknown as Record<string, unknown>).SWENETR_HTTP_RPC_TEST_DIAGNOSTICS === "true"
+            ? " [test diagnostic: " + (error instanceof Error ? error.message : String(error)) + "]"
+            : "";
+          return {ok:false as const,message:"تعذر إتمام الطلب وتثبيت استحقاق العمولة في المخزن المعلق ذريًا؛ لم نعتبر الطلب مكتملًا."+testDiagnostic};
         }
         const requiredChangeIndexes=[0,1,fulfilledEventIndex,guardIndex,
           ...(routeEvidenceIndex>=0?[routeEvidenceIndex,routeSessionIndex,routeEventIndex]:[]),
