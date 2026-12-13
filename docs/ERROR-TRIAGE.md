@@ -1583,3 +1583,10 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added concurrent exact retries, exact replay, changed-payload replay rejection, and denial of restock against the permanently retired origin listing.
 - Test-harness commits: 2467a4e737a76f88fca4e25c903f5392140cade1, 45c0ea9b816c1ac38f4c70a6499a99b0aeb4f7f5.
 - Static review only. HTTP/RPC, D1 replay, test, lint, typecheck and build execution remain unverified on this head; skipped workflows are not passes.
+
+## Terminal stockout hide deferral across HTTP/RPC order lifecycle — 2026-12-13
+
+- Extended the independent merchant-F stockout chain to replenish its origin through the real restock RPC, reserve the final unit through authenticated customer checkout, and prove the third referral attempt is rejected while the order remains pending. The D1 assertion requires the original two routes only, no third-route notifications, an active zero-stock origin, and an open second stockout episode.
+- The same order is then accepted and fulfilled through the merchant Worker RPC. Retrying the exact third-route key must then create the terminal route, persist both notifications, and retire the origin; the final assertion also requires the order to be fulfilled and no pending/accepted origin orders to remain.
+- HTTP/RPC harness commits: 11b05bd3d2ecad4d4bbbd6f1d659a399d1d1e250, ef6566c37ce8565cc4c79760180c33579918d806, c989312dd24dcafc65b8d2d69a2a97a14b418dd2.
+- Static review only. The HTTP/RPC harness, D1 replay, tests, lint, typecheck and build have not been executed on this head.
