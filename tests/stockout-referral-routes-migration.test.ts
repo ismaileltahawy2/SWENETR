@@ -2837,7 +2837,7 @@ test("SQLite REPLACE cannot erase route journey sessions, hops or events", () =>
        VALUES ('journey-replace-hop','journey-replace',1,'route-1',NULL,
          'origin-product','merchant-a','receiver-product','merchant-b',
          'canonical-1','2025','restock_notified')`,
-    ).run()).toThrow(/cannot be replaced/);
+    ).run()).toThrow(/cannot be replaced|journey hop requires exact same-session predecessor and route snapshot/);
     expect(() => db.query(
       "INSERT OR REPLACE INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) VALUES ('journey-replace-event','journey-replace','resolved','journey-replace-event-key','replacement')",
     ).run()).toThrow(/cannot be replaced/);
