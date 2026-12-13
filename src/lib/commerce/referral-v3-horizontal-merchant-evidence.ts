@@ -282,7 +282,7 @@ type ReferralV3HorizontalMerchantDbRow = {
 
 type ReferralV3HorizontalMerchantDbStatement = {
   bind(...values: unknown[]): ReferralV3HorizontalMerchantDbStatement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
 };
 export type ReferralV3HorizontalMerchantDb = {
   prepare(sql: string): ReferralV3HorizontalMerchantDbStatement;
@@ -318,7 +318,7 @@ async function loadPersistedEligibility(
     horizontal_referral_rule_version: string; horizontal_referral_eligibility_snapshot: string | null;
     horizontal_referral_eligibility_snapshot_sha256: string | null;
   }>();
-  if (!Array.isArray(allocations.results) || allocations.results.length !== 1) return null;
+  if (allocations.success !== true || !Array.isArray(allocations.results) || allocations.results.length !== 1) return null;
   const allocation = allocations.results[0];
   if (!allocation || allocation.horizontal_referral_rule_version !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
     || !allocation.horizontal_referral_eligibility_snapshot || !allocation.horizontal_referral_eligibility_snapshot_sha256) return null;
@@ -337,7 +337,7 @@ async function loadPersistedEligibility(
     JOIN stockout_route_chain_hops hop ON hop.id=decision.route_hop_id
     WHERE decision.order_id=? AND decision.allocation_id=? ORDER BY hop.hop_index ASC
   `).bind(orderId, allocationId).all<PersistedEligibilityDecision>();
-  if (!Array.isArray(result.results) || result.results.length !== participants.length) return null;
+  if (result.success !== true || !Array.isArray(result.results) || result.results.length !== participants.length) return null;
   const eligibleRecipientIds: string[] = [];
   const evidenceIds: string[] = [];
   for (let index = 0; index < participants.length; index += 1) {
@@ -474,7 +474,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
     `).bind(allocationId, orderId, executingMerchantId).all<ReferralV3HorizontalMerchantDbRow>();
 
     const rows = response.results;
-    if (!Array.isArray(rows) || rows.length === 0) return unverifiedResult();
+    if (response.success !== true || !Array.isArray(rows) || rows.length === 0) return unverifiedResult();
     const first = rows[0];
     if (!first || first.orderId !== orderId || first.orderStatus !== "fulfilled"
       || first.orderMerchantId !== executingMerchantId || first.allocationId !== allocationId
