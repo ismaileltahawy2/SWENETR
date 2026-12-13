@@ -64,6 +64,7 @@ describe("ordered D1 commerce migrations", () => {
       ["0123", 2],
       ["0218", 2],
       ["0268", 2],
+      ["0390", 2],
     ]);
   });
 
