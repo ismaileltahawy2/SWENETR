@@ -41,6 +41,14 @@ function createGuardDatabase() {
   `);
   const migration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
   applyTestMigration(db, "0293_canonical_commission_ledger_pending_source_guard.sql", migration);
+  db.exec(`
+    ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_snapshot_sha256 TEXT;
+    ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_commission_total_tahawy TEXT;
+    ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_buyer_commission_tahawy TEXT;
+    ALTER TABLE commission_pending_vault ADD COLUMN effective_payer_seller_commission_tahawy TEXT;
+  `);
+  const sourceProjection = readFileSync(new URL("../migrations/0392_pending_commission_ledger_source_projection.sql", import.meta.url), "utf8");
+  applyTestMigration(db, "0392_pending_commission_ledger_source_projection.sql", sourceProjection);
   const replaceGuard = readFileSync(new URL("../migrations/0374_block_replace_on_canonical_commission_ledger.sql", import.meta.url), "utf8");
   applyTestMigration(db, "0374_block_replace_on_canonical_commission_ledger.sql", replaceGuard);
   return db;
