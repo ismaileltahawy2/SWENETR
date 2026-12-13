@@ -119,7 +119,6 @@ test("horizontal eligibility never borrows a newer open episode for an older rou
     referrers: [{
       merchantId: "merchant-referrer",
       hopIndex: 1,
-      role: "horizontal_route_referrer",
     }],
   });
   expect(result.evidenceVerified).toBe(true);
