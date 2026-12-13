@@ -3149,6 +3149,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Merchant F could not accept the pending origin order before resolving terminal hide: "
       + acceptTerminalHideOrder.body.slice(0, 1000));
   }
+  const acceptedTerminalHideAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-i",
+    idempotencyKey: "10000000-0000-4000-8000-000000000065",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (acceptedTerminalHideAttempt.response.status >= 500 || !isRejectedServerFunctionResult(acceptedTerminalHideAttempt)) {
+    throw new Error("Third stockout route hid an origin listing while an accepted customer order still depended on it: "
+      + acceptedTerminalHideAttempt.body.slice(0, 1000));
+  }
+  const acceptedTerminalHideState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin-f' AND r.attempt_no=3)||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095');"]);
+  if (!acceptedTerminalHideState.includes("2|0|active|0|accepted")) {
+    throw new Error("Accepted-order terminal-hide rejection changed route/notification evidence or retired the origin: "
+      + acceptedTerminalHideState);
+  }
   const resolveTerminalHideOrder = await postServerFunction(id, { orderId: terminalHideOrderId, status: "fulfilled" },
     { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (resolveTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(resolveTerminalHideOrder)) {
