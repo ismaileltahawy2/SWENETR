@@ -70,7 +70,7 @@ function DashboardPage() {
   const [partialCancelReason, setPartialCancelReason] = useState<Record<string,string>>({});
   const [partialCancelIdempotencyKey, setPartialCancelIdempotencyKey] = useState<Record<string,string>>({});
   const hasLoadedData = useRef(false);
-  const refresh = useCallback(async function refreshDashboard() {
+  const refresh = useCallback(async function refreshDashboard(): Promise<boolean> {
     try {
       const d = await getMerchantDashboard();
       hasLoadedData.current = true;
@@ -80,7 +80,7 @@ function DashboardPage() {
         setTahawyLoading(false);
         setLoadError(true);
         setMessage("تعذر تأكيد قراءة بيانات لوحة التاجر؛ أوقفنا عرض النتائج بدل إظهار أرقام ناقصة.");
-        return;
+        return false;
       }
       setData(d);
       setLoadError(false);
@@ -130,9 +130,11 @@ function DashboardPage() {
       }
       if (!d.user) window.location.replace("/login");
       else if (d.user.role !== "merchant") window.location.replace("/");
+      return true;
     } catch {
       if (!hasLoadedData.current) setLoadError(true);
       setMessage("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.");
+      return false;
     } finally {
       setInitialLoading(false);
     }
@@ -301,7 +303,11 @@ function DashboardPage() {
         // Keep the committed idempotency key until the refreshed order state is
         // confirmed. If refresh fails, the user must retry the same operation,
         // not accidentally create a second partial cancellation with a new key.
-        await refresh();
+        const refreshed = await refresh();
+        if (!refreshed) {
+          setMessage("تم إرسال الإلغاء، لكن تعذر تأكيد تحديث لوحة الطلبات. أعد المحاولة بنفس البيانات لتأكيد النتيجة دون تكرارها.");
+          return;
+        }
         setPartialCancelQuantity(current => ({ ...current, [orderId]: "1" }));
         setPartialCancelIdempotencyKey(current => { const next = { ...current }; delete next[orderId]; return next; });
       }
