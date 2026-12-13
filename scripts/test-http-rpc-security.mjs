@@ -5835,6 +5835,32 @@ INSERT INTO orders (
     throw new Error("A distinct verified replacement listing could not close the terminal stockout episode through Worker RPC: "
       + replacementListingRestock.body.slice(0,1100));
   }
+  const replacementListingRestockReplay = await postServerFunction(
+    restockMerchantProductId,replacementListingRestockPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-b"},
+  );
+  if(replacementListingRestockReplay.response.status>=500 || replacementListingRestockReplay.okValue?.s!==2) {
+    throw new Error("Exact new_listing_stock replay was not acknowledged idempotently: "
+      + replacementListingRestockReplay.body.slice(0,900));
+  }
+  const replacementListingRestockChangedReplay = await postServerFunction(
+    restockMerchantProductId,{...replacementListingRestockPayload,quantity:6},
+    {cookie:"swenetr_session=rpc-session-merchant-b"},
+  );
+  if(replacementListingRestockChangedReplay.response.status>=500
+    || !isRejectedServerFunctionResult(replacementListingRestockChangedReplay)) {
+    throw new Error("Changed new_listing_stock payload reused a committed idempotency key: "
+      + replacementListingRestockChangedReplay.body.slice(0,900));
+  }
+  const retiredOriginRestock = await postServerFunction(
+    restockMerchantProductId,
+    {productId:"rpc-product-stockout-receiver",quantity:5,idempotencyKey:"10000000-0000-4000-8000-000000000092"},
+    {cookie:"swenetr_session=rpc-session-merchant-b"},
+  );
+  if(retiredOriginRestock.response.status>=500 || !isRejectedServerFunctionResult(retiredOriginRestock)) {
+    throw new Error("Permanently retired terminal origin listing accepted an HTTP/RPC restock: "
+      + retiredOriginRestock.body.slice(0,900));
+  }
   const replacementListingRestockState = runWrangler([
     "d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
     "--command",
