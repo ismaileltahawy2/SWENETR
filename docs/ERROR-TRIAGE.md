@@ -1552,3 +1552,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Isolated blank/whitespace idempotency-key and empty-attribution negative settlement cases against a second fulfilled allocation with its own full held referral reserve. This lets the intended source guard be reached rather than an earlier duplicate-settlement no-replacement guard. Earlier wrong-currency, order-mismatch, and direct-commit assertions remain strict.
 - These are test/fixture/contract reconciliations. No production source, commission policy, stockout lifecycle, migration guard, payout behavior, or financial activation was changed in this checkpoint. Runtime verification has not yet been rerun on this head; prior failures remain unaccepted pending exact-head results.
 - Parent checkpoint: 7a500a2fb028d9d150db1b6df48d7571774934ac.
+
+## Partial-cancellation Worker transport and D1 coverage — 2026-12-13
+
+- Added `partiallyCancelOrder` to the generated server/client transport contract target list, so the built transport check must derive its server-function ID and prove that the client bundle references it.
+- Added authenticated customer-owned partial-cancellation fixtures for ordinary success, same-key concurrency and an injected stock-restoration failure. The fixtures carry the current shared-payer order snapshot and exact TAHAWY payer snapshot.
+- Extended the HTTP/RPC Worker harness to cover unauthenticated denial, cross-merchant denial, customer success, exact replay, changed-payload replay rejection, concurrent same-key convergence, immutable original order quantity/gross, exactly-once stock restoration, append-only adjustment/event evidence, minor-unit commission conservation, exact TAHAWY payer conservation and D1 batch rollback after an injected stock update failure.
+- Commits: transport target `f6b3331d54176551cddefa35dddc573c578c85a7`; fixture seed `001b1c5b1873e6f5fbc0842fa4cde5bf19757721`; Worker scenarios `b08c39b633eacf4e286cb2814b48ff75dd377dfe`; exact TAHAWY conservation assertion `10aa86c50fd62fc578904335662fb614dbb8df8f`.
+- Static review only. The HTTP/RPC script, transport build check, D1 migration replay, tests, lint, typecheck and build have not been run. Verification holds remain active; no result is being reported as passed.
