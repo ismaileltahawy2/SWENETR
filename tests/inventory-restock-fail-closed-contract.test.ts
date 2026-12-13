@@ -47,6 +47,9 @@ test("terminal stockout closes only through a fresh listing with positive stock"
   expect(api).toContain("product.deleted_at !== null");
   expect(api).not.toContain("terminal_hidden_stockout");
   expect(productApi).toContain("'new_listing_stock'");
+  expect(productApi).toContain("has_unbound_terminal_hidden_route");
+  expect(productApi).toContain("stockout_episode_id IS NULL");
+  expect(productApi).toContain("أوقفنا إعادة التخزين لحين تسوية سجل الدورة");
   expect(productApi).toContain("INSERT INTO merchant_product_restock_events");
   expect(productApi).toContain("data.stock > 0");
 });
