@@ -700,7 +700,19 @@ function decodeOkValue(wire) {
   const resultIndex = Array.isArray(envelopeKeys) ? envelopeKeys.indexOf("result") : -1;
   if (resultIndex >= 0 && Array.isArray(envelopeValues)) {
     const result = envelopeValues[resultIndex];
-    if (result?.t === 10) return { s: 2, v: decodeSerovalValue(result) };
+    if (result?.t === 10) {
+      const decoded = decodeSerovalValue(result);
+      const errorIndex = envelopeKeys.indexOf("error");
+      const transportError = errorIndex >= 0
+        ? decodeSerovalValue(envelopeValues[errorIndex])
+        : null;
+      const status = transportError != null && transportError !== false
+        ? 3
+        : decoded && typeof decoded === "object" && typeof decoded.ok === "boolean"
+          ? (decoded.ok ? 2 : 3)
+          : 2;
+      return { s: status, v: decoded };
+    }
     return result;
   }
 
