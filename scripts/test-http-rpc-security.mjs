@@ -3139,10 +3139,63 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Deferred third-route attempt changed route/notification evidence or retired an origin with an unresolved order: "
       + pendingTerminalHideState);
   }
+  const cancelTerminalHideOrder = await postServerFunction(id, {
+    orderId: runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+      "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095';"])
+      .match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1] ?? "",
+    status: "cancelled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (cancelTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(cancelTerminalHideOrder)) {
+    throw new Error("Merchant F could not cancel the pending origin order and restore its reserved stock: "
+      + cancelTerminalHideOrder.body.slice(0, 1000));
+  }
+  const cancelledTerminalHideState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key='10000000-0000-4000-8000-000000000095' AND e.event_type='cancelled' AND e.actor_user_id='rpc-merchant-f');"]);
+  if (!cancelledTerminalHideState.includes("cancelled|1|1")) {
+    throw new Error("Cancellation did not atomically resolve the pending order and restore exactly one origin unit: "
+      + cancelledTerminalHideState);
+  }
+  const replacementPendingTerminalHideOrder = await postOrder({
+    productId: "rpc-product-stockout-origin-f",
+    customerName: "Terminal Hide Replacement Pending Order",
+    phone: "01000000096",
+    address: "Local terminal-hide replacement pending-order fixture",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000096",
+  }, { cookie: "swenetr_session=rpc-session-customer-a" });
+  if (replacementPendingTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(replacementPendingTerminalHideOrder)) {
+    throw new Error("Customer could not reserve the unit restored by cancellation before terminal-hide retry: "
+      + replacementPendingTerminalHideOrder.body.slice(0, 1000));
+  }
+  const replacementPendingTerminalHideState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000096')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f');"]);
+  if (!replacementPendingTerminalHideState.includes("pending|0")) {
+    throw new Error("The post-cancellation order did not reserve the restored final origin unit: "
+      + replacementPendingTerminalHideState);
+  }
+  const replacementPendingTerminalHideAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-i",
+    idempotencyKey: "10000000-0000-4000-8000-000000000065",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (replacementPendingTerminalHideAttempt.response.status >= 500 || !isRejectedServerFunctionResult(replacementPendingTerminalHideAttempt)) {
+    throw new Error("Third stockout route ignored the replacement pending order after cancellation restored and the customer re-reserved the origin unit: "
+      + replacementPendingTerminalHideAttempt.body.slice(0, 1000));
+  }
+  const replacementPendingTerminalHideEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin-f' AND r.attempt_no=3)||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-origin-f')||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000096');"]);
+  if (!replacementPendingTerminalHideEvidence.includes("2|0|active|0|pending")) {
+    throw new Error("Replacement pending-order guard changed route/notification evidence or origin state: "
+      + replacementPendingTerminalHideEvidence);
+  }
   const terminalHideOrderId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000095';"])
+    "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000096';"])
     .match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!terminalHideOrderId) throw new Error("Could not recover the pending customer order ID for terminal-hide deferral.");
+  if (!terminalHideOrderId) throw new Error("Could not recover the replacement pending customer order ID for terminal-hide deferral.");
   const acceptTerminalHideOrder = await postServerFunction(id, { orderId: terminalHideOrderId, status: "accepted" },
     { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (acceptTerminalHideOrder.response.status >= 500 || !isSuccessfulServerFunctionResult(acceptTerminalHideOrder)) {
