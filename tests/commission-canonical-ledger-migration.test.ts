@@ -7,6 +7,7 @@ const sourceHashMigration = readFileSync(new URL("../migrations/0288_canonical_l
 const allCurrencyMigration = readFileSync(new URL("../migrations/0289_commission_snapshots_support_all_approved_currencies.sql", import.meta.url), "utf8");
 const tahawyMigration = readFileSync(new URL("../migrations/0290_pending_tahawy_commission_ledger.sql", import.meta.url), "utf8");
 const pendingSourceGuardMigration = readFileSync(new URL("../migrations/0293_canonical_commission_ledger_pending_source_guard.sql", import.meta.url), "utf8");
+const pendingSourceProjectionMigration = readFileSync(new URL("../migrations/0392_pending_commission_ledger_source_projection.sql", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../src/lib/commerce/commission-engine.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
@@ -104,6 +105,19 @@ test("every V2 destination snapshot requires exact TAHAWY entitlements before th
   expect(tahawyMigration).toContain("commission vault cannot be held before the complete TAHAWY entitlement plan is committed");
 });
 
+
+test("0392 keeps pending-source provenance checks below SQLite expression depth limits", () => {
+  expect(pendingSourceProjectionMigration).toContain("DROP TRIGGER IF EXISTS trg_commission_ledger_insert_requires_pending_source");
+  expect(pendingSourceProjectionMigration).toContain("CREATE VIEW commission_ledger_pending_source_projection");
+  expect(pendingSourceProjectionMigration).toContain("CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source");
+  expect(pendingSourceProjectionMigration).toContain(") IS (");
+  expect(pendingSourceProjectionMigration).toContain("commission_pending_tahawy_lines");
+  expect(pendingSourceProjectionMigration).toContain("commission_pending_destination_lines");
+  expect(pendingSourceProjectionMigration).toContain("effective_payer_snapshot_sha256");
+  expect(pendingSourceProjectionMigration).toContain("exact_equal_125bp_tahawy_payer_snapshot");
+  expect(pendingSourceProjectionMigration).toContain("posting requires an approved settlement writer");
+  expect(pendingSourceProjectionMigration).not.toContain("AND NEW.id='commission-hold:'||v.id");
+});
 
 test("canonical journal rejects entries that are not exact projections of immutable pending sources", () => {
   expect(pendingSourceGuardMigration).toContain("CREATE TRIGGER trg_commission_ledger_insert_requires_pending_source");
