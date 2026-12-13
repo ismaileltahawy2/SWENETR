@@ -75,6 +75,6 @@ jobs:
       - name: Run complete automated tests
         # Android ARM64 migration fixtures are materially slower than hosted CI.
         # Keep every test enabled; use a platform-appropriate per-test deadline.
-        run: bun test --timeout 15000 tests/*.test.ts
+        run: bun test --timeout 90000 tests/*.test.ts
       - name: Verify complete D1 migration sequence locally
         run: bun run test:d1:local
