@@ -272,6 +272,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
       || origin.merchant_product_stock !== 0 || origin.open_stockout_episode_count !== 1
       || origin.status !== "active" || origin.deleted_at !== null
+      || !origin.open_stockout_episode_id
       || origin.verification_status !== "verified"
       || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون مخزون التاجر للهوية نفسها نافدًا بالكامل، مع وجود دورة نفاد مفتوحة وهوية موثقة و3 مبيعات مكتملة على الأقل." };
