@@ -73,6 +73,11 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
     db.exec(readFileSync("migrations/0383_block_replace_on_all_product_records.sql","utf8"));
     db.exec(readFileSync("migrations/0385_defer_terminal_stockout_hide_until_origin_orders_resolve.sql","utf8"));
     db.exec(readFileSync("migrations/0390_bind_stockout_routes_to_stockout_episode.sql","utf8"));
+    expect(db.query("SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='route-3'").get())
+      .toEqual({stockout_episode_id:"episode-1"});
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET stockout_episode_id='forged-episode' WHERE id='route-3'",
+    ).run()).toThrow(/episode identity is immutable/);
     db.exec(readFileSync("migrations/0388_reject_restock_on_terminal_origin_listing.sql","utf8"));
 
     // A caller cannot insert a route directly into a terminal state.
