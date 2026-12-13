@@ -57,7 +57,12 @@ function createGuardDatabase() {
 test("canonical journal guard accepts exact vault and destination projections only", () => {
   const db = createGuardDatabase();
   try {
-    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    db.query(`INSERT INTO commission_pending_vault (
+        id,order_id,payload_sha256,state,currency,currency_minor_unit_precision,
+        currency_definition_version_id,commission_total_minor,buyer_commission_minor,
+        seller_commission_minor,commission_policy_version,destination_policy_version,
+        commission_tahawy,gross_minor,created_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run("vault-1", "order-1", "a".repeat(64), "policy_review", "EGP", 2, "egp-v1", 250, 125, 125,
         "commission-policy-v5", "destination-v2", "1000000", 10000, "2026-11-26T12:00:00.000Z");
 
@@ -240,7 +245,12 @@ test("canonical commission ledger rejects SQLite REPLACE on every durable identi
   const db = createGuardDatabase();
   try {
     const payloadHash = "a".repeat(64);
-    db.query(`INSERT INTO commission_pending_vault VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    db.query(`INSERT INTO commission_pending_vault (
+        id,order_id,payload_sha256,state,currency,currency_minor_unit_precision,
+        currency_definition_version_id,commission_total_minor,buyer_commission_minor,
+        seller_commission_minor,commission_policy_version,destination_policy_version,
+        commission_tahawy,gross_minor,created_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run("vault-replace-a","order-replace-a",payloadHash,"policy_review","EGP",2,"egp-v1",
         250,125,125,"commission-policy-v5","destination-v2",null,10000,
         "2026-12-11T00:00:00.000Z");
