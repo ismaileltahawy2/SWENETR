@@ -15,7 +15,8 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(episodeBinding).toContain("NEW.stockout_episode_id IS NOT OLD.stockout_episode_id");
   expect(episodeBinding).toContain("episode.id=NEW.stockout_episode_id");
   expect(episodeBinding).toContain("pending_order.status IN ('pending','accepted')");
-  expect(episodeBinding).toContain("stockout route requires both notifications and its exact open episode");
+  expect(episodeBinding).toContain("episode.id=NEW.stockout_episode_id");
+  expect(episodeBinding).toContain("episode.status='open'");
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
   expect(api).toContain("origin.stock=0");
