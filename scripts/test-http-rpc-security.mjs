@@ -706,11 +706,11 @@ function decodeOkValue(wire) {
       const transportError = errorIndex >= 0
         ? decodeSerovalValue(envelopeValues[errorIndex])
         : null;
-      const status = transportError != null && transportError !== false
-        ? 3
-        : decoded && typeof decoded === "object" && typeof decoded.ok === "boolean"
-          ? (decoded.ok ? 2 : 3)
-          : 2;
+      // The transport status describes whether the server-function call
+      // completed or raised an RPC error. A returned { ok: false } is a
+      // deliberate business-level result (for example, a non-disclosing
+      // guest-claim verification denial), not a transport failure.
+      const status = transportError != null && transportError !== false ? 3 : 2;
       return { s: status, v: decoded };
     }
     return result;
