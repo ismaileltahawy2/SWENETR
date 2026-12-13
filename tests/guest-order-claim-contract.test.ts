@@ -24,7 +24,15 @@ const verificationHandlerSource = claimSource.slice(claimSource.indexOf("export 
 
 describe("guest order claim security contract", () => {
   test("HTTP/RPC Seroval decoding preserves null separately from false", () => {
-    expect(httpRpcHarnessSource).toContain("if (value.t === 2) return value.s === 0 ? null : value.s === 2;");
+    expect(httpRpcHarnessSource).toContain("switch (value.s)");
+    expect(httpRpcHarnessSource).toContain("case 0: return null;");
+    expect(httpRpcHarnessSource).toContain("case 1: return undefined;");
+    expect(httpRpcHarnessSource).toContain("case 2: return true;");
+    expect(httpRpcHarnessSource).toContain("case 3: return false;");
+    expect(httpRpcHarnessSource).toContain("case 4: return -0;");
+    expect(httpRpcHarnessSource).toContain("case 5: return Infinity;");
+    expect(httpRpcHarnessSource).toContain("case 6: return -Infinity;");
+    expect(httpRpcHarnessSource).toContain("case 7: return NaN;");
   });
 
   test("HTTP/RPC verification fixture passes the request-token UUID validator", () => {
