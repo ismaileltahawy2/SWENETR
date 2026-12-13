@@ -1091,6 +1091,7 @@ VALUES
   ('rpc-legacy-commission-allocation-usd','rpc-order-legacy-restatement-usd','commission:rpc-order-legacy-restatement-usd',
    'USD',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
 UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement-usd';
+${readMigrationTrigger("migrations/0133_versioned_commission_rate_rebuild.sql", "trg_commission_allocations_new_rows_require_current_policy")}
 ${readMigrationTrigger("migrations/0349_non_allocating_minor_payer_projections.sql", "trg_orders_fulfillment_requires_buyer_commission_snapshot")}
 CREATE TRIGGER trg_commission_allocations_require_current_referral_channel_rule
 BEFORE INSERT ON commission_allocations
