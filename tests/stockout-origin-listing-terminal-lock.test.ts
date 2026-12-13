@@ -58,7 +58,7 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       CREATE TABLE merchant_product_stockout_episodes (
         id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
         episode_number INTEGER NOT NULL, status TEXT NOT NULL, opening_reason TEXT NOT NULL,
-        opened_at TEXT NOT NULL, closed_at TEXT, closed_by_restock_event_id TEXT,
+        opened_at TEXT NOT NULL DEFAULT (datetime('now')), closed_at TEXT, closed_by_restock_event_id TEXT,
         opened_after_restock_event_rowid INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE merchant_product_restock_events (
