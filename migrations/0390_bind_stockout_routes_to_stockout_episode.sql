@@ -60,6 +60,31 @@ END;
 CREATE INDEX idx_stockout_routes_episode
   ON stockout_referral_routes(stockout_episode_id,route_status);
 
+-- A route may become notified only while its own stockout episode is still open.
+DROP TRIGGER IF EXISTS trg_stockout_route_status_requires_both_notifications;
+CREATE TRIGGER trg_stockout_route_status_requires_both_notifications
+BEFORE UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status='restock_notified'
+  AND OLD.route_status='created'
+  AND (
+    (SELECT COUNT(*)
+     FROM user_notifications n
+     WHERE n.route_id=NEW.id
+       AND n.kind='stockout_referral'
+       AND n.user_id IN (NEW.original_merchant_id,NEW.receiving_merchant_id)) <> 2
+    OR NEW.original_merchant_id=NEW.receiving_merchant_id
+    OR NOT EXISTS (
+      SELECT 1 FROM merchant_product_stockout_episodes episode
+      WHERE episode.id=NEW.stockout_episode_id
+        AND episode.merchant_id=NEW.original_merchant_id
+        AND episode.canonical_product_id=NEW.canonical_product_id
+        AND episode.status='open'
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'stockout route requires both notifications and its exact open episode');
+END;
+
 -- Terminal hiding is valid only inside the exact episode captured by the route.
 DROP TRIGGER IF EXISTS trg_stockout_terminal_hide_requires_open_zero_stock_origin;
 CREATE TRIGGER trg_stockout_terminal_hide_requires_open_zero_stock_origin
