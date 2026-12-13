@@ -57,8 +57,8 @@ bunTest("terminal stockout origin remains retired after a distinct new listing c
       VALUES ('episode-1','merchant-1','canonical-1',1,'open','stock_depletion',
         '2026-12-11T00:00:00.000Z',0);
       INSERT INTO stockout_referral_routes
-        (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no)
-        VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3);
+        (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no,created_at)
+        VALUES ('route-3','origin-1','merchant-1','canonical-1','restock_notified',3,'2026-12-11T00:00:30.000Z');
       INSERT INTO orders VALUES
         ('pending-origin-order','origin-1','pending'),
         ('accepted-origin-order','origin-1','accepted');
