@@ -302,6 +302,7 @@ describe("persistent agent task runtime migration 0186", () => {
     const now = Math.floor(Date.now()/1000);
     const approvalId = "approval:db-test";
     const evidence = "a".repeat(64);
+    const effectExpiry = (db.query("SELECT expires_at_epoch_seconds FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId) as {expires_at_epoch_seconds:number}).expires_at_epoch_seconds;
     const insertApproval = (id: string, requesterId: string, approverId: string, expiresAt: number) =>
       db.query("INSERT INTO agent_approval_records " +
         "(approval_id,effect_id,requester_principal_type,requester_principal_id,approver_user_id," +
@@ -320,7 +321,7 @@ describe("persistent agent task runtime migration 0186", () => {
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
       SELECT ?,effect_id,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,evidence,now,now+60,"approval:db-test:idem",pending.effectId);
+      .run(approvalId,evidence,now,effectExpiry,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
     expect(() => db.query("UPDATE agent_approval_records SET effect_id=NULL WHERE approval_id=?").run(approvalId)).toThrow();
