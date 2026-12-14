@@ -1363,13 +1363,13 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(ownerProofTriggers.map((guard) => guard.name)).toEqual([
       "trg_agent_approval_owner_decision_transitions_effect",
       "trg_agent_approval_owner_effect_identity_guard",
+      "trg_agent_approval_owner_effect_state_guard",
+      "trg_agent_approval_owner_effect_time_guard",
       "trg_agent_approval_owner_grant_guard",
       "trg_agent_approval_owner_lease_dispatch_guard",
       "trg_agent_approval_owner_policy_guard",
       "trg_agent_approval_owner_task_mission_guard",
       "trg_agent_approval_owner_workload_guard",
-      "trg_agent_approval_owner_effect_state_guard",
-      "trg_agent_approval_owner_effect_time_guard",
       "trg_agent_approval_requires_live_owner_authority",
     ]);
     const humanProofTriggers = db.query<{ name: string; sql: string }, []>(
@@ -1378,14 +1378,14 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(humanProofTriggers.map((guard) => guard.name)).toEqual([
       "trg_agent_approval_human_decision_transitions_effect",
       "trg_agent_approval_human_effect_identity_guard",
+      "trg_agent_approval_human_effect_state_guard",
+      "trg_agent_approval_human_effect_time_guard",
       "trg_agent_approval_human_grant_guard",
       "trg_agent_approval_human_lease_dispatch_guard",
       "trg_agent_approval_human_policy_guard",
       "trg_agent_approval_human_reviewer_grant_guard",
       "trg_agent_approval_human_task_mission_guard",
       "trg_agent_approval_human_workload_guard",
-      "trg_agent_approval_human_effect_state_guard",
-      "trg_agent_approval_human_effect_time_guard",
       "trg_agent_approval_requires_live_human_reviewer_authority",
     ]);
     for (const guard of ownerProofTriggers) {
