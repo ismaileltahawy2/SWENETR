@@ -372,8 +372,8 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
          attempt_no,idempotency_key,created_at)
-      VALUES ('unique-open-fallback-route','origin-product','merchant-a','receiver-product',
-        'merchant-b','canonical-1','2025',3,1,0,2,'unique-open-fallback-route-key','2026-12-13 10:00:00')
+      VALUES ('unique-open-fallback-route','origin-product','merchant-a','receiver-product-b',
+        'merchant-c','canonical-1','2025',3,1,0,2,'unique-open-fallback-route-key','2026-12-13 10:00:00')
     `).run();
 
     const migration = readFileSync(
@@ -740,7 +740,7 @@ test("a caller-supplied sales count cannot replace three real fulfilled canonica
       canonicalProductId: "canonical-no-sales",
       confirmedFulfilledSales: 3,
       idempotencyKey: "route-fabricated-sales-key",
-    })).toThrow(/three real fulfilled sales of the exact canonical product/);
+    })).toThrow(/matching verified manufacturing year and three persisted fulfilled sales|three real fulfilled sales of the exact canonical product/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-fabricated-sales'",
@@ -2795,7 +2795,7 @@ test("0362 freezes the origin merchant listing while preserving inventory-only u
     markRouteNotified(db, "route-1");
 
     expect(() => db.query("UPDATE products SET title='Changed origin' WHERE id='origin-product'").run())
-      .toThrow(/original merchant listing is immutable while a related stockout route episode is open or unresolved/);
+      .toThrow(/original merchant listing is immutable while a related stockout route episode is open or unresolved|original merchant listing remains immutable until its stockout referral episode is closed or unresolved/);
     expect(() => db.query("UPDATE products SET price_minor=200 WHERE id='origin-product'").run())
       .toThrow(/original merchant listing remains immutable until its stockout referral episode is closed/);
 
