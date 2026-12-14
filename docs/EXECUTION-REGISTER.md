@@ -1,3 +1,10 @@
+## Stockout currency guard atomicity and CI state — 2026-12-14
+
+- Strengthened the source regression to require current-version checks at both preflight and batch boundaries for referral creation and journey-hop append, not merely one occurrence in each handler.
+- Focused D1 test list includes the new currency registry contract. Push workflows associated with commit `508b2ff125257af3555831f4d34fc2ba9e370536` reported `skipped` for D1 migrations, local D1 migrations, source verification and DroidRunner; this is not a pass and no test ran.
+- Commit: `508b2ff125257af3555831f4d34fc2ba9e370536`. Verification hold remains active.
+
+
 ## Stockout referral currency race closure — 2026-12-14
 
 - Closed the remaining preflight-to-write window in `createStockoutReferral`: the route insert is now an `INSERT ... SELECT` whose origin and receiving product rows must still join the active currency registry at the atomic D1 batch boundary. A currency version change after the earlier read can no longer create a stale route edge.
