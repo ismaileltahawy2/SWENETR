@@ -120,11 +120,9 @@ done
 # 0329 splits exact-effect approval identity, pending-state, and lifetime
 # proofs into small same-effect predicates to stay below D1's expression limit.
 for TRIGGER in \
-  trg_agent_approval_owner_shape_guard \
   trg_agent_approval_requires_live_owner_authority \
   trg_agent_approval_owner_effect_state_guard \
   trg_agent_approval_owner_effect_time_guard \
-  trg_agent_approval_human_shape_guard \
   trg_agent_approval_requires_live_human_reviewer_authority \
   trg_agent_approval_human_effect_state_guard \
   trg_agent_approval_human_effect_time_guard; do

@@ -4,10 +4,10 @@
 -- approval table's other guards. Each fragment remains correlated to the same
 -- unique effect_id, so facts from separate effects cannot be combined.
 
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_identity_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_identity_guard;
 
-CREATE TRIGGER trg_agent_approval_owner_shape_guard
+CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
   AND (
@@ -22,7 +22,7 @@ BEGIN
   SELECT RAISE(ABORT,'owner approval requires a valid exact-effect request shape');
 END;
 
-CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
+CREATE TRIGGER trg_agent_approval_owner_effect_identity_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
   AND NOT EXISTS (
@@ -64,7 +64,7 @@ BEGIN
   SELECT RAISE(ABORT,'owner approval must fit within the exact effect lifetime');
 END;
 
-CREATE TRIGGER trg_agent_approval_human_shape_guard
+CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='human'
   AND (
@@ -80,7 +80,7 @@ BEGIN
   SELECT RAISE(ABORT,'human approval requires a valid exact-effect request shape');
 END;
 
-CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
+CREATE TRIGGER trg_agent_approval_human_effect_identity_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='human'
   AND NOT EXISTS (

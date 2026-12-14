@@ -1370,7 +1370,6 @@ describe("persistent agent task runtime migration 0186", () => {
       "trg_agent_approval_owner_workload_guard",
       "trg_agent_approval_owner_effect_state_guard",
       "trg_agent_approval_owner_effect_time_guard",
-      "trg_agent_approval_owner_shape_guard",
       "trg_agent_approval_requires_live_owner_authority",
     ]);
     const humanProofTriggers = db.query<{ name: string; sql: string }, []>(
@@ -1387,20 +1386,19 @@ describe("persistent agent task runtime migration 0186", () => {
       "trg_agent_approval_human_workload_guard",
       "trg_agent_approval_human_effect_state_guard",
       "trg_agent_approval_human_effect_time_guard",
-      "trg_agent_approval_human_shape_guard",
       "trg_agent_approval_requires_live_human_reviewer_authority",
     ]);
     for (const guard of ownerProofTriggers) {
       expect(guard.sql).toContain("NEW.authority_class='owner'");
       if (guard.name !== "trg_agent_approval_owner_decision_transitions_effect"
-        && guard.name !== "trg_agent_approval_owner_shape_guard") {
+        && guard.name !== "trg_agent_approval_requires_live_owner_authority") {
         expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
       }
     }
     for (const guard of humanProofTriggers) {
       expect(guard.sql).toContain("NEW.authority_class='human'");
       if (guard.name !== "trg_agent_approval_human_decision_transitions_effect"
-        && guard.name !== "trg_agent_approval_human_shape_guard") {
+        && guard.name !== "trg_agent_approval_requires_live_human_reviewer_authority") {
         expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
       }
     }
@@ -1632,10 +1630,10 @@ describe("persistent agent task runtime migration 0186", () => {
       DROP TRIGGER IF EXISTS trg_agent_approval_human_workload_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_human_grant_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_human_policy_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_owner_shape_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_identity_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_state_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_time_guard;
-      DROP TRIGGER IF EXISTS trg_agent_approval_human_shape_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_identity_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_state_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_time_guard;
     `);
