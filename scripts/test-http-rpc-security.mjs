@@ -5451,6 +5451,45 @@ INSERT INTO orders (
       + concurrentPartialState);
   }
 
+  // Different idempotency keys must still serialize against the same remaining quantity.
+  // With two units left, only one of two concurrent one-unit cancellations may commit.
+  const competingPartialPayloads = [
+    {
+      orderId: "rpc-order-partial-concurrent",
+      quantity: 1,
+      reason: "Competing distinct-key cancellation A",
+      idempotencyKey: "rpc-partial-competing-key-a-0001",
+    },
+    {
+      orderId: "rpc-order-partial-concurrent",
+      quantity: 1,
+      reason: "Competing distinct-key cancellation B",
+      idempotencyKey: "rpc-partial-competing-key-b-0001",
+    },
+  ];
+  const competingPartialAttempts = await Promise.all(competingPartialPayloads.map(payload =>
+    postServerFunction(partiallyCancelOrderId, payload,
+      { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ));
+  const competingPartialSuccesses = competingPartialAttempts.filter(isSuccessfulServerFunctionResult);
+  const competingPartialRejections = competingPartialAttempts.filter(isRejectedServerFunctionResult);
+  if (competingPartialSuccesses.length !== 1 || competingPartialRejections.length !== 1
+    || competingPartialAttempts.some(result => result.response.status >= 500)) {
+    throw new Error("Concurrent distinct-key partial cancellations did not produce exactly one winner and one safe rejection: "
+      + JSON.stringify(competingPartialAttempts.map(result => ({
+        status: result.response.status, body: result.body.slice(0, 900),
+      }))));
+  }
+  const competingPartialState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||o.quantity||'|'||o.total_minor||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='partially_cancelled')||'|'||(SELECT remaining_quantity FROM order_quantity_adjustments WHERE order_id=o.id ORDER BY sequence_number DESC LIMIT 1) FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-partial-concurrent';",
+  ]);
+  if (!competingPartialState.includes("4|3|3000|2|2|1")) {
+    throw new Error("Concurrent distinct-key partial cancellations over-cancelled, duplicated stock restoration, or broke append-only sequence evidence: "
+      + competingPartialState);
+  }
+
   const failedPartialCancellation = await postServerFunction(
     partiallyCancelOrderId,
     {
