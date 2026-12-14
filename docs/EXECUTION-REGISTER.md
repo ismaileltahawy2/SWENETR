@@ -1,3 +1,10 @@
+## Worker RPC fixture correction — aggregate merchant inventory — 2026-12-14
+
+- Static fixture audit found merchant B's extra canonical-product listing (`rpc-product-stockout-extra-b`) retained one unit after the earlier inventory-guard scenario. Depleting only the replacement listing would therefore not open a merchant/canonical stockout episode, because the aggregate stock invariant correctly sees the extra listing.
+- Corrected the new later-cycle HTTP/RPC scenario to deplete both the extra listing and replacement listing before asserting episode 2 opens. The API restock assertion still requires ordinary `merchant_restock` to close episode 2 while the prior terminal route remains bound to closed episode 1.
+- Commit: `a9763326b030a7d35caab610f1fc52157788b16d`. Authored fixture correction only; no HTTP/RPC or D1 test was run.
+
+
 ## Worker HTTP/RPC stockout recovery — later-cycle ordinary restock — 2026-12-14
 
 - Extended `scripts/test-http-rpc-security.mjs` after the existing terminal replacement-listing recovery case. The harness now depletes the replacement listing through a controlled D1 fixture transition, requires episode 2 to open, invokes `restockMerchantProduct` through the real Worker HTTP/RPC transport, and requires one ordinary `merchant_restock` event to close episode 2 while the only terminal-hidden route remains bound to closed episode 1.
