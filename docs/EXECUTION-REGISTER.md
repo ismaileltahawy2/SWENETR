@@ -1,3 +1,12 @@
+## Continuation checkpoint — guest checkout ownership boundary — 2026-12-14
+
+- Added a real Worker/D1 harness scenario to `scripts/test-http-rpc-security.mjs`: an authenticated customer attempts partial cancellation against the unclaimed guest-checkout fixture `rpc-order-own` (`customer_user_id IS NULL`). The request must fail through the ownership-scoped lookup; a before/after D1 assertion requires unchanged accepted status, original quantity and gross, product stock, adjustment count, and `partially_cancelled` event count.
+- Reconciled fixture sequencing before adding the assertion: the earlier order-acceptance authorization case intentionally moves `rpc-order-own` from pending to accepted before the partial-cancellation section. The new assertion therefore expects the already-established accepted state and does not mutate the fixture.
+- Updated `docs/ERROR-TRIAGE.md` to replace the former open fixture gap with the exact authored scenario and its NOT VERIFIED status.
+- This is authored regression coverage only. No HTTP/RPC harness, Bun test, D1 query, or workflow was executed. Verification remains held.
+
+---
+
 ## Continuation checkpoint — 2026-12-14
 
 **Active review line:** `integration/issue-202-218-architecture-20261203`. This checkpoint records source and documentation inspection only; it is not a test, build, D1, Worker, or release acceptance.
