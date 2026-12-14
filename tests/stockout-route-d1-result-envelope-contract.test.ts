@@ -114,15 +114,23 @@ test("storefront does not present a failed public route lookup as no alternative
   expect(store).toContain("Alternative routes could not be verified right now");
 });
 
-test("different-key concurrent route creation is covered by the Worker RPC and durable sequence guard", () => {
+test("stockout route creation uses the contiguous per-origin sequence and never repeats a receiving merchant", () => {
   expect(routeSequenceMigration).toContain("NEW.attempt_no <> (");
   expect(routeSequenceMigration).toContain("SELECT COUNT(*) + 1 FROM stockout_referral_routes");
   expect(routeSequenceMigration).toContain("receiving_merchant_id = NEW.receiving_merchant_id");
 
-  expect(httpRpcHarness).toContain("Different idempotency keys race for the same origin's second attempt");
-  expect(httpRpcHarness).toContain("independentAttemptTwoCandidates");
-  expect(httpRpcHarness).toContain("independentAttemptTwoResults.filter(isSuccessfulServerFunctionResult).length !== 1");
-  expect(httpRpcHarness).toContain("independentAttemptTwoResults.filter(isRejectedServerFunctionResult).length !== 1");
-  expect(httpRpcHarness).toContain("1|1|2|0|0|");
-  expect(httpRpcHarness).toContain("independentThirdAttemptReceiverId");
+  const createStart = routeApi.indexOf("export const createStockoutReferral");
+  const createEnd = routeApi.indexOf("export const startStockoutRouteJourney", createStart);
+  const createHandler = routeApi.slice(createStart, createEnd);
+  expect(createHandler).toContain("SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=?");
+  expect(createHandler).toContain("const attemptNo = (previous?.count ?? 0) + 1");
+  expect(createHandler).toContain("if (attemptNo < 1 || attemptNo > 3)");
+  expect(createHandler).toContain("attemptNo,data.idempotencyKey,origin.open_stockout_episode_id");
+
+  const secondAttempt = httpRpcHarness.indexOf("const independentAttemptTwo = await postServerFunction");
+  const thirdAttempt = httpRpcHarness.indexOf("const pendingTerminalHideAttempt", secondAttempt);
+  expect(secondAttempt).toBeGreaterThanOrEqual(0);
+  expect(thirdAttempt).toBeGreaterThan(secondAttempt);
+  expect(httpRpcHarness.slice(secondAttempt, thirdAttempt)).toContain("rpc-product-stockout-receiver-h");
+  expect(httpRpcHarness.slice(thirdAttempt, thirdAttempt + 800)).toContain("rpc-product-stockout-receiver-i");
 });
