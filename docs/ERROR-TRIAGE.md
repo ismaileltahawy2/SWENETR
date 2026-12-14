@@ -1,3 +1,11 @@
+## 2026-12-14 — stockout terminal-hide exception episode isolation
+
+- Migration 0392's exception allowed a terminal attempt-3 route from a prior closed episode to authorize listing pause in a later open episode. Migration 0393 now joins the terminal route to the exact active episode.
+- Follow-up review found a second bypass: an unbound legacy route could be covered by the outer conservative lock but implicitly waived by a current-episode terminal route. Migration 0393 now explicitly disallows the exception while any matching unbound legacy route remains in a lock-bearing status.
+- Added SQLite regression source for historical terminal isolation, current terminal authorization, unbound legacy fail-closed behavior, and preservation of the independent delete lock.
+- Source commits: 7bbf55d5, 2a46a281, 6b87380d, 04843358, 3d7de8b3. Local isolated SQLite predicate experiment passed; repository Bun test, full migration replay, D1, HTTP/RPC, and CI execution remain NOT VERIFIED. Integration-branch GitHub Actions push runs are skipped because the repository workflows target main only.
+
+
 ## 2026-12-14 — partial-cancellation transport coverage reconciliation
 
 - Correction to the earlier 2026-12-13 gap statement: the current `scripts/verify-server-function-transport.mjs` target list **does include** `partiallyCancelOrder`; the current `scripts/test-http-rpc-security.mjs` invokes it and checks the resulting D1 state. The earlier statement that the endpoint was absent from both is stale and must not be used as the current defect description.
