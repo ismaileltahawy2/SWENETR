@@ -71,7 +71,7 @@ test("origin listing commercial and identity fields cannot change while a stocko
     expect(() => db.query("UPDATE products SET status='paused',deleted_at=datetime('now') WHERE id='origin'").run())
       .toThrow(/original merchant listing is immutable/);
     expect(() => db.query("DELETE FROM products WHERE id='origin'").run())
-      .toThrow(/cannot be deleted while its stockout referral episode is open/);
+      .toThrow(/cannot be deleted while a related stockout route episode is open/);
     expect(db.query("SELECT price_minor,title,status,deleted_at FROM products WHERE id='origin'").get())
       .toEqual({price_minor:1000,title:"Original",status:"active",deleted_at:null});
   } finally {
