@@ -1652,6 +1652,49 @@ for SPEC in "trg_products_reject_replacement|stockout_referral_routes terminal" 
   }
 done
 
+# 0395 reasserts the stockout route eligibility and terminal-hide invariants
+# after the episode-scoped route-ledger rebuild. Verify the final D1 trigger
+# bodies, not only their names, so Bun SQLite cannot mask D1 migration drift.
+for TRIGGER in \
+  trg_stockout_route_receiver_merchant_guard \
+  trg_stockout_route_year_and_fulfilled_sales_guard \
+  trg_stockout_origin_listing_lock_while_episode_open \
+  trg_stockout_terminal_hidden_listing_no_reopen \
+  trg_stockout_terminal_hidden_listing_no_delete \
+  trg_stockout_terminal_hidden_listing_no_replace \
+  trg_stockout_route_hide_origin_listing_after_terminal_attempt; do
+  ROUTE_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ROUTE_GUARD_CHECK"
+  printf '%s' "$ROUTE_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: 0395 stockout route guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+RECEIVER_MERCHANT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_receiver_merchant_guard';")"
+for REQUIRED_SQL in "receiver.role='merchant'" "receiving.owner_id=NEW.receiving_merchant_id"; do
+  contains_sql_fragment "$RECEIVER_MERCHANT_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: receiver merchant ownership guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ROUTE_SALES_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_year_and_fulfilled_sales_guard';")"
+for REQUIRED_SQL in "identity.verification_status='verified'" "json_extract(identity.canonical_key,'\\$[2]')" "fulfilled_order.canonical_product_id=NEW.canonical_product_id" "fulfilled_order.status='fulfilled'" ")>=3"; do
+  contains_sql_fragment "$ROUTE_SALES_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: canonical fulfilled-sales guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+TERMINAL_HIDE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_hide_origin_listing_after_terminal_attempt';")"
+for REQUIRED_SQL in "AFTER UPDATE OF route_status" "NEW.route_status='listing_hidden'" "SET status='paused'" "AND stock=0"; do
+  contains_sql_fragment "$TERMINAL_HIDE_TRIGGER_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: terminal hide transition is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Durable restock sequence schema and episode cursor must be present after the
 # full migration replay; old rowid-only guards are not sufficient.
 RESTOCK_SEQUENCE_TABLE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='merchant_product_restock_event_sequences';")"
@@ -2863,4 +2906,4 @@ bun test \
   tests/stockout-route-currency-registry-guards.test.ts \
   tests/stockout-terminal-hide-episode-scope.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, and exact-episode terminal-hide isolation are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, exact-episode terminal-hide isolation, and migration 0395 route-eligibility/terminal-hide guards are installed."
