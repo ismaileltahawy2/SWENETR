@@ -634,6 +634,8 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                SELECT 1 FROM stockout_referral_routes terminal
                WHERE terminal.original_product_id=r.original_product_id
                  AND terminal.original_merchant_id=r.original_merchant_id
+                 AND terminal.canonical_product_id=r.canonical_product_id
+                 AND terminal.stockout_episode_id=route_episode.id
                  AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
              ))
          UNION ALL
@@ -690,8 +692,14 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
           AND receiving.owner_id=next.receiving_merchant_id
           AND ((receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.stock>0) OR EXISTS (
             SELECT 1 FROM stockout_referral_routes terminal
+            JOIN merchant_product_stockout_episodes terminal_episode
+              ON terminal_episode.id=terminal.stockout_episode_id
+             AND terminal_episode.merchant_id=terminal.original_merchant_id
+             AND terminal_episode.canonical_product_id=terminal.canonical_product_id
+             AND terminal_episode.status='open'
             WHERE terminal.original_product_id=receiving.id
               AND terminal.original_merchant_id=receiving.owner_id
+              AND terminal.canonical_product_id=receiving.canonical_product_id
               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
           ))
           AND receiving.canonical_product_id=next.canonical_product_id
