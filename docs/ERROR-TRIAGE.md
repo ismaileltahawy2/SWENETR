@@ -1,3 +1,9 @@
+## 2026-12-14 — historical terminal route identity in RPC readback
+
+- Added an explicit D1 assertion that the previous attempt-3 terminal route remains attached to a closed episode while episode 2 is closed by ordinary `merchant_restock`. This distinguishes correct historical isolation from accidental route deletion or rebinding.
+- Source-only assertion; no Worker/D1 execution.
+
+
 ## 2026-12-14 — later-cycle RPC stockout fixture aggregate-stock correction
 
 - The new HTTP/RPC case initially depleted only the replacement listing, but merchant B also had a separate active canonical listing with one unit remaining. That would correctly prevent aggregate stockout episode creation and make the test fixture invalid.
