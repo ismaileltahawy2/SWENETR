@@ -5443,6 +5443,20 @@ INSERT INTO orders (
   // Exercise the partial-cancellation attempt limiter through the real Worker RPC.
   // A unique actor/IP pair isolates this boundary from the other scenarios above.
   const partialCancellationRateLimitIp = "2001:db8:ca11:ca11::21";
+  const partialCancellationRateLimitDigest = await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode("partial-order-cancellation:rpc-customer-a:" + partialCancellationRateLimitIp),
+  );
+  const partialCancellationRateLimitKey = btoa(String.fromCharCode(...new Uint8Array(partialCancellationRateLimitDigest)));
+  const partialCancellationRateLimitBaseline = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT 'PARTIAL_RATE_BASELINE='||COALESCE((SELECT attempt_count FROM rate_limits WHERE rate_key='"
+      + partialCancellationRateLimitKey + "'),0)||'=END';",
+  ]);
+  if (!partialCancellationRateLimitBaseline.includes("PARTIAL_RATE_BASELINE=0=END")) {
+    throw new Error("Partial-cancellation limiter fixture actor/IP bucket was not clean before the isolated boundary case: "
+      + partialCancellationRateLimitBaseline);
+  }
   for (let attempt = 1; attempt <= 20; attempt++) {
     const result = await postServerFunction(partiallyCancelOrderId, {
       orderId: "rpc-order-partial-rate-limit-missing",
@@ -5489,6 +5503,17 @@ INSERT INTO orders (
     throw new Error("Exact committed partial-cancellation replay was blocked after the actor/IP attempt limit: HTTP "
       + partialCancellationRateLimitReplay.response.status + " "
       + partialCancellationRateLimitReplay.body.slice(0, 1000));
+  }
+
+  const partialCancellationRateLimitCount = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT 'PARTIAL_RATE_COUNT='||(SELECT attempt_count FROM rate_limits WHERE rate_key='"
+      + partialCancellationRateLimitKey + "')||'=END';",
+  ]);
+  if (!partialCancellationRateLimitCount.includes("PARTIAL_RATE_COUNT=21=END")) {
+    throw new Error("Exact committed replay consumed an extra limiter attempt or the 21-attempt boundary was not persisted: "
+      + partialCancellationRateLimitCount);
   }
 
   const partialCancellationRateLimitSideEffects = runWrangler([
