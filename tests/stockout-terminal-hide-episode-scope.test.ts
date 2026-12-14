@@ -57,6 +57,21 @@ test("a terminal route from an earlier episode cannot authorize hiding during a 
         'episode-2','listing_hidden',3)
     `).run();
 
+    // An unbound legacy route is deliberately conservative. Even a valid
+    // terminal route in the current episode cannot waive that older lock.
+    db.query(`
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,canonical_product_id,
+         stockout_episode_id,route_status,attempt_no)
+      VALUES ('legacy-unbound','origin','merchant-a','canonical-1',NULL,'restock_notified',1)
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE products SET status='paused',deleted_at='2026-12-14 09:00:00' WHERE id='origin'",
+    ).run()).toThrow(/immutable while a related stockout route episode is open or unresolved/);
+
+    db.query("DELETE FROM stockout_referral_routes WHERE id='legacy-unbound'").run();
+
     expect(() => db.query(
       "UPDATE products SET status='paused',deleted_at='2026-12-14 09:00:00' WHERE id='origin'",
     ).run()).not.toThrow();
