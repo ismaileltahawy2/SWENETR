@@ -144,7 +144,7 @@ test("an unbound legacy route remains conservative while a later matching episod
     ).run();
 
     expect(() => db.query("UPDATE products SET price_minor=2000 WHERE id='origin'").run())
-      .toThrow(/exact stockout route episode remains open/);
+      .toThrow(/related stockout route episode is open or unresolved/);
     expect(() => db.query("DELETE FROM products WHERE id='origin'").run())
       .toThrow(/exact stockout route episode remains open/);
     expect(db.query("SELECT price_minor FROM products WHERE id='origin'").get())
