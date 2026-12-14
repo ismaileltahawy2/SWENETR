@@ -1664,7 +1664,7 @@ for TRIGGER in \
   trg_stockout_terminal_hidden_listing_no_replace \
   trg_stockout_route_hide_origin_listing_after_terminal_attempt; do
   ROUTE_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ROUTE_GUARD_CHECK"
+  printf '%s\n' "$ROUTE_GUARD_CHECK"
   printf '%s' "$ROUTE_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: 0395 stockout route guard $TRIGGER is missing" >&2
     exit 1
