@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { resolveHorizontalReferralEligibilityEvidence } from "../src/lib/commerce/horizontal-referral-eligibility-evidence";
+import { deriveHorizontalRouteReferrers } from "../src/lib/commerce/stockout-route-referral-attribution";
 import {
   evaluateHorizontalReferralEligibility,
   hasEligibleHorizontalReferralChannel,
