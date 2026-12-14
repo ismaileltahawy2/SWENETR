@@ -1,3 +1,13 @@
+## Stockout terminal-hide exception — exact episode and legacy fail-closed scope — 2026-12-14
+
+- Static review found that migration 0392's terminal-hide exception matched any attempt-3 terminal route for the same merchant/product/canonical identity. A terminal route from a closed prior episode could therefore authorize pausing the listing during a later open episode.
+- Added migration 0393 to require the terminal route to join the exact open episode captured by the current route. A second pass found that a valid current terminal route could still waive the outer lock even when a separate legacy route had a NULL episode binding; added a null-bound legacy-route exclusion so those rows remain fail-closed.
+- Added tests/stockout-terminal-hide-episode-scope.test.ts covering prior-episode terminal isolation, current-episode terminal allowance, legacy unbound route preservation, and retention of the independent delete lock from 0392.
+- Commits: 7bbf55d50b521ffd2a3dab7874eaef60738e1dbc (0393 migration), 2a46a28177ce47c68ff2f334ceb8c4e349e3fe44 (initial regression), 6b87380d5c5e4ac196f6d0c99b0a683b611d2a3c (legacy fail-closed correction), 04843358bf9a8349685b11b8dd5d43d863fbc373 (legacy regression), 3d7de8b3e4d4ae85e128425d116a8dab729b088d (0392→0393 chain and delete-lock assertion).
+- Independently exercised the trigger predicate in Python's SQLite runtime: old-cycle terminal rejected; unbound legacy route still rejected despite current-cycle terminal; current-cycle terminal allowed only after the unbound route is absent; DELETE remains blocked. This is a focused local SQL experiment, not execution of the repository's Bun test or full migration chain.
+- GitHub Actions on the integration branch continue to report skipped because the checked-in push triggers are restricted to main; no Bun, D1, HTTP/RPC, build, lint, typecheck, or Android acceptance is claimed. Verification hold remains active.
+
+
 ## Continuation checkpoint — cumulative cancellation conservation — 2026-12-14
 
 - Strengthened the competing different-key Worker RPC race assertion: beyond one winner/one safe rejection, unchanged original order facts, stock restoration, and exactly two adjustment/event rows, it now verifies ordered sequence numbers 1 and 2 plus cumulative original/remaining/cancelled conservation for gross commission, buyer/seller minor commission, and all three TAHAWY payer balances on both adjustment snapshots.
