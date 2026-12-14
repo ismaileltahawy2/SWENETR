@@ -361,6 +361,13 @@ WHEN NEW.status <> 'resolved'
     SELECT 1 FROM stockout_referral_routes r
     WHERE r.id = NEW.starting_route_id
       AND r.route_status IN ('restock_notified','listing_hidden')
+      AND EXISTS (
+        SELECT 1 FROM merchant_product_stockout_episodes episode
+        WHERE episode.id=r.stockout_episode_id
+          AND episode.merchant_id=r.original_merchant_id
+          AND episode.canonical_product_id=r.canonical_product_id
+          AND episode.status='open'
+      )
   )
 BEGIN
   SELECT RAISE(ABORT, 'journey session must start unresolved from a notified reusable route');
@@ -383,6 +390,13 @@ WHEN NOT EXISTS (
     AND r.canonical_product_id = NEW.canonical_product_id
     AND r.manufacturing_year = NEW.manufacturing_year
     AND r.route_status = NEW.route_status_snapshot
+    AND EXISTS (
+      SELECT 1 FROM merchant_product_stockout_episodes episode
+      WHERE episode.id=r.stockout_episode_id
+        AND episode.merchant_id=r.original_merchant_id
+        AND episode.canonical_product_id=r.canonical_product_id
+        AND episode.status='open'
+    )
     AND (
       (NEW.hop_index = 1 AND NEW.predecessor_hop_id IS NULL
         AND s.starting_route_id = NEW.route_id)
