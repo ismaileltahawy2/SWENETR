@@ -1,3 +1,12 @@
+## Stockout route currency-version enforcement — 2026-12-14
+
+- Static review found that candidate discovery filtered listings through the active currency registry, while direct referral creation, public route-path discovery, journey resolution and hop append paths did not consistently repeat that filter. This allowed stale currency-version listings to remain reachable through direct route APIs or previously persisted route edges.
+- Added exact active-registry joins for origin, receiving, intermediate and final products in public route discovery; direct referral creation; journey preflight and atomic hop writes; and hop append preflight and atomic insert. Existing merchant candidate discovery retains its active-version checks.
+- Added `tests/stockout-route-currency-registry-guards.test.ts` to assert the checks across each API surface and included it in the focused D1 regression command.
+- Commits: `ab2be965ae73a435e12ff41c0d3b8806b1523e6f` (public discovery and referral creation), `807023f2b6cf49584ed8487461e57c695fe0c2c0` (journey resolution and batch), `11c6c54c5fce7adcb9c5d95f83623589d2f127d9` (hop append), `57f735c1a6195e05d7f935f19a60770b52765191` (regression test), `d9721100ebccf50a86534c2dfe0c133319ed468c` (focused gate).
+- Authored source/test changes only. No Bun, D1, Worker, HTTP/RPC, build, lint, typecheck or CI test was executed; verification remains held.
+
+
 ## Worker RPC later-cycle readback hardening — 2026-12-14
 
 - Strengthened the new episode-2 Worker RPC readback to require the historical attempt-3 `listing_hidden` route still joins its closed episode, in addition to the episode-2 ordinary `merchant_restock` event, exact 0→3 stock transition, and one idempotency-key event.
