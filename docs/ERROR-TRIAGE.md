@@ -1,3 +1,10 @@
+## 2026-12-14 — Worker RPC later-cycle ordinary restock coverage
+
+- The HTTP/RPC harness previously exercised terminal-cycle recovery through `new_listing_stock`, but did not verify that a terminal route bound to a closed prior episode leaves ordinary restocking available in the next episode.
+- Added a real Worker RPC restock scenario: after the replacement listing's first cycle closes, deplete it to open episode 2, call `restockMerchantProduct`, and verify one ordinary `merchant_restock` event closes only episode 2 with exact stock and idempotency evidence.
+- NOT VERIFIED: the Worker/RPC harness and D1 assertions have not run.
+
+
 ## 2026-12-14 — stockout episode transition coverage gap
 
 - The prior replacement-listing test proved a new route sequence after a terminal episode but did not explicitly assert route-to-episode identity across all three cycles or ordinary replenishment during episode 2 while episode 1 still contains a terminal route.
