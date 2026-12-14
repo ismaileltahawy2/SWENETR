@@ -1127,7 +1127,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
     ).toEqual({ route_status: "listing_hidden" });
     expect(
       db.query("SELECT status, deleted_at IS NOT NULL AS is_deleted FROM products WHERE id='origin-product'").get(),
-    ).toEqual({ status: "paused", is_deleted: 1 });
+    ).toEqual({ status: "paused", is_deleted: 0 });
 
     expect(() =>
       insertRoute(db, {
