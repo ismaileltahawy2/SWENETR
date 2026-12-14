@@ -745,8 +745,8 @@ test("0390 binds route identity, journeys, order intents, and terminal transitio
   try {
     const trigger = (name:string) => {
       const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as {sql:string}|null;
-      expect(row, `missing trigger ${name}`).not.toBeNull();
-      return row?.sql ?? "";
+      if (!row) throw new Error(`missing trigger ${name}`);
+      return row.sql;
     };
     expect(trigger("trg_stockout_route_immutable")).toContain("NEW.stockout_episode_id IS NOT OLD.stockout_episode_id");
     expect(trigger("trg_stockout_route_episode_insert_guard")).toContain("NEW.stockout_episode_id IS NULL");
