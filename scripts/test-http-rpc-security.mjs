@@ -6216,8 +6216,8 @@ INSERT INTO orders (
   }
   const laterCycleRestockState = runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
     "--command",
-    "SELECT p.stock||'|'||e.episode_number||'|'||e.status||'|'||r.event_kind||'|'||r.stock_before||'|'||r.stock_after||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events exact_event WHERE exact_event.product_id=p.id AND exact_event.idempotency_key='10000000-0000-4000-8000-000000000093') FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id JOIN merchant_product_restock_events r ON r.id=e.closed_by_restock_event_id WHERE p.id='rpc-product-stockout-replacement' ORDER BY e.episode_number DESC LIMIT 1;"]);
-  if(!laterCycleRestockState.includes("3|2|closed|merchant_restock|0|3|1")) {
+    "SELECT p.stock||'|'||e.episode_number||'|'||e.status||'|'||r.event_kind||'|'||r.stock_before||'|'||r.stock_after||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events exact_event WHERE exact_event.product_id=p.id AND exact_event.idempotency_key='10000000-0000-4000-8000-000000000093')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes terminal JOIN merchant_product_stockout_episodes old_episode ON old_episode.id=terminal.stockout_episode_id WHERE terminal.original_merchant_id=p.owner_id AND terminal.canonical_product_id=p.canonical_product_id AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden' AND old_episode.status='closed') FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id JOIN merchant_product_restock_events r ON r.id=e.closed_by_restock_event_id WHERE p.id='rpc-product-stockout-replacement' ORDER BY e.episode_number DESC LIMIT 1;"]);
+  if(!laterCycleRestockState.includes("3|2|closed|merchant_restock|0|3|1|1")) {
     throw new Error("Later episode did not close through one ordinary merchant_restock event independent of the historical terminal route: "
       + laterCycleRestockState);
   }
