@@ -271,6 +271,9 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
     if (!state || state.route_episode_id!==routeHop.stockoutEpisodeId) {
       throw new Error("horizontal eligibility episode does not match its immutable route");
     }
+    // A closed route episode no longer owns an active post-stockout allowance.
+    // Do not substitute a newer open episode for this older route: its decisions
+    // belong to the stock state at this evaluation point, not a later cycle.
     const stockoutEpisodeId=state.stockout_episode_id;
     const entitlementCount=stockoutEpisodeId
       ? await input.db.prepare(
