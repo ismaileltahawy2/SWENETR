@@ -9,6 +9,21 @@
 -- so no safe retrospective backfill can be inferred. New approvals must carry
 -- the exact effect identity. Unambiguous historical rows retain a guarded
 -- compatibility path at later authorization/execution boundaries.
+-- Remove the legacy and 0326 owner/human guards before changing the approval
+-- table schema. SQLite reparses dependent trigger programs during ALTER TABLE;
+-- keeping the old correlated authority trigger installed here can exceed D1's
+-- expression-depth limit before the bounded replacements below are installed.
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_effect_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_grant_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_lease_dispatch_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_policy_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_shape_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_workload_guard;
+DROP TRIGGER IF EXISTS trg_agent_approval_owner_decision_transitions_effect;
+DROP TRIGGER IF EXISTS trg_agent_approval_human_decision_transitions_effect;
+
 ALTER TABLE agent_approval_records
   ADD COLUMN effect_id TEXT REFERENCES agent_effect_intents(effect_id);
 
@@ -101,14 +116,7 @@ END;
 -- AFTER INSERT transitions so they update only NEW.effect_id. Row-value
 -- comparisons keep each predicate tree bounded for D1 SQLite.
 
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_effect_guard;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_grant_guard;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_lease_dispatch_guard;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_policy_guard;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_shape_guard;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_workload_guard;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
-DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
+-- All prior approval guards were removed before the schema alteration above.
 -- Every proof fragment below is keyed by the immutable effect_id added above.
 -- This allows bounded D1 trigger expressions without reviving 0326's cross-row
 -- flaw: every fragment must resolve the same unique agent_effect_intents row.
@@ -123,19 +131,26 @@ WHEN NEW.authority_class='owner'
     OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
     OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
     OR NEW.requester_principal_type<>'agent'
-    OR NOT EXISTS (
-      SELECT 1 FROM agent_effect_intents e
-      WHERE e.effect_id=NEW.effect_id
-        AND e.effect_sha256=NEW.effect_sha256
-        AND e.policy_version=NEW.policy_version
-        AND e.approval_class='owner'
-        AND e.status='approval_pending'
-        AND e.approval_id IS NULL
-        AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
-        AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-        AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
-        AND e.workload_id=NEW.requester_principal_id
-    )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
+END;
+
+CREATE TRIGGER trg_agent_approval_owner_effect_identity_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='owner'
+  AND NOT EXISTS (
+    SELECT 1 FROM agent_effect_intents e
+    WHERE e.effect_id=NEW.effect_id
+      AND e.effect_sha256=NEW.effect_sha256
+      AND e.policy_version=NEW.policy_version
+      AND e.approval_class='owner'
+      AND e.status='approval_pending'
+      AND e.approval_id IS NULL
+      AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
+      AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND e.workload_id=NEW.requester_principal_id
   )
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
@@ -264,19 +279,26 @@ WHEN NEW.authority_class='human'
     OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
     OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
     OR NEW.requester_principal_type<>'agent'
-    OR NOT EXISTS (
-      SELECT 1 FROM agent_effect_intents e
-      WHERE e.effect_id=NEW.effect_id
-        AND e.effect_sha256=NEW.effect_sha256
-        AND e.policy_version=NEW.policy_version
-        AND e.approval_class='human'
-        AND e.status='approval_pending'
-        AND e.approval_id IS NULL
-        AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
-        AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
-        AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
-        AND e.workload_id=NEW.requester_principal_id
-    )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact human effect identity');
+END;
+
+CREATE TRIGGER trg_agent_approval_human_effect_identity_guard
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.authority_class='human'
+  AND NOT EXISTS (
+    SELECT 1 FROM agent_effect_intents e
+    WHERE e.effect_id=NEW.effect_id
+      AND e.effect_sha256=NEW.effect_sha256
+      AND e.policy_version=NEW.policy_version
+      AND e.approval_class='human'
+      AND e.status='approval_pending'
+      AND e.approval_id IS NULL
+      AND e.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
+      AND e.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+      AND e.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
+      AND e.workload_id=NEW.requester_principal_id
   )
 BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact human effect identity');
