@@ -1,3 +1,11 @@
+## Stockout lifecycle regression expansion and focused D1 gate — 2026-12-14
+
+- Expanded the replacement-listing lifecycle regression in `tests/stockout-referral-routes-migration.test.ts`: it now records episode 1 identity, verifies all three historical routes remain bound to episode 1, verifies the replacement route binds to episode 2, proves ordinary `merchant_restock` closes episode 2 despite the terminal route in episode 1, and verifies episode 3 receives a fresh attempt-1 route bound to its own episode.
+- Added both `tests/merchant-product-stockout-episodes-migration.test.ts` and `tests/stockout-referral-routes-migration.test.ts` to the focused `scripts/test-d1-local.sh` list, alongside the 0393 terminal-hide regression. Updated the D1 gate coverage description accordingly.
+- Authored source only; no Bun, SQLite repository test, D1, Worker, HTTP/RPC, build, lint, typecheck, or CI execution was performed. Verification remains held.
+- Commits: `3ebf2de061bae5f8a5a0b6add3b19ece21348041` (lifecycle regression), `ba9497bb8ac784f0edb58a1f19754987726d717d` (focused test list), `d75233c64a0a6ce11f7827a8ab7aac67794a0596` (gate description).
+
+
 ## Stockout terminal-hide exception — exact episode and legacy fail-closed scope — 2026-12-14
 
 - Static review found that migration 0392's terminal-hide exception matched any attempt-3 terminal route for the same merchant/product/canonical identity. A terminal route from a closed prior episode could therefore authorize pausing the listing during a later open episode.
