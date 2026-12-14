@@ -1190,6 +1190,51 @@ for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_
   }
 done
 
+# 0390 route/episode binding must survive the complete ordered migration replay.
+for TRIGGER in trg_stockout_route_immutable trg_stockout_route_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_route_chain_session_insert_guard trg_stockout_route_chain_hop_insert_guard trg_stockout_route_intent_journey_insert_guard trg_stockout_route_status_requires_both_notifications trg_stockout_terminal_hide_requires_open_zero_stock_origin; do
+  EPISODE_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EPISODE_TRIGGER_CHECK"
+  printf '%s' "$EPISODE_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: route/episode binding trigger $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+ROUTE_IMMUTABLE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_immutable';")"
+contains_sql_fragment "$ROUTE_IMMUTABLE_SQL" "NEW.stockout_episode_id IS NOT OLD.stockout_episode_id" || {
+  echo "D1 smoke check failed: route episode identity is not NULL-safe immutable" >&2
+  exit 1
+}
+ROUTE_EPISODE_INSERT_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_episode_insert_guard';")"
+for REQUIRED_SQL in "NEW.stockout_episode_id IS NULL" "episode.id=NEW.stockout_episode_id" "episode.merchant_id=NEW.original_merchant_id" "episode.canonical_product_id=NEW.canonical_product_id" "episode.status='open'"; do
+  contains_sql_fragment "$ROUTE_EPISODE_INSERT_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: route episode insert guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+for SPEC in 'trg_stockout_route_chain_session_insert_guard|episode.id=r.stockout_episode_id|episode.status=''open''' 'trg_stockout_route_chain_hop_insert_guard|episode.id=r.stockout_episode_id|episode.status=''open''' 'trg_stockout_route_intent_journey_insert_guard|episode.id=active_route.stockout_episode_id|active_episode.status=''open''' 'trg_stockout_route_status_requires_both_notifications|episode.id=NEW.stockout_episode_id|episode.status=''open''' 'trg_stockout_terminal_hide_requires_open_zero_stock_origin|episode.id=NEW.stockout_episode_id|episode.status=''open''' 'trg_stockout_episode_update_guard|terminal.stockout_episode_id=OLD.id'; do
+  TRIGGER="${SPEC%%|*}"
+  REQUIRED="${SPEC#*|}"
+  BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  while [ -n "$REQUIRED" ]; do
+    TOKEN="${REQUIRED%%|*}"
+    contains_sql_fragment "$BODY" "$TOKEN" || {
+      echo "D1 smoke check failed: episode-bound trigger $TRIGGER is missing $TOKEN" >&2
+      exit 1
+    }
+    if [ "$REQUIRED" = "$TOKEN" ]; then REQUIRED=""; else REQUIRED="${REQUIRED#*|}"; fi
+  done
+done
+
+# 0391 explicitly persists the opening timestamp instead of relying on a table default.
+EPISODE_OPEN_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_products_open_stockout_episode_after_depletion';")"
+for REQUIRED_SQL in "opened_at)" "datetime('now')"; do
+  contains_sql_fragment "$EPISODE_OPEN_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: stockout episode opening trigger is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # 0120 route/order evidence protections must survive the later journey-column extension.
 for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_intent_immutable trg_stockout_route_intent_no_delete trg_stockout_route_fulfilled_evidence_valid_insert trg_stockout_route_fulfilled_evidence_immutable trg_stockout_route_fulfilled_evidence_no_delete; do
   EVIDENCE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
