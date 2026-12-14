@@ -1235,6 +1235,22 @@ for REQUIRED_SQL in "opened_at)" "datetime('now')"; do
   }
 done
 
+# 0392 scopes product edit/delete locks to the exact route episode; ambiguous legacy rows stay conservative.
+for TRIGGER in trg_stockout_origin_listing_lock_while_episode_open trg_stockout_origin_listing_delete_lock_while_episode_open; do
+  LOCK_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$LOCK_TRIGGER_SQL"
+  printf '%s' "$LOCK_TRIGGER_SQL" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: episode-scoped origin listing lock $TRIGGER is missing" >&2
+    exit 1
+  }
+  for REQUIRED_SQL in "e.id=r.stockout_episode_id" "r.stockout_episode_id IS NULL"; do
+    contains_sql_fragment "$LOCK_TRIGGER_SQL" "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: origin listing lock $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
 # 0120 route/order evidence protections must survive the later journey-column extension.
 for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_intent_immutable trg_stockout_route_intent_no_delete trg_stockout_route_fulfilled_evidence_valid_insert trg_stockout_route_fulfilled_evidence_immutable trg_stockout_route_fulfilled_evidence_no_delete; do
   EVIDENCE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
