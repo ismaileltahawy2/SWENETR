@@ -117,8 +117,8 @@ for TRIGGER in \
   }
 done
 
-# 0329 splits exact-effect approval identity, pending-state, and lifetime
-# proofs into small same-effect predicates to stay below D1's expression limit.
+# 0328 splits approval metadata shape; 0329 splits exact-effect identity,
+# pending-state, and lifetime proofs into small same-effect predicates to stay below D1's expression limit.
 for TRIGGER in \
   trg_agent_approval_requires_live_owner_authority \
   trg_agent_approval_owner_effect_identity_guard \
@@ -1031,13 +1031,24 @@ for TRIGGER in \
 done
 
 for TRIGGER in \
-  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_effect_id_shape_guard \
+  trg_agent_approval_owner_reviewer_shape_guard \
+  trg_agent_approval_owner_created_time_shape_guard \
+  trg_agent_approval_owner_expiry_order_shape_guard \
+  trg_agent_approval_owner_expiry_live_shape_guard \
+  trg_agent_approval_owner_requester_shape_guard \
   trg_agent_approval_owner_task_mission_guard \
   trg_agent_approval_owner_lease_dispatch_guard \
   trg_agent_approval_owner_workload_guard \
   trg_agent_approval_owner_grant_guard \
   trg_agent_approval_owner_policy_guard \
-  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_effect_id_shape_guard \
+  trg_agent_approval_human_reviewer_shape_guard \
+  trg_agent_approval_human_authority_evidence_shape_guard \
+  trg_agent_approval_human_created_time_shape_guard \
+  trg_agent_approval_human_expiry_order_shape_guard \
+  trg_agent_approval_human_expiry_live_shape_guard \
+  trg_agent_approval_human_requester_shape_guard \
   trg_agent_approval_human_reviewer_grant_guard \
   trg_agent_approval_human_task_mission_guard \
   trg_agent_approval_human_lease_dispatch_guard \
