@@ -1,3 +1,10 @@
+## Stockout referral currency race closure — 2026-12-14
+
+- Closed the remaining preflight-to-write window in `createStockoutReferral`: the route insert is now an `INSERT ... SELECT` whose origin and receiving product rows must still join the active currency registry at the atomic D1 batch boundary. A currency version change after the earlier read can no longer create a stale route edge.
+- Extended `tests/stockout-route-currency-registry-guards.test.ts` to assert both active-version predicates are present in the atomic route insert itself.
+- Commits: `4fcb28a361e1f049edc55ab3815a064c90944ef2` (atomic insert guard), `44467d7011fc3bfb01506c21f2008623389c4f34` (regression assertion). No test or build was executed.
+
+
 ## Stockout route currency-version enforcement — 2026-12-14
 
 - Static review found that candidate discovery filtered listings through the active currency registry, while direct referral creation, public route-path discovery, journey resolution and hop append paths did not consistently repeat that filter. This allowed stale currency-version listings to remain reachable through direct route APIs or previously persisted route edges.
