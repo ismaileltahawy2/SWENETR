@@ -27,7 +27,7 @@ function expectEpisodeScopedTerminalFallbacks(sql: string) {
   while (true) {
     const statusIndex = sql.indexOf(marker, offset);
     if (statusIndex < 0) break;
-    const queryStart = sql.lastIndexOf("SELECT 1 FROM stockout_referral_routes terminal", statusIndex);
+    const queryStart = sql.lastIndexOf("FROM stockout_referral_routes terminal", statusIndex);
     expect(queryStart).toBeGreaterThanOrEqual(0);
     const predicate = sql.slice(queryStart, statusIndex);
     expect(
