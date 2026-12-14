@@ -79,6 +79,28 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,order_id,evidence_sha256) VALUES (?,?,?)")
       .run(vaultId,orderId,evidenceSha);
 
+    // A V1 TAHAWY payload must not attach to an order whose immutable snapshot
+    // records historical V2. The database guard must reject the vault itself.
+    const mismatchedOrderId = "tahawy-order-tree-version-mismatch";
+    const mismatchedVaultId = "tahawy-vault-tree-version-mismatch";
+    db.query("INSERT INTO orders(id,referral_tree_rule_version,status) VALUES (?,?,?)")
+      .run(mismatchedOrderId,"registration-tree-v2-parent-double-child","fulfilled");
+    expect(() => db.query(`INSERT INTO commission_pending_vault(
+      id,order_id,commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,
+      destination_policy_version,payload_json,payload_sha256,state,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
+      association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+      mismatchedVaultId,mismatchedOrderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "commission-rate-v2-250bp",250,"EGP",2,"egp-version-1",8000,
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+      payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
+      plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
+      plan.treeWeightingRuleVersion,
+    )).toThrow(/new shared-payer commission vault requires an exact immutable TAHAWY snapshot/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE id=?").get(mismatchedVaultId))
+      .toEqual({count:0});
+
     // A valid TAHAWY snapshot is not enough: its cash-currency destination
     // plan must already be committed in the same vault before TAHAWY lines.
     const unlinkedVaultId = "tahawy-vault-without-cash-destination";
