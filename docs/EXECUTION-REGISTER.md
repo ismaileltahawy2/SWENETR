@@ -1,3 +1,11 @@
+## HTTP/RPC server-function transport coverage parity — 2026-12-14
+
+- Compared every `findRpcId()` call in `scripts/test-http-rpc-security.mjs` against `targetFunctions` in `scripts/verify-server-function-transport.mjs`. The verifier covered 15 functions while the harness exercised 31 unique functions; 18 exercised functions were missing from the built client/server transport gate, including stockout referral creation, route discovery, journey start/append, merchant dashboard and several owner/referral endpoints.
+- Expanded the verifier target list to all 31 exercised functions (plus its existing display-currency targets), and added `tests/http-rpc-transport-coverage.test.ts` to enforce parity and reject duplicate target entries.
+- Commits: `384001cb4dbd788faa5c69461c42de3a6e5865f4` (expanded transport targets), `5fbf87b275bcd5db9634f15ba34e4b330a19c097` (coverage regression).
+- No build, transport verifier, Bun test or HTTP/RPC harness was run. Verification remains held.
+
+
 ## Stockout currency guard atomicity and CI state — 2026-12-14
 
 - Strengthened the source regression to require current-version checks at both preflight and batch boundaries for referral creation and journey-hop append, not merely one occurrence in each handler.
