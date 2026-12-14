@@ -8448,3 +8448,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 
 
 - Follow-up to the 0392 lock correction: error text now explicitly covers unresolved/unbound legacy routes, not only a known exact episode. The SQLite expectation was aligned. Commits: `3e7824902f6c67aeadb2251f5f280196b2b79d57` (migration message) and `a99f179c0a72a6f533e20bd804f54bd90afe31d8`, `1cffe89e0dfebcabd56f54519b30ea4593c0b29b` (test expectations). No runtime test was run.
+
+
+## Stockout route creation — different-key sequence race — 2026-12-14
+
+- Added a Worker HTTP/RPC concurrency scenario for merchant F's independent stockout origin. Two requests with distinct UUID idempotency keys and different receiving merchants now race for the same second route attempt. The harness requires exactly one successful response and one safe rejection, then queries D1 to require exactly one attempt-2 route, one committed candidate idempotency key, exactly two recipient notifications for the winner, zero route rows and zero notification rows for the loser, and the exact winning receiver.
+- The later third-attempt scenario now selects the other unused receiver dynamically, preserving the per-origin no-repeat receiver rule regardless of which concurrent request wins. Existing pending/accepted-order terminal-hide deferral, cancellation stock-restoration, fulfillment, same-key final retry, and exact replay scenarios remain in the sequence.
+- This exercises migration 0109's independent database sequence/recipient guard through the real Worker RPC path. Authored source checkpoints: `2452677d1427f898c5dc7f96851cdf96fc433791` (different-key race and dynamic receiver), `a95746da19b2bd99f77cdad9f206c6bab1014b40` (explicit loser notification absence and winner receiver assertions).
+- No HTTP/RPC Worker, D1, Bun, migration, SQLite, build, lint, typecheck, CI, or Android test was run. The scenario remains NOT VERIFIED and all verification holds remain active.
