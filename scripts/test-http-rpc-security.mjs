@@ -6197,7 +6197,7 @@ INSERT INTO orders (
   // replacement listing to use new_listing_stock during its later stockout cycle.
   runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
     "--command",
-    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-replacement';"]);
+    "UPDATE products SET stock=0 WHERE id IN ('rpc-product-stockout-extra-b','rpc-product-stockout-replacement');"]);
   const laterEpisodeOpened = runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
     "--command",
     "SELECT episode_number||'|'||status FROM merchant_product_stockout_episodes WHERE merchant_id='rpc-merchant-b' AND canonical_product_id=(SELECT canonical_product_id FROM products WHERE id='rpc-product-stockout-replacement') ORDER BY episode_number DESC LIMIT 1;"]);
