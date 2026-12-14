@@ -360,6 +360,9 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
       VALUES ('exact-legacy-route','origin-product','merchant-a','receiver-product',
         'merchant-b','canonical-1','2025',3,1,0,1,'exact-legacy-route-key',?)
     `).run(routeCreatedAt);
+    // Historical attempt 1 must already be durably notified before attempt 2
+    // can exist. Keep the fixture consistent with the live sequence guard.
+    markRouteNotified(db, "exact-legacy-route");
 
     // A legacy route outside the episode's observed time window may only use
     // the fallback when exactly one episode exists for this merchant/product.
