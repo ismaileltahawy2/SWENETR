@@ -1616,3 +1616,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 
 - Follow-up fixture isolation: the Worker scenario now asserts that its actor/IP limiter bucket starts at zero, persists exactly 21 attempts after the 20 allowed lookups and one denial, and remains at 21 after the committed replay. This prevents prior fixture traffic from silently changing the boundary and proves replay does not consume a new attempt. Commits: `680b6704dce882f891412707c0f5d31016dc0777` (Worker fixture) and `c35711739145548842cf0d7040e6e56df82686d3` (source contract). Static only; no runtime verification.
+
+
+## Stockout route-to-episode migration acceptance coverage — 2026-12-14
+
+- Static review of migrations 0390 and 0391 found that the D1 acceptance harness inventoried the older journey/session guards but did not require the new exact route-to-episode identity trigger family or the explicit episode-opening timestamp definition.
+- Extended `scripts/test-d1-local.sh` to require the route identity immutability and insert guards, episode-bound session/hop/order-intent/status/terminal-hide guards, episode update guard, and explicit `opened_at` assignment in the depletion trigger.
+- Added a full-migration SQLite contract in `tests/merchant-product-stockout-episodes-migration.test.ts` to assert the installed trigger definitions retain those bindings.
+- This is acceptance-harness and regression-contract hardening only; no stockout business rule or production migration was changed. No tests, D1 replay, HTTP/RPC, lint, typecheck, build, or Android run was started. Verification remains held; skipped is not success.
+- Commits: `9c3b1fd666f805f9ed3d618ecc278dfbc3b790e9` (initial D1 inventory), `12cc4f62aca5b142a21517b61c7d82cb946873ef`, `e685dda4cd005f5f0e8c926302f824be5f2e689f`, `8621c9bbd90a956ae0589de0d4cfa7ba3503c26f` (D1 harness corrections), and the associated SQLite contract update.
