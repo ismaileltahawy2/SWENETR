@@ -3,6 +3,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("migrations/0362_lock_origin_listing_during_stockout_routes.sql", "utf8");
+const preservedLockMigration = readFileSync("migrations/0363_preserve_origin_listing_lock_after_terminal_hide.sql", "utf8");
+const episodeScopedLockMigration = readFileSync("migrations/0392_scope_origin_listing_lock_to_route_episode.sql", "utf8");
 const productApi = readFileSync("src/lib/api/product.functions.ts", "utf8");
 
 function setup() {
@@ -29,7 +31,8 @@ function setup() {
       original_merchant_id TEXT NOT NULL,
       canonical_product_id TEXT NOT NULL,
       route_status TEXT NOT NULL,
-      attempt_no INTEGER NOT NULL
+      attempt_no INTEGER NOT NULL,
+      stockout_episode_id TEXT
     );
     CREATE TABLE merchant_product_stockout_episodes (
       id TEXT PRIMARY KEY,
@@ -44,13 +47,15 @@ function setup() {
       ('origin','merchant-origin','Original',1000,'EGP',2,'egp-v1',0,'active','canonical-1'),
       ('receiver','merchant-receiver','Receiver',1200,'EGP',2,'egp-v1',4,'active','canonical-1');
     INSERT INTO stockout_referral_routes
-      (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no)
-    VALUES ('route-1','origin','merchant-origin','canonical-1','restock_notified',3);
+      (id,original_product_id,original_merchant_id,canonical_product_id,route_status,attempt_no,stockout_episode_id)
+    VALUES ('route-1','origin','merchant-origin','canonical-1','restock_notified',3,'episode-1');
     INSERT INTO merchant_product_stockout_episodes
       (id,merchant_id,canonical_product_id,status)
     VALUES ('episode-1','merchant-origin','canonical-1','open');
   `);
   db.exec(migration);
+  db.exec(preservedLockMigration);
+  db.exec(episodeScopedLockMigration);
   return db;
 }
 
@@ -111,10 +116,49 @@ test("explicit restock episode closure lifts the listing lock", () => {
   }
 });
 
+test("a closed historical route does not lock a later stockout episode for the same listing", () => {
+  const db = setup();
+  try {
+    db.query("UPDATE merchant_product_stockout_episodes SET status='closed' WHERE id='episode-1'").run();
+    db.query(
+      "INSERT INTO merchant_product_stockout_episodes (id,merchant_id,canonical_product_id,status) VALUES ('episode-2','merchant-origin','canonical-1','open')",
+    ).run();
+
+    db.query("UPDATE products SET price_minor=2000 WHERE id='origin'").run();
+    expect(db.query("SELECT price_minor FROM products WHERE id='origin'").get())
+      .toEqual({price_minor:2000});
+    expect(db.query("SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='route-1'").get())
+      .toEqual({stockout_episode_id:"episode-1"});
+  } finally {
+    db.close();
+  }
+});
+
+test("an unbound legacy route remains conservative while a later matching episode is open", () => {
+  const db = setup();
+  try {
+    db.query("UPDATE stockout_referral_routes SET stockout_episode_id=NULL WHERE id='route-1'").run();
+    db.query("UPDATE merchant_product_stockout_episodes SET status='closed' WHERE id='episode-1'").run();
+    db.query(
+      "INSERT INTO merchant_product_stockout_episodes (id,merchant_id,canonical_product_id,status) VALUES ('episode-2','merchant-origin','canonical-1','open')",
+    ).run();
+
+    expect(() => db.query("UPDATE products SET price_minor=2000 WHERE id='origin'").run())
+      .toThrow(/exact stockout route episode remains open/);
+    expect(() => db.query("DELETE FROM products WHERE id='origin'").run())
+      .toThrow(/exact stockout route episode remains open/);
+    expect(db.query("SELECT price_minor FROM products WHERE id='origin'").get())
+      .toEqual({price_minor:1000});
+  } finally {
+    db.close();
+  }
+});
+
 test("the merchant product API preflights the same route lock and fails closed on lookup errors", () => {
   expect(productApi).toContain("async function hasOpenOriginStockoutRoute");
   expect(productApi).toContain("r.route_status IN ('created','restock_notified','listing_hidden')");
   expect(productApi).toContain("e.status='open'");
+  expect(productApi).toContain("(e.id=r.stockout_episode_id OR r.stockout_episode_id IS NULL)");
   expect(productApi).toContain("تعذر التحقق من حالة مسار الإحالة");
   expect(productApi).toContain("لا يمكن تعديل المنتج الأصلي أثناء مسار الإحالة المفتوح");
   expect(productApi).toContain("لا يمكن إيقاف المنتج الأصلي أو حذفه أثناء مسار الإحالة المفتوح");
