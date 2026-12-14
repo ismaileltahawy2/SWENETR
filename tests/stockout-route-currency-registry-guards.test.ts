@@ -1,0 +1,60 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const routeApi = readFileSync(
+  new URL("../src/lib/api/route.functions.ts", import.meta.url),
+  "utf8",
+);
+
+function section(startName: string, endName: string) {
+  const start = routeApi.indexOf("export const " + startName);
+  const end = routeApi.indexOf("export const " + endName, start + 1);
+  if (start < 0 || end < 0) throw new Error("Missing route API section: " + startName);
+  return routeApi.slice(start, end);
+}
+
+function expectActiveCurrencyJoin(sql: string, alias: string) {
+  expect(sql).toContain("JOIN currency_definition_registry_current " + alias);
+  expect(sql).toContain(alias + ".currency_code=");
+  expect(sql).toContain(alias + ".registry_status='active'");
+  expect(sql).toContain(alias + ".definition_version_id=");
+}
+
+test("public stockout route discovery excludes stale origin, intermediate and receiving listings", () => {
+  const api = section("listPublicStockoutRouteOptions", "createStockoutReferral");
+  for (const alias of [
+    "origin_currency",
+    "receiving_currency",
+    "source_currency",
+    "next_receiving_currency",
+    "final_currency",
+  ]) expectActiveCurrencyJoin(api, alias);
+});
+
+test("new stockout referral creation validates active currency versions for both listings", () => {
+  const api = section("createStockoutReferral", "startStockoutRouteJourney");
+  expectActiveCurrencyJoin(api, "origin_currency");
+  expectActiveCurrencyJoin(api, "receiver_currency");
+});
+
+test("journey resolution and its atomic hop writes revalidate active currency versions", () => {
+  const api = section("startStockoutRouteJourney", "appendStockoutRouteJourneyHop");
+  for (const alias of [
+    "origin_currency",
+    "initial_receiving_currency",
+    "source_currency",
+    "receiving_currency",
+    "final_currency",
+  ]) expectActiveCurrencyJoin(api, alias);
+});
+
+test("appending a journey hop revalidates active currency versions in preflight and batch", () => {
+  const api = section("appendStockoutRouteJourneyHop", "listStockoutReferralCandidates");
+  expectActiveCurrencyJoin(api, "source_currency");
+  expectActiveCurrencyJoin(api, "receiving_currency");
+});
+
+test("merchant candidate discovery retains active currency-version filtering", () => {
+  const api = section("listStockoutReferralCandidates", "listMyStockoutReferrals");
+  expectActiveCurrencyJoin(api, "currency_current");
+});
