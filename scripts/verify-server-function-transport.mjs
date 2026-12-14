@@ -16,7 +16,7 @@ const targetFunctions = [
   "getMyDisplayCurrencyPreference", "setMyDisplayCurrencyPreference",
   "restockMerchantProduct", "partiallyCancelOrder", "requestGuestOrderClaim", "verifyGuestOrderClaim",
   "createStockoutReferral", "listStockoutReferralCandidates", "listPublicStockoutRouteOptions",
-  "startStockoutRouteJourney", "appendStockoutRouteJourneyHop",
+  "listMyStockoutReferrals", "startStockoutRouteJourney", "appendStockoutRouteJourneyHop",
   "updateOwnerProjectShareException", "getOwnerBudgetSurplusLedger",
   "getOwnerLegacyOrderCommissionSnapshotGapPreview", "getOwnerCommissionRateRestatementBatchPreview",
   "createOwnerCommissionRateRestatementPreview", "requestMyBudgetSurplusCorrection",
