@@ -320,7 +320,7 @@ describe("persistent agent task runtime migration 0186", () => {
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
       SELECT ?,effect_id,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
+      .run(approvalId,evidence,now,now+60,"approval:db-test:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "authorized", approval_id: approvalId });
     expect(() => db.query("UPDATE agent_approval_records SET effect_id=NULL WHERE approval_id=?").run(approvalId)).toThrow();
@@ -1359,6 +1359,7 @@ describe("persistent agent task runtime migration 0186", () => {
       "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_owner_authority' OR name LIKE 'trg_agent_approval_owner_%') ORDER BY name",
     ).all();
     expect(ownerProofTriggers.map((guard) => guard.name)).toEqual([
+      "trg_agent_approval_owner_decision_transitions_effect",
       "trg_agent_approval_owner_grant_guard",
       "trg_agent_approval_owner_lease_dispatch_guard",
       "trg_agent_approval_owner_policy_guard",
@@ -1586,7 +1587,7 @@ describe("persistent agent task runtime migration 0186", () => {
        created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
       VALUES ('approval:cross-row-proof',?,'agent','workload:test','user:independent-reviewer',
        'owner',? ,?,'policy-v1','approved',?,?, 'approval:cross-row-proof:idem')`)
-      .run(effectId,"f".repeat(64),sharedDigest,now,now+30);
+      .run(effectId,"f".repeat(64),sharedDigest,now,now+60);
 
     // Demonstrate the prior 0326 flaw on the same persisted rows: each independent
     // predicate can be satisfied by a different row with the duplicate digest.
@@ -2834,7 +2835,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
        effect.resource_type,effect.resource_id,effect.operation,effect.effect_type,'active',?,?, 'user:owner',?,
        'verifier-grant:reconciliation:idem'
       FROM agent_effect_intents effect JOIN agent_tasks task ON task.task_id=effect.task_id
-      WHERE effect.effect_id=?`).run(now-1,now+120,now-1,pending.effectId);
+      WHERE effect.effect_id=?`).run(now-1,now+180,now-1,pending.effectId);
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
