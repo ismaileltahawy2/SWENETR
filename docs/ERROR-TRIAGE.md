@@ -1613,3 +1613,6 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added a source-contract assertion that binds the post-limit replay to the same authenticated customer, exact committed payload, and isolated limiter IP.
 - Commits: `f5efd1ad792f17bb1645d376e4e8117057ee39c5` (Worker scenario) and `357f77842f5b1bb71ddece2375d0a4f38658dea7` (source contract).
 - Static review only. No Bun test or HTTP/RPC Worker execution was run; verification workflows remain held and skipped is not a pass.
+
+
+- Follow-up fixture isolation: the Worker scenario now asserts that its actor/IP limiter bucket starts at zero, persists exactly 21 attempts after the 20 allowed lookups and one denial, and remains at 21 after the committed replay. This prevents prior fixture traffic from silently changing the boundary and proves replay does not consume a new attempt. Commits: `680b6704dce882f891412707c0f5d31016dc0777` (Worker fixture) and `c35711739145548842cf0d7040e6e56df82686d3` (source contract). Static only; no runtime verification.
