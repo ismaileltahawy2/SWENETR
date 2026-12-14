@@ -1362,6 +1362,7 @@ describe("persistent agent task runtime migration 0186", () => {
     ).all();
     expect(ownerProofTriggers.map((guard) => guard.name)).toEqual([
       "trg_agent_approval_owner_decision_transitions_effect",
+      "trg_agent_approval_owner_effect_identity_guard",
       "trg_agent_approval_owner_grant_guard",
       "trg_agent_approval_owner_lease_dispatch_guard",
       "trg_agent_approval_owner_policy_guard",
@@ -1377,6 +1378,7 @@ describe("persistent agent task runtime migration 0186", () => {
     ).all();
     expect(humanProofTriggers.map((guard) => guard.name)).toEqual([
       "trg_agent_approval_human_decision_transitions_effect",
+      "trg_agent_approval_human_effect_identity_guard",
       "trg_agent_approval_human_grant_guard",
       "trg_agent_approval_human_lease_dispatch_guard",
       "trg_agent_approval_human_policy_guard",
