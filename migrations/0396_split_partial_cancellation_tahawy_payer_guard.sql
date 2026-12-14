@@ -4,6 +4,12 @@
 -- together they preserve the original fail-closed contract.
 
 DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_payer_guard;
+DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_required_fields;
+DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_canonical_group_1;
+DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_canonical_group_2;
+DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_canonical_group_3;
+DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_sequence_guard;
+DROP TRIGGER IF EXISTS trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard;
 
 CREATE TRIGGER trg_order_quantity_adjustment_exact_tahawy_payer_guard
 BEFORE INSERT ON order_quantity_adjustments
