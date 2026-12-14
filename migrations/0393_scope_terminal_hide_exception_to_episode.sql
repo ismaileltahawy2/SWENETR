@@ -64,6 +64,17 @@ AND (
           AND terminal.attempt_no=3
           AND terminal.route_status='listing_hidden'
       )
+      -- An unbound legacy route is deliberately fail-closed by the outer
+      -- lock. A terminal route in this episode must not waive that legacy lock.
+      AND NOT EXISTS (
+        SELECT 1
+        FROM stockout_referral_routes legacy_route
+        WHERE legacy_route.original_product_id=OLD.id
+          AND legacy_route.original_merchant_id=OLD.owner_id
+          AND legacy_route.canonical_product_id=OLD.canonical_product_id
+          AND legacy_route.stockout_episode_id IS NULL
+          AND legacy_route.route_status IN ('created','restock_notified','listing_hidden')
+      )
     )
   )
 )
