@@ -245,6 +245,7 @@ function insertRoute(
   const hasEpisodes = Boolean(db.query(
     "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='merchant_product_stockout_episodes'",
   ).get());
+  const hasEpisodeBinding = (db.query("PRAGMA table_info(stockout_referral_routes)").all() as Array<{ name:string }>).some(column => column.name === "stockout_episode_id");
   const existingEpisode = hasEpisodes ? db.query(
     "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open' LIMIT 1",
   ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null : null;
@@ -259,6 +260,11 @@ function insertRoute(
       db.query("UPDATE products SET stock=0 WHERE id=? AND stock=1").run(origin.id);
     }
   }
+
+  const activeEpisode = hasEpisodeBinding ? db.query(
+    "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open' LIMIT 1",
+  ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null : null;
+  if (hasEpisodeBinding && !activeEpisode) throw new Error("Stockout route fixture requires its exact open episode.");
 
   const route = {
     id: "route-1",
@@ -276,28 +282,28 @@ function insertRoute(
     ...overrides,
   };
 
+  const columns = [
+    "id", "original_product_id", "original_merchant_id",
+    "receiving_product_id", "receiving_merchant_id",
+    "canonical_product_id", "manufacturing_year",
+    "confirmed_fulfilled_sales", "identity_verified",
+    "original_stock_at_route", "attempt_no", "idempotency_key",
+  ];
+  const values: Array<string | number | null> = [
+    route.id, route.originalProductId, route.originalMerchantId,
+    route.receivingProductId, route.receivingMerchantId,
+    route.canonicalProductId, route.manufacturingYear,
+    route.confirmedFulfilledSales, route.identityVerified,
+    route.originalStockAtRoute, route.attemptNo, route.idempotencyKey,
+  ];
+  if (hasEpisodeBinding) {
+    columns.splice(10, 0, "stockout_episode_id");
+    values.splice(10, 0, activeEpisode!.id);
+  }
   db.query(
-    `INSERT INTO stockout_referral_routes
-      (id, original_product_id, original_merchant_id,
-       receiving_product_id, receiving_merchant_id,
-       canonical_product_id, manufacturing_year,
-       confirmed_fulfilled_sales, identity_verified,
-       original_stock_at_route, attempt_no, idempotency_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    route.id,
-    route.originalProductId,
-    route.originalMerchantId,
-    route.receivingProductId,
-    route.receivingMerchantId,
-    route.canonicalProductId,
-    route.manufacturingYear,
-    route.confirmedFulfilledSales,
-    route.identityVerified,
-    route.originalStockAtRoute,
-    route.attemptNo,
-    route.idempotencyKey,
-  );
+    `INSERT INTO stockout_referral_routes (${columns.join(",")})
+     VALUES (${columns.map(() => "?").join(",")})`,
+  ).run(...values);
 }
 
 function markRouteNotified(db: Database, routeId: string) {
@@ -1005,6 +1011,80 @@ test("the third notified referral may hide the listing and no fourth attempt is 
   }
 });
 
+
+test("referral attempts and receiver uniqueness reset only after an explicit restock opens a new episode", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    const firstEpisode = db.query(
+      "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' AND status='open'",
+    ).get() as { id:string };
+
+    db.query("UPDATE products SET stock=4 WHERE id='origin-product' AND stock=0").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-episode-one','merchant-a','origin-product','canonical-1',
+         'merchant-a','merchant_restock',4,0,4,'restock-episode-one-key')`,
+    ).run();
+    db.query("UPDATE products SET stock=0 WHERE id='origin-product' AND stock=4").run();
+
+    const secondEpisode = db.query(
+      "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' AND status='open'",
+    ).get() as { id:string };
+    expect(secondEpisode.id).not.toBe(firstEpisode.id);
+    expect(db.query(
+      "SELECT status FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(firstEpisode.id)).toEqual({ status:"closed" });
+
+    // Reusing merchant-b is forbidden inside episode one, but valid in episode two.
+    insertRoute(db, {
+      id:"route-episode-two-attempt-one",
+      receivingProductId:"receiver-product",
+      receivingMerchantId:"merchant-b",
+      attemptNo:1,
+      idempotencyKey:"route-episode-two-attempt-one-key",
+    });
+    markRouteNotified(db, "route-episode-two-attempt-one");
+    insertRoute(db, {
+      id:"route-episode-two-attempt-two",
+      receivingProductId:"receiver-product-c",
+      receivingMerchantId:"merchant-c",
+      attemptNo:2,
+      idempotencyKey:"route-episode-two-attempt-two-key",
+    });
+    markRouteNotified(db, "route-episode-two-attempt-two");
+    insertRoute(db, {
+      id:"route-episode-two-attempt-three",
+      receivingProductId:"receiver-product-d",
+      receivingMerchantId:"merchant-d",
+      attemptNo:3,
+      idempotencyKey:"route-episode-two-attempt-three-key",
+    });
+    markRouteNotified(db, "route-episode-two-attempt-three");
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-episode-two-attempt-three'",
+    ).run();
+
+    expect(db.query(
+      "SELECT stockout_episode_id,attempt_no FROM stockout_referral_routes WHERE id='route-1'",
+    ).get()).toEqual({ stockout_episode_id:firstEpisode.id, attempt_no:1 });
+    expect(db.query(
+      "SELECT stockout_episode_id,attempt_no FROM stockout_referral_routes WHERE id='route-episode-two-attempt-one'",
+    ).get()).toEqual({ stockout_episode_id:secondEpisode.id, attempt_no:1 });
+    expect(db.query(
+      "SELECT stockout_episode_id,attempt_no,route_status FROM stockout_referral_routes WHERE id='route-episode-two-attempt-three'",
+    ).get()).toEqual({ stockout_episode_id:secondEpisode.id, attempt_no:3, route_status:"listing_hidden" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM user_notifications WHERE route_id IN ('route-1','route-episode-two-attempt-one') AND kind='stockout_referral'",
+    ).get()).toEqual({ count:4 });
+  } finally {
+    db.close();
+  }
+});
 
 test("route order intent requires the exact receiving product and is append-only", () => {
   const db = createDatabase();

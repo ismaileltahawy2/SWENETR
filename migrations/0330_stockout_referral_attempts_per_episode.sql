@@ -1,0 +1,245 @@
+-- Scope the three stockout referral attempts to one durable stockout episode.
+-- Historical routes remain intact with a NULL episode reference; no episode is
+-- inferred retrospectively. Every route created after this migration must bind
+-- to the currently open episode for its merchant and canonical product.
+PRAGMA defer_foreign_keys = ON;
+
+CREATE TABLE stockout_referral_routes_rebuilt (
+  id TEXT PRIMARY KEY,
+  original_product_id TEXT NOT NULL REFERENCES products(id),
+  original_merchant_id TEXT NOT NULL REFERENCES users(id),
+  receiving_product_id TEXT NOT NULL REFERENCES products(id),
+  receiving_merchant_id TEXT NOT NULL REFERENCES users(id),
+  canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
+  manufacturing_year TEXT NOT NULL CHECK (length(trim(manufacturing_year)) BETWEEN 4 AND 10),
+  confirmed_fulfilled_sales INTEGER NOT NULL CHECK (confirmed_fulfilled_sales >= 3),
+  identity_verified INTEGER NOT NULL CHECK (identity_verified = 1),
+  original_stock_at_route INTEGER NOT NULL CHECK (original_stock_at_route = 0),
+  stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id),
+  attempt_no INTEGER NOT NULL CHECK (attempt_no BETWEEN 1 AND 3),
+  idempotency_key TEXT NOT NULL UNIQUE CHECK (length(trim(idempotency_key)) > 0),
+  route_status TEXT NOT NULL DEFAULT 'created' CHECK (route_status IN ('created','restock_notified','listing_hidden')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (stockout_episode_id, attempt_no),
+  CHECK (original_product_id <> receiving_product_id),
+  CHECK (original_merchant_id <> receiving_merchant_id)
+);
+
+INSERT INTO stockout_referral_routes_rebuilt (
+  id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
+  canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,
+  original_stock_at_route,stockout_episode_id,attempt_no,idempotency_key,route_status,created_at
+)
+SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
+       canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,
+       original_stock_at_route,NULL,attempt_no,idempotency_key,route_status,created_at
+FROM stockout_referral_routes;
+
+DROP TABLE stockout_referral_routes;
+ALTER TABLE stockout_referral_routes_rebuilt RENAME TO stockout_referral_routes;
+
+CREATE INDEX idx_stockout_routes_origin_created
+  ON stockout_referral_routes(original_product_id,created_at);
+CREATE INDEX idx_stockout_routes_episode_attempt
+  ON stockout_referral_routes(stockout_episode_id,attempt_no,created_at);
+
+-- New routes must bind to one open episode. Attempts and receiver uniqueness
+-- are evaluated only within that episode, never across a merchant's history.
+CREATE TRIGGER trg_stockout_route_episode_sequence_guard
+BEFORE INSERT ON stockout_referral_routes
+WHEN NEW.stockout_episode_id IS NULL
+  OR NEW.attempt_no <> (
+    SELECT COUNT(*) + 1
+    FROM stockout_referral_routes
+    WHERE stockout_episode_id = NEW.stockout_episode_id
+  )
+  OR EXISTS (
+    SELECT 1 FROM stockout_referral_routes
+    WHERE stockout_episode_id = NEW.stockout_episode_id
+      AND receiving_merchant_id = NEW.receiving_merchant_id
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route attempt must be sequential and use a new receiving merchant within its episode');
+END;
+
+CREATE TRIGGER trg_stockout_route_requires_open_merchant_product_episode
+BEFORE INSERT ON stockout_referral_routes
+WHEN NOT EXISTS (
+  SELECT 1 FROM merchant_product_stockout_episodes e
+  WHERE e.id=NEW.stockout_episode_id
+    AND e.merchant_id=NEW.original_merchant_id
+    AND e.canonical_product_id=NEW.canonical_product_id
+    AND e.status='open'
+)
+OR EXISTS (
+  SELECT 1 FROM products p
+  WHERE p.owner_id=NEW.original_merchant_id
+    AND p.canonical_product_id=NEW.canonical_product_id
+    AND p.deleted_at IS NULL AND p.stock>0
+)
+BEGIN
+  SELECT RAISE(ABORT,'stockout route requires its exact open merchant-level episode and zero aggregate canonical-product stock');
+END;
+
+CREATE TRIGGER trg_stockout_route_insert_verified_state
+BEFORE INSERT ON stockout_referral_routes
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM products origin
+  JOIN products receiver ON receiver.id=NEW.receiving_product_id
+  WHERE origin.id=NEW.original_product_id
+    AND origin.owner_id=NEW.original_merchant_id
+    AND origin.stock=0
+    AND origin.status='active'
+    AND origin.deleted_at IS NULL
+    AND origin.canonical_product_id=NEW.canonical_product_id
+    AND receiver.owner_id=NEW.receiving_merchant_id
+    AND receiver.stock>0
+    AND receiver.status='active'
+    AND receiver.deleted_at IS NULL
+    AND receiver.canonical_product_id=NEW.canonical_product_id
+    AND (
+      SELECT COUNT(*) FROM orders completed
+      WHERE completed.merchant_id=NEW.original_merchant_id
+        AND completed.status='fulfilled'
+        AND completed.canonical_product_id=NEW.canonical_product_id
+    ) >= 3
+    AND NEW.confirmed_fulfilled_sales <= (
+      SELECT COUNT(*) FROM orders completed
+      WHERE completed.merchant_id=NEW.original_merchant_id
+        AND completed.status='fulfilled'
+        AND completed.canonical_product_id=NEW.canonical_product_id
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route requires three real fulfilled sales of the exact canonical product');
+END;
+
+CREATE TRIGGER trg_stockout_route_canonical_identity_verified
+BEFORE INSERT ON stockout_referral_routes
+WHEN NOT EXISTS (
+  SELECT 1 FROM canonical_product_identities identity
+  WHERE identity.id=NEW.canonical_product_id
+    AND identity.verification_status='verified'
+    AND identity.canonical_key IS NOT NULL
+    AND length(trim(identity.canonical_key))>0
+)
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route requires a verified canonical product identity');
+END;
+
+CREATE TRIGGER trg_stockout_route_verified_year_guard
+BEFORE INSERT ON stockout_referral_routes
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM products origin
+  JOIN canonical_product_identities identity ON identity.id=origin.canonical_product_id
+  WHERE origin.id=NEW.original_product_id
+    AND origin.canonical_product_id=NEW.canonical_product_id
+    AND identity.verification_status='verified'
+    AND json_valid(identity.canonical_key)
+    AND lower(trim(NEW.manufacturing_year))=
+        lower(trim(json_extract(identity.canonical_key,'$[2]')))
+)
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route requires matching verified manufacturing year');
+END;
+
+CREATE TRIGGER trg_stockout_route_next_attempt_requires_notification
+BEFORE INSERT ON stockout_referral_routes
+WHEN NEW.attempt_no>1
+  AND NOT EXISTS (
+    SELECT 1 FROM stockout_referral_routes previous_route
+    WHERE previous_route.stockout_episode_id=NEW.stockout_episode_id
+      AND previous_route.attempt_no=NEW.attempt_no-1
+      AND previous_route.route_status='restock_notified'
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'stockout reroute requires notification of the previous attempt in the same episode');
+END;
+
+CREATE TRIGGER trg_stockout_route_receiver_must_be_merchant
+BEFORE INSERT ON stockout_referral_routes
+WHEN NOT EXISTS (
+  SELECT 1 FROM users receiver_owner
+  JOIN products receiver ON receiver.owner_id=receiver_owner.id
+  WHERE receiver.id=NEW.receiving_product_id
+    AND receiver_owner.id=NEW.receiving_merchant_id
+    AND receiver_owner.role='merchant'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route receiver must be owned by a merchant account');
+END;
+
+CREATE TRIGGER trg_stockout_route_status_requires_both_notifications
+BEFORE UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status='restock_notified'
+  AND OLD.route_status='created'
+  AND (
+    (SELECT COUNT(*) FROM user_notifications n
+     WHERE n.route_id=NEW.id AND n.kind='stockout_referral'
+       AND n.user_id IN (NEW.original_merchant_id,NEW.receiving_merchant_id))<>2
+    OR NEW.original_merchant_id=NEW.receiving_merchant_id
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route cannot be marked notified until both merchants have durable notifications');
+END;
+
+CREATE TRIGGER trg_stockout_route_hide_requires_final_notified_attempt
+BEFORE UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status='listing_hidden'
+  AND NOT (
+    OLD.route_status='restock_notified'
+    AND OLD.attempt_no=3
+    AND NEW.stockout_episode_id IS OLD.stockout_episode_id
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'stockout listing can be hidden only after notification on the third attempt of its episode');
+END;
+
+CREATE TRIGGER trg_stockout_final_route_hides_origin_product
+AFTER UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status='listing_hidden'
+  AND OLD.route_status<>'listing_hidden'
+  AND NEW.attempt_no=3
+BEGIN
+  UPDATE products
+  SET status='paused',deleted_at=COALESCE(deleted_at,datetime('now'))
+  WHERE id=NEW.original_product_id
+    AND owner_id=NEW.original_merchant_id
+    AND stock=0 AND status='active' AND deleted_at IS NULL;
+END;
+
+CREATE TRIGGER trg_stockout_route_immutable
+BEFORE UPDATE ON stockout_referral_routes
+WHEN NEW.id IS NOT OLD.id
+  OR NEW.original_product_id IS NOT OLD.original_product_id
+  OR NEW.original_merchant_id IS NOT OLD.original_merchant_id
+  OR NEW.receiving_product_id IS NOT OLD.receiving_product_id
+  OR NEW.receiving_merchant_id IS NOT OLD.receiving_merchant_id
+  OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
+  OR NEW.manufacturing_year IS NOT OLD.manufacturing_year
+  OR NEW.confirmed_fulfilled_sales IS NOT OLD.confirmed_fulfilled_sales
+  OR NEW.identity_verified IS NOT OLD.identity_verified
+  OR NEW.original_stock_at_route IS NOT OLD.original_stock_at_route
+  OR NEW.stockout_episode_id IS NOT OLD.stockout_episode_id
+  OR NEW.attempt_no IS NOT OLD.attempt_no
+  OR NEW.idempotency_key IS NOT OLD.idempotency_key
+  OR NEW.created_at IS NOT OLD.created_at
+  OR NOT (
+    (OLD.route_status='created' AND NEW.route_status IN ('created','restock_notified','listing_hidden'))
+    OR (OLD.route_status='restock_notified' AND NEW.route_status IN ('restock_notified','listing_hidden'))
+    OR (OLD.route_status='listing_hidden' AND NEW.route_status='listing_hidden')
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route identity is immutable or status transition is invalid');
+END;
+
+CREATE TRIGGER trg_stockout_route_no_delete
+BEFORE DELETE ON stockout_referral_routes
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route records are append-only');
+END;
+
+PRAGMA foreign_key_check;
+PRAGMA defer_foreign_keys = OFF;

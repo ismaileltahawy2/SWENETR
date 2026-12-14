@@ -1555,3 +1555,30 @@ for REQUIRED_SQL in \
     exit 1
   }
 done
+
+# 0330 scopes referral attempts and receiving-merchant uniqueness to the
+# exact stockout episode while retaining historical route rows.
+STOCKOUT_ROUTE_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "PRAGMA table_info(stockout_referral_routes);")"
+printf '%s\n' "$STOCKOUT_ROUTE_COLUMNS"
+printf '%s' "$STOCKOUT_ROUTE_COLUMNS" | grep -Fq 'stockout_episode_id' || {
+  echo "D1 smoke check failed: stockout referral routes are not bound to an episode" >&2
+  exit 1
+}
+STOCKOUT_ROUTE_TABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_routes';")"
+printf '%s' "$STOCKOUT_ROUTE_TABLE_SQL" | grep -Fq 'UNIQUE (stockout_episode_id, attempt_no)' || {
+  echo "D1 smoke check failed: stockout route attempts are not unique per episode" >&2
+  exit 1
+}
+for TRIGGER in \
+  trg_stockout_route_episode_sequence_guard \
+  trg_stockout_route_requires_open_merchant_product_episode \
+  trg_stockout_route_next_attempt_requires_notification \
+  trg_stockout_route_hide_requires_final_notified_attempt \
+  trg_stockout_final_route_hides_origin_product; do
+  STOCKOUT_GUARD="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$STOCKOUT_GUARD"
+  printf '%s' "$STOCKOUT_GUARD" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: episode-scoped stockout guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
