@@ -5305,6 +5305,43 @@ INSERT INTO orders (
     throw new Error("A non-owning merchant was allowed to partially cancel another merchant's order: "
       + foreignMerchantPartialCancellation.body.slice(0, 1000));
   }
+  // Guest checkout remains unclaimed until the separately verified account-linking flow.
+  // An authenticated customer must not gain cancellation authority merely by knowing the order ID.
+  const guestPartialCancellationBefore = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||o.status||'|'||o.quantity||'|'||o.total_minor||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-own' AND o.customer_user_id IS NULL;",
+  ]);
+  if (!guestPartialCancellationBefore.includes("5|pending|1|1000|0|0")) {
+    throw new Error("Dedicated guest-checkout fixture must remain unclaimed and untouched before the account-ownership denial case: "
+      + guestPartialCancellationBefore);
+  }
+  const authenticatedCustomerCannotCancelUnclaimedGuestOrder = await postServerFunction(
+    partiallyCancelOrderId,
+    {
+      orderId: "rpc-order-own",
+      quantity: 1,
+      reason: "Unclaimed guest order ownership denial",
+      idempotencyKey: "rpc-partial-guest-account-denial-0001",
+    },
+    { cookie: "swenetr_session=rpc-session-customer-a" },
+  );
+  if (authenticatedCustomerCannotCancelUnclaimedGuestOrder.response.status >= 500
+    || !isRejectedServerFunctionResult(authenticatedCustomerCannotCancelUnclaimedGuestOrder)
+    || !authenticatedCustomerCannotCancelUnclaimedGuestOrder.body.includes("الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها")) {
+    throw new Error("Authenticated customer gained access to an unclaimed guest-checkout order: "
+      + authenticatedCustomerCannotCancelUnclaimedGuestOrder.body.slice(0, 1000));
+  }
+  const guestPartialCancellationAfter = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||o.status||'|'||o.quantity||'|'||o.total_minor||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-own' AND o.customer_user_id IS NULL;",
+  ]);
+  if (!guestPartialCancellationAfter.includes("5|pending|1|1000|0|0")) {
+    throw new Error("Denied guest-order cancellation changed order facts, stock, or append-only evidence: "
+      + guestPartialCancellationAfter);
+  }
+
   const partialCancellation = await postServerFunction(
     partiallyCancelOrderId, partialCancellationPayload,
     { cookie: "swenetr_session=rpc-session-customer-a" },
