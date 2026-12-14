@@ -2,6 +2,10 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+const previousMigration = readFileSync(
+  new URL("../migrations/0392_scope_origin_listing_lock_to_route_episode.sql", import.meta.url),
+  "utf8",
+);
 const migration = readFileSync(
   new URL("../migrations/0393_scope_terminal_hide_exception_to_episode.sql", import.meta.url),
   "utf8",
@@ -40,6 +44,7 @@ test("a terminal route from an earlier episode cannot authorize hiding during a 
         ('old-terminal','origin','merchant-a','canonical-1','episode-1','listing_hidden',3),
         ('current-route','origin','merchant-a','canonical-1','episode-2','restock_notified',1);
     `);
+    db.exec(previousMigration);
     db.exec(migration);
 
     expect(() => db.query(
@@ -78,6 +83,13 @@ test("a terminal route from an earlier episode cannot authorize hiding during a 
 
     expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin'").get())
       .toEqual({ status: "paused", deleted_at: "2026-12-14 09:00:00" });
+
+    // 0393 replaces only the update exception; the independent delete lock
+    // introduced by 0392 must remain installed and effective.
+    expect(() => db.query("DELETE FROM products WHERE id='origin'").run())
+      .toThrow(/cannot be deleted while a related stockout route episode is open or unresolved/);
+    expect(db.query("SELECT COUNT(*) AS count FROM products WHERE id='origin'").get())
+      .toEqual({ count: 1 });
   } finally {
     db.close();
   }
