@@ -361,6 +361,18 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
         'merchant-b','canonical-1','2025',3,1,0,1,'exact-legacy-route-key',?)
     `).run(routeCreatedAt);
 
+    // A legacy route outside the episode's observed time window may only use
+    // the fallback when exactly one episode exists for this merchant/product.
+    db.query(`
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+         attempt_no,idempotency_key,created_at)
+      VALUES ('unique-open-fallback-route','origin-product','merchant-a','receiver-product',
+        'merchant-b','canonical-1','2025',3,1,0,1,'unique-open-fallback-route-key','2026-12-13 10:00:00')
+    `).run();
+
     const migration = readFileSync(
       new URL("../migrations/0390_bind_stockout_routes_to_stockout_episode.sql", import.meta.url),
       "utf8",
@@ -369,6 +381,9 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
 
     expect(db.query(
       "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='exact-legacy-route'",
+    ).get()).toEqual({stockout_episode_id:"episode-exact-backfill"});
+    expect(db.query(
+      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='unique-open-fallback-route'",
     ).get()).toEqual({stockout_episode_id:"episode-exact-backfill"});
 
     expect(() => db.query(
