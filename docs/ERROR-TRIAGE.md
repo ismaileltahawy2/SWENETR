@@ -1,3 +1,9 @@
+## 2026-12-14 — route creation currency TOCTOU window
+
+- After adding current-version preflight joins, a currency registry pointer could still change before the route batch because the route row used a plain `VALUES` insert. Converted it to a conditional `INSERT ... SELECT` that rechecks both origin and receiver against the active registry inside the batch; the existing route commit sentinel fails closed if no row is inserted.
+- Added static regression assertions for both active-version predicates in the atomic insert. NOT VERIFIED: no runtime test executed.
+
+
 ## 2026-12-14 — stale currency version could enter route APIs
 
 - Candidate listing already joined the active currency registry, but direct `createStockoutReferral`, public route-path discovery, `startStockoutRouteJourney`, and `appendStockoutRouteJourneyHop` had missing or incomplete current-version checks. A stale origin, receiver or intermediate listing could therefore bypass the candidate-list filter through a direct API or existing route edge.
