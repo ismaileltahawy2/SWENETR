@@ -370,7 +370,7 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
          confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
          attempt_no,idempotency_key,created_at)
       VALUES ('unique-open-fallback-route','origin-product','merchant-a','receiver-product',
-        'merchant-b','canonical-1','2025',3,1,0,1,'unique-open-fallback-route-key','2026-12-13 10:00:00')
+        'merchant-b','canonical-1','2025',3,1,0,2,'unique-open-fallback-route-key','2026-12-13 10:00:00')
     `).run();
 
     const migration = readFileSync(
@@ -2792,7 +2792,7 @@ test("0362 freezes the origin merchant listing while preserving inventory-only u
     markRouteNotified(db, "route-1");
 
     expect(() => db.query("UPDATE products SET title='Changed origin' WHERE id='origin-product'").run())
-      .toThrow(/original merchant listing remains immutable until its stockout referral episode is closed/);
+      .toThrow(/original merchant listing is immutable while a related stockout route episode is open or unresolved/);
     expect(() => db.query("UPDATE products SET price_minor=200 WHERE id='origin-product'").run())
       .toThrow(/original merchant listing remains immutable until its stockout referral episode is closed/);
 
@@ -2828,7 +2828,7 @@ test("0363 keeps the real migrated origin listing immutable after its third noti
     expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin-product'").get())
       .toMatchObject({status:"paused"});
     expect(() => db.query("UPDATE products SET title='Merchant rewrite' WHERE id='origin-product'").run())
-      .toThrow(/permanently retired|remains immutable until its stockout referral episode is closed/);
+      .toThrow(/permanently retired|original merchant listing is immutable while a related stockout route episode is open or unresolved/);
     expect(() => db.query("UPDATE products SET price_minor=999 WHERE id='origin-product'").run())
       .toThrow(/permanently retired|remains immutable until its stockout referral episode is closed/);
     expect(() => db.query("UPDATE products SET status='active',deleted_at=NULL WHERE id='origin-product'").run())
