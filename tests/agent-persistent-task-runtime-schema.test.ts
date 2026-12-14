@@ -1372,6 +1372,7 @@ describe("persistent agent task runtime migration 0186", () => {
       "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_human_reviewer_authority' OR name LIKE 'trg_agent_approval_human_%') ORDER BY name",
     ).all();
     expect(humanProofTriggers.map((guard) => guard.name)).toEqual([
+      "trg_agent_approval_human_decision_transitions_effect",
       "trg_agent_approval_human_grant_guard",
       "trg_agent_approval_human_lease_dispatch_guard",
       "trg_agent_approval_human_policy_guard",
