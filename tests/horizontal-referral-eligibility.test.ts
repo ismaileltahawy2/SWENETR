@@ -311,3 +311,96 @@ test("legacy horizontal allocations preserve route-presence semantics only witho
     decisions: [{ eligible: true }],
   })).toBe(false);
 });
+
+
+// A route remains attributed to the exact episode that opened it. Once that
+// episode closes, a later open episode for the same merchant/product must not
+// be silently substituted as the entitlement cursor for the older route.
+function createClosedRouteEpisodeEvidenceDb(stockAtDecision: number) {
+  const queries: string[] = [];
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async first<T>() {
+              queries.push(sql);
+              if (sql.includes("SELECT verification_status FROM canonical_product_identities")) {
+                return { verification_status: "verified" } as T;
+              }
+              if (sql.includes("route_episode.id AS route_episode_id")) {
+                return {
+                  prior_fulfilled_sales: 3,
+                  stock_at_decision: stockAtDecision,
+                  route_episode_id: values[4],
+                  stockout_episode_id: null,
+                } as T;
+              }
+              throw new Error("unexpected horizontal eligibility evidence query");
+            },
+          };
+        },
+      };
+    },
+  };
+  return { db, queries };
+}
+
+const closedRouteHop = {
+  hopIndex: 1,
+  originalProductId: "origin-product",
+  originalMerchantId: "merchant-a",
+  receivingProductId: "receiver-product",
+  receivingMerchantId: "merchant-b",
+  canonicalProductId: "canonical-a",
+  manufacturingYear: "2025",
+  routeStatus: "restock_notified" as const,
+};
+
+test("a closed route episode never borrows a newer open episode's horizontal entitlement cursor", async () => {
+  const { db, queries } = createClosedRouteEpisodeEvidenceDb(0);
+  const result = await resolveHorizontalReferralEligibilityEvidence({
+    db,
+    order: { id: "closed-route-order", canonical_product_id: "canonical-a" },
+    executingMerchantId: "merchant-b",
+    expectedJourneyStatus: "order_pending",
+    journeyHops: [{ ...closedRouteHop, id: "closed-route-hop", stockoutEpisodeId: "episode-1-closed" }],
+    referrers: deriveHorizontalRouteReferrers([closedRouteHop]),
+  });
+
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.transactionAvailable).toBe(false);
+  expect(result.horizontalReferralEligibilityDecisions).toMatchObject([{
+    merchantId: "merchant-a",
+    stockoutEpisodeId: null,
+    entitlementCountBefore: 0,
+    entitlementSequence: null,
+    eligible: false,
+    reason: "stockout_episode_missing",
+  }]);
+  expect(queries.some((sql) => sql.includes("WHERE route_episode.id=?"))).toBe(true);
+  expect(queries.some((sql) => sql.includes("SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions"))).toBe(false);
+});
+
+test("a route whose exact episode closed before decision is evaluated as in-stock, not assigned to another cycle", async () => {
+  const { db } = createClosedRouteEpisodeEvidenceDb(5);
+  const result = await resolveHorizontalReferralEligibilityEvidence({
+    db,
+    order: { id: "restocked-route-order", canonical_product_id: "canonical-a" },
+    executingMerchantId: "merchant-b",
+    expectedJourneyStatus: "order_pending",
+    journeyHops: [{ ...closedRouteHop, id: "restocked-route-hop", stockoutEpisodeId: "episode-1-closed" }],
+    referrers: deriveHorizontalRouteReferrers([closedRouteHop]),
+  });
+
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.transactionAvailable).toBe(true);
+  expect(result.horizontalReferralEligibilityDecisions).toMatchObject([{
+    stockAtDecision: 5,
+    stockoutEpisodeId: null,
+    entitlementCountBefore: 0,
+    entitlementSequence: null,
+    eligible: true,
+    reason: "eligible_in_stock",
+  }]);
+});
