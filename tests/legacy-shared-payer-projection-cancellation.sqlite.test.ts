@@ -10,6 +10,10 @@ const projectionRebuildMigration = readFileSync(
   new URL("../migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql", import.meta.url),
   "utf8",
 );
+const exactPayerGuardMigration = readFileSync(
+  new URL("../migrations/0396_split_partial_cancellation_tahawy_payer_guard.sql", import.meta.url),
+  "utf8",
+);
 const originalSchemaMigration = readFileSync(
   new URL("../migrations/0295_automatic_partial_order_cancellation.sql", import.meta.url),
   "utf8",
@@ -153,10 +157,15 @@ function applyProjectionRebuild(db: Database) {
   db.exec("BEGIN;\nPRAGMA defer_foreign_keys=ON;\n" + core + "\nCOMMIT;");
 }
 
+function applyExactPayerGuardMigration(db: Database) {
+  db.exec(exactPayerGuardMigration);
+}
+
 function setup() {
   const db = createLegacyDatabase();
   applyProjectionRebuild(db);
   db.exec(migration);
+  applyExactPayerGuardMigration(db);
   return db;
 }
 
@@ -281,6 +290,7 @@ test("0353 removes the production exact-sum blocker while preserving historical 
 
     applyProjectionRebuild(db);
     db.exec(migration);
+    applyExactPayerGuardMigration(db);
     addAdjustment(db, "current-before-rebuild", {
       remainingGross: 500,
       remainingCommission: 13,
@@ -369,6 +379,45 @@ test("0353 reinstalls all append-only and financial guards for the rebuilt adjus
   expect((projectionRebuildMigration.match(/CREATE TRIGGER\s/g) ?? []).length).toBe(expected.length);
   expect(projectionRebuildMigration).toContain("BETWEEN 0 AND 1");
   expect(projectionRebuildMigration).toContain("adjustment_cancelled_commission_minor-adjustment_cancelled_buyer_commission_minor-adjustment_cancelled_seller_commission_minor BETWEEN 0 AND 1");
+});
+
+test("0396 splits the exact TAHAWY payer guard without weakening its fail-closed trigger set", () => {
+  const db = setup();
+  try {
+    const names = db.query(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'trg_order_quantity_adjustment_exact_tahawy_%' ORDER BY name",
+    ).all() as Array<{ name: string }>;
+    expect(names.map(row => row.name)).toEqual([
+      "trg_order_quantity_adjustment_exact_tahawy_canonical_group_1",
+      "trg_order_quantity_adjustment_exact_tahawy_canonical_group_2",
+      "trg_order_quantity_adjustment_exact_tahawy_canonical_group_3",
+      "trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard",
+      "trg_order_quantity_adjustment_exact_tahawy_payer_guard",
+      "trg_order_quantity_adjustment_exact_tahawy_required_fields",
+      "trg_order_quantity_adjustment_exact_tahawy_sequence_guard",
+    ]);
+    addOrder(db, {
+      id: "split-guard-current",
+      payerRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+      originalBuyer: 12,
+      originalSeller: 12,
+    });
+    addAdjustment(db, "split-guard-current", {
+      remainingGross: 500,
+      remainingCommission: 13,
+      remainingBuyer: 6,
+      remainingSeller: 6,
+      incrementalCancelledCommission: 12,
+      incrementalCancelledBuyer: 6,
+      incrementalCancelledSeller: 6,
+      cumulativeCancelledBuyer: 6,
+      cumulativeCancelledSeller: 6,
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_quantity_adjustments WHERE order_id='split-guard-current'").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
 });
 
 test("0351 preserves the historical ceil/floor projection for pre-TAHAWY v5 partial cancellation", () => {
