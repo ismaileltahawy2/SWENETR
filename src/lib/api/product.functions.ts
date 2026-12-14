@@ -33,6 +33,7 @@ async function hasOpenOriginStockoutRoute(db: ReturnType<typeof requireDb>, prod
        ON e.merchant_id=r.original_merchant_id
       AND e.canonical_product_id=r.canonical_product_id
       AND e.status='open'
+      AND (e.id=r.stockout_episode_id OR r.stockout_episode_id IS NULL)
      WHERE r.original_product_id=? AND r.original_merchant_id=?
        AND r.route_status IN ('created','restock_notified','listing_hidden')
      LIMIT 1`,
