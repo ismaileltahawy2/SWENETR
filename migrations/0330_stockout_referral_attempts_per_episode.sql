@@ -7,6 +7,8 @@ PRAGMA defer_foreign_keys = ON;
 -- This trigger is attached to stockout_route_order_intents, not the table being rebuilt.
 -- SQLite validates its referenced table during DROP, so detach it and restore it after rename.
 DROP TRIGGER IF EXISTS trg_stockout_route_intent_verified_insert;
+DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_insert_guard;
+DROP TRIGGER IF EXISTS trg_stockout_route_chain_hop_insert_guard;
 
 CREATE TABLE stockout_referral_routes_rebuilt (
   id TEXT PRIMARY KEY,
@@ -41,6 +43,70 @@ FROM stockout_referral_routes;
 
 DROP TABLE stockout_referral_routes;
 ALTER TABLE stockout_referral_routes_rebuilt RENAME TO stockout_referral_routes;
+
+-- Restore journey guards whose owning tables are not part of this rebuild.
+CREATE TRIGGER trg_stockout_route_chain_session_insert_guard
+BEFORE INSERT ON stockout_route_chain_sessions
+WHEN NEW.status <> 'resolved'
+  OR NEW.order_id IS NOT NULL
+  OR NEW.terminal_hop_id IS NOT NULL
+  OR NEW.path_snapshot_json IS NOT NULL
+  OR NEW.path_snapshot_sha256 IS NOT NULL
+  OR NOT EXISTS (
+    SELECT 1 FROM stockout_referral_routes r
+    WHERE r.id = NEW.starting_route_id
+      AND r.route_status IN ('restock_notified','listing_hidden')
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'journey session must start unresolved from a notified reusable route');
+END;
+
+CREATE TRIGGER trg_stockout_route_chain_hop_insert_guard
+BEFORE INSERT ON stockout_route_chain_hops
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM stockout_route_chain_sessions s
+  JOIN stockout_referral_routes r ON r.id = NEW.route_id
+  WHERE s.id = NEW.journey_id
+    AND s.status = 'resolved'
+    AND s.order_id IS NULL
+    AND r.route_status IN ('restock_notified','listing_hidden')
+    AND r.original_product_id = NEW.original_product_id
+    AND r.original_merchant_id = NEW.original_merchant_id
+    AND r.receiving_product_id = NEW.receiving_product_id
+    AND r.receiving_merchant_id = NEW.receiving_merchant_id
+    AND r.canonical_product_id = NEW.canonical_product_id
+    AND r.manufacturing_year = NEW.manufacturing_year
+    AND r.route_status = NEW.route_status_snapshot
+    AND (
+      (NEW.hop_index = 1 AND NEW.predecessor_hop_id IS NULL
+        AND s.starting_route_id = NEW.route_id)
+      OR
+      (NEW.hop_index > 1 AND EXISTS (
+        SELECT 1 FROM stockout_route_chain_hops prior
+        WHERE prior.id = NEW.predecessor_hop_id
+          AND prior.journey_id = NEW.journey_id
+          AND prior.hop_index = NEW.hop_index - 1
+          AND prior.receiving_product_id = NEW.original_product_id
+          AND prior.receiving_merchant_id = NEW.original_merchant_id
+          AND prior.canonical_product_id = NEW.canonical_product_id
+          AND prior.manufacturing_year = NEW.manufacturing_year
+      ))
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM stockout_route_chain_hops visited
+      WHERE visited.journey_id = NEW.journey_id
+        AND (
+          visited.original_product_id = NEW.receiving_product_id
+          OR visited.receiving_product_id = NEW.receiving_product_id
+          OR visited.original_merchant_id = NEW.receiving_merchant_id
+          OR visited.receiving_merchant_id = NEW.receiving_merchant_id
+        )
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'journey hop requires exact same-session predecessor and route snapshot');
+END;
 
 -- Restore the exact pending-order and verified-route guard after the canonical table exists.
 CREATE TRIGGER IF NOT EXISTS trg_stockout_route_intent_verified_insert
