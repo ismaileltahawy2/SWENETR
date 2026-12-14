@@ -1193,7 +1193,7 @@ done
 # 0390 route/episode binding must survive the complete ordered migration replay.
 for TRIGGER in trg_stockout_route_immutable trg_stockout_route_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_route_chain_session_insert_guard trg_stockout_route_chain_hop_insert_guard trg_stockout_route_intent_journey_insert_guard trg_stockout_route_status_requires_both_notifications trg_stockout_terminal_hide_requires_open_zero_stock_origin; do
   EPISODE_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EPISODE_TRIGGER_CHECK"
+  printf '%s\n' "$EPISODE_TRIGGER_CHECK"
   printf '%s' "$EPISODE_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: route/episode binding trigger $TRIGGER is missing" >&2
     exit 1
