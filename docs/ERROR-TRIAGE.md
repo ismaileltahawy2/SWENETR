@@ -1730,3 +1730,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Removed that nondeterministic scenario and restored the existing sequential HTTP/RPC attempt-2/attempt-3 flow. Replaced its static contract with deterministic assertions for migration 0109's contiguous per-origin sequence and receiving-merchant non-reuse guards, the API's matching attempt calculation and limit of three, and the Worker harness's sequential second/third route evidence.
 - Commits: `d302674978a2227729c0c89eb4d6adf4a711a959` (restore deterministic Worker harness) and `6e6d5c516dcd87c5956f35001a1987ee467801e5` (deterministic source contract).
 - No test was run. Do not interpret the discarded concurrent experiment as current coverage; current route coverage is the sequential Worker RPC flow plus deterministic source contract.
+
+
+## 2026-12-14 — HTTP/RPC and stockout migration failure reconciliation
+
+- Inspected the exact source-workflow log for commit `071672adc2510c6be5b7a229374dff03fa8e1be3` (run `49338834938`): 2,540 passed and 4 failed. The four failures were: 0390's legacy fixture inserted attempt 2 before durably notifying attempt 1; two stale error-message expectations in the 0362/0363 origin-listing guards; and the 0372 replacement guard blocking attempt 1 in a later episode.
+- Corrected the 0390 fixture to call the durable notification helper for the predecessor route before inserting attempt 2. Aligned 0393's denial message with the existing stable listing-lock contract.
+- Added forward migration 0394 to rebuild the route table with uniqueness on `(original_product_id, stockout_episode_id, attempt_no)`, scope sequence and prior-notification guards to the exact episode, and scope REPLACE rejection to the exact episode. Updated the route-creation API to count attempts by both original listing and open episode. Historical rows and child-ledger foreign keys are retained and checked during the rebuild.
+- Added focused regression assertions for the new schema and all three episode-scoped guards, and added matching D1 smoke-harness assertions. The previous CI result is the baseline only; no verification pass is claimed for these corrections until the exact new head completes the relevant gates.
+- D1 migration replay, HTTP/RPC Worker execution, full suite, Android, and build remain pending. Do not merge or deploy based on the earlier 2,540/4 baseline.
