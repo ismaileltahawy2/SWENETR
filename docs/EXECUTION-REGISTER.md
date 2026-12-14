@@ -1,3 +1,9 @@
+## Worker RPC later-cycle readback hardening — 2026-12-14
+
+- Strengthened the new episode-2 Worker RPC readback to require the historical attempt-3 `listing_hidden` route still joins its closed episode, in addition to the episode-2 ordinary `merchant_restock` event, exact 0→3 stock transition, and one idempotency-key event.
+- Commit: `e8a462c147a4cdc75a76df59181ced4b9cfb7665`. The associated GitHub Actions verify job was skipped; no runtime verification is claimed.
+
+
 ## Worker RPC fixture correction — aggregate merchant inventory — 2026-12-14
 
 - Static fixture audit found merchant B's extra canonical-product listing (`rpc-product-stockout-extra-b`) retained one unit after the earlier inventory-guard scenario. Depleting only the replacement listing would therefore not open a merchant/canonical stockout episode, because the aggregate stock invariant correctly sees the extra listing.
