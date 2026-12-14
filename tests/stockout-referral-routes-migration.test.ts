@@ -340,6 +340,45 @@ function markRouteNotified(db: Database, routeId: string) {
   ).run(routeId);
 }
 
+test("0390 binds an unambiguous legacy route to its exact stockout episode", () => {
+  const db = createDatabase(389, true);
+  try {
+    const openedAt = "2026-12-13 11:00:00";
+    const routeCreatedAt = "2026-12-13 12:00:00";
+    db.query(`
+      INSERT INTO merchant_product_stockout_episodes
+        (id,merchant_id,canonical_product_id,episode_number,status,opening_reason,opened_at)
+      VALUES ('episode-exact-backfill','merchant-a','canonical-1',1,'open','stock_depletion',?)
+    `).run(openedAt);
+
+    db.query(`
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+         attempt_no,idempotency_key,created_at)
+      VALUES ('exact-legacy-route','origin-product','merchant-a','receiver-product',
+        'merchant-b','canonical-1','2025',3,1,0,1,'exact-legacy-route-key',?)
+    `).run(routeCreatedAt);
+
+    const migration = readFileSync(
+      new URL("../migrations/0390_bind_stockout_routes_to_stockout_episode.sql", import.meta.url),
+      "utf8",
+    );
+    applyTestMigration(db,"0390_bind_stockout_routes_to_stockout_episode.sql",migration);
+
+    expect(db.query(
+      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='exact-legacy-route'",
+    ).get()).toEqual({stockout_episode_id:"episode-exact-backfill"});
+
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET stockout_episode_id=NULL WHERE id='exact-legacy-route'",
+    ).run()).toThrow(/identity is immutable/);
+  } finally {
+    db.close();
+  }
+});
+
 test("0390 leaves a legacy route unbound when second-precision timestamps match two adjacent stockout episodes", () => {
   const db = createDatabase(389, true);
   try {
