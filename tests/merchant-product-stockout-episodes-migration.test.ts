@@ -101,8 +101,8 @@ function openEpisode(db: Database, productId = "product-a") {
   db.query("UPDATE products SET stock=1 WHERE id=? AND stock=0").run(productId);
   db.query("UPDATE products SET stock=0 WHERE id=? AND stock=1").run(productId);
   return db.query(
-    "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
-  ).get() as { id: string; episode_number: number; status: string } | null;
+    "SELECT id,episode_number,status,opened_at FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
+  ).get() as { id: string; episode_number: number; status: string; opened_at: string | null } | null;
 }
 
 // Prime both migration cutoffs before per-test deadlines start.
@@ -127,6 +127,24 @@ test("stock depletion opens one merchant/canonical-product episode only when agg
     expect(db.query(
       "SELECT episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'",
     ).get()).toEqual({ episode_number: 1, status: "open" });
+  } finally {
+    db.close();
+  }
+});
+
+test("0391 writes an explicit valid opened_at timestamp when a verified stockout episode is created", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const episode = openEpisode(db);
+
+    expect(episode?.status).toBe("open");
+    expect(typeof episode?.opened_at).toBe("string");
+    expect(episode?.opened_at?.length).toBeGreaterThan(0);
+    expect(db.query(
+      "SELECT CASE WHEN opened_at IS NOT NULL AND datetime(opened_at) IS NOT NULL THEN 1 ELSE 0 END AS valid FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({ valid: 1 });
   } finally {
     db.close();
   }
