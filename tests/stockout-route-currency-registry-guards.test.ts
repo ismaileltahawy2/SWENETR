@@ -20,6 +20,26 @@ function expectActiveCurrencyJoin(sql: string, alias: string) {
   expect(sql).toContain(alias + ".definition_version_id=");
 }
 
+function expectEpisodeScopedTerminalFallbacks(sql: string) {
+  const marker = "terminal.route_status='listing_hidden'";
+  let offset = 0;
+  let checked = 0;
+  while (true) {
+    const statusIndex = sql.indexOf(marker, offset);
+    if (statusIndex < 0) break;
+    const queryStart = sql.lastIndexOf("SELECT 1 FROM stockout_referral_routes terminal", statusIndex);
+    expect(queryStart).toBeGreaterThanOrEqual(0);
+    const predicate = sql.slice(queryStart, statusIndex);
+    expect(
+      predicate.includes("terminal.stockout_episode_id=")
+      || predicate.includes("terminal_episode.status='open'"),
+    ).toBe(true);
+    checked++;
+    offset = statusIndex + marker.length;
+  }
+  expect(checked).toBeGreaterThan(0);
+}
+
 test("public stockout route discovery excludes stale origin, intermediate and receiving listings", () => {
   const api = section("listPublicStockoutRouteOptions", "createStockoutReferral");
   for (const alias of [
@@ -86,5 +106,8 @@ test("historical terminal routes cannot authorize hidden listings outside their 
   const appendApi = section("appendStockoutRouteJourneyHop", "listStockoutReferralCandidates");
   expect(appendApi).toContain("terminal_episode.id=terminal.stockout_episode_id");
   expect(appendApi).toContain("terminal_episode.status='open'");
-  expect(appendApi).toContain("terminal_episode.id=terminal.stockout_episode_id");
+
+  expectEpisodeScopedTerminalFallbacks(publicApi);
+  expectEpisodeScopedTerminalFallbacks(journeyApi);
+  expectEpisodeScopedTerminalFallbacks(appendApi);
 });
