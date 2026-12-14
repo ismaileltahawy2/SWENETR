@@ -36,10 +36,18 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
             AND terminal.original_merchant_id=receiving.owner_id
             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
         ))
+       JOIN currency_definition_registry_current receiving_currency
+         ON receiving_currency.currency_code=receiving.currency
+        AND receiving_currency.registry_status='active'
+        AND receiving_currency.definition_version_id=receiving.currency_definition_version_id
        JOIN products origin ON origin.id=r.original_product_id
         AND origin.owner_id=r.original_merchant_id
         AND origin.canonical_product_id=r.canonical_product_id
         AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM stockout_referral_routes terminal WHERE terminal.original_product_id=r.original_product_id AND terminal.original_merchant_id=r.original_merchant_id AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'))
+       JOIN currency_definition_registry_current origin_currency
+         ON origin_currency.currency_code=origin.currency
+        AND origin_currency.registry_status='active'
+        AND origin_currency.definition_version_id=origin.currency_definition_version_id
        JOIN users original_owner
          ON original_owner.id=r.original_merchant_id
         AND original_owner.role='merchant'
@@ -113,6 +121,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
              WHERE inventory.owner_id=source.owner_id
                AND inventory.canonical_product_id=source.canonical_product_id
                AND inventory.deleted_at IS NULL)=0
+       JOIN currency_definition_registry_current source_currency
+         ON source_currency.currency_code=source.currency
+        AND source_currency.registry_status='active'
+        AND source_currency.definition_version_id=source.currency_definition_version_id
        JOIN products next_receiving
          ON next_receiving.id=next.receiving_product_id
         AND next_receiving.owner_id=next.receiving_merchant_id
@@ -123,6 +135,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
         ))
         AND next_receiving.canonical_product_id=next.canonical_product_id
+       JOIN currency_definition_registry_current next_receiving_currency
+         ON next_receiving_currency.currency_code=next_receiving.currency
+        AND next_receiving_currency.registry_status='active'
+        AND next_receiving_currency.definition_version_id=next_receiving.currency_definition_version_id
        JOIN users next_owner
          ON next_owner.id=next.receiving_merchant_id
         AND next_owner.role='merchant'
@@ -159,6 +175,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
       AND final_product.status='active'
       AND final_product.deleted_at IS NULL
       AND final_product.stock>0
+     JOIN currency_definition_registry_current final_currency
+       ON final_currency.currency_code=final_product.currency
+      AND final_currency.registry_status='active'
+      AND final_currency.definition_version_id=final_product.currency_definition_version_id
      ORDER BY p.receiving_product_id,p.hop_count DESC,p.starting_route_id
      LIMIT 300`,
   ).all<{
@@ -268,6 +288,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                WHERE pending_order.product_id=p.id
                  AND pending_order.status IN ('pending','accepted')) AS open_order_count
        FROM products p
+       JOIN currency_definition_registry_current origin_currency
+         ON origin_currency.currency_code=p.currency
+        AND origin_currency.registry_status='active'
+        AND origin_currency.definition_version_id=p.currency_definition_version_id
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
     ).bind(data.originalProductId).first<{
@@ -291,6 +315,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const receiver = await db.prepare(
       `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id
        FROM products p
+       JOIN currency_definition_registry_current receiver_currency
+         ON receiver_currency.currency_code=p.currency
+        AND receiver_currency.registry_status='active'
+        AND receiver_currency.definition_version_id=p.currency_definition_version_id
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.id=? LIMIT 1`,
     ).bind(data.receivingProductId).first<{
