@@ -49,7 +49,7 @@ test("a terminal route from an earlier episode cannot authorize hiding during a 
 
     expect(() => db.query(
       "UPDATE products SET status='paused',deleted_at='2026-12-14 09:00:00' WHERE id='origin'",
-    ).run()).toThrow(/immutable while a related stockout route episode is open or unresolved/);
+    ).run()).toThrow(/remains immutable until its stockout referral episode is closed or unresolved/);
 
     expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin'").get())
       .toEqual({ status: "active", deleted_at: null });
@@ -73,7 +73,7 @@ test("a terminal route from an earlier episode cannot authorize hiding during a 
 
     expect(() => db.query(
       "UPDATE products SET status='paused',deleted_at='2026-12-14 09:00:00' WHERE id='origin'",
-    ).run()).toThrow(/immutable while a related stockout route episode is open or unresolved/);
+    ).run()).toThrow(/remains immutable until its stockout referral episode is closed or unresolved/);
 
     db.query("DELETE FROM stockout_referral_routes WHERE id='legacy-unbound'").run();
 
