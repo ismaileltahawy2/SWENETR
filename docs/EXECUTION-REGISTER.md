@@ -1,3 +1,10 @@
+## Continuation checkpoint — cumulative cancellation conservation — 2026-12-14
+
+- Strengthened the competing different-key Worker RPC race assertion: beyond one winner/one safe rejection, unchanged original order facts, stock restoration, and exactly two adjustment/event rows, it now verifies ordered sequence numbers 1 and 2 plus cumulative original/remaining/cancelled conservation for gross commission, buyer/seller minor commission, and all three TAHAWY payer balances on both adjustment snapshots.
+- This is regression-test source only. No Worker, D1, Bun, or CI execution was performed; verification remains held.
+
+---
+
 ## Continuation checkpoint — stockout episode timestamp invariant — 2026-12-14
 
 - Extended `tests/merchant-product-stockout-episodes-migration.test.ts` so its episode helper reads `opened_at`, and added a runtime SQLite case that depletes a verified merchant/canonical listing and requires the resulting open episode to have a nonempty timestamp accepted by SQLite `datetime()`.
