@@ -1647,3 +1647,6 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added SQLite regressions proving (a) a known closed historical route does not lock a later open episode and (b) an unbound legacy route still fails closed. Extended `scripts/test-d1-local.sh` to require both installed trigger definitions and their exact-episode/null-legacy clauses.
 - Commits: `4b9206d8e9ba6ae6b2843f097ba7bd7429056d8d` (migration), `4836741e22a9081bee0a33a3baf0d6708732e247` (API), `ae5ecad418fce9fd779142c102065b1cdfc7bada` (SQLite regression), `ff28922258dc90bb0d2a63b91ac719a2bc772585` (D1 gate).
 - No migration replay, SQLite/Bun tests, D1 smoke, Worker, HTTP/RPC, build, lint, typecheck, or CI job was run. Verification remains held; authored coverage is not a pass.
+
+
+- Follow-up to the 0392 lock correction: error text now explicitly covers unresolved/unbound legacy routes, not only a known exact episode. The SQLite expectation was aligned. Commits: `3e7824902f6c67aeadb2251f5f280196b2b79d57` (migration message) and `a99f179c0a72a6f533e20bd804f54bd90afe31d8`, `1cffe89e0dfebcabd56f54519b30ea4593c0b29b` (test expectations). No runtime test was run.
