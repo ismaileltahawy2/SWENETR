@@ -1604,3 +1604,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - This closes a transport-level coverage omission for the endpoint's existing 20-attempt ceiling; production limiter policy and behavior were not changed.
 - Commit: `f96cd2918f9ba6f4e013e16c13d19ce747f6e7a3`.
 - Static review only. The HTTP/RPC harness remains unexecuted; no test pass is claimed. Keep verification held until the consolidated source/fixture review is complete.
+
+
+## Partial-cancellation replay after limiter exhaustion — 2026-12-14
+
+- Extended the real Worker HTTP/RPC limiter scenario to replay an already committed customer partial cancellation after the same actor/IP bucket has reached attempt 21 and been denied.
+- The replay must still return the previously committed result, proving that the idempotency recovery path remains ahead of new-attempt throttling and does not require the user to generate a new key after an uncertain acknowledgement.
+- Added a source-contract assertion that binds the post-limit replay to the same authenticated customer, exact committed payload, and isolated limiter IP.
+- Commits: `f5efd1ad792f17bb1645d376e4e8117057ee39c5` (Worker scenario) and `357f77842f5b1bb71ddece2375d0a4f38658dea7` (source contract).
+- Static review only. No Bun test or HTTP/RPC Worker execution was run; verification workflows remain held and skipped is not a pass.
