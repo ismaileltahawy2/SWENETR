@@ -3,12 +3,24 @@ import { join } from "node:path";
 
 const serverRoot = "dist/server";
 const clientRoot = "dist/client";
+// Keep this list in parity with every findRpcId() call in
+// scripts/test-http-rpc-security.mjs. This gate verifies the built client/server
+// transport mapping before the HTTP/RPC harness sends requests.
 const targetFunctions = [
-  "loginAccount", "logoutAccount", "placeOrder", "registerAccount", "updateOrderStatus",
+  "loginAccount", "logoutAccount", "placeOrder", "registerAccount", "getAccount",
+  "updateOrderStatus", "getMerchantDashboard",
   "getOwnerReferralSettlementEvidencePreview", "materializeOwnerReferralEntitlements",
-  "getOwnerReferralSettlementAudit",
-  "recordMyTahawyAggregationChoice", "getMyDisplayCurrencyPreference", "setMyDisplayCurrencyPreference",
+  "getOwnerReferralSettlementAudit", "prepareOwnerReferralV3Settlement",
+  "recordMyTahawyAggregationChoice", "requestMyTahawyAggregationCompensation",
+  "approveOwnerTahawyAggregationCompensation",
+  "getMyDisplayCurrencyPreference", "setMyDisplayCurrencyPreference",
   "restockMerchantProduct", "partiallyCancelOrder", "requestGuestOrderClaim", "verifyGuestOrderClaim",
+  "createStockoutReferral", "listStockoutReferralCandidates", "listPublicStockoutRouteOptions",
+  "startStockoutRouteJourney", "appendStockoutRouteJourneyHop",
+  "updateOwnerProjectShareException", "getOwnerBudgetSurplusLedger",
+  "getOwnerLegacyOrderCommissionSnapshotGapPreview", "getOwnerCommissionRateRestatementBatchPreview",
+  "createOwnerCommissionRateRestatementPreview", "requestMyBudgetSurplusCorrection",
+  "approveOwnerBudgetSurplusCorrection", "getMyBudgetSurplusCorrectionRequests",
 ];
 
 async function collectJavaScript(root) {
