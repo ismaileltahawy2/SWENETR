@@ -15,6 +15,7 @@ const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migration
 const legacyProjectionCompatibilityMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
 const nonAllocatingAdjustmentProjectionMigration = readFileSync(new URL("../migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql", import.meta.url), "utf8");
 const d1SmokeScript = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
+const httpRpcScript = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
 test("partial cancellation schema is append-only, actor-bound, idempotent and pre-fulfillment only", () => {
   expect(migration).toContain("CREATE TABLE order_quantity_adjustments");
@@ -302,6 +303,21 @@ test("new partial-cancellation mutations require verified-IP throttling after id
   expect(orderRead).toBeGreaterThan(limiter);
   expect(handler).toContain("findCommittedReplay(db,data.idempotencyKey)");
   expect(handler).toContain("replayed:true");
+});
+
+test("committed partial-cancellation replay remains available after the actor/IP limiter is exhausted", () => {
+  const limiterStart = httpRpcScript.indexOf("const partialCancellationRateLimitIp");
+  const limiter = httpRpcScript.slice(limiterStart);
+  const blocked = limiter.indexOf("const partialCancellationRateLimitBlocked = await postServerFunction");
+  const replay = limiter.indexOf("const partialCancellationRateLimitReplay = await postServerFunction");
+  expect(limiterStart).toBeGreaterThanOrEqual(0);
+  expect(blocked).toBeGreaterThanOrEqual(0);
+  expect(replay).toBeGreaterThan(blocked);
+  const replayRequest = limiter.slice(replay, limiter.indexOf("const partialCancellationRateLimitSideEffects", replay));
+  expect(replayRequest).toContain("partiallyCancelOrderId, partialCancellationPayload");
+  expect(replayRequest).toContain("cookie: \"swenetr_session=rpc-session-customer-a\"");
+  expect(replayRequest).toContain("clientIp: partialCancellationRateLimitIp");
+  expect(replayRequest).toContain("isSuccessfulServerFunctionResult(partialCancellationRateLimitReplay)");
 });
 
 test("partial cancellation requires all six atomic D1 result envelopes and exact write counts", () => {
