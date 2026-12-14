@@ -2683,3 +2683,43 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
   }
 });
 
+test("0330 route rebuild preserves guards on dependent append-only ledgers", () => {
+  const db = createDatabase();
+  try {
+    const triggers = db.query(
+      `SELECT name, tbl_name, sql
+       FROM sqlite_schema
+       WHERE type='trigger'
+         AND name IN (
+           'trg_stockout_route_intent_verified_insert',
+           'trg_stockout_route_fulfilled_evidence_valid_insert',
+           'trg_stockout_route_chain_session_insert_guard',
+           'trg_stockout_route_chain_hop_insert_guard'
+         )
+       ORDER BY name`,
+    ).all() as Array<{ name: string; tbl_name: string; sql: string }>;
+
+    expect(triggers.map(({ name, tbl_name }) => ({ name, table: tbl_name }))).toEqual([
+      {
+        name: "trg_stockout_route_chain_hop_insert_guard",
+        table: "stockout_route_chain_hops",
+      },
+      {
+        name: "trg_stockout_route_chain_session_insert_guard",
+        table: "stockout_route_chain_sessions",
+      },
+      {
+        name: "trg_stockout_route_fulfilled_evidence_valid_insert",
+        table: "stockout_route_fulfilled_evidence",
+      },
+      {
+        name: "trg_stockout_route_intent_verified_insert",
+        table: "stockout_route_order_intents",
+      },
+    ]);
+    expect(triggers.every(({ sql }) => sql.includes("stockout_referral_routes"))).toBe(true);
+  } finally {
+    db.close();
+  }
+});
+
