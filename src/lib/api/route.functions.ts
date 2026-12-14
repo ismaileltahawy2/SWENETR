@@ -552,6 +552,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
            AND origin.owner_id=r.original_merchant_id
            AND origin.canonical_product_id=r.canonical_product_id
            AND ((origin.status='active' AND origin.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM stockout_referral_routes terminal WHERE terminal.original_product_id=r.original_product_id AND terminal.original_merchant_id=r.original_merchant_id AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'))
+         JOIN currency_definition_registry_current origin_currency
+           ON origin_currency.currency_code=origin.currency
+          AND origin_currency.registry_status='active'
+          AND origin_currency.definition_version_id=origin.currency_definition_version_id
          JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
            AND initial_receiving.owner_id=r.receiving_merchant_id
            AND initial_receiving.canonical_product_id=r.canonical_product_id
@@ -561,6 +565,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                AND terminal.original_merchant_id=initial_receiving.owner_id
                AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
            ))
+         JOIN currency_definition_registry_current initial_receiving_currency
+           ON initial_receiving_currency.currency_code=initial_receiving.currency
+          AND initial_receiving_currency.registry_status='active'
+          AND initial_receiving_currency.definition_version_id=initial_receiving.currency_definition_version_id
          JOIN users initial_owner ON initial_owner.id=r.original_merchant_id
            AND initial_owner.role='merchant'
          JOIN canonical_product_identities c ON c.id=r.canonical_product_id
@@ -628,6 +636,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                WHERE inventory.owner_id=source.owner_id
                  AND inventory.canonical_product_id=source.canonical_product_id
                  AND inventory.deleted_at IS NULL)=0
+         JOIN currency_definition_registry_current source_currency
+           ON source_currency.currency_code=source.currency
+          AND source_currency.registry_status='active'
+          AND source_currency.definition_version_id=source.currency_definition_version_id
          JOIN canonical_product_identities identity
            ON identity.id=source.canonical_product_id
           AND identity.verification_status='verified'
@@ -642,6 +654,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
               AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
           ))
           AND receiving.canonical_product_id=next.canonical_product_id
+         JOIN currency_definition_registry_current receiving_currency
+           ON receiving_currency.currency_code=receiving.currency
+          AND receiving_currency.registry_status='active'
+          AND receiving_currency.definition_version_id=receiving.currency_definition_version_id
          WHERE p.hop_count<4
            AND (SELECT COUNT(*) FROM orders eligible
                 WHERE eligible.merchant_id=source.owner_id
@@ -662,6 +678,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          AND final_product.owner_id=paths.receiving_merchant_id
          AND final_product.status='active' AND final_product.deleted_at IS NULL
          AND final_product.stock>0
+       JOIN currency_definition_registry_current final_currency
+         ON final_currency.currency_code=final_product.currency
+        AND final_currency.registry_status='active'
+        AND final_currency.definition_version_id=final_product.currency_definition_version_id
        WHERE paths.terminal_route_id=?
        LIMIT 2`,
     ).bind(data.routeId,terminalRouteId).all<{route_ids_json:string;hop_count:number}>();
@@ -747,6 +767,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                   WHERE inventory.owner_id=origin.owner_id
                     AND inventory.canonical_product_id=origin.canonical_product_id
                     AND inventory.deleted_at IS NULL)=0
+           JOIN currency_definition_registry_current origin_currency
+             ON origin_currency.currency_code=origin.currency
+            AND origin_currency.registry_status='active'
+            AND origin_currency.definition_version_id=origin.currency_definition_version_id
            JOIN users origin_owner ON origin_owner.id=r.original_merchant_id AND origin_owner.role='merchant'
            JOIN products receiving ON receiving.id=r.receiving_product_id
              AND receiving.owner_id=r.receiving_merchant_id
@@ -756,6 +780,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                  AND terminal.original_merchant_id=receiving.owner_id
                  AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
              )) AND receiving.canonical_product_id=r.canonical_product_id
+           JOIN currency_definition_registry_current receiving_currency
+             ON receiving_currency.currency_code=receiving.currency
+            AND receiving_currency.registry_status='active'
+            AND receiving_currency.definition_version_id=receiving.currency_definition_version_id
            JOIN users receiving_owner ON receiving_owner.id=r.receiving_merchant_id AND receiving_owner.role='merchant'
            JOIN canonical_product_identities identity ON identity.id=r.canonical_product_id
              AND identity.verification_status='verified'
