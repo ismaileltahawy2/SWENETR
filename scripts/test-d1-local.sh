@@ -1617,7 +1617,7 @@ for TRIGGER in trg_orders_registration_tree_rule_version_immutable trg_commissio
 done
 
 # Merchant stockout episode and explicit restock ledger guards.
-for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_event_no_update trg_merchant_restock_event_no_delete trg_merchant_restock_event_reject_replacement trg_stockout_episode_reject_replacement trg_products_reject_replace_open_stockout_origin trg_stockout_terminal_origin_restock_reject trg_stockout_terminal_new_listing_restock_guard trg_stockout_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_episode_no_delete trg_stockout_episode_capture_restock_sequence trg_stockout_episode_reject_caller_sequence trg_restock_sequence_reject_caller_sequence trg_restock_sequence_no_update trg_restock_sequence_no_delete trg_merchant_restock_sequence_and_close_episode trg_products_open_stockout_episode_after_depletion trg_stockout_route_requires_open_merchant_product_episode trg_stockout_terminal_hidden_listing_no_reopen trg_stockout_terminal_hidden_listing_no_delete trg_products_reject_replacement trg_stockout_terminal_hide_requires_open_zero_stock_origin trg_commission_allocation_horizontal_snapshot_insert_guard trg_commission_allocation_horizontal_snapshot_immutable trg_horizontal_referral_eligibility_decision_insert_guard trg_horizontal_referral_eligibility_decision_no_update trg_horizontal_referral_eligibility_decision_no_delete; do
+for TRIGGER in trg_pending_horizontal_eligibility_insert_guard trg_horizontal_referral_eligibility_decision_insert_guard for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_event_no_update trg_merchant_restock_event_no_delete trg_merchant_restock_event_reject_replacement trg_stockout_episode_reject_replacement trg_products_reject_replace_open_stockout_origin trg_stockout_terminal_origin_restock_reject trg_stockout_terminal_new_listing_restock_guard trg_stockout_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_episode_no_delete trg_stockout_episode_capture_restock_sequence trg_stockout_episode_reject_caller_sequence trg_restock_sequence_reject_caller_sequence trg_restock_sequence_no_update trg_restock_sequence_no_delete trg_merchant_restock_sequence_and_close_episode trg_products_open_stockout_episode_after_depletion trg_stockout_route_requires_open_merchant_product_episode trg_stockout_terminal_hidden_listing_no_reopen trg_stockout_terminal_hidden_listing_no_delete trg_products_reject_replacement trg_stockout_terminal_hide_requires_open_zero_stock_origin trg_commission_allocation_horizontal_snapshot_insert_guard trg_commission_allocation_horizontal_snapshot_immutable trg_horizontal_referral_eligibility_decision_insert_guard trg_horizontal_referral_eligibility_decision_no_update trg_horizontal_referral_eligibility_decision_no_delete; do
   STOCKOUT_EPISODE_TRIGGER_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$STOCKOUT_EPISODE_TRIGGER_CHECK"
   printf '%s' "$STOCKOUT_EPISODE_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -1638,6 +1638,18 @@ for TRIGGER in trg_stockout_terminal_origin_restock_reject trg_stockout_terminal
       exit 1
     }
   done
+done
+
+
+# The route-table rebuild must restore every external guard that references it.
+for SPEC in "trg_products_reject_replacement|stockout_referral_routes terminal" "trg_pending_horizontal_eligibility_insert_guard|JOIN stockout_referral_routes route" "trg_horizontal_referral_eligibility_decision_insert_guard|JOIN stockout_referral_routes route"; do
+  TRIGGER="${SPEC%%|*}"
+  REQUIRED_SQL="${SPEC#*|}"
+  BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  contains_sql_fragment "$BODY" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: route-dependent external guard $TRIGGER is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
 done
 
 # Durable restock sequence schema and episode cursor must be present after the
