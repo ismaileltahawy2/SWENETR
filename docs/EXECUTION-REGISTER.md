@@ -4,6 +4,7 @@
 - This directly exercises migration 0391's explicit timestamp insert behavior. It is authored regression coverage only; no SQLite/Bun execution was performed.
 - The partial-cancellation HTTP/RPC harness also now covers an unclaimed guest order and competing different-key cancellation requests; those cases are authored but not executed.
 - Verification remains held. No test, migration replay, Worker, build, lint, typecheck, or CI workflow was run.
+- Authored code/test checkpoints: guest-order denial and distinct-key race in `scripts/test-http-rpc-security.mjs` (`6ccf57f8ce109026efc9477a953a252b1cb68dad`, `4c5341c7e9a4a13bd0fc3f1f1234fe943c04843b`, `e532a8aa3e606201cd60d95824053ce5884c8af1`, `9860a9a0985211a1eba0932d24a1ac27ebea8ef7`); explicit `opened_at` runtime case (`6aba6516794dff6bd3db96f3987d0cac1516f2a5`). Documentation reconciliation checkpoints: `7da18d54d0415e9347567854a0a11d1e7f70b27e`, `b875485c49cc76365b5933f65bd08deff1000569`, `e392e80a5931610a03a951c829ef42e3147071f8`, and `52d503b7cf277deb74ad51cc7cbed3eda581cd8f`.
 
 ---
 
