@@ -1,11 +1,12 @@
 # Current test inventory and no-test checkpoint — 2026-12-14
 
-**Exact reviewed tree baseline:** `4cc17436b6b61cda926fb5a491424899ffc68b85` on `integration/issue-202-218-architecture-20261203`; recursive tree is not truncated.
+**Exact reviewed tree baseline:** `6d17d35d3635109e13f22d07a32f93cfab1e95c3` on `integration/issue-202-218-architecture-20261203`; recursive tree is not truncated.
 
 - The complete recursive tree contains **305 files under `tests/`**, including **303 files matching `tests/**/*.test.ts`** and helper/fixture entry points.
 - The broader repository contains **396 files under `src/`**, **427 under `packages/`**, **18 under `scripts/`**, **177 under `docs/`**, and **380 active numbered SQL migrations through prefix 0392**.
 - Nine explicit no-test guards remain active across the seven GitHub Actions workflow files. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification have been run on the current review line after the latest source changes.
 - Earlier run evidence remains attached only to its exact historical SHA. The 2,145 pass / 4 fail result on SHA `65dad202...` is a prior failure checkpoint, not the current head's result. The adaptation-scanner failure on `c42ccb9...` was a static-check false positive on a test's plain-text compatibility-facade inspection; the scanner was corrected later. The Android run failed downloading Bun before dependency installation or tests.
+- The active stockout route source contracts include migration 0109's contiguous per-origin attempt and no-repeat-receiver guards; `tests/stockout-route-d1-result-envelope-contract.test.ts` now pins those rules and their sequential Worker RPC fixture sequence. The D1/Worker runtime harness remains authored-only and was not run.
 - This inventory records structural presence, not test coverage, test pass rate, or implementation completeness. The static review remains open; do not remove the hold until all source, route, migration, harness and documentation defects are reconciled and the owner authorizes verification.
 
 ---
