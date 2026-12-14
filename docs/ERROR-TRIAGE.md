@@ -1596,3 +1596,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Extended the Worker HTTP/RPC scenario for the third referral attempt: replenish the origin, place a real customer order against its last unit, verify the third attempt is rejected while pending, cancel through the merchant RPC, replay the cancellation and verify the reserved unit is restored exactly once with one durable cancellation event, place a second order against that restored unit, verify the guard again while pending and after acceptance, then fulfill through the merchant RPC and retry the same third-attempt idempotency key concurrently.
 - The migration contract also proves a cancelled order no longer blocks terminal hide once the restored stock has been consumed again; the final D1 assertion verifies one terminal route, two recipient notifications, a paused/deleted zero-stock origin, and no remaining pending/accepted orders; exact terminal replay must not duplicate records.
 - This is source-level test coverage only until the Worker HTTP/RPC harness and its D1 fixtures are executed successfully.
+
+## Partial-cancellation HTTP/RPC rate-limit boundary — 2026-12-14
+
+- Added a real Worker RPC boundary scenario to `scripts/test-http-rpc-security.mjs` using an isolated authenticated customer/IP pair.
+- The scenario requires attempts 1–20 to reach the ownership-scoped order lookup, attempt 21 to be rejected by the partial-cancellation limiter, and zero adjustment or `partially_cancelled` event evidence for the deliberately missing order.
+- This closes a transport-level coverage omission for the endpoint's existing 20-attempt ceiling; production limiter policy and behavior were not changed.
+- Commit: `f96cd2918f9ba6f4e013e16c13d19ce747f6e7a3`.
+- Static review only. The HTTP/RPC harness remains unexecuted; no test pass is claimed. Keep verification held until the consolidated source/fixture review is complete.
