@@ -1626,6 +1626,20 @@ for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_even
   }
 done
 
+
+# The 0394 route-table rebuild must restore both terminal-restock guards and
+# bind them to the terminal route's still-open episode. Unbound legacy routes
+# conservatively match any open episode for the same merchant/canonical product.
+for TRIGGER in trg_stockout_terminal_origin_restock_reject trg_stockout_terminal_new_listing_restock_guard; do
+  TERMINAL_RESTOCK_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  for REQUIRED_SQL in "JOIN merchant_product_stockout_episodes episode" "episode.status='open'" "episode.id=terminal.stockout_episode_id" "terminal.stockout_episode_id IS NULL"; do
+    contains_sql_fragment "$TERMINAL_RESTOCK_TRIGGER_SQL" "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: terminal restock guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
 # Durable restock sequence schema and episode cursor must be present after the
 # full migration replay; old rowid-only guards are not sufficient.
 RESTOCK_SEQUENCE_TABLE_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='merchant_product_restock_event_sequences';")"
