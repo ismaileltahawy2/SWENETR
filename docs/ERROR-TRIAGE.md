@@ -1,3 +1,10 @@
+## 2026-12-14 — stockout episode transition coverage gap
+
+- The prior replacement-listing test proved a new route sequence after a terminal episode but did not explicitly assert route-to-episode identity across all three cycles or ordinary replenishment during episode 2 while episode 1 still contains a terminal route.
+- Expanded the regression to assert old routes remain on episode 1, replacement route binds to episode 2, ordinary merchant restock closes episode 2, and a subsequent depletion opens episode 3 with a fresh attempt-1 route bound to episode 3.
+- Added the full merchant stockout episode migration test and stockout route migration test to the focused D1 regression command. This is authored coverage only; tests remain NOT VERIFIED.
+
+
 ## 2026-12-14 — stockout terminal-hide exception episode isolation
 
 - Migration 0392's exception allowed a terminal attempt-3 route from a prior closed episode to authorize listing pause in a later open episode. Migration 0393 now joins the terminal route to the exact active episode.
