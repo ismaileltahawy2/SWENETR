@@ -3090,14 +3090,38 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const independentJourneyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||MIN(h.hop_index)||'|'||MAX(h.hop_index)||'|'||COUNT(DISTINCT h.route_id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops other JOIN stockout_route_chain_sessions os ON os.id=other.journey_id WHERE os.starting_route_id='" + persistedRouteId + "' AND other.route_id='" + independentRouteId + "') FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id WHERE s.idempotency_key='stockout-journey-start:" + independentStartKey + "';"]);
   if (!independentJourneyState.includes("1|1|1|1|0")) throw new Error("Independent same-canonical journey did not remain a single isolated F-to-G hop: " + independentJourneyState);
-  const independentAttemptTwo = await postServerFunction(createStockoutReferralId, {
-    originalProductId: "rpc-product-stockout-origin-f",
-    receivingProductId: "rpc-product-stockout-receiver-h",
-    idempotencyKey: "10000000-0000-4000-8000-000000000064",
-  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
-  if (independentAttemptTwo.response.status >= 500 || !isSuccessfulServerFunctionResult(independentAttemptTwo)) {
-    throw new Error("Independent merchant F could not create its second permitted route attempt: HTTP " + independentAttemptTwo.response.status + " " + independentAttemptTwo.body.slice(0, 900));
+  // Different idempotency keys race for the same origin's second attempt.
+  // The sequence trigger must allow exactly one receiver and roll back the
+  // losing route plus both notification inserts as one batch.
+  const independentAttemptTwoCandidates = [
+    { receivingProductId: "rpc-product-stockout-receiver-h", idempotencyKey: "10000000-0000-4000-8000-000000000064" },
+    { receivingProductId: "rpc-product-stockout-receiver-i", idempotencyKey: "10000000-0000-4000-8000-000000000067" },
+  ];
+  const independentAttemptTwoResults = await Promise.all(independentAttemptTwoCandidates.map((candidate) =>
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-origin-f",
+      ...candidate,
+    }, { cookie: "swenetr_session=rpc-session-merchant-f" }),
+  ));
+  if (independentAttemptTwoResults.some(result => result.response.status >= 500)
+    || independentAttemptTwoResults.filter(isSuccessfulServerFunctionResult).length !== 1
+    || independentAttemptTwoResults.filter(isRejectedServerFunctionResult).length !== 1) {
+    throw new Error("Competing different-key second-route requests did not produce one committed winner and one safe rejection: "
+      + independentAttemptTwoResults.map(result => "HTTP " + result.response.status + " " + result.body.slice(0, 900)).join(" | "));
   }
+  const independentAttemptTwoWinnerIndex = independentAttemptTwoResults.findIndex(isSuccessfulServerFunctionResult);
+  const independentAttemptTwoWinner = independentAttemptTwoCandidates[independentAttemptTwoWinnerIndex];
+  const independentThirdAttemptReceiverId = independentAttemptTwoWinner.receivingProductId === "rpc-product-stockout-receiver-h"
+    ? "rpc-product-stockout-receiver-i"
+    : "rpc-product-stockout-receiver-h";
+  const independentAttemptTwoState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f' AND attempt_no=2)||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f' AND idempotency_key IN ('10000000-0000-4000-8000-000000000064','10000000-0000-4000-8000-000000000067'))||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin-f' AND r.attempt_no=2 AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f' AND idempotency_key<>'" + independentAttemptTwoWinner.idempotencyKey + "' AND idempotency_key IN ('10000000-0000-4000-8000-000000000064','10000000-0000-4000-8000-000000000067'));"]);
+  if (!independentAttemptTwoState.includes("1|1|2|0")) {
+    throw new Error("Competing second-route requests changed route sequence, duplicate-key count, notification cardinality, or loser evidence: " + independentAttemptTwoState);
+  }
+  // Keep the third attempt's recipient independent from whichever merchant won
+  // the second-attempt race; a receiver may not be routed twice for one origin.
   // A pending customer order must defer the third-route terminal hide. Replenish
   // the origin, reserve its only unit through real checkout, then prove the same
   // third-attempt key succeeds only after the customer order is fulfilled.
@@ -3125,7 +3149,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const pendingTerminalHideAttempt = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin-f",
-    receivingProductId: "rpc-product-stockout-receiver-i",
+    receivingProductId: independentThirdAttemptReceiverId,
     idempotencyKey: "10000000-0000-4000-8000-000000000065",
   }, { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (pendingTerminalHideAttempt.response.status >= 500 || !isRejectedServerFunctionResult(pendingTerminalHideAttempt)) {
@@ -3195,7 +3219,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const replacementPendingTerminalHideAttempt = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin-f",
-    receivingProductId: "rpc-product-stockout-receiver-i",
+    receivingProductId: independentThirdAttemptReceiverId,
     idempotencyKey: "10000000-0000-4000-8000-000000000065",
   }, { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (replacementPendingTerminalHideAttempt.response.status >= 500 || !isRejectedServerFunctionResult(replacementPendingTerminalHideAttempt)) {
@@ -3221,7 +3245,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const acceptedTerminalHideAttempt = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin-f",
-    receivingProductId: "rpc-product-stockout-receiver-i",
+    receivingProductId: independentThirdAttemptReceiverId,
     idempotencyKey: "10000000-0000-4000-8000-000000000065",
   }, { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (acceptedTerminalHideAttempt.response.status >= 500 || !isRejectedServerFunctionResult(acceptedTerminalHideAttempt)) {
@@ -3244,12 +3268,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const [independentAttemptThree,independentAttemptThreeConcurrentReplay] = await Promise.all([
     postServerFunction(createStockoutReferralId, {
       originalProductId: "rpc-product-stockout-origin-f",
-      receivingProductId: "rpc-product-stockout-receiver-i",
+      receivingProductId: independentThirdAttemptReceiverId,
       idempotencyKey: "10000000-0000-4000-8000-000000000065",
     }, { cookie: "swenetr_session=rpc-session-merchant-f" }),
     postServerFunction(createStockoutReferralId, {
       originalProductId: "rpc-product-stockout-origin-f",
-      receivingProductId: "rpc-product-stockout-receiver-i",
+      receivingProductId: independentThirdAttemptReceiverId,
       idempotencyKey: "10000000-0000-4000-8000-000000000065",
     }, { cookie: "swenetr_session=rpc-session-merchant-f" }),
   ]);
@@ -3266,7 +3290,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const independentFinalReplay = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin-f",
-    receivingProductId: "rpc-product-stockout-receiver-i",
+    receivingProductId: independentThirdAttemptReceiverId,
     idempotencyKey: "10000000-0000-4000-8000-000000000065",
   }, { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (independentFinalReplay.response.status >= 500 || !isSuccessfulServerFunctionResult(independentFinalReplay)
