@@ -5475,6 +5475,22 @@ INSERT INTO orders (
       + partialCancellationRateLimitBlocked.response.status + " "
       + partialCancellationRateLimitBlocked.body.slice(0, 1000));
   }
+  // A committed exact replay must remain recoverable even after this actor/IP bucket is exhausted.
+  // Reuse the successful customer cancellation from the earlier scenario with this limiter's IP.
+  const partialCancellationRateLimitReplay = await postServerFunction(
+    partiallyCancelOrderId, partialCancellationPayload,
+    {
+      cookie: "swenetr_session=rpc-session-customer-a",
+      clientIp: partialCancellationRateLimitIp,
+    },
+  );
+  if (partialCancellationRateLimitReplay.response.status >= 500
+    || !isSuccessfulServerFunctionResult(partialCancellationRateLimitReplay)) {
+    throw new Error("Exact committed partial-cancellation replay was blocked after the actor/IP attempt limit: HTTP "
+      + partialCancellationRateLimitReplay.response.status + " "
+      + partialCancellationRateLimitReplay.body.slice(0, 1000));
+  }
+
   const partialCancellationRateLimitSideEffects = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", configPath, "--command",
