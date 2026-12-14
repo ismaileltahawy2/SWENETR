@@ -738,3 +738,34 @@ test("migration 0381 advances open episode cursors beyond every pre-migration ev
     db.close();
   }
 });
+
+
+test("0390 binds route identity, journeys, order intents, and terminal transitions to one exact open stockout episode", () => {
+  const db = createDatabase();
+  try {
+    const trigger = (name:string) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as {sql:string}|null;
+      expect(row, `missing trigger ${name}`).not.toBeNull();
+      return row?.sql ?? "";
+    };
+    expect(trigger("trg_stockout_route_immutable")).toContain("NEW.stockout_episode_id IS NOT OLD.stockout_episode_id");
+    expect(trigger("trg_stockout_route_episode_insert_guard")).toContain("NEW.stockout_episode_id IS NULL");
+    expect(trigger("trg_stockout_route_episode_insert_guard")).toContain("episode.status='open'");
+    for (const name of [
+      "trg_stockout_route_chain_session_insert_guard",
+      "trg_stockout_route_chain_hop_insert_guard",
+      "trg_stockout_route_intent_journey_insert_guard",
+      "trg_stockout_route_status_requires_both_notifications",
+      "trg_stockout_terminal_hide_requires_open_zero_stock_origin",
+    ]) {
+      expect(trigger(name)).toContain("stockout_episode_id");
+      expect(trigger(name)).toContain("status='open'");
+    }
+    expect(trigger("trg_stockout_episode_update_guard")).toContain("terminal.stockout_episode_id=OLD.id");
+    const opening = trigger("trg_products_open_stockout_episode_after_depletion");
+    expect(opening).toContain("opened_at)");
+    expect(opening).toContain("datetime('now')");
+  } finally {
+    db.close();
+  }
+});
