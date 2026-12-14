@@ -6193,6 +6193,36 @@ INSERT INTO orders (
   }
   console.log("[http-rpc-security] terminal stockout recovery used a distinct verified replacement listing and one sequenced new_listing_stock event through Worker RPC.");
 
+  // A terminal route from the closed first episode must not force a distinct
+  // replacement listing to use new_listing_stock during its later stockout cycle.
+  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
+    "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-replacement';"]);
+  const laterEpisodeOpened = runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
+    "--command",
+    "SELECT episode_number||'|'||status FROM merchant_product_stockout_episodes WHERE merchant_id='rpc-merchant-b' AND canonical_product_id=(SELECT canonical_product_id FROM products WHERE id='rpc-product-stockout-replacement') ORDER BY episode_number DESC LIMIT 1;"]);
+  if(!laterEpisodeOpened.includes("2|open")) {
+    throw new Error("Replacement listing depletion did not open the next stockout episode after terminal-cycle recovery: "
+      + laterEpisodeOpened);
+  }
+  const laterCycleOrdinaryRestock = await postServerFunction(restockMerchantProductId,{
+    productId:"rpc-product-stockout-replacement",
+    quantity:3,
+    idempotencyKey:"10000000-0000-4000-8000-000000000093",
+  },{cookie:"swenetr_session=rpc-session-merchant-b"});
+  if(laterCycleOrdinaryRestock.response.status>=500 || laterCycleOrdinaryRestock.okValue?.s!==2) {
+    throw new Error("A closed historical terminal route incorrectly blocked ordinary merchant_restock in the later episode: "
+      + laterCycleOrdinaryRestock.body.slice(0,1000));
+  }
+  const laterCycleRestockState = runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
+    "--command",
+    "SELECT p.stock||'|'||e.episode_number||'|'||e.status||'|'||r.event_kind||'|'||r.stock_before||'|'||r.stock_after||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events exact_event WHERE exact_event.product_id=p.id AND exact_event.idempotency_key='10000000-0000-4000-8000-000000000093') FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id JOIN merchant_product_restock_events r ON r.id=e.closed_by_restock_event_id WHERE p.id='rpc-product-stockout-replacement' ORDER BY e.episode_number DESC LIMIT 1;"]);
+  if(!laterCycleRestockState.includes("3|2|closed|merchant_restock|0|3|1")) {
+    throw new Error("Later episode did not close through one ordinary merchant_restock event independent of the historical terminal route: "
+      + laterCycleRestockState);
+  }
+  console.log("[http-rpc-security] a closed historical terminal route did not interfere with ordinary replenishment and closure in episode 2 through Worker RPC.");
+
   // Exercise the real order limiter on one isolated IP after all other checkout
   // scenarios. The first 20 invalid-product attempts must reach product validation;
   // attempt 21 must be blocked, and no order/event may be written.
