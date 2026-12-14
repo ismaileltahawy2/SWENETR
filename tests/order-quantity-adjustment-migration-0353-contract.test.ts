@@ -20,6 +20,12 @@ const expectedTriggerNames = [
   "trg_order_quantity_adjustment_no_update",
   "trg_order_quantity_adjustment_no_delete",
   "trg_order_quantity_adjustment_exact_tahawy_payer_guard",
+  "trg_order_quantity_adjustment_exact_tahawy_required_fields",
+  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_1",
+  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_2",
+  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_3",
+  "trg_order_quantity_adjustment_exact_tahawy_sequence_guard",
+  "trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard",
   "trg_order_quantity_adjustment_exact_tahawy_conservation",
   "trg_order_quantity_adjustment_parent_identity_guard",
   "trg_order_quantity_adjustment_sequence_quantity_guard",
@@ -40,7 +46,7 @@ const expectedTriggerNames = [
 
 test("migration 0353 installs the complete, unique 19-trigger guard set", () => {
   expect(triggerNames).toEqual(expectedTriggerNames);
-  expect(new Set(triggerNames).size).toBe(19);
+  expect(new Set(triggerNames).size).toBe(25);
 });
 
 test("migration 0353 copies every adjustment column in identical source and destination order", () => {
@@ -64,7 +70,7 @@ test("migration 0353 makes quantity-adjustment history append-only", () => {
 test("migration 0353 binds exact TAHAWY payer rows to the immutable order snapshot", () => {
   const body = trigger("trg_order_quantity_adjustment_exact_tahawy_payer_guard");
   for (const clause of [
-    "commission_payer_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy'",
+    "commission_payer_tahawy_rule_version<>'commission-payer-v3-equal-125bp-tahawy'",
     "NEW.payer_rule_version IS o.commission_payer_tahawy_rule_version",
     "NEW.original_payer_commission_total_tahawy IS o.commission_total_tahawy",
     "NEW.original_payer_buyer_commission_tahawy IS o.buyer_commission_tahawy",
