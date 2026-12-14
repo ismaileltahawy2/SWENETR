@@ -1,3 +1,11 @@
+## Worker HTTP/RPC stockout recovery — later-cycle ordinary restock — 2026-12-14
+
+- Extended `scripts/test-http-rpc-security.mjs` after the existing terminal replacement-listing recovery case. The harness now depletes the replacement listing through a controlled D1 fixture transition, requires episode 2 to open, invokes `restockMerchantProduct` through the real Worker HTTP/RPC transport, and requires one ordinary `merchant_restock` event to close episode 2 while the only terminal-hidden route remains bound to closed episode 1.
+- The D1 readback requires stock 3, episode 2 closed, event kind `merchant_restock`, exact before/after stock 0→3, and exactly one event for the idempotency key.
+- Authored harness coverage only; no Worker, D1, HTTP/RPC, Bun, or CI execution was performed. Verification remains held.
+- Commit: `9d472af2bf0490a1bfd87b2f56487c7e73570f0a`.
+
+
 ## Stockout lifecycle regression expansion and focused D1 gate — 2026-12-14
 
 - Expanded the replacement-listing lifecycle regression in `tests/stockout-referral-routes-migration.test.ts`: it now records episode 1 identity, verifies all three historical routes remain bound to episode 1, verifies the replacement route binds to episode 2, proves ordinary `merchant_restock` closes episode 2 despite the terminal route in episode 1, and verifies episode 3 receives a fresh attempt-1 route bound to its own episode.
