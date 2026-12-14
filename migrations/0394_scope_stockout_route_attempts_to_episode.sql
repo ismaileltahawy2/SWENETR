@@ -22,6 +22,8 @@ DROP TRIGGER IF EXISTS trg_stockout_terminal_hidden_listing_no_reopen;
 DROP TRIGGER IF EXISTS trg_stockout_terminal_hidden_listing_no_delete;
 DROP TRIGGER IF EXISTS trg_stockout_terminal_hidden_listing_no_replace;
 DROP TRIGGER IF EXISTS trg_products_with_order_history_reject_delete;
+DROP TRIGGER IF EXISTS trg_stockout_terminal_origin_restock_reject;
+DROP TRIGGER IF EXISTS trg_stockout_terminal_new_listing_restock_guard;
 
 CREATE TABLE stockout_referral_routes_rebuild_0394 (
   id TEXT PRIMARY KEY,
@@ -64,6 +66,53 @@ CREATE INDEX idx_stockout_routes_origin_created
   ON stockout_referral_routes(original_product_id,created_at);
 CREATE INDEX idx_stockout_routes_episode
   ON stockout_referral_routes(stockout_episode_id,route_status);
+
+
+-- Restore terminal-origin restock guards after the route-table swap. A terminal
+-- route blocks replenishment only while its own episode remains open. Legacy
+-- unbound routes remain conservative and bind to any matching open episode.
+CREATE TRIGGER trg_stockout_terminal_origin_restock_reject
+BEFORE INSERT ON merchant_product_restock_events
+WHEN NEW.event_kind<>'new_listing_stock'
+  AND EXISTS (
+    SELECT 1
+    FROM stockout_referral_routes terminal
+    JOIN merchant_product_stockout_episodes episode
+      ON episode.merchant_id=terminal.original_merchant_id
+     AND episode.canonical_product_id=terminal.canonical_product_id
+     AND episode.status='open'
+     AND (episode.id=terminal.stockout_episode_id OR terminal.stockout_episode_id IS NULL)
+    WHERE terminal.original_product_id=NEW.product_id
+      AND terminal.original_merchant_id=NEW.merchant_id
+      AND terminal.canonical_product_id=NEW.canonical_product_id
+      AND terminal.attempt_no=3
+      AND terminal.route_status='listing_hidden'
+  )
+BEGIN
+  SELECT RAISE(ABORT,'fresh sequenced replenishment event must use a distinct new listing after terminal hide');
+END;
+
+CREATE TRIGGER trg_stockout_terminal_new_listing_restock_guard
+BEFORE INSERT ON merchant_product_restock_events
+WHEN NEW.event_kind='new_listing_stock'
+  AND EXISTS (
+    SELECT 1
+    FROM stockout_referral_routes terminal
+    JOIN merchant_product_stockout_episodes episode
+      ON episode.merchant_id=terminal.original_merchant_id
+     AND episode.canonical_product_id=terminal.canonical_product_id
+     AND episode.status='open'
+     AND (episode.id=terminal.stockout_episode_id OR terminal.stockout_episode_id IS NULL)
+    WHERE terminal.original_product_id=NEW.product_id
+      AND terminal.original_merchant_id=NEW.merchant_id
+      AND terminal.canonical_product_id=NEW.canonical_product_id
+      AND terminal.attempt_no=3
+      AND terminal.route_status='listing_hidden'
+  )
+BEGIN
+  SELECT RAISE(ABORT,'terminal stockout closure requires a distinct replacement listing');
+END;
+
 
 -- Route-owned guards are recreated after the table swap.
 CREATE TRIGGER trg_stockout_route_insert_verified_state
