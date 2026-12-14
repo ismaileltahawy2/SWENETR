@@ -7,21 +7,6 @@
 DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_identity_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_identity_guard;
 
-CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
-BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class='owner'
-  AND (
-    NEW.effect_id IS NULL
-    OR NEW.reviewer_grant_id IS NOT NULL
-    OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.requester_principal_type<>'agent'
-  )
-BEGIN
-  SELECT RAISE(ABORT,'owner approval requires a valid exact-effect request shape');
-END;
-
 CREATE TRIGGER trg_agent_approval_owner_effect_identity_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
@@ -62,22 +47,6 @@ WHEN NEW.authority_class='owner'
   )
 BEGIN
   SELECT RAISE(ABORT,'owner approval must fit within the exact effect lifetime');
-END;
-
-CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
-BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class='human'
-  AND (
-    NEW.effect_id IS NULL
-    OR NEW.reviewer_grant_id IS NULL
-    OR NEW.authority_evidence_sha256 IS NOT NULL
-    OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.requester_principal_type<>'agent'
-  )
-BEGIN
-  SELECT RAISE(ABORT,'human approval requires a valid exact-effect request shape');
 END;
 
 CREATE TRIGGER trg_agent_approval_human_effect_identity_guard
