@@ -122,21 +122,6 @@ END;
 -- This allows bounded D1 trigger expressions without reviving 0326's cross-row
 -- flaw: every fragment must resolve the same unique agent_effect_intents row.
 
-CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
-BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class='owner'
-  AND (
-    NEW.effect_id IS NULL
-    OR NEW.reviewer_grant_id IS NOT NULL
-    OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.requester_principal_type<>'agent'
-  )
-BEGIN
-  SELECT RAISE(ABORT,'approval requires a live exact owner effect identity');
-END;
-
 CREATE TRIGGER trg_agent_approval_owner_effect_identity_guard
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
@@ -267,22 +252,6 @@ WHEN NEW.authority_class='owner'
   )
 BEGIN
   SELECT RAISE(ABORT,'owner approval requires the exact live allow policy decision');
-END;
-
-CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
-BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class='human'
-  AND (
-    NEW.effect_id IS NULL
-    OR NEW.reviewer_grant_id IS NULL
-    OR NEW.authority_evidence_sha256 IS NOT NULL
-    OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-    OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-    OR NEW.requester_principal_type<>'agent'
-  )
-BEGIN
-  SELECT RAISE(ABORT,'approval requires a live exact human effect identity');
 END;
 
 CREATE TRIGGER trg_agent_approval_human_effect_identity_guard
