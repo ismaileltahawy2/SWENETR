@@ -318,6 +318,8 @@ test("committed partial-cancellation replay remains available after the actor/IP
   expect(replayRequest).toContain("cookie: \"swenetr_session=rpc-session-customer-a\"");
   expect(replayRequest).toContain("clientIp: partialCancellationRateLimitIp");
   expect(replayRequest).toContain("isSuccessfulServerFunctionResult(partialCancellationRateLimitReplay)");
+  expect(limiter).toContain("PARTIAL_RATE_BASELINE=0=END");
+  expect(limiter).toContain("PARTIAL_RATE_COUNT=21=END");
 });
 
 test("partial cancellation requires all six atomic D1 result envelopes and exact write counts", () => {
