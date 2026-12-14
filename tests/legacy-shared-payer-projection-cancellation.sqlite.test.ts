@@ -228,6 +228,28 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
   const incrementalCancelledGross = order.unit_price_minor * acceptedQuantity;
   const cumulativeCancelledCommission = value.cumulativeCancelledCommission
     ?? order.commission_total_minor - (value.remainingCommission ?? 13);
+  const previousPayerSnapshot = order.commission_payer_tahawy_rule_version
+    ? sequenceNumber === 1
+      ? {
+          total: order.commission_total_tahawy,
+          buyer: order.buyer_commission_tahawy,
+          seller: order.seller_commission_tahawy,
+        }
+      : db.query(`
+          SELECT remaining_payer_commission_total_tahawy AS total,
+            remaining_payer_buyer_commission_tahawy AS buyer,
+            remaining_payer_seller_commission_tahawy AS seller
+          FROM order_quantity_adjustments
+          WHERE order_id=? AND sequence_number=? AND payer_rule_version=?
+        `).get(orderId, sequenceNumber - 1, order.commission_payer_tahawy_rule_version) as {
+          total: string;
+          buyer: string;
+          seller: string;
+        } | null
+    : null;
+  if (order.commission_payer_tahawy_rule_version && !previousPayerSnapshot) {
+    throw new Error("exact TAHAWY payer snapshot predecessor is required for sequential adjustments");
+  }
 
   db.query(`
     INSERT INTO order_quantity_adjustments (
@@ -288,9 +310,9 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
     order.commission_total_tahawy,
     order.buyer_commission_tahawy,
     order.seller_commission_tahawy,
-    order.commission_total_tahawy,
-    order.buyer_commission_tahawy,
-    order.seller_commission_tahawy,
+    previousPayerSnapshot?.total ?? null,
+    previousPayerSnapshot?.buyer ?? null,
+    previousPayerSnapshot?.seller ?? null,
     order.commission_payer_tahawy_rule_version ? "12" : null,
     order.commission_payer_tahawy_rule_version ? "6" : null,
     order.commission_payer_tahawy_rule_version ? "6" : null,
