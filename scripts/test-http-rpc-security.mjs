@@ -5514,7 +5514,7 @@ INSERT INTO orders (
     throw new Error("Injected partial-cancellation failure left a partial adjustment, event, or stock mutation: "
       + failedPartialState);
   }
-  console.log("[http-rpc-security] partial cancellation covered customer/merchant ownership, unauthenticated denial, exact and altered replay, concurrent same-key convergence, immutable order snapshots, one-time stock restoration, and atomic D1 rollback.");
+  console.log("[http-rpc-security] partial cancellation covered customer/merchant ownership, unclaimed guest-order denial, unauthenticated denial, exact and altered replay, same-key replay and distinct-key competing races, immutable order snapshots, one-time stock restoration, and atomic D1 rollback.");
 
   // Exercise the partial-cancellation attempt limiter through the real Worker RPC.
   // A unique actor/IP pair isolates this boundary from the other scenarios above.
