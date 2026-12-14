@@ -3328,3 +3328,32 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
     db.close();
   }
 });
+
+
+test("0394 scopes immutable referral attempt identity to the exact listing episode", () => {
+  const db = createDatabase();
+  try {
+    const table = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_routes'",
+    ).get() as {sql:string};
+    expect(table.sql).toContain("UNIQUE (original_product_id, stockout_episode_id, attempt_no)");
+    expect(table.sql).not.toContain("UNIQUE (original_product_id, attempt_no)");
+
+    const sequence = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_sequential_attempt'",
+    ).get() as {sql:string};
+    expect(sequence.sql).toContain("stockout_episode_id=NEW.stockout_episode_id");
+
+    const notification = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_next_attempt_requires_notification'",
+    ).get() as {sql:string};
+    expect(notification.sql).toContain("previous_route.stockout_episode_id=NEW.stockout_episode_id");
+
+    const replacement = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_reject_replacement'",
+    ).get() as {sql:string};
+    expect(replacement.sql).toContain("existing.stockout_episode_id=NEW.stockout_episode_id");
+  } finally {
+    db.close();
+  }
+});
