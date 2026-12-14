@@ -2,8 +2,10 @@
 
 **Status:** Owner-governed architecture baseline; this branch contains documentation only  
 **Project origin:** 2026-10-01 — ولادة الفكرة واختيار الاسم  
-**Last reconciled:** 2026-11-30  
+**Last reconciled:** 2026-12-02  
 **Scope:** Product architecture, domain authority, approved policy boundaries, dependency order and release controls
+
+**Controlling business-policy source:** [Canonical Policy Baseline](../SWENETR-CANONICAL-POLICY-BASELINE-20261127.md). This Control Plane translates policy into architecture; it does not supersede or amend that baseline.
 
 ## 1. Product vision and operating model
 
@@ -88,7 +90,7 @@ These are allocations of the commission, not extra customer charges and not perc
 - Beneficiaries are the actual verified ancestors on the specific referred account's registration chain, at most one account per level. Siblings, peers and unrelated accounts at the same depth are not beneficiaries.
 - **Approved tree weighting is child-double-parent from root to leaf:** 1 level = 1; 2 levels = 1:2; 3 levels = 1:2:4; 4 levels = 1:2:4:8; generally (1:2:4:...:2^{n-1}). Each child receives twice its parent's weight. Compute exact rational shares with integer arithmetic; floor first, then distribute indivisible units by largest fractional remainder, with ties resolved in root-to-leaf order.
 - The executing account is excluded from its own registration ancestry reward.
-- **Version compatibility:** `registration-tree-v1-child-double-parent` is the active child-double-parent rule (root-to-leaf 1:2:4:8); `registration-tree-v2-parent-double-child` is retained only for historical root-heavy snapshots. The versioned implementation pinned in the Knowledge Base stamps and uses V1 for new order placement and V4 settlement; that implementation remains on a separate branch and is not yet integrated into main. Preserve any persisted historical V2 value without reinterpretation. Migration 0161's header comment claiming new writers stamp V2 is stale historical prose relative to that implementation. The 2026-11-07 root-heavy interpretation is superseded by the owner's explicit 2026-11-05 correction; no later owner reversal is recorded.
+- **Version compatibility:** `registration-tree-v1-child-double-parent` is the active child-double-parent rule (root-to-leaf 1:2:4:8); `registration-tree-v2-parent-double-child` is retained only for historical root-heavy snapshots. PR #218's order writer explicitly snapshots `REGISTRATION_TREE_RULE_V1`; its versioned weighting module retains V2 only as a historical compatibility type. Draft PR #234 carries the comment-only migration 0161 correction on top of exact PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3`: branch `arch/registration-tree-v1-parity-20261202` is 3 commits ahead / 0 behind that head, and its aggregate one-file diff changes only migration-header comments; SQL statements, schema, trigger logic and runtime behavior are unchanged. Latest GitHub combined status now reports `ci/circleci: verify` FAILURE for the same exact SHA `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1`, superseding the earlier SUCCESS record; the current target is [CircleCI job](https://app.circleci.com/workflow/c51bdd97-12d3-4243-9e3d-fb7beb71a362/job/6d597a3f-34c7-4af3-a16f-27ed5551f551). Step-level logs were not accessible in this review, so no cause is inferred. The source-comment correction remains isolated; full D1, full-suite, device and integration acceptance are open. This resolves the documented V1/V2 comment contradiction on the follow-up branch, but does not merge it into #218 or integrate #218 into `main`. Preserve historical V2 snapshots without reinterpretation. The 2026-11-07 root-heavy interpretation is superseded by the owner's explicit 2026-11-05 correction; no later owner reversal is recorded.
 
 ### 5.4 Horizontal merchant transaction referral
 
@@ -113,6 +115,7 @@ These are allocations of the commission, not extra customer charges and not perc
 - Full and partial cancellation remain available while OFF. Partial cancellation is an append-only commercial adjustment; it does not rewrite the original accepted price/quantity snapshot and carries no commission delta while no commission snapshot exists.
 - When explicitly opened by the owner, the next authorized fulfillment attempt activates the **same accepted order in place**, deriving commission from the original merchant-approved price and remaining quantity after validating the adjustment chain. Do not create a replacement order, change the order ID/idempotency key or re-reserve stock.
 - Gate opening is not authorization to collect money, settle, release reserves, pay beneficiaries, deploy, or publish.
+- **Schema-encoding note:** the PR #218 line includes migration 0316 because its preceding schema made `commission_basis_minor` NOT NULL. It uses `0` as a no-commission-snapshot sentinel while OFF; merchant gross remains in immutable `total_minor`. The order writer also stores baseline V1 referral versions required by the same-order activation guard; these are not commission amount/payer/rate/destination snapshots. PR #202's divergent line uses `NULL` in its order writer and launch-gate triggers. Treat these as different branch schema contracts; do not cherry-pick the sentinel implementation without reconciling schema, migrations, triggers and activation logic together.
 
 ### 5.7 TAHAWY and currency
 
@@ -129,9 +132,17 @@ One economic event must not be posted twice through parallel “canonical” wri
 
 Keep separate dimensions for project, Association, vertical referral, horizontal referral, agency/future schemes, Budget Surplus, and TAHAWY/source-currency evidence. Every financial writer must define atomicity, idempotency, concurrency, immutability, reversal/compensation, reconciliation and audit identity before implementation.
 
+### 6.1 Registration-weighting version trace — source audit 2026-12-02
+
+- Order creation in `src/lib/api/order.functions.ts` writes `REGISTRATION_TREE_RULE_V1` into the immutable `orders.referral_tree_rule_version` snapshot. Snapshotless same-order activation and fulfillment/replay in `src/lib/api/order-fulfillment.functions.ts` read that saved version; the active V4 write branch rejects anything other than V1.
+- Fulfillment builds one evidence object with the saved order version and passes it to both currency destination planning and the TAHAWY planner. The pending TAHAWY vault input persists `tahawyTreeWeightingRuleVersion`.
+- Migration `0290_pending_tahawy_commission_ledger.sql` directly guards the order-to-vault boundary: the order's `referral_tree_rule_version` must equal the new vault's `tahawy_tree_weighting_rule_version`; the immutable payload fields and TAHAWY plan must carry the same version. Pending TAHAWY lines and their commit are then required to match that vault version.
+- V4 currency migration `0285_referral_v4_pending_currency_plans.sql` and V4 TAHAWY migration `0308_referral_v4_pending_tahawy_plans.sql` intentionally constrain new V4 plans to V1, bind them to the exact fulfilled pending vault and existing source commits, reconcile line-level pool totals, and make plans/lines/commits append-only. The vault-held event is blocked until both V4 unit-domain commits exist.
+- This establishes source-level version propagation and database guard coverage on the inspected PR #218 lineage; it is **not** evidence that the full D1 migration chain or current device/integration gates pass. A dedicated negative SQLite regression was added in Draft PR #236 (`test/referral-tree-order-vault-version-guard-20261202` @ `427c58bb07e5094585ec3641f7ffe33d8ff103d1`): a V2 order cannot receive a V1 pending TAHAWY vault, and the test asserts that no vault row is inserted. The exact-head `ci/circleci: verify` check is SUCCESS; PR #236 is 1 commit ahead / 0 behind exact PR #218 head and currently reports mergeable=true. This closes the previously identified source-test gap at the branch level, but the PR remains unmerged/draft and its result must not be transferred to other heads.
+
 ## 7. Cross-artifact propagation
 
-Every material owner-approved decision is propagated in one bounded work package to:
+Every material owner-approved decision is propagated in one bounded work package, using the [Canonical Policy Baseline](../SWENETR-CANONICAL-POLICY-BASELINE-20261127.md) as the sole current business-policy authority and the [Policy-to-Architecture Traceability](../SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261127.md) as its implementation mapping, to:
 1. Knowledge Base index and decision record;
 2. architecture and domain contracts;
 3. Master Plan and dependency graph;
@@ -181,8 +192,8 @@ The official first event remains **2026-10-01 — ولادة الفكرة واخ
 ## 12. Architecture closeout queue
 
 1. Preserve this control plane as the cross-domain authority and keep owner decisions linked from the Knowledge Base.
-2. Reconcile all active source and migration contracts against the domain map; maintain a separate implementation/evidence state per branch and commit.
-3. Preserve the active V1 child-double-parent weighting and historical V2 snapshots exactly; verify order → allocation → reward/settlement version equality without rewriting historical records.
+2. Reconcile all active source and migration contracts against the domain map; maintain a separate implementation/evidence state per branch and commit. The Knowledge Base index is the evidence ledger; never copy stale PR-body summaries over exact-head repository evidence.
+3. Preserve active V1 child-double-parent weighting and historical V2 snapshots exactly; verify order → allocation → reward/settlement version equality without rewriting historical records. PR #234 provides a comment-only migration 0161 correction on a branch based exactly on PR #218 head `431a5f911cab6f40cc9da361b0d0f9900cc744b3` (3 ahead / 0 behind). The correction is committed as `b7e8d4b8b1aadb0b83d796d3575c0d2ccca90bc1`; latest `ci/circleci: verify` status for that exact head is FAILURE; keep the PR #234 follow-up separate until its failure is diagnosed and checks/review pass, then reconcile the #218/#202 dependency graph and verify the full order → allocation → reward/settlement chain before integration.
 4. Finish source migration and platform binding parity before any deployability claim.
 5. Close Worker/D1, security, privacy, backup/restore, legal/provider and device acceptance gates.
 6. Map the approved domain contracts to customer, merchant, supplier/business and owner experiences before design sign-off.
