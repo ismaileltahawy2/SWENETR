@@ -44,6 +44,8 @@ test("new stockout referral creation validates active currency versions for both
   expect(atomicInsert).toContain("receiver_currency.registry_status='active'");
   expect(atomicInsert).toContain("origin_currency.definition_version_id=origin.currency_definition_version_id");
   expect(atomicInsert).toContain("receiver_currency.definition_version_id=receiver.currency_definition_version_id");
+  expect((api.match(/JOIN currency_definition_registry_current origin_currency/g) ?? []).length).toBe(2);
+  expect((api.match(/JOIN currency_definition_registry_current receiver_currency/g) ?? []).length).toBe(2);
 });
 
 test("journey resolution and its atomic hop writes revalidate active currency versions", () => {
@@ -61,6 +63,8 @@ test("appending a journey hop revalidates active currency versions in preflight 
   const api = section("appendStockoutRouteJourneyHop", "listStockoutReferralCandidates");
   expectActiveCurrencyJoin(api, "source_currency");
   expectActiveCurrencyJoin(api, "receiving_currency");
+  expect((api.match(/JOIN currency_definition_registry_current source_currency/g) ?? []).length).toBe(2);
+  expect((api.match(/JOIN currency_definition_registry_current receiving_currency/g) ?? []).length).toBe(2);
 });
 
 test("merchant candidate discovery retains active currency-version filtering", () => {
