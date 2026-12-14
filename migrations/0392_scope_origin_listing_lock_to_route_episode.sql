@@ -59,7 +59,7 @@ AND (
   )
 )
 BEGIN
-  SELECT RAISE(ABORT,'original merchant listing is immutable while its exact stockout route episode remains open');
+  SELECT RAISE(ABORT,'original merchant listing is immutable while a related stockout route episode is open or unresolved');
 END;
 
 DROP TRIGGER IF EXISTS trg_stockout_origin_listing_delete_lock_while_episode_open;
@@ -79,5 +79,5 @@ WHEN EXISTS (
     AND r.route_status IN ('created','restock_notified','listing_hidden')
 )
 BEGIN
-  SELECT RAISE(ABORT,'original merchant listing cannot be deleted while its exact stockout route episode remains open');
+  SELECT RAISE(ABORT,'original merchant listing cannot be deleted while a related stockout route episode is open or unresolved');
 END;
