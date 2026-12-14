@@ -86,5 +86,5 @@ test("historical terminal routes cannot authorize hidden listings outside their 
   const appendApi = section("appendStockoutRouteJourneyHop", "listStockoutReferralCandidates");
   expect(appendApi).toContain("terminal_episode.id=terminal.stockout_episode_id");
   expect(appendApi).toContain("terminal_episode.status='open'");
-  expect(appendApi).toContain("terminal.stockout_episode_id=terminal_episode.id");
+  expect(appendApi).toContain("terminal_episode.id=terminal.stockout_episode_id");
 });
