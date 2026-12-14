@@ -168,7 +168,7 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
   OR NEW.requester_principal_type<>'agent'
   OR NEW.authority_class<>'owner'
   OR NEW.reviewer_grant_id IS NOT NULL
-  OR NOT (
+  OR NOT EXISTS (
         SELECT 1
         FROM agent_effect_intents e
         JOIN agent_tasks t ON t.task_id=e.task_id
@@ -235,7 +235,7 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
   OR NEW.authority_class<>'human'
   OR NEW.reviewer_grant_id IS NULL
   OR NEW.authority_evidence_sha256 IS NOT NULL
-  OR NOT (
+  OR NOT EXISTS (
         SELECT 1
         FROM agent_effect_intents e
         JOIN agent_tasks t ON t.task_id=e.task_id
