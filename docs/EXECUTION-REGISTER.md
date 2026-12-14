@@ -1,3 +1,15 @@
+## Continuation checkpoint — 2026-12-14
+
+**Active review line:** `integration/issue-202-218-architecture-20261203`. This checkpoint records source and documentation inspection only; it is not a test, build, D1, Worker, or release acceptance.
+
+- Reconciled the 2026-12-13 partial-cancellation triage entry against the current files. `scripts/verify-server-function-transport.mjs` includes `partiallyCancelOrder`; `scripts/test-http-rpc-security.mjs` contains authenticated customer/merchant scenarios, unauthenticated and non-owner denial, exact/cross-actor/changed-payload replay, concurrency, full-remainder rejection, injected stock-restoration batch failure, stock/evidence assertions, minor commission and exact TAHAWY conservation, and the 2026-12-14 attempt-limit/replay boundary. Corrected the stale triage statement. These scenarios remain authored-only and unexecuted.
+- Extended `tests/stockout-referral-routes-migration.test.ts` for migration 0390: exact timestamp-to-episode backfill, the unique-open-episode legacy fallback, and post-migration immutability of the route's episode identity. The existing ambiguous adjacent-episode case remains fail-closed/unbound.
+- Static inspection confirmed all seven GitHub Actions workflow files retain nine job-level `[NO-TESTS-HOLD]` guards. No test job was started or enabled.
+- Authored commits on this continuation line: `7d9632e82a1b9a4edee989f1ad54977df350ccc4` and `4e967b7c7e31f652944d53517a6e009f8b38caf8` (migration regression coverage); `d9e616d8ccbcf078f9b7cb59cd220ee3fedd04eb` and `62a3685193da25429ae37c9b7f85a979479f83ac` (triage reconciliation).
+- **Verification status:** no Bun tests, HTTP/RPC Worker harness, generated transport build check, D1 migration replay/rollback/backup/restore, lint, typecheck, build, or Android acceptance was run. Do not interpret authored regression cases or skipped workflows as passes. Keep the verification hold until the comprehensive static review is closed and the owner authorizes the verification phase.
+
+---
+
 ## Current controlling execution checkpoint — 2026-12-09 (live)
 
 **Active review line**
