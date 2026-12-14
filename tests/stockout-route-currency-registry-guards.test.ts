@@ -35,6 +35,15 @@ test("new stockout referral creation validates active currency versions for both
   const api = section("createStockoutReferral", "startStockoutRouteJourney");
   expectActiveCurrencyJoin(api, "origin_currency");
   expectActiveCurrencyJoin(api, "receiver_currency");
+
+  const routeInsertStart = api.indexOf("INSERT INTO stockout_referral_routes");
+  const routeInsertEnd = api.indexOf("INSERT INTO user_notifications", routeInsertStart);
+  const atomicInsert = api.slice(routeInsertStart, routeInsertEnd);
+  expect(atomicInsert).toContain("SELECT ?,?,?,?,?,?,?,?,1,0,?,?,?");
+  expect(atomicInsert).toContain("origin_currency.registry_status='active'");
+  expect(atomicInsert).toContain("receiver_currency.registry_status='active'");
+  expect(atomicInsert).toContain("origin_currency.definition_version_id=origin.currency_definition_version_id");
+  expect(atomicInsert).toContain("receiver_currency.definition_version_id=receiver.currency_definition_version_id");
 });
 
 test("journey resolution and its atomic hop writes revalidate active currency versions", () => {
