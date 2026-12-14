@@ -9,6 +9,7 @@ PRAGMA defer_foreign_keys = ON;
 DROP TRIGGER IF EXISTS trg_stockout_route_intent_verified_insert;
 DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_insert_guard;
 DROP TRIGGER IF EXISTS trg_stockout_route_chain_hop_insert_guard;
+DROP TRIGGER IF EXISTS trg_stockout_route_fulfilled_evidence_valid_insert;
 
 CREATE TABLE stockout_referral_routes_rebuilt (
   id TEXT PRIMARY KEY,
@@ -106,6 +107,38 @@ WHEN NOT EXISTS (
 )
 BEGIN
   SELECT RAISE(ABORT, 'journey hop requires exact same-session predecessor and route snapshot');
+END;
+
+-- Restore the fulfilled-evidence guard whose owning table survives this rebuild.
+CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_valid_insert
+BEFORE INSERT ON stockout_route_fulfilled_evidence
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM stockout_route_order_intents i
+  JOIN stockout_referral_routes r ON r.id = i.route_id
+  JOIN orders o ON o.id = i.order_id
+  JOIN commission_allocations a ON a.order_id = o.id
+  JOIN products p ON p.id = o.product_id
+  JOIN canonical_product_identities c ON c.id = i.canonical_product_id
+  WHERE i.id = NEW.route_intent_id
+    AND i.route_id = NEW.route_id
+    AND i.order_id = NEW.order_id
+    AND r.id = NEW.route_id
+    AND o.status = 'fulfilled'
+    AND o.product_id = i.receiving_product_id
+    AND o.merchant_id = i.receiving_merchant_id
+    AND o.canonical_product_id = i.canonical_product_id
+    AND a.id = NEW.allocation_id
+    AND a.order_id = o.id
+    AND p.owner_id = i.receiving_merchant_id
+    AND p.canonical_product_id = i.canonical_product_id
+    AND c.verification_status = 'verified'
+    AND NEW.canonical_product_id = i.canonical_product_id
+    AND NEW.receiving_product_id = i.receiving_product_id
+    AND NEW.receiving_merchant_id = i.receiving_merchant_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'fulfilled route evidence requires matching fulfilled order and allocation');
 END;
 
 -- Restore the exact pending-order and verified-route guard after the canonical table exists.
