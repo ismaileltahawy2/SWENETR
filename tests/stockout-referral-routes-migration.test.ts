@@ -1476,6 +1476,11 @@ test("public route options keep earlier alternatives after the third route hides
     const options = db.query(
       `SELECT r.id AS route_id
        FROM stockout_referral_routes r
+       JOIN merchant_product_stockout_episodes route_episode
+         ON route_episode.id=r.stockout_episode_id
+        AND route_episode.merchant_id=r.original_merchant_id
+        AND route_episode.canonical_product_id=r.canonical_product_id
+        AND route_episode.status='open'
        JOIN products receiving
          ON receiving.id=r.receiving_product_id
         AND receiving.owner_id=r.receiving_merchant_id
@@ -1489,6 +1494,8 @@ test("public route options keep earlier alternatives after the third route hides
           SELECT 1 FROM stockout_referral_routes terminal
           WHERE terminal.original_product_id=r.original_product_id
             AND terminal.original_merchant_id=r.original_merchant_id
+            AND terminal.canonical_product_id=r.canonical_product_id
+            AND terminal.stockout_episode_id=route_episode.id
             AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
         ))
        JOIN users original_owner
@@ -1504,6 +1511,9 @@ test("public route options keep earlier alternatives after the third route hides
            OR EXISTS (
              SELECT 1 FROM stockout_referral_routes terminal
              WHERE terminal.original_product_id=r.original_product_id
+               AND terminal.original_merchant_id=r.original_merchant_id
+               AND terminal.canonical_product_id=r.canonical_product_id
+               AND terminal.stockout_episode_id=route_episode.id
                AND terminal.route_status='listing_hidden'
            )
          )
@@ -1519,6 +1529,11 @@ test("public route options keep earlier alternatives after the third route hides
     const terminalJourneySeed = db.query(
       `SELECT r.id AS route_id
        FROM stockout_referral_routes r
+       JOIN merchant_product_stockout_episodes route_episode
+         ON route_episode.id=r.stockout_episode_id
+        AND route_episode.merchant_id=r.original_merchant_id
+        AND route_episode.canonical_product_id=r.canonical_product_id
+        AND route_episode.status='open'
        JOIN products origin ON origin.id=r.original_product_id
          AND origin.owner_id=r.original_merchant_id
          AND origin.canonical_product_id=r.canonical_product_id
@@ -1526,6 +1541,8 @@ test("public route options keep earlier alternatives after the third route hides
            SELECT 1 FROM stockout_referral_routes terminal
            WHERE terminal.original_product_id=r.original_product_id
              AND terminal.original_merchant_id=r.original_merchant_id
+             AND terminal.canonical_product_id=r.canonical_product_id
+             AND terminal.stockout_episode_id=route_episode.id
              AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden'
          ))
        JOIN products receiving ON receiving.id=r.receiving_product_id
