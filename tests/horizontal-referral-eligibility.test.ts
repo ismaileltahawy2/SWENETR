@@ -362,7 +362,7 @@ const closedRouteHop = {
 test("a closed route episode never borrows a newer open episode's horizontal entitlement cursor", async () => {
   const { db, queries } = createClosedRouteEpisodeEvidenceDb(0);
   const result = await resolveHorizontalReferralEligibilityEvidence({
-    db,
+    db: db as never,
     order: { id: "closed-route-order", canonical_product_id: "canonical-a" },
     executingMerchantId: "merchant-b",
     expectedJourneyStatus: "order_pending",
@@ -387,7 +387,7 @@ test("a closed route episode never borrows a newer open episode's horizontal ent
 test("a route whose exact episode closed before decision is evaluated as in-stock, not assigned to another cycle", async () => {
   const { db } = createClosedRouteEpisodeEvidenceDb(5);
   const result = await resolveHorizontalReferralEligibilityEvidence({
-    db,
+    db: db as never,
     order: { id: "restocked-route-order", canonical_product_id: "canonical-a" },
     executingMerchantId: "merchant-b",
     expectedJourneyStatus: "order_pending",
