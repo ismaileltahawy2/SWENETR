@@ -1,6 +1,6 @@
 # Current migration inventory refresh — 2026-12-14
 
-Audited the complete GitHub tree for `integration/issue-202-218-architecture-20261203` at exact tree head `512c7213c1f7e25dd0ba8ea8739562dea7a5ad13` (recursive tree not truncated).
+Audited the complete GitHub tree for `integration/issue-202-218-architecture-20261203` at exact tree head `6d17d35d3635109e13f22d07a32f93cfab1e95c3` (recursive tree not truncated).
 
 - **380 active numbered SQL migration files**, highest prefix `0392`, with **368 distinct numeric prefixes**. The migration directory also contains the archived `0300` non-SQL artifact.
 - Duplicate numeric prefixes: `0116×2`, `0117×2`, `0118×3`, `0119×2`, `0122×2`, `0123×2`, `0218×2`, `0268×2`, `0390×2`, `0391×2`, `0392×2`. Migration identity is the complete filename; preserve lexical application order and never rename or renumber applied history.
