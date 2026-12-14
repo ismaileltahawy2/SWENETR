@@ -1251,6 +1251,26 @@ for TRIGGER in trg_stockout_origin_listing_lock_while_episode_open trg_stockout_
   done
 done
 
+# 0394 resets referral attempts only for the same origin listing in a new episode.
+ROUTE_TABLE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_routes';")"
+contains_sql_fragment "$ROUTE_TABLE_SQL" "UNIQUE (original_product_id, stockout_episode_id, attempt_no)" || {
+  echo "D1 smoke check failed: route uniqueness is not scoped to the exact stockout episode" >&2
+  exit 1
+}
+if printf '%s' "$ROUTE_TABLE_SQL" | grep -Fq "UNIQUE (original_product_id, attempt_no)"; then
+  echo "D1 smoke check failed: obsolete lifetime attempt uniqueness remains active" >&2
+  exit 1
+fi
+for SPEC in "trg_stockout_route_sequential_attempt|stockout_episode_id=NEW.stockout_episode_id" "trg_stockout_route_next_attempt_requires_notification|previous_route.stockout_episode_id=NEW.stockout_episode_id" "trg_stockout_route_reject_replacement|existing.stockout_episode_id=NEW.stockout_episode_id"; do
+  TRIGGER="${SPEC%%|*}"
+  REQUIRED="${SPEC#*|}"
+  BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  contains_sql_fragment "$BODY" "$REQUIRED" || {
+    echo "D1 smoke check failed: episode-scoped attempt guard $TRIGGER is missing $REQUIRED" >&2
+    exit 1
+  }
+done
+
 # 0120 route/order evidence protections must survive the later journey-column extension.
 for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_intent_immutable trg_stockout_route_intent_no_delete trg_stockout_route_fulfilled_evidence_valid_insert trg_stockout_route_fulfilled_evidence_immutable trg_stockout_route_fulfilled_evidence_no_delete; do
   EVIDENCE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
