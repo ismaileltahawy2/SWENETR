@@ -1,3 +1,9 @@
+## 2026-12-14 — later-cycle RPC stockout fixture aggregate-stock correction
+
+- The new HTTP/RPC case initially depleted only the replacement listing, but merchant B also had a separate active canonical listing with one unit remaining. That would correctly prevent aggregate stockout episode creation and make the test fixture invalid.
+- The fixture now depletes both merchant-B canonical listings before requiring episode 2 to open. No production code change was needed; no test was executed.
+
+
 ## 2026-12-14 — Worker RPC later-cycle ordinary restock coverage
 
 - The HTTP/RPC harness previously exercised terminal-cycle recovery through `new_listing_stock`, but did not verify that a terminal route bound to a closed prior episode leaves ordinary restocking available in the next episode.
