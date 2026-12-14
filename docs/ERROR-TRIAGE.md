@@ -1,3 +1,9 @@
+## 2026-12-14 — HTTP/RPC transport verifier omitted exercised endpoints
+
+- The HTTP/RPC harness dynamically resolved 31 unique server functions, but the preflight transport verifier checked only 15. Eighteen endpoints used by the harness were therefore not validated for generated client/server ID parity.
+- Added the missing functions to `targetFunctions` and a static regression test that compares all `findRpcId()` calls against the verifier list and rejects duplicates. NOT VERIFIED: no build or test execution.
+
+
 ## 2026-12-14 — route currency atomicity verification state
 
 - The regression now requires current currency-version checks in the actual D1 batch boundary for route creation and hop append as well as preflight reads.
