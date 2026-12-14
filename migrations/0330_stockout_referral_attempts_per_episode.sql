@@ -4,6 +4,10 @@
 -- to the currently open episode for its merchant and canonical product.
 PRAGMA defer_foreign_keys = ON;
 
+-- This trigger is attached to stockout_route_order_intents, not the table being rebuilt.
+-- SQLite validates its referenced table during DROP, so detach it and restore it after rename.
+DROP TRIGGER IF EXISTS trg_stockout_route_intent_verified_insert;
+
 CREATE TABLE stockout_referral_routes_rebuilt (
   id TEXT PRIMARY KEY,
   original_product_id TEXT NOT NULL REFERENCES products(id),
@@ -37,6 +41,38 @@ FROM stockout_referral_routes;
 
 DROP TABLE stockout_referral_routes;
 ALTER TABLE stockout_referral_routes_rebuilt RENAME TO stockout_referral_routes;
+
+-- Restore the exact pending-order and verified-route guard after the canonical table exists.
+CREATE TRIGGER IF NOT EXISTS trg_stockout_route_intent_verified_insert
+BEFORE INSERT ON stockout_route_order_intents
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM stockout_referral_routes r
+  JOIN orders o ON o.id = NEW.order_id
+  JOIN products p ON p.id = o.product_id
+  JOIN canonical_product_identities c ON c.id = NEW.canonical_product_id
+  WHERE r.id = NEW.route_id
+    AND r.route_status IN ('restock_notified','listing_hidden')
+    AND r.original_product_id = NEW.original_product_id
+    AND r.original_merchant_id = NEW.original_merchant_id
+    AND r.receiving_product_id = NEW.receiving_product_id
+    AND r.receiving_merchant_id = NEW.receiving_merchant_id
+    AND r.canonical_product_id = NEW.canonical_product_id
+    AND r.manufacturing_year = NEW.manufacturing_year
+    AND o.status = 'pending'
+    AND o.idempotency_key = NEW.idempotency_key
+    AND o.product_id = NEW.receiving_product_id
+    AND o.merchant_id = NEW.receiving_merchant_id
+    AND o.canonical_product_id = NEW.canonical_product_id
+    AND p.owner_id = NEW.receiving_merchant_id
+    AND p.canonical_product_id = NEW.canonical_product_id
+    AND p.status = 'active'
+    AND p.deleted_at IS NULL
+    AND c.verification_status = 'verified'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'stockout route intent requires a matching pending order and verified route');
+END;
 
 CREATE INDEX idx_stockout_routes_origin_created
   ON stockout_referral_routes(original_product_id,created_at);
