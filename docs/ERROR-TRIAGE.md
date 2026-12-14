@@ -1,3 +1,9 @@
+## 2026-12-14 — route currency atomicity verification state
+
+- The regression now requires current currency-version checks in the actual D1 batch boundary for route creation and hop append as well as preflight reads.
+- Associated GitHub Actions push workflows all reported `skipped`; no runtime test evidence exists. Keep this item NOT VERIFIED.
+
+
 ## 2026-12-14 — route creation currency TOCTOU window
 
 - After adding current-version preflight joins, a currency registry pointer could still change before the route batch because the route row used a plain `VALUES` insert. Converted it to a conditional `INSERT ... SELECT` that rechecks both origin and receiver against the active registry inside the batch; the existing route commit sentinel fails closed if no row is inserted.
