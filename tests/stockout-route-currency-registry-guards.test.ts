@@ -71,3 +71,20 @@ test("merchant candidate discovery retains active currency-version filtering", (
   const api = section("listStockoutReferralCandidates", "listMyStockoutReferrals");
   expectActiveCurrencyJoin(api, "currency_current");
 });
+
+test("historical terminal routes cannot authorize hidden listings outside their own open episode", () => {
+  const publicApi = section("listPublicStockoutRouteOptions", "createStockoutReferral");
+  expect(publicApi).toContain("terminal.stockout_episode_id=route_episode.id");
+  expect(publicApi).toContain("terminal.stockout_episode_id=next_episode.id");
+  expect(publicApi).toContain("terminal_episode.status='open'");
+
+  const journeyApi = section("startStockoutRouteJourney", "appendStockoutRouteJourneyHop");
+  expect(journeyApi).toContain("terminal.stockout_episode_id=route_episode.id");
+  expect(journeyApi).toContain("terminal.stockout_episode_id=next_episode.id");
+  expect(journeyApi).toContain("terminal_episode.status='open'");
+
+  const appendApi = section("appendStockoutRouteJourneyHop", "listStockoutReferralCandidates");
+  expect(appendApi).toContain("terminal_episode.id=terminal.stockout_episode_id");
+  expect(appendApi).toContain("terminal_episode.status='open'");
+  expect(appendApi).toContain("terminal.stockout_episode_id=terminal_episode.id");
+});
