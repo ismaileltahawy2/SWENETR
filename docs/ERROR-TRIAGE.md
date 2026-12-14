@@ -1,3 +1,10 @@
+## 2026-12-14 — stale currency version could enter route APIs
+
+- Candidate listing already joined the active currency registry, but direct `createStockoutReferral`, public route-path discovery, `startStockoutRouteJourney`, and `appendStockoutRouteJourneyHop` had missing or incomplete current-version checks. A stale origin, receiver or intermediate listing could therefore bypass the candidate-list filter through a direct API or existing route edge.
+- Added current-registry joins at preflight and atomic write/read points for origin, receiver, intermediate and final products. Added static regression coverage for all route API surfaces and included it in the focused D1 test command.
+- NOT VERIFIED: source and test changes are authored only; no test or build was run.
+
+
 ## 2026-12-14 — historical terminal route identity in RPC readback
 
 - Added an explicit D1 assertion that the previous attempt-3 terminal route remains attached to a closed episode while episode 2 is closed by ordinary `merchant_restock`. This distinguishes correct historical isolation from accidental route deletion or rebinding.
