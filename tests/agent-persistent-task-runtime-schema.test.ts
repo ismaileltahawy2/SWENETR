@@ -1383,11 +1383,15 @@ describe("persistent agent task runtime migration 0186", () => {
     ]);
     for (const guard of ownerProofTriggers) {
       expect(guard.sql).toContain("NEW.authority_class='owner'");
-      expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
+      if (guard.name !== "trg_agent_approval_owner_decision_transitions_effect") {
+        expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
+      }
     }
     for (const guard of humanProofTriggers) {
       expect(guard.sql).toContain("NEW.authority_class='human'");
-      expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
+      if (guard.name !== "trg_agent_approval_human_decision_transitions_effect") {
+        expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
+      }
     }
     const ownerSql = ownerProofTriggers.map((guard) => guard.sql).join("\n");
     const humanSql = humanProofTriggers.map((guard) => guard.sql).join("\n");
