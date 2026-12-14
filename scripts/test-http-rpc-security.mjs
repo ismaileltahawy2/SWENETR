@@ -5312,7 +5312,7 @@ INSERT INTO orders (
     "--config", configPath, "--command",
     "SELECT p.stock||'|'||o.status||'|'||o.quantity||'|'||o.total_minor||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-own' AND o.customer_user_id IS NULL;",
   ]);
-  if (!guestPartialCancellationBefore.includes("5|pending|1|1000|0|0")) {
+  if (!guestPartialCancellationBefore.includes("5|accepted|1|1000|0|0")) {
     throw new Error("Dedicated guest-checkout fixture must remain unclaimed and untouched before the account-ownership denial case: "
       + guestPartialCancellationBefore);
   }
@@ -5337,7 +5337,7 @@ INSERT INTO orders (
     "--config", configPath, "--command",
     "SELECT p.stock||'|'||o.status||'|'||o.quantity||'|'||o.total_minor||'|'||(SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='partially_cancelled') FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id='rpc-order-own' AND o.customer_user_id IS NULL;",
   ]);
-  if (!guestPartialCancellationAfter.includes("5|pending|1|1000|0|0")) {
+  if (!guestPartialCancellationAfter.includes("5|accepted|1|1000|0|0")) {
     throw new Error("Denied guest-order cancellation changed order facts, stock, or append-only evidence: "
       + guestPartialCancellationAfter);
   }
