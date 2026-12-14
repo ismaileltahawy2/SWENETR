@@ -2801,6 +2801,8 @@ describe("agent task reconciliation evidence migration 0208", () => {
     });
     expect(execution.status).toBe("started");
     if(execution.status!=="started") return;
+    const executionStartedAt=(db.query("SELECT started_at_epoch_seconds FROM agent_effect_execution_attempts WHERE attempt_id=?").get(execution.attemptId) as {started_at_epoch_seconds:number}).started_at_epoch_seconds;
+    const verificationAt=Math.max(Math.floor(Date.now()/1000),executionStartedAt);
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:verifier-review'").run(now);
     db.query(`INSERT INTO agent_task_reconciliation_cases
       (case_id,task_id,mission_id,tenant_id,opened_reason,opened_by_principal_type,
@@ -2865,7 +2867,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
       JOIN agent_verifier_capability_grants grant_record
         ON grant_record.verifier_grant_id='verifier-grant:reconciliation'
       WHERE attempt.attempt_id=?
-    `).get(now,now,execution.attemptId);
+    `).get(verificationAt,verificationAt,execution.attemptId);
     expect(verifierScope).toEqual({
       attempt_live:1,effect_live:1,effect_digest:1,payload_digest:1,verifier_live:1,
       grant_live:1,tenant_scope:1,resource_type_scope:1,resource_id_scope:1,
@@ -2882,7 +2884,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
       FROM agent_effect_execution_attempts attempt
       JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
       WHERE attempt.attempt_id=?`)
-      .run(now,"c".repeat(64),now,execution.attemptId);
+      .run(verificationAt,"c".repeat(64),verificationAt,execution.attemptId);
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:verifier-review'").get())
       .toEqual({status:"blocked"});
     expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review' AND reason_code='agent_effect_verification_evidence_changed'").get())
