@@ -5440,6 +5440,53 @@ INSERT INTO orders (
   }
   console.log("[http-rpc-security] partial cancellation covered customer/merchant ownership, unauthenticated denial, exact and altered replay, concurrent same-key convergence, immutable order snapshots, one-time stock restoration, and atomic D1 rollback.");
 
+  // Exercise the partial-cancellation attempt limiter through the real Worker RPC.
+  // A unique actor/IP pair isolates this boundary from the other scenarios above.
+  const partialCancellationRateLimitIp = "2001:db8:ca11:ca11::21";
+  for (let attempt = 1; attempt <= 20; attempt++) {
+    const result = await postServerFunction(partiallyCancelOrderId, {
+      orderId: "rpc-order-partial-rate-limit-missing",
+      quantity: 1,
+      reason: "Partial-cancellation rate-limit boundary",
+      idempotencyKey: "rpc-partial-rate-" + String(attempt).padStart(4, "0"),
+    }, {
+      cookie: "swenetr_session=rpc-session-customer-a",
+      clientIp: partialCancellationRateLimitIp,
+    });
+    if (result.response.status >= 500 || !isRejectedServerFunctionResult(result)
+      || !result.body.includes("الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها")) {
+      throw new Error("Partial-cancellation limiter blocked before attempt 21 or failed to reach the ownership-scoped order lookup at attempt "
+        + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
+    }
+  }
+  const partialCancellationRateLimitBlocked = await postServerFunction(partiallyCancelOrderId, {
+    orderId: "rpc-order-partial-rate-limit-missing",
+    quantity: 1,
+    reason: "Partial-cancellation rate-limit boundary",
+    idempotencyKey: "rpc-partial-rate-0021",
+  }, {
+    cookie: "swenetr_session=rpc-session-customer-a",
+    clientIp: partialCancellationRateLimitIp,
+  });
+  if (partialCancellationRateLimitBlocked.response.status >= 500
+    || !isRejectedServerFunctionResult(partialCancellationRateLimitBlocked)
+    || !partialCancellationRateLimitBlocked.body.includes("تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا")) {
+    throw new Error("Partial-cancellation limiter did not fail closed on attempt 21: HTTP "
+      + partialCancellationRateLimitBlocked.response.status + " "
+      + partialCancellationRateLimitBlocked.body.slice(0, 1000));
+  }
+  const partialCancellationRateLimitSideEffects = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM order_quantity_adjustments WHERE order_id='rpc-order-partial-rate-limit-missing')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-partial-rate-limit-missing' AND event_type='partially_cancelled');",
+  ]);
+  if (!partialCancellationRateLimitSideEffects.includes("0|0")) {
+    throw new Error("Partial-cancellation rate-limit boundary created order adjustment/event evidence for a missing order: "
+      + partialCancellationRateLimitSideEffects);
+  }
+  console.log("[http-rpc-security] partial-cancellation IP limiter allowed attempts 1-20, rejected attempt 21, and created no order/stock/evidence side effects.");
+
+
   console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
 
 
