@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const routeApi = readFileSync(new URL("../src/lib/api/route.functions.ts", import.meta.url), "utf8");
+const routeSequenceMigration = readFileSync(new URL("../migrations/0109_stockout_route_sequence_guard.sql", import.meta.url), "utf8");
+const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
 test("stockout referral creation validates every route, notification, terminal-state and sentinel result", () => {
   expect(routeApi).toContain("const expectedChanges = finalAttempt ? [1,1,1,1,1,0] : [1,1,1,1,0]");
@@ -110,4 +112,17 @@ test("storefront does not present a failed public route lookup as no alternative
   expect(store).toContain("stockoutRoutesAvailable: stockoutRoutesResult.status === \"fulfilled\" && stockoutRoutesResult.value.readError !== true");
   expect(store).toContain("setStockoutRoutesAvailable(false)");
   expect(store).toContain("Alternative routes could not be verified right now");
+});
+
+test("different-key concurrent route creation is covered by the Worker RPC and durable sequence guard", () => {
+  expect(routeSequenceMigration).toContain("NEW.attempt_no <> (");
+  expect(routeSequenceMigration).toContain("SELECT COUNT(*) + 1 FROM stockout_referral_routes");
+  expect(routeSequenceMigration).toContain("receiving_merchant_id = NEW.receiving_merchant_id");
+
+  expect(httpRpcHarness).toContain("Different idempotency keys race for the same origin's second attempt");
+  expect(httpRpcHarness).toContain("independentAttemptTwoCandidates");
+  expect(httpRpcHarness).toContain("independentAttemptTwoResults.filter(isSuccessfulServerFunctionResult).length !== 1");
+  expect(httpRpcHarness).toContain("independentAttemptTwoResults.filter(isRejectedServerFunctionResult).length !== 1");
+  expect(httpRpcHarness).toContain("1|1|2|0|0|");
+  expect(httpRpcHarness).toContain("independentThirdAttemptReceiverId");
 });
