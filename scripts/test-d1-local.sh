@@ -120,14 +120,19 @@ done
 # 0328 splits approval metadata shape; 0329 splits exact-effect identity,
 # pending-state, and lifetime proofs into small same-effect predicates to stay below D1's expression limit.
 for TRIGGER in \
-  trg_agent_approval_requires_live_owner_authority \
-  trg_agent_approval_owner_effect_identity_guard \
-  trg_agent_approval_owner_effect_state_guard \
-  trg_agent_approval_owner_effect_time_guard \
-  trg_agent_approval_requires_live_human_reviewer_authority \
-  trg_agent_approval_human_effect_identity_guard \
-  trg_agent_approval_human_effect_state_guard \
-  trg_agent_approval_human_effect_time_guard; do
+  trg_agent_approval_owner_effect_id_shape_guard \
+  trg_agent_approval_owner_reviewer_shape_guard \
+  trg_agent_approval_owner_created_time_shape_guard \
+  trg_agent_approval_owner_expiry_order_shape_guard \
+  trg_agent_approval_owner_expiry_live_shape_guard \
+  trg_agent_approval_owner_requester_shape_guard \
+  trg_agent_approval_human_effect_id_shape_guard \
+  trg_agent_approval_human_reviewer_shape_guard \
+  trg_agent_approval_human_authority_evidence_shape_guard \
+  trg_agent_approval_human_created_time_shape_guard \
+  trg_agent_approval_human_expiry_order_shape_guard \
+  trg_agent_approval_human_expiry_live_shape_guard \
+  trg_agent_approval_human_requester_shape_guard; do
   APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$APPROVAL_GUARD_CHECK"
   printf '%s' "$APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
@@ -1003,13 +1008,17 @@ done
 # Exact-effect approval proof is split into bounded guards for D1's expression-depth
 # limit. Every fragment must correlate through the same immutable effect_id.
 for TRIGGER in \
-  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_effect_identity_guard \
+  trg_agent_approval_owner_effect_state_guard \
+  trg_agent_approval_owner_effect_time_guard \
   trg_agent_approval_owner_task_mission_guard \
   trg_agent_approval_owner_lease_dispatch_guard \
   trg_agent_approval_owner_workload_guard \
   trg_agent_approval_owner_grant_guard \
   trg_agent_approval_owner_policy_guard \
-  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_effect_identity_guard \
+  trg_agent_approval_human_effect_state_guard \
+  trg_agent_approval_human_effect_time_guard \
   trg_agent_approval_human_reviewer_grant_guard \
   trg_agent_approval_human_task_mission_guard \
   trg_agent_approval_human_lease_dispatch_guard \
@@ -1031,24 +1040,11 @@ for TRIGGER in \
 done
 
 for TRIGGER in \
-  trg_agent_approval_owner_effect_id_shape_guard \
-  trg_agent_approval_owner_reviewer_shape_guard \
-  trg_agent_approval_owner_created_time_shape_guard \
-  trg_agent_approval_owner_expiry_order_shape_guard \
-  trg_agent_approval_owner_expiry_live_shape_guard \
-  trg_agent_approval_owner_requester_shape_guard \
   trg_agent_approval_owner_task_mission_guard \
   trg_agent_approval_owner_lease_dispatch_guard \
   trg_agent_approval_owner_workload_guard \
   trg_agent_approval_owner_grant_guard \
   trg_agent_approval_owner_policy_guard \
-  trg_agent_approval_human_effect_id_shape_guard \
-  trg_agent_approval_human_reviewer_shape_guard \
-  trg_agent_approval_human_authority_evidence_shape_guard \
-  trg_agent_approval_human_created_time_shape_guard \
-  trg_agent_approval_human_expiry_order_shape_guard \
-  trg_agent_approval_human_expiry_live_shape_guard \
-  trg_agent_approval_human_requester_shape_guard \
   trg_agent_approval_human_reviewer_grant_guard \
   trg_agent_approval_human_task_mission_guard \
   trg_agent_approval_human_lease_dispatch_guard \
