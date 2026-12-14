@@ -787,3 +787,25 @@ test("0390 binds route identity, journeys, order intents, and terminal transitio
     db.close();
   }
 });
+
+
+test("0394 restores terminal restock guards with exact open-episode and legacy bindings", () => {
+  const db = createDatabase();
+  try {
+    for (const name of [
+      "trg_stockout_terminal_origin_restock_reject",
+      "trg_stockout_terminal_new_listing_restock_guard",
+    ]) {
+      const row = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as {sql:string}|null;
+      expect(row).not.toBeNull();
+      expect(row!.sql).toContain("JOIN merchant_product_stockout_episodes episode");
+      expect(row!.sql).toContain("episode.status='open'");
+      expect(row!.sql).toContain("episode.id=terminal.stockout_episode_id");
+      expect(row!.sql).toContain("terminal.stockout_episode_id IS NULL");
+    }
+  } finally {
+    db.close();
+  }
+});
