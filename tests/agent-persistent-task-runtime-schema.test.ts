@@ -1974,41 +1974,6 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(()=>db.query(`UPDATE agent_effect_intents
       SET status='committed',committed_external_reference=?,outcome_sha256=?
       WHERE effect_id=?`).run(externalReference,verifiedOutcomeHash,secondPending.effectId)).toThrow();
-    const verifierScope = db.query(`
-      SELECT
-        attempt.status IN ('started','outcome_unknown') AS attempt_live,
-        effect.status IN ('executing','outcome_unknown') AS effect_live,
-        attempt.effect_sha256=effect.effect_sha256 AS effect_digest,
-        attempt.payload_sha256=effect.payload_sha256 AS payload_digest,
-        verifier.status='active' AND verifier.verification_mode='authoritative_read_only' AS verifier_live,
-        grant_record.status='active' AS grant_live,
-        grant_record.tenant_id=task.tenant_id AS tenant_scope,
-        grant_record.resource_type=effect.resource_type AS resource_type_scope,
-        grant_record.resource_id=effect.resource_id AS resource_id_scope,
-        grant_record.operation=effect.operation AS operation_scope,
-        grant_record.effect_type=effect.effect_type AS effect_type_scope,
-        grant_record.not_before_epoch_seconds<=? AS grant_started,
-        grant_record.expires_at_epoch_seconds>=? AS grant_unexpired,
-        'verifier:test'<>attempt.workload_id AS workload_independent,
-        'verifier:test'<>workload.agent_id AS agent_independent,
-        verifier.independence_domain<>agent.domain_key AS domain_independent
-      FROM agent_effect_execution_attempts attempt
-      JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
-      JOIN agent_tasks task ON task.task_id=effect.task_id
-      JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
-      JOIN agent_registry agent ON agent.agent_id=workload.agent_id
-      JOIN agent_verifier_registry verifier
-        ON verifier.verifier_id='verifier:test' AND verifier.verifier_version='1.0.0'
-      JOIN agent_verifier_capability_grants grant_record
-        ON grant_record.verifier_grant_id='verifier-grant:reconciliation'
-      WHERE attempt.attempt_id=?
-    `).get(now,now,execution.attemptId);
-    expect(verifierScope).toEqual({
-      attempt_live:1,effect_live:1,effect_digest:1,payload_digest:1,verifier_live:1,
-      grant_live:1,tenant_scope:1,resource_type_scope:1,resource_id_scope:1,
-      operation_scope:1,effect_type_scope:1,grant_started:1,grant_unexpired:1,
-      workload_independent:1,agent_independent:1,domain_independent:1,
-    });
     expect(()=>db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
@@ -2872,6 +2837,41 @@ describe("agent task reconciliation evidence migration 0208", () => {
        'verifier-grant:reconciliation:idem'
       FROM agent_effect_intents effect JOIN agent_tasks task ON task.task_id=effect.task_id
       WHERE effect.effect_id=?`).run(now-1,now+180,now-1,pending.effectId);
+    const verifierScope = db.query(`
+      SELECT
+        attempt.status IN ('started','outcome_unknown') AS attempt_live,
+        effect.status IN ('executing','outcome_unknown') AS effect_live,
+        attempt.effect_sha256=effect.effect_sha256 AS effect_digest,
+        attempt.payload_sha256=effect.payload_sha256 AS payload_digest,
+        verifier.status='active' AND verifier.verification_mode='authoritative_read_only' AS verifier_live,
+        grant_record.status='active' AS grant_live,
+        grant_record.tenant_id=task.tenant_id AS tenant_scope,
+        grant_record.resource_type=effect.resource_type AS resource_type_scope,
+        grant_record.resource_id=effect.resource_id AS resource_id_scope,
+        grant_record.operation=effect.operation AS operation_scope,
+        grant_record.effect_type=effect.effect_type AS effect_type_scope,
+        grant_record.not_before_epoch_seconds<=? AS grant_started,
+        grant_record.expires_at_epoch_seconds>=? AS grant_unexpired,
+        'verifier:test'<>attempt.workload_id AS workload_independent,
+        'verifier:test'<>workload.agent_id AS agent_independent,
+        verifier.independence_domain<>agent.domain_key AS domain_independent
+      FROM agent_effect_execution_attempts attempt
+      JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+      JOIN agent_tasks task ON task.task_id=effect.task_id
+      JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
+      JOIN agent_registry agent ON agent.agent_id=workload.agent_id
+      JOIN agent_verifier_registry verifier
+        ON verifier.verifier_id='verifier:test' AND verifier.verifier_version='1.0.0'
+      JOIN agent_verifier_capability_grants grant_record
+        ON grant_record.verifier_grant_id='verifier-grant:reconciliation'
+      WHERE attempt.attempt_id=?
+    `).get(now,now,execution.attemptId);
+    expect(verifierScope).toEqual({
+      attempt_live:1,effect_live:1,effect_digest:1,payload_digest:1,verifier_live:1,
+      grant_live:1,tenant_scope:1,resource_type_scope:1,resource_id_scope:1,
+      operation_scope:1,effect_type_scope:1,grant_started:1,grant_unexpired:1,
+      workload_independent:1,agent_independent:1,domain_independent:1,
+    });
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
