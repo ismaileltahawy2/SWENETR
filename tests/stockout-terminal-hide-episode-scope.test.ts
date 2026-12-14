@@ -1,0 +1,78 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(
+  new URL("../migrations/0393_scope_terminal_hide_exception_to_episode.sql", import.meta.url),
+  "utf8",
+);
+
+test("a terminal route from an earlier episode cannot authorize hiding during a later episode", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE products (
+        id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
+        title TEXT, description TEXT, category TEXT, price_minor INTEGER, currency TEXT,
+        currency_minor_unit_precision INTEGER, currency_definition_version_id TEXT,
+        status TEXT NOT NULL, deleted_at TEXT
+      );
+      CREATE TABLE merchant_product_stockout_episodes (
+        id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
+        status TEXT NOT NULL
+      );
+      CREATE TABLE stockout_referral_routes (
+        id TEXT PRIMARY KEY, original_product_id TEXT NOT NULL,
+        original_merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL,
+        stockout_episode_id TEXT, route_status TEXT NOT NULL, attempt_no INTEGER NOT NULL
+      );
+      INSERT INTO products
+        (id,owner_id,canonical_product_id,title,status,deleted_at)
+      VALUES ('origin','merchant-a','canonical-1','Origin','active',NULL);
+      INSERT INTO merchant_product_stockout_episodes
+        (id,merchant_id,canonical_product_id,status)
+      VALUES ('episode-1','merchant-a','canonical-1','closed'),
+             ('episode-2','merchant-a','canonical-1','open');
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,canonical_product_id,
+         stockout_episode_id,route_status,attempt_no)
+      VALUES
+        ('old-terminal','origin','merchant-a','canonical-1','episode-1','listing_hidden',3),
+        ('current-route','origin','merchant-a','canonical-1','episode-2','restock_notified',1);
+    `);
+    db.exec(migration);
+
+    expect(() => db.query(
+      "UPDATE products SET status='paused',deleted_at='2026-12-14 09:00:00' WHERE id='origin'",
+    ).run()).toThrow(/immutable while a related stockout route episode is open or unresolved/);
+
+    expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin'").get())
+      .toEqual({ status: "active", deleted_at: null });
+
+    db.query(`
+      INSERT INTO stockout_referral_routes
+        (id,original_product_id,original_merchant_id,canonical_product_id,
+         stockout_episode_id,route_status,attempt_no)
+      VALUES ('current-terminal','origin','merchant-a','canonical-1',
+        'episode-2','listing_hidden',3)
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE products SET status='paused',deleted_at='2026-12-14 09:00:00' WHERE id='origin'",
+    ).run()).not.toThrow();
+
+    expect(db.query("SELECT status,deleted_at FROM products WHERE id='origin'").get())
+      .toEqual({ status: "paused", deleted_at: "2026-12-14 09:00:00" });
+  } finally {
+    db.close();
+  }
+});
+
+test("terminal-hide authorization is joined through the exact open episode", () => {
+  expect(migration).toContain("JOIN merchant_product_stockout_episodes active_episode");
+  expect(migration).toContain("terminal.stockout_episode_id=active_episode.id");
+  expect(migration).toContain("active_episode.status='open'");
+  expect(migration).toContain("terminal.attempt_no=3");
+  expect(migration).toContain("terminal.route_status='listing_hidden'");
+  expect(migration).not.toContain("AND terminal.stockout_episode_id IS NULL");
+});
