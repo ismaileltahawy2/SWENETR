@@ -161,29 +161,19 @@ END;
 -- limit before the bounded, exact-effect replacements can be applied.
 -- These shape guards fail closed for malformed approval records and are
 -- replaced by the complete authority proofs later in this same migration chain.
+-- Fail closed while the exact owner and tenant-reviewer proof is upgraded.
+-- Migration 0326 replaces the owner bridge with bounded owner guards; 0327
+-- replaces the human bridge with bounded exact-effect and reviewer-grant guards.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class<>'owner'
-  OR NEW.reviewer_grant_id IS NOT NULL
-  OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-  OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-  OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-  OR NEW.requester_principal_type<>'agent'
 BEGIN
-  SELECT RAISE(ABORT,'owner approval requires a valid live approval record shape');
+  SELECT RAISE(ABORT,'owner approval authority is being upgraded; retry after migrations complete');
 END;
 
 CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
 BEFORE INSERT ON agent_approval_records
-WHEN NEW.authority_class<>'human'
-  OR NEW.reviewer_grant_id IS NULL
-  OR NEW.authority_evidence_sha256 IS NOT NULL
-  OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
-  OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
-  OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
-  OR NEW.requester_principal_type<>'agent'
 BEGIN
-  SELECT RAISE(ABORT,'human approval requires a valid live reviewer approval record shape');
+  SELECT RAISE(ABORT,'human reviewer authority is being upgraded; retry after migrations complete');
 END;
 
 DROP TRIGGER trg_agent_approval_decision_transitions_effect;
