@@ -8456,3 +8456,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - The later third-attempt scenario now selects the other unused receiver dynamically, preserving the per-origin no-repeat receiver rule regardless of which concurrent request wins. Existing pending/accepted-order terminal-hide deferral, cancellation stock-restoration, fulfillment, same-key final retry, and exact replay scenarios remain in the sequence.
 - This exercises migration 0109's independent database sequence/recipient guard through the real Worker RPC path. Authored source checkpoints: `2452677d1427f898c5dc7f96851cdf96fc433791` (different-key race and dynamic receiver), `a95746da19b2bd99f77cdad9f206c6bab1014b40` (explicit loser notification absence and winner receiver assertions).
 - No HTTP/RPC Worker, D1, Bun, migration, SQLite, build, lint, typecheck, CI, or Android test was run. The scenario remains NOT VERIFIED and all verification holds remain active.
+
+
+## Route-sequence coverage correction — 2026-12-14
+
+- Supersedes the immediately preceding proposed different-key concurrent route-creation scenario. The two RPC requests could be serialized before the second request's attempt-count read; in that valid interleaving the calls are attempt 2 and attempt 3, not two competitors for attempt 2. Requiring exactly one winner without an explicit synchronization barrier would therefore make the harness nondeterministic and could incorrectly treat a valid third attempt as a defect.
+- Removed that nondeterministic scenario and restored the existing sequential HTTP/RPC attempt-2/attempt-3 flow. Replaced its static contract with deterministic assertions for migration 0109's contiguous per-origin sequence and receiving-merchant non-reuse guards, the API's matching attempt calculation and limit of three, and the Worker harness's sequential second/third route evidence.
+- Commits: `d302674978a2227729c0c89eb4d6adf4a711a959` (restore deterministic Worker harness) and `6e6d5c516dcd87c5956f35001a1987ee467801e5` (deterministic source contract).
+- No test was run. Do not interpret the discarded concurrent experiment as current coverage; current route coverage is the sequential Worker RPC flow plus deterministic source contract.
