@@ -1680,7 +1680,7 @@ for REQUIRED_SQL in "receiver.role='merchant'" "receiving.owner_id=NEW.receiving
 done
 
 ROUTE_SALES_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_year_and_fulfilled_sales_guard';")"
-for REQUIRED_SQL in "identity.verification_status='verified'" "json_extract(identity.canonical_key,'\\$[2]')" "fulfilled_order.canonical_product_id=NEW.canonical_product_id" "fulfilled_order.status='fulfilled'" ")>=3"; do
+for REQUIRED_SQL in "identity.verification_status='verified'" "json_extract(identity.canonical_key,'\$[2]')" "fulfilled_order.canonical_product_id=NEW.canonical_product_id" "fulfilled_order.status='fulfilled'" ")>=3"; do
   contains_sql_fragment "$ROUTE_SALES_GUARD_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: canonical fulfilled-sales guard is missing $REQUIRED_SQL" >&2
     exit 1
