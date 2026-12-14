@@ -775,7 +775,7 @@ if (tahawyAggregationApi.includes('"association_reward_tahawy"') ||
 }
 
 const dashboardRoute = read("src/routes/dashboard.tsx");
-if (!dashboardRoute.includes('else if (d.user.role !== "merchant") window.location.replace("/")')) {
+if (!/if\s*\(\s*d\.user\.role\s*!==\s*"merchant"\s*\)\s*\{\s*window\.location\.replace\("\/"\)\s*;\s*return\s+false\s*;\s*\}/s.test(dashboardRoute)) {
   failures.push("The merchant dashboard must redirect authenticated customer/supplier accounts to the public home");
 }
 
