@@ -158,14 +158,17 @@ END;
 -- Replace the owner-only decision guard with distinct owner and human paths.
 DROP TRIGGER trg_agent_approval_requires_live_owner_authority;
 
+-- Keep owner and tenant-scoped human proofs in separate bounded trigger programs.
+-- The combined OR/NOT proof exceeded D1's SQLite expression-depth limit.
 CREATE TRIGGER trg_agent_approval_requires_live_owner_authority
 BEFORE INSERT ON agent_approval_records
 WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+  OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
+  OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+  OR NEW.requester_principal_type<>'agent'
+  OR NEW.authority_class<>'owner'
+  OR NEW.reviewer_grant_id IS NOT NULL
   OR NOT (
-    (
-      NEW.authority_class='owner'
-      AND NEW.reviewer_grant_id IS NULL
-      AND EXISTS (
         SELECT 1
         FROM agent_effect_intents e
         JOIN agent_tasks t ON t.task_id=e.task_id
@@ -219,13 +222,20 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
           AND p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
           AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)
       )
-    )
-    OR
-    (
-      NEW.authority_class='human'
-      AND NEW.reviewer_grant_id IS NOT NULL
-      AND NEW.authority_evidence_sha256 IS NULL
-      AND EXISTS (
+BEGIN
+  SELECT RAISE(ABORT,'approval requires a live exact owner authority');
+END;
+
+CREATE TRIGGER trg_agent_approval_requires_live_human_reviewer_authority
+BEFORE INSERT ON agent_approval_records
+WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+  OR NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds
+  OR NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+  OR NEW.requester_principal_type<>'agent'
+  OR NEW.authority_class<>'human'
+  OR NEW.reviewer_grant_id IS NULL
+  OR NEW.authority_evidence_sha256 IS NOT NULL
+  OR NOT (
         SELECT 1
         FROM agent_effect_intents e
         JOIN agent_tasks t ON t.task_id=e.task_id
@@ -288,10 +298,8 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
           AND p.created_at_epoch_seconds<=NEW.created_at_epoch_seconds
           AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>NEW.created_at_epoch_seconds)
       )
-    )
-  )
 BEGIN
-  SELECT RAISE(ABORT,'approval requires a live exact owner or tenant reviewer authority');
+  SELECT RAISE(ABORT,'approval requires a live exact tenant reviewer authority');
 END;
 
 DROP TRIGGER trg_agent_approval_decision_transitions_effect;
