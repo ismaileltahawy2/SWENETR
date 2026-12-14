@@ -1,10 +1,10 @@
-# Current test inventory and no-test checkpoint — 2026-12-09
+# Current test inventory and no-test checkpoint — 2026-12-14
 
-**Exact reviewed tree baseline:** `bddd7794d6f353e4a57880d70a3a95137048f8aa` on `integration/issue-202-218-architecture-20261203`.
+**Exact reviewed tree baseline:** `4cc17436b6b61cda926fb5a491424899ffc68b85` on `integration/issue-202-218-architecture-20261203`; recursive tree is not truncated.
 
-- The complete recursive tree contains 252 files under `tests/`, including 250 files matching `tests/**/*.test.ts` and helper/fixture entry points.
-- The broader repository contains 391 files under `src/`, 427 under `packages/`, 18 under `scripts/`, and 333 active numbered SQL migrations through 0348.
-- Nine explicit no-test guards are active across the seven GitHub Actions workflow files. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification have been run on the current review line after the latest source cleanups.
+- The complete recursive tree contains **305 files under `tests/`**, including **303 files matching `tests/**/*.test.ts`** and helper/fixture entry points.
+- The broader repository contains **396 files under `src/`**, **427 under `packages/`**, **18 under `scripts/`**, **177 under `docs/`**, and **380 active numbered SQL migrations through prefix 0392**.
+- Nine explicit no-test guards remain active across the seven GitHub Actions workflow files. No tests, lint, typecheck, build, D1, Worker, HTTP/RPC or Android verification have been run on the current review line after the latest source changes.
 - Earlier run evidence remains attached only to its exact historical SHA. The 2,145 pass / 4 fail result on SHA `65dad202...` is a prior failure checkpoint, not the current head's result. The adaptation-scanner failure on `c42ccb9...` was a static-check false positive on a test's plain-text compatibility-facade inspection; the scanner was corrected later. The Android run failed downloading Bun before dependency installation or tests.
 - This inventory records structural presence, not test coverage, test pass rate, or implementation completeness. The static review remains open; do not remove the hold until all source, route, migration, harness and documentation defects are reconciled and the owner authorizes verification.
 
