@@ -368,10 +368,27 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
              receiving_merchant_id,canonical_product_id,manufacturing_year,
              confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
              attempt_no,idempotency_key,stockout_episode_id)
-           VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?)`,
+           SELECT ?,?,?,?,?,?,?,?,1,0,?,?,?
+           WHERE EXISTS (
+             SELECT 1 FROM products origin
+             JOIN currency_definition_registry_current origin_currency
+               ON origin_currency.currency_code=origin.currency
+              AND origin_currency.registry_status='active'
+              AND origin_currency.definition_version_id=origin.currency_definition_version_id
+             WHERE origin.id=? AND origin.owner_id=?
+           )
+           AND EXISTS (
+             SELECT 1 FROM products receiver
+             JOIN currency_definition_registry_current receiver_currency
+               ON receiver_currency.currency_code=receiver.currency
+              AND receiver_currency.registry_status='active'
+              AND receiver_currency.definition_version_id=receiver.currency_definition_version_id
+             WHERE receiver.id=? AND receiver.owner_id=?
+           )`,
         ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
           origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-          attemptNo,data.idempotencyKey,origin.open_stockout_episode_id),
+          attemptNo,data.idempotencyKey,origin.open_stockout_episode_id,
+          origin.id,actor.id,receiver.id,receiver.owner_id),
         db.prepare(
           "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
         ).bind(originNotificationId,actor.id,routeId,title,originMessage),
