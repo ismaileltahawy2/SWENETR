@@ -1403,7 +1403,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(ownerSql).toContain("e.approval_class='owner'");
     expect(ownerSql).toContain("e.status='approval_pending'");
     expect(ownerSql).toContain("e.approval_id IS NULL");
-    expect(ownerSql).toContain("NEW.requester_principal_id=e.workload_id");
+    expect(ownerSql).toContain("e.workload_id=NEW.requester_principal_id");
     for (const predicate of [
       "NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)",
       "NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds",
@@ -1417,7 +1417,7 @@ describe("persistent agent task runtime migration 0186", () => {
       "d.task_id=t.task_id",
       "d.status='claimed'",
       "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "w.agent_id=t.assigned_agent_id",
+      "t.assigned_agent_id=w.agent_id",
       "w.status='active'",
       "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
@@ -1454,7 +1454,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(humanSql).toContain("e.approval_class='human'");
     expect(humanSql).toContain("e.status='approval_pending'");
     expect(humanSql).toContain("e.approval_id IS NULL");
-    expect(humanSql).toContain("NEW.requester_principal_id=e.workload_id");
+    expect(humanSql).toContain("e.workload_id=NEW.requester_principal_id");
     for (const predicate of [
       "JOIN agent_reviewer_grants rg ON rg.grant_id=NEW.reviewer_grant_id",
       "rg.reviewer_user_id=NEW.approver_user_id",
@@ -1473,7 +1473,7 @@ describe("persistent agent task runtime migration 0186", () => {
       "d.task_id=t.task_id",
       "d.status='claimed'",
       "d.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
-      "w.agent_id=t.assigned_agent_id",
+      "t.assigned_agent_id=w.agent_id",
       "w.status='active'",
       "w.not_before_epoch_seconds<=NEW.created_at_epoch_seconds",
       "w.expires_at_epoch_seconds>NEW.created_at_epoch_seconds",
