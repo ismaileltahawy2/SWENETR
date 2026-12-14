@@ -37,6 +37,7 @@ describe("migration inventory", () => {
       ["0268", 2],
       ["0390", 2],
       ["0391", 2],
+      ["0392", 2],
     ]);
 
     const currencySnapshotMigration = readFileSync(
