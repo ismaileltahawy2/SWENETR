@@ -1,3 +1,8 @@
+## 2026-12-14 — merchant route history transport coverage
+
+- Added the client-facing `listMyStockoutReferrals` endpoint to the transport verifier target list. Associated push workflows were skipped; no test execution.
+
+
 ## 2026-12-14 — HTTP/RPC transport verifier omitted exercised endpoints
 
 - The HTTP/RPC harness dynamically resolved 31 unique server functions, but the preflight transport verifier checked only 15. Eighteen endpoints used by the harness were therefore not validated for generated client/server ID parity.
