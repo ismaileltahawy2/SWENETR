@@ -3212,6 +3212,9 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
   try {
     insertRoute(db, { id:"terminal-route-1", idempotencyKey:"terminal-route-key-1" });
     markRouteNotified(db, "terminal-route-1");
+    const firstEpisode = db.query(
+      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='terminal-route-1'",
+    ).get() as { stockout_episode_id: string };
     insertRoute(db, {
       id:"terminal-route-2", receivingProductId: "receiver-product-b",
       receivingMerchantId:"merchant-c", attemptNo:2, idempotencyKey:"terminal-route-key-2",
@@ -3245,8 +3248,19 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
       .toEqual({status:"closed"});
 
     db.query("UPDATE products SET stock=0 WHERE id='replacement-product'").run();
-    expect(db.query("SELECT status,episode_number FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' ORDER BY episode_number DESC LIMIT 1").get())
-      .toEqual({status:"open",episode_number:2});
+    const secondEpisode = db.query(
+      "SELECT id,status,episode_number FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' ORDER BY episode_number DESC LIMIT 1",
+    ).get() as { id: string; status: string; episode_number: number };
+    expect(secondEpisode).toMatchObject({status:"open",episode_number:2});
+    expect(secondEpisode.id).not.toBe(firstEpisode.stockout_episode_id);
+
+    expect(db.query(
+      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE original_product_id='origin-product'",
+    ).all()).toEqual([
+      {stockout_episode_id:firstEpisode.stockout_episode_id},
+      {stockout_episode_id:firstEpisode.stockout_episode_id},
+      {stockout_episode_id:firstEpisode.stockout_episode_id},
+    ]);
 
     insertRoute(db, {
       id:"replacement-route-1", originalProductId:"replacement-product",
@@ -3255,10 +3269,39 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
     });
     markRouteNotified(db, "replacement-route-1");
 
-    expect(db.query("SELECT attempt_no,route_status FROM stockout_referral_routes WHERE id='replacement-route-1'").get())
-      .toEqual({attempt_no:1,route_status:"restock_notified"});
+    expect(db.query("SELECT attempt_no,route_status,stockout_episode_id FROM stockout_referral_routes WHERE id='replacement-route-1'").get())
+      .toEqual({attempt_no:1,route_status:"restock_notified",stockout_episode_id:secondEpisode.id});
     expect(db.query("SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id='replacement-product'").get())
       .toEqual({count:1});
+
+    // A terminal route in episode 1 must not force new_listing_stock for
+    // ordinary replenishment in episode 2.
+    db.query("UPDATE products SET stock=1 WHERE id='replacement-product'").run();
+    db.query(`
+      INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+      VALUES ('replacement-ordinary-restock','merchant-a','replacement-product','canonical-1',
+        'merchant-a','merchant_restock',1,0,1,'replacement-ordinary-restock-key')
+    `).run();
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(secondEpisode.id)).toEqual({status:"closed",closed_by_restock_event_id:"replacement-ordinary-restock"});
+
+    db.query("UPDATE products SET stock=0 WHERE id='replacement-product'").run();
+    const thirdEpisode = db.query(
+      "SELECT id,status,episode_number FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-1' ORDER BY episode_number DESC LIMIT 1",
+    ).get() as {id:string;status:string;episode_number:number};
+    expect(thirdEpisode).toMatchObject({status:"open",episode_number:3});
+    insertRoute(db,{
+      id:"replacement-route-episode-3",originalProductId:"replacement-product",
+      receivingProductId:"receiver-product",receivingMerchantId:"merchant-b",
+      attemptNo:1,idempotencyKey:"replacement-route-episode-3-key",
+    });
+    expect(db.query(
+      "SELECT attempt_no,stockout_episode_id FROM stockout_referral_routes WHERE id='replacement-route-episode-3'",
+    ).get()).toEqual({attempt_no:1,stockout_episode_id:thirdEpisode.id});
+
     expect(db.query("SELECT status FROM products WHERE id='origin-product'").get())
       .toEqual({status:"paused"});
   } finally {
