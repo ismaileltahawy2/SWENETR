@@ -79,5 +79,5 @@ AND (
   )
 )
 BEGIN
-  SELECT RAISE(ABORT,'original merchant listing is immutable while a related stockout route episode is open or unresolved');
+  SELECT RAISE(ABORT,'original merchant listing remains immutable until its stockout referral episode is closed or unresolved');
 END;
