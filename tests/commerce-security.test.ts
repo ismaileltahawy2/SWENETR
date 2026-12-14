@@ -1040,8 +1040,12 @@ test("fulfillment captures immutable merchant and customer ancestry for V4 pendi
   expect(handler).toContain("referralV4Evidence.verticalMerchantRecipients");
   expect(handler).toContain("referralV4Evidence.verticalCustomerRecipients");
   expect(handler).toContain("referralV4Evidence.horizontalMerchantRecipients");
-  expect(evidence).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.merchantId, "merchant", "accepted")');
-  expect(evidence).toContain('loadVerifiedReferralV3RoleAncestry(db, input.orderId, input.customerId, "customer", "accepted")');
+  expect(handler).toContain('loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted")');
+  expect(handler).toContain('loadVerifiedReferralV3RoleAncestry(db as never,order.id,order.customer_user_id,"customer","accepted")');
+  expect(evidence).toContain("input.merchantPath.evidence.orderId !== input.orderId");
+  expect(evidence).toContain("input.merchantPath.evidence.subjectId !== input.merchantId");
+  expect(evidence).toContain("path.evidence.orderId !== input.orderId");
+  expect(evidence).toContain("path.evidence.subjectId !== input.customerId");
   expect(handler).toContain("const guardIndex=statements.length");
 });
 
