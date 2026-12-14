@@ -70,7 +70,10 @@ function createLegacyDatabase() {
       commission_payer_tahawy_rule_version TEXT,
       commission_total_minor INTEGER,
       buyer_commission_minor INTEGER,
-      seller_commission_minor INTEGER
+      seller_commission_minor INTEGER,
+      commission_total_tahawy TEXT,
+      buyer_commission_tahawy TEXT,
+      seller_commission_tahawy TEXT
     );
   `);
 
@@ -177,8 +180,9 @@ function addOrder(db: Database, value: OrderCase) {
       id,merchant_id,product_id,customer_user_id,commission_snapshot_required,
       unit_price_minor,quantity,total_minor,commission_basis_minor,
       commission_policy_version,commission_payer_tahawy_rule_version,
-      commission_total_minor,buyer_commission_minor,seller_commission_minor
-    ) VALUES (?,'merchant-1','product-1','customer-1',1,?,?,?,?,?,?,?,?,?)
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy
+    ) VALUES (?,'merchant-1','product-1','customer-1',1,?,?,?,?,?,?,?,?,?,?,?,?)
   `).run(
     value.id,
     unitPrice,
@@ -190,12 +194,16 @@ function addOrder(db: Database, value: OrderCase) {
     value.commissionTotal ?? 25,
     value.originalBuyer,
     value.originalSeller,
+    value.payerRuleVersion ? String(value.originalBuyer + value.originalSeller) : null,
+    value.payerRuleVersion ? String(value.originalBuyer) : null,
+    value.payerRuleVersion ? String(value.originalSeller) : null,
   );
 }
 
 function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
   const order = db.query(`
-    SELECT unit_price_minor,quantity,commission_total_minor,buyer_commission_minor,seller_commission_minor
+    SELECT unit_price_minor,quantity,commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      commission_payer_tahawy_rule_version,commission_total_tahawy,buyer_commission_tahawy,seller_commission_tahawy
     FROM orders WHERE id=?
   `).get(orderId) as {
     unit_price_minor: number;
@@ -203,6 +211,10 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
     commission_total_minor: number;
     buyer_commission_minor: number;
     seller_commission_minor: number;
+    commission_payer_tahawy_rule_version: string | null;
+    commission_total_tahawy: string | null;
+    buyer_commission_tahawy: string | null;
+    seller_commission_tahawy: string | null;
   };
   const previousAccepted = db.query(
     "SELECT COALESCE(SUM(accepted_quantity),0) AS count FROM order_quantity_adjustments WHERE order_id=?",
@@ -229,8 +241,16 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
       adjustment_cancelled_seller_commission_minor,cancelled_gross_minor,cancelled_commission_minor,
       cancelled_buyer_commission_minor,cancelled_seller_commission_minor,currency,
       currency_minor_unit_precision,currency_definition_version_id,
-      original_snapshot_sha256,adjustment_snapshot_sha256
-    ) VALUES (?,?,?,?,?,'customer-1','customer-1','customer',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      original_snapshot_sha256,adjustment_snapshot_sha256,
+      payer_rule_version,original_payer_commission_total_tahawy,original_payer_buyer_commission_tahawy,
+      original_payer_seller_commission_tahawy,previous_remaining_payer_commission_total_tahawy,
+      previous_remaining_payer_buyer_commission_tahawy,previous_remaining_payer_seller_commission_tahawy,
+      remaining_payer_commission_total_tahawy,remaining_payer_buyer_commission_tahawy,
+      remaining_payer_seller_commission_tahawy,adjustment_cancelled_payer_commission_total_tahawy,
+      adjustment_cancelled_payer_buyer_commission_tahawy,adjustment_cancelled_payer_seller_commission_tahawy,
+      cancelled_payer_commission_total_tahawy,cancelled_payer_buyer_commission_tahawy,
+      cancelled_payer_seller_commission_tahawy
+    ) VALUES (?,?,?,?,?,'customer-1','customer-1','customer',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).run(
     `adjustment-${orderId}-${sequenceNumber}`,
     orderId,
@@ -264,6 +284,22 @@ function addAdjustment(db: Database, orderId: string, value: AdjustmentCase) {
     "egp-v1",
     "a".repeat(64),
     "b".repeat(64),
+    order.commission_payer_tahawy_rule_version,
+    order.commission_total_tahawy,
+    order.buyer_commission_tahawy,
+    order.seller_commission_tahawy,
+    order.commission_total_tahawy,
+    order.buyer_commission_tahawy,
+    order.seller_commission_tahawy,
+    order.commission_payer_tahawy_rule_version ? "12" : null,
+    order.commission_payer_tahawy_rule_version ? "6" : null,
+    order.commission_payer_tahawy_rule_version ? "6" : null,
+    order.commission_payer_tahawy_rule_version ? "12" : null,
+    order.commission_payer_tahawy_rule_version ? "6" : null,
+    order.commission_payer_tahawy_rule_version ? "6" : null,
+    order.commission_payer_tahawy_rule_version ? "12" : null,
+    order.commission_payer_tahawy_rule_version ? "6" : null,
+    order.commission_payer_tahawy_rule_version ? "6" : null,
   );
 }
 
