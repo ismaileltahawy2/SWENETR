@@ -1630,3 +1630,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added a full-migration SQLite contract in `tests/merchant-product-stockout-episodes-migration.test.ts` to assert the installed trigger definitions retain those bindings.
 - This is acceptance-harness and regression-contract hardening only; no stockout business rule or production migration was changed. No tests, D1 replay, HTTP/RPC, lint, typecheck, build, or Android run was started. Verification remains held; skipped is not success.
 - Commits: `9c3b1fd666f805f9ed3d618ecc278dfbc3b790e9` (initial D1 inventory), `12cc4f62aca5b142a21517b61c7d82cb946873ef`, `e685dda4cd005f5f0e8c926302f824be5f2e689f`, `8621c9bbd90a956ae0589de0d4cfa7ba3503c26f` (D1 harness corrections), and the associated SQLite contract update.
+
+
+## Horizontal eligibility — closed route episode boundary — 2026-12-14
+
+- Reviewed the route-owned horizontal eligibility cursor across the evidence resolver, pending-vault writer, permanent decision writer, and migrations 0386/0391. The active entitlement cursor is taken only from the exact episode captured by the route while that episode remains open. A closed route episode is evaluated against current in-stock status with no episode cursor; the resolver does not borrow a newer open episode for the same merchant/product. This matches the approved reset-on-verified-restock model and preserves cycle boundaries.
+- Added two regression cases to the existing `tests/horizontal-referral-eligibility.test.ts`: a closed route whose merchant has exhausted stock must fail closed rather than borrow a later episode; a closed route with replenished stock is evaluated as in-stock and remains unbound to another episode. Added an explanatory source comment to `horizontal-referral-eligibility-evidence.ts`.
+- Source/test commits: `324c55e14f00b1b7b0b31d098b3c3137f9d7e7fb` (resolver boundary comment), `e1a5a238c1be4affceeb465642708311fd93bec4` (new regression cases), `4fb5965437fe36ee2989b2ea97d56e35a003c280` (test imports), `63c94411a7d8017796df35eab8dc79433534d5a7` (typed mock boundary).
+- These cases are authored but not executed. No Bun, SQLite, D1, Worker, HTTP/RPC, build, lint, typecheck, or CI workflow was run. Verification remains held; skipped is not a pass.
