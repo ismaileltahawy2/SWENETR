@@ -14,6 +14,7 @@
 -- keeping the old correlated authority trigger installed here can exceed D1's
 -- expression-depth limit before the bounded replacements below are installed.
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_authority;
+DROP TRIGGER IF EXISTS trg_agent_approval_record_requires_pending_effect;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_human_reviewer_authority;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_effect_guard;
 DROP TRIGGER IF EXISTS trg_agent_approval_requires_live_owner_grant_guard;

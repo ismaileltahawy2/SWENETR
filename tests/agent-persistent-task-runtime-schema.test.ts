@@ -1357,6 +1357,9 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
   test("binds owner and human approval proof fragments to one exact effect identity", () => {
+    expect(db.query(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_record_requires_pending_effect'",
+    ).all()).toEqual([]);
     const ownerProofTriggers = db.query<{ name: string; sql: string }, []>(
       "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='agent_approval_records' AND (name='trg_agent_approval_requires_live_owner_authority' OR name LIKE 'trg_agent_approval_owner_%') ORDER BY name",
     ).all();
