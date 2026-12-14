@@ -1,3 +1,9 @@
+## Merchant route-history transport target — 2026-12-14
+
+- Added `listMyStockoutReferrals` to the built transport verifier as an additional client-facing route API target, beyond the 31 functions called by the HTTP/RPC harness.
+- Commit `8282debaa479164dc68308f87827367d0db94c0a` produced skipped source and DroidRunner workflows; no transport verification or test pass is claimed.
+
+
 ## HTTP/RPC server-function transport coverage parity — 2026-12-14
 
 - Compared every `findRpcId()` call in `scripts/test-http-rpc-security.mjs` against `targetFunctions` in `scripts/verify-server-function-transport.mjs`. The verifier covered 15 functions while the harness exercised 31 unique functions; 18 exercised functions were missing from the built client/server transport gate, including stockout referral creation, route discovery, journey start/append, merchant dashboard and several owner/referral endpoints.
