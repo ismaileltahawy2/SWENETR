@@ -1212,7 +1212,7 @@ for REQUIRED_SQL in "NEW.stockout_episode_id IS NULL" "episode.id=NEW.stockout_e
     exit 1
   }
 done
-for SPEC in 'trg_stockout_route_chain_session_insert_guard|episode.id=r.stockout_episode_id|episode.status 'trg_stockout_route_chain_hop_insert_guard|episode.id=r.stockout_episode_id|episode.status 'trg_stockout_route_intent_journey_insert_guard|episode.id=active_route.stockout_episode_id|active_episode.status 'trg_stockout_route_status_requires_both_notifications|episode.id=NEW.stockout_episode_id|episode.status 'trg_stockout_terminal_hide_requires_open_zero_stock_origin|episode.id=NEW.stockout_episode_id|episode.status 'trg_stockout_episode_update_guard|terminal.stockout_episode_id=OLD.id'; do
+for SPEC in "trg_stockout_route_chain_session_insert_guard|episode.id=r.stockout_episode_id|episode.status" "trg_stockout_route_chain_hop_insert_guard|episode.id=r.stockout_episode_id|episode.status" "trg_stockout_route_intent_journey_insert_guard|episode.id=active_route.stockout_episode_id|active_episode.status" "trg_stockout_route_status_requires_both_notifications|episode.id=NEW.stockout_episode_id|episode.status" "trg_stockout_terminal_hide_requires_open_zero_stock_origin|episode.id=NEW.stockout_episode_id|episode.status" "trg_stockout_episode_update_guard|terminal.stockout_episode_id=OLD.id"; do
   TRIGGER="${SPEC%%|*}"
   REQUIRED="${SPEC#*|}"
   BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
