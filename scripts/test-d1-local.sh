@@ -117,6 +117,25 @@ for TRIGGER in \
   }
 done
 
+# 0329 splits exact-effect approval identity, pending-state, and lifetime
+# proofs into small same-effect predicates to stay below D1's expression limit.
+for TRIGGER in \
+  trg_agent_approval_owner_shape_guard \
+  trg_agent_approval_requires_live_owner_authority \
+  trg_agent_approval_owner_effect_state_guard \
+  trg_agent_approval_owner_effect_time_guard \
+  trg_agent_approval_human_shape_guard \
+  trg_agent_approval_requires_live_human_reviewer_authority \
+  trg_agent_approval_human_effect_state_guard \
+  trg_agent_approval_human_effect_time_guard; do
+  APPROVAL_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$APPROVAL_GUARD_CHECK"
+  printf '%s' "$APPROVAL_GUARD_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: exact-effect approval guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
 printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {

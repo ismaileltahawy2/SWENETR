@@ -124,6 +124,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0326_split_agent_approval_owner_authority_guards.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0327_agent_approval_single_correlated_owner_proof.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0328_agent_approval_bound_to_exact_effect_id.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0329_split_exact_agent_approval_effect_proof.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -1366,6 +1367,9 @@ describe("persistent agent task runtime migration 0186", () => {
       "trg_agent_approval_owner_policy_guard",
       "trg_agent_approval_owner_task_mission_guard",
       "trg_agent_approval_owner_workload_guard",
+      "trg_agent_approval_owner_effect_state_guard",
+      "trg_agent_approval_owner_effect_time_guard",
+      "trg_agent_approval_owner_shape_guard",
       "trg_agent_approval_requires_live_owner_authority",
     ]);
     const humanProofTriggers = db.query<{ name: string; sql: string }, []>(
@@ -1379,17 +1383,22 @@ describe("persistent agent task runtime migration 0186", () => {
       "trg_agent_approval_human_reviewer_grant_guard",
       "trg_agent_approval_human_task_mission_guard",
       "trg_agent_approval_human_workload_guard",
+      "trg_agent_approval_human_effect_state_guard",
+      "trg_agent_approval_human_effect_time_guard",
+      "trg_agent_approval_human_shape_guard",
       "trg_agent_approval_requires_live_human_reviewer_authority",
     ]);
     for (const guard of ownerProofTriggers) {
       expect(guard.sql).toContain("NEW.authority_class='owner'");
-      if (guard.name !== "trg_agent_approval_owner_decision_transitions_effect") {
+      if (guard.name !== "trg_agent_approval_owner_decision_transitions_effect"
+        && guard.name !== "trg_agent_approval_owner_shape_guard") {
         expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
       }
     }
     for (const guard of humanProofTriggers) {
       expect(guard.sql).toContain("NEW.authority_class='human'");
-      if (guard.name !== "trg_agent_approval_human_decision_transitions_effect") {
+      if (guard.name !== "trg_agent_approval_human_decision_transitions_effect"
+        && guard.name !== "trg_agent_approval_human_shape_guard") {
         expect(guard.sql).toContain("e.effect_id=NEW.effect_id");
       }
     }
@@ -1598,7 +1607,7 @@ describe("persistent agent task runtime migration 0186", () => {
     // Demonstrate the prior 0326 flaw on the same persisted rows: each independent
     // predicate can be satisfied by a different row with the duplicate digest.
     db.exec("SAVEPOINT owner_approval_0326_split_guard_reproduction");
-    // Isolate the historical 0326 state inside this savepoint. Later 0327/0328
+    // Isolate the historical 0326 state inside this savepoint. Later 0327/0328/0329
     // approval and exact-effect guards must not mask the split-guard regression.
     db.exec(`
       DROP TRIGGER IF EXISTS trg_agent_approval_effect_identity_immutable;
@@ -1621,6 +1630,12 @@ describe("persistent agent task runtime migration 0186", () => {
       DROP TRIGGER IF EXISTS trg_agent_approval_human_workload_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_human_grant_guard;
       DROP TRIGGER IF EXISTS trg_agent_approval_human_policy_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_shape_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_state_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_owner_effect_time_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_shape_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_state_guard;
+      DROP TRIGGER IF EXISTS trg_agent_approval_human_effect_time_guard;
     `);
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0326_split_agent_approval_owner_authority_guards.sql"),"utf8"));
     expect(() => insertApproval("effect:approval-proof-owner")).not.toThrow();
@@ -1629,7 +1644,7 @@ describe("persistent agent task runtime migration 0186", () => {
     db.exec("ROLLBACK TO owner_approval_0326_split_guard_reproduction");
     db.exec("RELEASE owner_approval_0326_split_guard_reproduction");
 
-    // Migration 0327 restores one correlated proof: neither row alone binds
+    // Migration 0327 restores one exact-effect proof: neither row alone binds
     // owner status and task ancestry to the exact grant/capability/policy.
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_approval_requires_live_owner_authority'").all())
       .toHaveLength(1);
