@@ -2,6 +2,7 @@
 
 - Strengthened the competing different-key Worker RPC race assertion: beyond one winner/one safe rejection, unchanged original order facts, stock restoration, and exactly two adjustment/event rows, it now verifies ordered sequence numbers 1 and 2 plus cumulative original/remaining/cancelled conservation for gross commission, buyer/seller minor commission, and all three TAHAWY payer balances on both adjustment snapshots.
 - This is regression-test source only. No Worker, D1, Bun, or CI execution was performed; verification remains held.
+- Exact latest authored checkpoints for this continuation: cumulative commission/TAHAWY conservation assertions in the HTTP/RPC race (`d4edf5c866ae998967677b10d87c7e46682222b5`); synchronized triage/register updates (`d14ea2d939ab024267e13371fd4460595db6dd3b`, `5ede536eae851184b44fb593aebc4425578a00d4`).
 
 ---
 
