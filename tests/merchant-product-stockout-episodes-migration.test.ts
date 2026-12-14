@@ -809,3 +809,27 @@ test("0394 restores terminal restock guards with exact open-episode and legacy b
     db.close();
   }
 });
+
+
+test("0394 restores all external guards that reference the rebuilt route table", () => {
+  const db = createDatabase();
+  try {
+    const trigger = (name:string) => {
+      const row = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as {sql:string}|null;
+      if (!row) throw new Error(`missing trigger ${name}`);
+      return row.sql;
+    };
+    expect(trigger("trg_products_reject_replacement")).toContain("stockout_referral_routes terminal");
+    for (const name of [
+      "trg_pending_horizontal_eligibility_insert_guard",
+      "trg_horizontal_referral_eligibility_decision_insert_guard",
+    ]) {
+      expect(trigger(name)).toContain("JOIN stockout_referral_routes route");
+      expect(trigger(name)).toContain("route_episode.id=route.stockout_episode_id");
+    }
+  } finally {
+    db.close();
+  }
+});
