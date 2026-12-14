@@ -1,3 +1,12 @@
+## Continuation checkpoint — stockout episode timestamp invariant — 2026-12-14
+
+- Extended `tests/merchant-product-stockout-episodes-migration.test.ts` so its episode helper reads `opened_at`, and added a runtime SQLite case that depletes a verified merchant/canonical listing and requires the resulting open episode to have a nonempty timestamp accepted by SQLite `datetime()`.
+- This directly exercises migration 0391's explicit timestamp insert behavior. It is authored regression coverage only; no SQLite/Bun execution was performed.
+- The partial-cancellation HTTP/RPC harness also now covers an unclaimed guest order and competing different-key cancellation requests; those cases are authored but not executed.
+- Verification remains held. No test, migration replay, Worker, build, lint, typecheck, or CI workflow was run.
+
+---
+
 ## Continuation checkpoint — partial-cancellation race boundaries — 2026-12-14
 
 - Added a second HTTP/RPC concurrency case using two different idempotency keys against the same order after its first committed adjustment. Both callers compete to cancel one of the two remaining units; the harness requires exactly one success and one safe rejection, then checks original order facts, exactly two adjustments/events total, exactly two units of stock restoration total, and one remaining unit.
