@@ -1,3 +1,12 @@
+## Continuation checkpoint — partial-cancellation race boundaries — 2026-12-14
+
+- Added a second HTTP/RPC concurrency case using two different idempotency keys against the same order after its first committed adjustment. Both callers compete to cancel one of the two remaining units; the harness requires exactly one success and one safe rejection, then checks original order facts, exactly two adjustments/events total, exactly two units of stock restoration total, and one remaining unit.
+- This exercises the migration 0338/0353 sequence and remaining-quantity guards through the real Worker RPC path, complementing the existing same-key replay race. It is not an execution result.
+- Guest checkout remains separately covered: an authenticated customer cannot mutate an unclaimed order whose `customer_user_id` is NULL, and the D1 before/after state must remain unchanged.
+- Verification remains held. No HTTP/RPC, D1, Bun, build, lint, typecheck, or CI job was run.
+
+---
+
 ## Continuation checkpoint — guest checkout ownership boundary — 2026-12-14
 
 - Added a real Worker/D1 harness scenario to `scripts/test-http-rpc-security.mjs`: an authenticated customer attempts partial cancellation against the unclaimed guest-checkout fixture `rpc-order-own` (`customer_user_id IS NULL`). The request must fail through the ownership-scoped lookup; a before/after D1 assertion requires unchanged accepted status, original quantity and gross, product stock, adjustment count, and `partially_cancelled` event count.
