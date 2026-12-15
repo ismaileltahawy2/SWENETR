@@ -130,6 +130,7 @@ test("merchant dashboard aggregate and correlated reads require verified-IP thro
   expect(limiter).toBeGreaterThan(auth);
   expect(queryBatch).toBeGreaterThan(limiter);
   expect(handler).toContain("COUNT(orders.id) AS orders");
+  expect(handler).toContain("CASE WHEN json_valid(c.canonical_key) THEN json_extract(c.canonical_key,'$[2]') END");
 });
 
 
