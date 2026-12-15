@@ -14,6 +14,7 @@ const merchantUi = readFileSync(new URL("../src/routes/dashboard.tsx", import.me
 const nonAllocatingMinorProjectionMigration = readFileSync(new URL("../migrations/0349_non_allocating_minor_payer_projections.sql", import.meta.url), "utf8");
 const legacyProjectionCompatibilityMigration = readFileSync(new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url), "utf8");
 const nonAllocatingAdjustmentProjectionMigration = readFileSync(new URL("../migrations/0353_non_allocating_partial_cancellation_projection_constraints.sql", import.meta.url), "utf8");
+const splitTahawyPayerGuardMigration = readFileSync(new URL("../migrations/0396_split_partial_cancellation_tahawy_payer_guard.sql", import.meta.url), "utf8");
 const d1SmokeScript = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 const httpRpcScript = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
 
@@ -407,4 +408,29 @@ test("SQLite REPLACE cannot erase append-only partial-cancellation evidence", ()
   expect(replaceProtectionMigration).toContain("OLD.quantity_adjustment_id IS NOT NULL OR NEW.quantity_adjustment_id IS NOT NULL");
   expect(replaceProtectionMigration).toContain("trg_order_event_quantity_adjustment_no_delete");
   expect(replaceProtectionMigration).toContain("OLD.quantity_adjustment_id IS NOT NULL");
+});
+
+
+test("D1 smoke requires every bounded partial-cancellation TAHAWY payer guard from migration 0396", () => {
+  const guards = [
+    "trg_order_quantity_adjustment_exact_tahawy_payer_guard",
+    "trg_order_quantity_adjustment_exact_tahawy_required_fields",
+    "trg_order_quantity_adjustment_exact_tahawy_canonical_group_1",
+    "trg_order_quantity_adjustment_exact_tahawy_canonical_group_2",
+    "trg_order_quantity_adjustment_exact_tahawy_canonical_group_3",
+    "trg_order_quantity_adjustment_exact_tahawy_sequence_guard",
+    "trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard",
+  ];
+
+  for (const guard of guards) {
+    expect(splitTahawyPayerGuardMigration).toContain("CREATE TRIGGER " + guard);
+    expect(d1SmokeScript).toContain(guard);
+  }
+
+  expect(splitTahawyPayerGuardMigration).toContain("NEW.payer_rule_version IS NOT o.commission_payer_tahawy_rule_version");
+  expect(splitTahawyPayerGuardMigration).toContain("NEW.remaining_payer_commission_total_tahawy IS NULL");
+  expect(splitTahawyPayerGuardMigration).toContain("NEW.original_payer_commission_total_tahawy GLOB '*[^0-9]*'");
+  expect(splitTahawyPayerGuardMigration).toContain("NEW.cancelled_payer_seller_commission_tahawy GLOB '*[^0-9]*'");
+  expect(splitTahawyPayerGuardMigration).toContain("previous.sequence_number=NEW.sequence_number-1");
+  expect(splitTahawyPayerGuardMigration).toContain("o.commission_payer_tahawy_rule_version IS NULL");
 });
