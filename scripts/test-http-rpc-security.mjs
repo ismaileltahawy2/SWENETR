@@ -1626,7 +1626,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || merchantDashboard.body.includes('"salesMinor"')
     || !merchantDashboard.body.includes('"total_minor":"1000"')
     || !merchantDashboard.body.includes('"currency":"USD"')) {
-    throw new Error("Merchant dashboard must return fulfilled-order counts without summing currency minor units: " + merchantDashboard.body.slice(0, 1200));
+    throw new Error("Merchant dashboard must return fulfilled-order counts without summing currency minor units: " + merchantDashboard.body.slice(0, 1200) + "; Worker logs: " + logStream.join("").slice(-12000));
   }
   console.log("[http-rpc-security] merchant dashboard exposes fulfilled-order count and no cross-currency monetary scalar.");
 
