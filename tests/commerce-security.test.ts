@@ -542,7 +542,8 @@ test("merchant product and order reads are scoped to the authenticated merchant"
   expect(dashboard).toContain("p.currency_minor_unit_precision,p.currency_definition_version_id");
   expect(dashboard).toContain("WHERE products.owner_id=?");
   expect(dashboard).toContain(".bind(user.id)");
-  expect(dashboard).toContain("WHERE orders.merchant_id=?");
+  expect(dashboard).toContain("FROM orders o");
+  expect(dashboard).toContain("WHERE o.merchant_id=?");
   expect(dashboard).toContain("products.owner_id=orders.merchant_id");
 
   const deleteStart = api.indexOf("export const deleteMerchantProduct");
