@@ -1613,7 +1613,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (configuredOwnerLegacyGap.response.status >= 500 || configuredOwnerLegacyGap.okValue?.s !== 2) {
     throw new Error("Configured owner could not read the legacy order snapshot-gap inventory: " + configuredOwnerLegacyGap.body.slice(0, 900));
   }
-  const legacyGapStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;");
+  const legacyGapStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components) AS state;");
   if (legacyGapStateAfter !== legacyGapStateBefore) {
     throw new Error("Legacy snapshot-gap preview changed order or financial ledgers: before=" + legacyGapStateBefore + " after=" + legacyGapStateAfter);
   }
