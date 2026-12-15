@@ -676,7 +676,7 @@ if (!vaultTransitionWriter.includes("UPDATE orders SET status='fulfilled'") ||
     !fulfillmentHandler.includes("const fulfilledEventIndex=statements.length") ||
     !fulfillmentHandler.includes("const guardIndex=statements.length") ||
     !fulfillmentHandler.includes("const requiredChangeIndexes=[0,1,fulfilledEventIndex,guardIndex") ||
-    !fulfillmentHandler.includes("requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)") ||
+    !fulfillmentHandler.includes("requiredChangeIndexes.some(index => { const changes=Number(results[index]?.meta?.changes ?? Number.NaN); return index===0 ? changes<1 : changes!==1; })") ||
     !fulfillmentHandler.includes("const batchResultInvalid=!Array.isArray(results)") ||
     !fulfillmentHandler.includes("await db.batch(statements as never)") ||
     !vaultFulfillmentGuard.includes("event_type,note,actor_user_id") ||
