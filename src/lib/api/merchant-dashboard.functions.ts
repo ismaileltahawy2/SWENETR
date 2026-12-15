@@ -28,34 +28,79 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
         (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
         FROM products p LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(user.id).all<Product>(),
-    db.prepare(`SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text, products.title AS product_title, CASE WHEN orders.status='cancelled' THEN orders.quantity ELSE COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END AS cancelled_quantity, CASE WHEN orders.status='cancelled' THEN 0 ELSE orders.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END AS remaining_quantity,
-      orders.unit_price_minor*((CASE WHEN orders.status='cancelled' THEN 0 ELSE orders.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END)) AS remaining_total_minor,
-      CASE WHEN orders.commission_snapshot_required=1 AND orders.commission_payer_tahawy_rule_version IS NULL THEN CAST(((orders.unit_price_minor*((CASE WHEN orders.status='cancelled' THEN 0 ELSE orders.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END))*250+5000)/10000) AS INTEGER) END AS remaining_total_commission_minor,
-      CASE WHEN orders.commission_snapshot_required=1 AND orders.commission_payer_tahawy_rule_version IS NULL THEN
-        CASE WHEN orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0
-          ELSE CAST(CAST(((orders.unit_price_minor*((CASE WHEN orders.status='cancelled' THEN 0 ELSE orders.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END))*250+5000)/10000) AS INTEGER)/2 AS INTEGER) END
-      END AS remaining_seller_commission_minor,
-      CASE WHEN orders.commission_snapshot_required=1 AND orders.commission_payer_tahawy_rule_version IS NULL THEN
-        orders.unit_price_minor*((CASE WHEN orders.status='cancelled' THEN 0 ELSE orders.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END))
-        - CASE WHEN orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays' THEN 0
-          ELSE CAST(CAST(((orders.unit_price_minor*((CASE WHEN orders.status='cancelled' THEN 0 ELSE orders.quantity-COALESCE((SELECT SUM(a.accepted_quantity) FROM order_quantity_adjustments a WHERE a.order_id=orders.id),0) END))*250+5000)/10000) AS INTEGER)/2 AS INTEGER) END
-      END AS remaining_seller_net_minor,
-      CASE WHEN orders.commission_payer_tahawy_rule_version IS NOT NULL THEN
-        CASE WHEN orders.status='cancelled' THEN '0'
-          WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=orders.id)
-            THEN (SELECT a.remaining_payer_commission_total_tahawy FROM order_quantity_adjustments a WHERE a.order_id=orders.id AND a.payer_rule_version=orders.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
-          ELSE orders.commission_total_tahawy END END AS remaining_total_commission_tahawy,
-      CASE WHEN orders.commission_payer_tahawy_rule_version IS NOT NULL THEN
-        CASE WHEN orders.status='cancelled' THEN '0'
-          WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=orders.id)
-            THEN (SELECT a.remaining_payer_buyer_commission_tahawy FROM order_quantity_adjustments a WHERE a.order_id=orders.id AND a.payer_rule_version=orders.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
-          ELSE orders.buyer_commission_tahawy END END AS remaining_buyer_commission_tahawy,
-      CASE WHEN orders.commission_payer_tahawy_rule_version IS NOT NULL THEN
-        CASE WHEN orders.status='cancelled' THEN '0'
-          WHEN EXISTS(SELECT 1 FROM order_quantity_adjustments a WHERE a.order_id=orders.id)
-            THEN (SELECT a.remaining_payer_seller_commission_tahawy FROM order_quantity_adjustments a WHERE a.order_id=orders.id AND a.payer_rule_version=orders.commission_payer_tahawy_rule_version ORDER BY a.sequence_number DESC LIMIT 1)
-          ELSE orders.seller_commission_tahawy END END AS remaining_seller_commission_tahawy
-      FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50`).bind(user.id).all<MerchantDashboardOrderRow>(),
+    db.prepare(`WITH adjustment_totals AS (
+        SELECT order_id,SUM(accepted_quantity) AS accepted_quantity
+        FROM order_quantity_adjustments GROUP BY order_id
+      ),
+      latest_payer_adjustments AS (
+        SELECT order_id,payer_rule_version,
+          remaining_payer_commission_total_tahawy,
+          remaining_payer_buyer_commission_tahawy,
+          remaining_payer_seller_commission_tahawy
+        FROM (
+          SELECT a.*,
+            ROW_NUMBER() OVER (
+              PARTITION BY a.order_id,a.payer_rule_version
+              ORDER BY a.sequence_number DESC
+            ) AS adjustment_rank
+          FROM order_quantity_adjustments a
+        )
+        WHERE adjustment_rank=1
+      ),
+      order_balances AS (
+        SELECT o.*,
+          CASE WHEN o.status='cancelled' THEN o.quantity
+            ELSE COALESCE(a.accepted_quantity,0) END AS cancelled_quantity,
+          CASE WHEN o.status='cancelled' THEN 0
+            ELSE o.quantity-COALESCE(a.accepted_quantity,0) END AS remaining_quantity
+        FROM orders o
+        LEFT JOIN adjustment_totals a ON a.order_id=o.id
+        WHERE o.merchant_id=?
+      )
+      SELECT orders.*,CAST(orders.total_minor AS TEXT) AS total_minor_text,
+        products.title AS product_title,
+        orders.cancelled_quantity,orders.remaining_quantity,
+        orders.unit_price_minor*orders.remaining_quantity AS remaining_total_minor,
+        CASE WHEN orders.commission_snapshot_required=1
+          AND orders.commission_payer_tahawy_rule_version IS NULL
+          THEN CAST(((orders.unit_price_minor*orders.remaining_quantity*250+5000)/10000) AS INTEGER)
+        END AS remaining_total_commission_minor,
+        CASE WHEN orders.commission_snapshot_required=1
+          AND orders.commission_payer_tahawy_rule_version IS NULL
+          THEN CASE WHEN orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+            THEN 0
+            ELSE CAST(CAST(((orders.unit_price_minor*orders.remaining_quantity*250+5000)/10000) AS INTEGER)/2 AS INTEGER)
+          END
+        END AS remaining_seller_commission_minor,
+        CASE WHEN orders.commission_snapshot_required=1
+          AND orders.commission_payer_tahawy_rule_version IS NULL
+          THEN orders.unit_price_minor*orders.remaining_quantity
+            - CASE WHEN orders.commission_policy_version='commission-policy-v4-ordinary-250bp-buyer-pays'
+              THEN 0
+              ELSE CAST(CAST(((orders.unit_price_minor*orders.remaining_quantity*250+5000)/10000) AS INTEGER)/2 AS INTEGER)
+            END
+        END AS remaining_seller_net_minor,
+        CASE WHEN orders.commission_payer_tahawy_rule_version IS NOT NULL THEN
+          CASE WHEN orders.status='cancelled' THEN '0'
+            WHEN payer_adjustments.order_id IS NOT NULL THEN payer_adjustments.remaining_payer_commission_total_tahawy
+            ELSE orders.commission_total_tahawy END
+        END AS remaining_total_commission_tahawy,
+        CASE WHEN orders.commission_payer_tahawy_rule_version IS NOT NULL THEN
+          CASE WHEN orders.status='cancelled' THEN '0'
+            WHEN payer_adjustments.order_id IS NOT NULL THEN payer_adjustments.remaining_payer_buyer_commission_tahawy
+            ELSE orders.buyer_commission_tahawy END
+        END AS remaining_buyer_commission_tahawy,
+        CASE WHEN orders.commission_payer_tahawy_rule_version IS NOT NULL THEN
+          CASE WHEN orders.status='cancelled' THEN '0'
+            WHEN payer_adjustments.order_id IS NOT NULL THEN payer_adjustments.remaining_payer_seller_commission_tahawy
+            ELSE orders.seller_commission_tahawy END
+        END AS remaining_seller_commission_tahawy
+      FROM order_balances orders
+      JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id
+      LEFT JOIN latest_payer_adjustments payer_adjustments
+        ON payer_adjustments.order_id=orders.id
+        AND payer_adjustments.payer_rule_version=orders.commission_payer_tahawy_rule_version
+      ORDER BY orders.created_at DESC LIMIT 50`).bind(user.id).all<MerchantDashboardOrderRow>(),
     db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN 1 ELSE 0 END) AS fulfilledOrders FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;fulfilledOrders:number|null}>()
   ]);
   if (products.success !== true || !Array.isArray(products.results)
