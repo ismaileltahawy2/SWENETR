@@ -414,7 +414,10 @@ if (!customerOrderSnapshots.includes("CAST(o.total_minor AS TEXT) AS total_minor
     !customerOrderSnapshots.includes("o.buyer_payable_total_minor") ||
     !customerOrderSnapshots.includes("o.commission_policy_version") ||
     !customerOrderSnapshots.includes("return { ok: true as const, orders: result.results.map(projectCustomerOrderPayerFields) }") ||
-    !merchantDashboardHandler.includes("SELECT orders.*, CAST(orders.total_minor AS TEXT) AS total_minor_text")) {
+    !merchantDashboardHandler.includes("SELECT orders.*,CAST(orders.total_minor AS TEXT) AS total_minor_text") ||
+    !merchantDashboardHandler.includes("order_balances AS") ||
+    !merchantDashboardHandler.includes("latest_payer_adjustments AS") ||
+    !merchantDashboardHandler.includes("orders.remaining_quantity")) {
   failures.push("Customer and merchant order retrieval must return saved gross and payer snapshots, deriving only the explicitly versioned remaining-quantity values");
 }
 if (!merchantGrossSnapshotMigration.includes("trg_orders_no_replace_order_identity") ||
