@@ -486,10 +486,13 @@ describe("persistent agent task runtime migration 0186", () => {
 
   async function createNoApprovalAuthorizationFixture(prefix: string) {
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
-    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+    const adapter=makeD1Adapter(db);
+    const dispatch=await dispatchAgentTask(adapter,principal,{
       taskId:"task:test",idempotencyKey:`dispatch:${prefix}:idem`,dispatchLifetimeSeconds:180,
     });
-    if(dispatch.status!=="dispatched") throw new Error(`Fixture dispatch failed: ${dispatch.status}`);
+    if(dispatch.status!=="dispatched") {
+      throw new Error(`Fixture dispatch failed: ${dispatch.status}; batchError=${adapter.lastBatchError() ?? "none"}; batchSql=${adapter.lastBatchSql() ?? "none"}; prepareError=${adapter.lastPrepareError() ?? "none"}`);
+    }
     const claimed=await claimAgentTask(makeD1Adapter(db),{
       taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
       agentId:"agent:test",idempotencyKey:`claim:${prefix}:idem`,leaseDurationSeconds:180,
