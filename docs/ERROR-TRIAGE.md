@@ -1748,3 +1748,6 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Updated both effective-schema trigger inventories to require all seven trigger names. Added a regression contract in `tests/partial-order-cancellation.test.ts` that checks the seven migration definitions, their key payer/required-field/canonical-integer/sequence/legacy-absence predicates, and their presence in the D1 harness.
 - Commits: `8ab0f7b3fdedffb0c7aa21c785fd3acf1c7b662d` (D1 inventory) and `e6d70fe3c61bbb9693b68bd39626375d02053311` (regression contract).
 - Static review only. No Bun test, D1 replay, HTTP/RPC Worker, lint, typecheck, build, or Android verification was run. The explicit verification hold remains active; skipped jobs and source assertions are not runtime acceptance.
+
+
+- Follow-up strengthening: the D1 harness now reads the installed SQL body for each of the seven 0396 triggers and requires its specific payer identity, required-field, canonical-integer, sequence-continuity, or legacy-absence predicate. The regression contract also locks those seven SQL fragments into the harness. Commits: `76916082f19be644b660ac6861b5c05bebfb6ca0` (effective SQL checks) and `59d29e3956fec31fe90f1056359fcc24334ff5f5` (contract assertions). Static review only; runtime verification remains held.
