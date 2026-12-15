@@ -1870,11 +1870,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           ...(v4TahawyCommitIndex>=0?[v4TahawyCommitIndex]:[])];
         const failedBatchResults=Array.isArray(results)
           ? results.map((result,index)=>({index,success:result?.success===true,error:result?.error??null,changes:result?.meta?.changes??null}))
-            .filter(result=>!result.success||result.error!==null||requiredChangeIndexes.includes(result.index)&&Number(result.changes??Number.NaN)!==1)
+            .filter(result=>!result.success||result.error!==null||requiredChangeIndexes.includes(result.index)&&(result.index===0?Number(result.changes??Number.NaN)<1:Number(result.changes??Number.NaN)!==1))
           : [];
         const batchResultInvalid=!Array.isArray(results) || results.length !== statements.length
           || results.some(result => result.success !== true)
-          || requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1);
+          || requiredChangeIndexes.some(index => { const changes=Number(results[index]?.meta?.changes ?? Number.NaN); return index===0 ? changes<1 : changes!==1; });
         if(batchResultInvalid){
           console.error("[order-fulfillment] pending-vault atomic batch returned incomplete results",
             JSON.stringify({statementCount:statements.length,resultCount:Array.isArray(results)?results.length:null,
