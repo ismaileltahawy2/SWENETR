@@ -44,7 +44,7 @@ const expectedTriggerNames = [
   "trg_order_quantity_adjustment_exact_tahawy_gross_arithmetic",
 ] as const;
 
-test("migration 0353 installs the complete, unique 19-trigger guard set", () => {
+test("migration 0353 installs the complete, unique 25-trigger guard set", () => {
   expect(triggerNames).toEqual(expectedTriggerNames);
   expect(new Set(triggerNames).size).toBe(25);
 });
@@ -80,7 +80,7 @@ test("migration 0353 binds exact TAHAWY payer rows to the immutable order snapsh
     "NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NOT NEW.adjustment_cancelled_payer_seller_commission_tahawy",
   ]) expect(body).toContain(clause);
 
-  const absenceGuard = body.slice(body.lastIndexOf("OR ("));
+  const absenceGuard = trigger("trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard");
   expect(absenceGuard).toContain("commission_payer_tahawy_rule_version IS NULL");
   for (const column of [
     "payer_rule_version",
