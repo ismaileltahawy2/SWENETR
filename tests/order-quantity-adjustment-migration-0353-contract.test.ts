@@ -72,10 +72,10 @@ test("migration 0353 binds exact TAHAWY payer rows to the immutable order snapsh
   for (const clause of [
     "commission_payer_tahawy_rule_version<>'commission-payer-v3-equal-125bp-tahawy'",
     "NEW.payer_rule_version IS NOT o.commission_payer_tahawy_rule_version",
-    "NEW.original_payer_commission_total_tahawy IS o.commission_total_tahawy",
-    "NEW.original_payer_buyer_commission_tahawy IS o.buyer_commission_tahawy",
-    "NEW.original_payer_seller_commission_tahawy IS o.seller_commission_tahawy",
-    "NEW.original_payer_buyer_commission_tahawy IS NEW.original_payer_seller_commission_tahawy",
+    "NEW.original_payer_commission_total_tahawy IS NOT o.commission_total_tahawy",
+    "NEW.original_payer_buyer_commission_tahawy IS NOT o.buyer_commission_tahawy",
+    "NEW.original_payer_seller_commission_tahawy IS NOT o.seller_commission_tahawy",
+    "NEW.original_payer_buyer_commission_tahawy IS NOT NEW.original_payer_seller_commission_tahawy",
     "NEW.remaining_payer_buyer_commission_tahawy IS NEW.remaining_payer_seller_commission_tahawy",
     "NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NEW.adjustment_cancelled_payer_seller_commission_tahawy",
   ]) expect(body).toContain(clause);
