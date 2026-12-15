@@ -105,6 +105,11 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   ]);
   if (products.success !== true || !Array.isArray(products.results)
     || orders.success !== true || !Array.isArray(orders.results) || stats === null) {
+    console.error("[merchant-dashboard] D1 read failure", JSON.stringify({
+      products: products.success === true ? null : products.error ?? "unsuccessful result",
+      orders: orders.success === true ? null : orders.error ?? "unsuccessful result",
+      stats: stats === null ? "no row returned" : null,
+    }));
     return {user,products:[] as Product[],orders:[] as Order[],stats:emptyStats,readError:true as const};
   }
   const projectedOrders = orders.results.map(({ total_minor_text, ...order }) => {
@@ -113,7 +118,8 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
     return projectMerchantOrderPayerFields(row);
   });
   return { user, products: products.results, orders: projectedOrders, stats: { products: stats.products ?? 0, orders: stats.orders ?? 0, pending: stats.pending ?? 0, fulfilledOrders: stats.fulfilledOrders ?? 0 }, readError:false as const };
-  } catch {
+  } catch (error) {
+    console.error("[merchant-dashboard] unexpected read failure", error instanceof Error ? error.message : String(error));
     return {user,products:[] as Product[],orders:[] as Order[],stats:emptyStats,readError:true as const};
   }
 });
