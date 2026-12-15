@@ -17,9 +17,14 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: false as const };
   const db = requireDb();
   const ip = requestIp();
-  if (!ip) return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: true as const };
+  if (!ip) {
+    console.error("[merchant-dashboard] request IP unavailable");
+    return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: true as const };
+  }
   const rateKey = await digestKey("merchant-dashboard-read:" + user.id + ":" + ip);
-  if (await incrementRateLimit(db, rateKey) > 60) {
+  const requestCount = await incrementRateLimit(db, rateKey);
+  if (requestCount > 60) {
+    console.error("[merchant-dashboard] read rate limit exceeded", JSON.stringify({ requestCount }));
     return { user, products: [] as Product[], orders: [] as Order[], stats: emptyStats, readError: true as const };
   }
   const [products, orders, stats] = await Promise.all([
