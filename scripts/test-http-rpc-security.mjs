@@ -835,11 +835,12 @@ function isControlledBusinessDenial(result) {
     && payload.message.length > 0;
 }
 
-async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
+async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
     "x-tsr-serverFn": "true",
     accept: "application/json",
   };
+  if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
