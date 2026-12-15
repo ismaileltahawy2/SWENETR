@@ -76,8 +76,8 @@ test("migration 0353 binds exact TAHAWY payer rows to the immutable order snapsh
     "NEW.original_payer_buyer_commission_tahawy IS NOT o.buyer_commission_tahawy",
     "NEW.original_payer_seller_commission_tahawy IS NOT o.seller_commission_tahawy",
     "NEW.original_payer_buyer_commission_tahawy IS NOT NEW.original_payer_seller_commission_tahawy",
-    "NEW.remaining_payer_buyer_commission_tahawy IS NEW.remaining_payer_seller_commission_tahawy",
-    "NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NEW.adjustment_cancelled_payer_seller_commission_tahawy",
+    "NEW.remaining_payer_buyer_commission_tahawy IS NOT NEW.remaining_payer_seller_commission_tahawy",
+    "NEW.adjustment_cancelled_payer_buyer_commission_tahawy IS NOT NEW.adjustment_cancelled_payer_seller_commission_tahawy",
   ]) expect(body).toContain(clause);
 
   const absenceGuard = body.slice(body.lastIndexOf("OR ("));
