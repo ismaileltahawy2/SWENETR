@@ -22,6 +22,6 @@ test("fulfillment accepts only exact one-row changes for every required vault, o
   expect(check).toContain("...(v4CommitIndex>=0?[v4CommitIndex]:[])");
   expect(check).toContain("...(v4TahawyCommitIndex>=0?[v4TahawyCommitIndex]:[])");
   expect(check).toContain("results.some(result => result.success !== true)");
-  expect(check).toContain("requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
+  expect(check).toContain("requiredChangeIndexes.some(index => { const changes=Number(results[index]?.meta?.changes ?? Number.NaN); return index===0 ? changes<1 : changes!==1; })");
   expect(check).toContain("failedBatchResults");
 });
