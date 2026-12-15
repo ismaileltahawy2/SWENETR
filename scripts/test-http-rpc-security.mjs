@@ -1620,7 +1620,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] legacy order snapshot-gap inventory denied non-owner, allowed configured owner, and performed no order or financial writes.");
 
-  const merchantDashboard = await getServerFunction(merchantDashboardId, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  const merchantDashboard = await getServerFunction(merchantDashboardId, { cookie: "swenetr_session=rpc-session-merchant-a", clientIp: "198.51.100.43" });
   if (merchantDashboard.response.status >= 500
     || !merchantDashboard.body.includes('"fulfilledOrders"')
     || merchantDashboard.body.includes('"salesMinor"')
