@@ -103,7 +103,7 @@ test("V4 plan statements share the order fulfillment D1 batch after route eviden
   expect(batch).toBeGreaterThan(terminalGuard);
   expect(fulfillment).toContain("...(v4CommitIndex>=0?[v4CommitIndex]:[])");
   expect(fulfillment).toContain("...(v4TahawyCommitIndex>=0?[v4TahawyCommitIndex]:[])");
-  expect(fulfillment).toContain("requiredChangeIndexes.some(index => Number(results[index]?.meta?.changes ?? Number.NaN) !== 1)");
+  expect(fulfillment).toContain("requiredChangeIndexes.some(index => { const changes=Number(results[index]?.meta?.changes ?? Number.NaN); return index===0 ? changes<1 : changes!==1; })");
   expect(fulfillment).toContain("verticalPoolTahawy:BigInt(tahawyPlan.referralTreeTahawy)");
   expect(fulfillment).toContain("horizontalPoolTahawy:BigInt(tahawyPlan.transactionReferralTahawy)");
 });
