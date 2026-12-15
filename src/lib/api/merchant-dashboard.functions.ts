@@ -31,7 +31,7 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
     db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_unit_precision,p.currency_definition_version_id,CASE WHEN c.registry_status='active' AND c.definition_version_id=p.currency_definition_version_id THEN 1 ELSE 0 END AS currency_definition_is_current,p.stock,p.status,p.created_at,p.canonical_product_id,
         (SELECT COUNT(*) FROM orders o WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales,
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
-        (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
+        (SELECT CASE WHEN json_valid(c.canonical_key) THEN json_extract(c.canonical_key,'$[2]') END FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
         FROM products p LEFT JOIN currency_definition_registry_current c ON c.currency_code=p.currency WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(user.id).all<Product>(),
     db.prepare(`WITH adjustment_totals AS (
         SELECT order_id,SUM(accepted_quantity) AS accepted_quantity
