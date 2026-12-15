@@ -1739,3 +1739,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added forward migration 0394 to rebuild the route table with uniqueness on `(original_product_id, stockout_episode_id, attempt_no)`, scope sequence and prior-notification guards to the exact episode, and scope REPLACE rejection to the exact episode. Updated the route-creation API to count attempts by both original listing and open episode. Historical rows and child-ledger foreign keys are retained and checked during the rebuild.
 - Added focused regression assertions for the new schema and all three episode-scoped guards, and added matching D1 smoke-harness assertions. The previous CI result is the baseline only; no verification pass is claimed for these corrections until the exact new head completes the relevant gates.
 - D1 migration replay, HTTP/RPC Worker execution, full suite, Android, and build remain pending. Do not merge or deploy based on the earlier 2,540/4 baseline.
+
+
+## 2026-12-15 — migration 0396 D1 acceptance inventory gap
+
+- Migration 0396 replaces the monolithic partial-cancellation TAHAWY payer predicate with seven bounded triggers to avoid SQLite expression-tree depth failures.
+- Static review found that `scripts/test-d1-local.sh` required only the primary payer trigger and did not require the six companion triggers. A partial or incomplete application of 0396 could therefore evade the D1 smoke inventory.
+- Updated both effective-schema trigger inventories to require all seven trigger names. Added a regression contract in `tests/partial-order-cancellation.test.ts` that checks the seven migration definitions, their key payer/required-field/canonical-integer/sequence/legacy-absence predicates, and their presence in the D1 harness.
+- Commits: `8ab0f7b3fdedffb0c7aa21c785fd3acf1c7b662d` (D1 inventory) and `e6d70fe3c61bbb9693b68bd39626375d02053311` (regression contract).
+- Static review only. No Bun test, D1 replay, HTTP/RPC Worker, lint, typecheck, build, or Android verification was run. The explicit verification hold remains active; skipped jobs and source assertions are not runtime acceptance.
