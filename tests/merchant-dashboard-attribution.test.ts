@@ -123,7 +123,8 @@ test("merchant dashboard aggregate and correlated reads require verified-IP thro
   const queryBatch = handler.indexOf("const [products, orders, stats] = await Promise.all([");
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain("requestIp()");
-  expect(handler).toContain("incrementRateLimit(db, rateKey) > 60");
+  expect(handler).toContain("incrementRateLimit(db, rateKey)");
+  expect(handler).toContain("requestCount > 60");
   expect(handler).toContain("LIMIT 50");
   expect(auth).toBeGreaterThanOrEqual(0);
   expect(limiter).toBeGreaterThan(auth);
