@@ -433,4 +433,11 @@ test("D1 smoke requires every bounded partial-cancellation TAHAWY payer guard fr
   expect(splitTahawyPayerGuardMigration).toContain("NEW.cancelled_payer_seller_commission_tahawy GLOB '*[^0-9]*'");
   expect(splitTahawyPayerGuardMigration).toContain("previous.sequence_number=NEW.sequence_number-1");
   expect(splitTahawyPayerGuardMigration).toContain("o.commission_payer_tahawy_rule_version IS NULL");
+  expect(d1SmokeScript).toContain("NEW.original_payer_buyer_commission_tahawy IS NOT NEW.original_payer_seller_commission_tahawy");
+  expect(d1SmokeScript).toContain("NEW.remaining_payer_commission_total_tahawy IS NULL");
+  expect(d1SmokeScript).toContain("NEW.original_payer_commission_total_tahawy GLOB '*[^0-9]*'");
+  expect(d1SmokeScript).toContain("NEW.remaining_payer_commission_total_tahawy GLOB '*[^0-9]*'");
+  expect(d1SmokeScript).toContain("NEW.cancelled_payer_seller_commission_tahawy GLOB '*[^0-9]*'");
+  expect(d1SmokeScript).toContain("previous.sequence_number=NEW.sequence_number-1");
+  expect(d1SmokeScript).toContain("o.commission_payer_tahawy_rule_version IS NULL");
 });
