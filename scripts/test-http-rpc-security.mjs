@@ -1621,12 +1621,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   console.log("[http-rpc-security] legacy order snapshot-gap inventory denied non-owner, allowed configured owner, and performed no order or financial writes.");
 
   const merchantDashboard = await getServerFunction(merchantDashboardId, { cookie: "swenetr_session=rpc-session-merchant-a", clientIp: "198.51.100.43" });
+  const merchantDashboardPayload = merchantDashboard.okValue?.v;
+  const merchantDashboardOrders = Array.isArray(merchantDashboardPayload?.orders) ? merchantDashboardPayload.orders : [];
+  const merchantDashboardHasUsdSnapshot = merchantDashboardOrders.some((order) => order.total_minor === "1000" && order.currency === "USD");
   if (merchantDashboard.response.status >= 500
-    || !merchantDashboard.body.includes('"fulfilledOrders"')
-    || merchantDashboard.body.includes('"salesMinor"')
-    || !merchantDashboard.body.includes('"total_minor":"1000"')
-    || !merchantDashboard.body.includes('"currency":"USD"')) {
-    throw new Error("Merchant dashboard must return fulfilled-order counts without summing currency minor units: " + merchantDashboard.body.slice(0, 1200) + "; Worker logs: " + logStream.join("").slice(-12000));
+    || merchantDashboard.okValue?.s !== 2
+    || typeof merchantDashboardPayload?.stats?.fulfilledOrders !== "number"
+    || JSON.stringify(merchantDashboardPayload ?? null).includes('"salesMinor"')
+    || !merchantDashboardHasUsdSnapshot) {
+    throw new Error("Merchant dashboard must return fulfilled-order counts without summing currency minor units: " + JSON.stringify({
+      httpStatus: merchantDashboard.response.status,
+      transportStatus: merchantDashboard.okValue?.s ?? null,
+      readError: merchantDashboardPayload?.readError ?? null,
+      stats: merchantDashboardPayload?.stats ?? null,
+      orderSample: merchantDashboardOrders.slice(0, 8).map((order) => ({ id: order.id, total_minor: order.total_minor, currency: order.currency })),
+      hasUsdSnapshot: merchantDashboardHasUsdSnapshot,
+    }) + "; Worker logs: " + logStream.join("").slice(-12000));
   }
   console.log("[http-rpc-security] merchant dashboard exposes fulfilled-order count and no cross-currency monetary scalar.");
 
