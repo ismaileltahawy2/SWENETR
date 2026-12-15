@@ -709,6 +709,12 @@ for TRIGGER in \
   trg_order_quantity_adjustment_no_update \
   trg_order_quantity_adjustment_no_delete \
   trg_order_quantity_adjustment_exact_tahawy_payer_guard \
+  trg_order_quantity_adjustment_exact_tahawy_required_fields \
+  trg_order_quantity_adjustment_exact_tahawy_canonical_group_1 \
+  trg_order_quantity_adjustment_exact_tahawy_canonical_group_2 \
+  trg_order_quantity_adjustment_exact_tahawy_canonical_group_3 \
+  trg_order_quantity_adjustment_exact_tahawy_sequence_guard \
+  trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard \
   trg_order_quantity_adjustment_exact_tahawy_conservation \
   trg_order_quantity_adjustment_parent_identity_guard \
   trg_order_quantity_adjustment_sequence_quantity_guard \
@@ -2493,6 +2499,12 @@ for TRIGGER in \
   trg_commission_ledger_capture_exact_tahawy_payers \
   trg_commission_ledger_capture_vault \
   trg_order_quantity_adjustment_exact_tahawy_payer_guard \
+  trg_order_quantity_adjustment_exact_tahawy_required_fields \
+  trg_order_quantity_adjustment_exact_tahawy_canonical_group_1 \
+  trg_order_quantity_adjustment_exact_tahawy_canonical_group_2 \
+  trg_order_quantity_adjustment_exact_tahawy_canonical_group_3 \
+  trg_order_quantity_adjustment_exact_tahawy_sequence_guard \
+  trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard \
   trg_orders_exact_tahawy_payer_arithmetic \
   trg_orders_exact_tahawy_activation_gross_arithmetic \
   trg_commission_pending_vault_exact_tahawy_arithmetic \
@@ -2906,4 +2918,4 @@ bun test \
   tests/stockout-route-currency-registry-guards.test.ts \
   tests/stockout-terminal-hide-episode-scope.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, exact-episode terminal-hide isolation, and migration 0395 route-eligibility/terminal-hide guards are installed."
+echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, exact-episode terminal-hide isolation, migration 0395 route-eligibility/terminal-hide guards, and all seven bounded migration 0396 partial-cancellation TAHAWY payer guards are installed."
