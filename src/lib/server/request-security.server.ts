@@ -6,10 +6,18 @@ export async function digestKey(value: string) {
   return btoa(String.fromCharCode(...new Uint8Array(digest)));
 }
 
+export function normalizeRequestIp(headerValue: string | null | undefined): string | null {
+  // Treat absent and whitespace-only values as unavailable, and normalize
+  // harmless surrounding whitespace so one client cannot split its limiter
+  // bucket across multiple textual representations of the same address.
+  if (typeof headerValue !== "string") return null;
+  const normalized = headerValue.trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
 export function requestIp(): string | null {
   // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
-  const ip = getRequestHeader("cf-connecting-ip");
-  return ip && ip.trim() ? ip : null;
+  return normalizeRequestIp(getRequestHeader("cf-connecting-ip"));
 }
 
 export async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
