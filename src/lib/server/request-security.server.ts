@@ -7,8 +7,6 @@ export async function digestKey(value: string) {
   return btoa(String.fromCharCode(...new Uint8Array(digest)));
 }
 
-
-
 export function requestIp(): string | null {
   // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
   return normalizeRequestIp(getRequestHeader("cf-connecting-ip"));
