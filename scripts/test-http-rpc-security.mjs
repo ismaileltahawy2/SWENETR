@@ -2305,7 +2305,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // request cannot faithfully represent an absent edge header in this harness.
   // Exercise the exact pure normalization function used by requestIp instead
   // of relying on a brittle source-code regular expression.
-  for (const missingIp of [null, undefined, "", "   ", "\\t\\r\\n"]) {
+  for (const missingIp of [null, undefined, "", "   ", "\t\r\n"]) {
     if (normalizeRequestIp(missingIp) !== null) {
       throw new Error("requestIp normalization must reject absent and whitespace-only client-IP headers.");
     }
@@ -3640,6 +3640,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   );
   if (crossSiteFetchMetadata.response.status !== 403 || !isRejectedServerFunctionResult(crossSiteFetchMetadata)) {
     throw new Error("Cross-site Fetch Metadata without Origin/Referer was not rejected with HTTP 403.");
+  }
+  const conflictingFetchMetadata = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", includeOrigin: false, includeReferer: true, secFetchSite: "cross-site" },
+  );
+  if (conflictingFetchMetadata.response.status !== 403 || !isRejectedServerFunctionResult(conflictingFetchMetadata)) {
+    throw new Error("Cross-site Fetch Metadata was incorrectly overridden by a same-origin Referer.");
   }
   const rejectedOriginMutationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-own') FROM orders WHERE id='rpc-order-own';"]);
