@@ -801,12 +801,14 @@ function decodeOkValue(wire) {
     const hasResult = Object.prototype.hasOwnProperty.call(decodedWire, "result");
     const hasTransportError = Object.prototype.hasOwnProperty.call(decodedWire, "error");
     if (hasResult || hasTransportError) {
-      // Start signals a thrown value by the presence of the "error" key,
-      // including when the thrown value itself is undefined, null, false, or 0.
+      // TanStack Start serializes the { result, error, context } envelope for
+      // successful calls too, with error: undefined. The result key is the
+      // discriminator for success; an error-only envelope is a thrown value,
+      // including when that thrown value is undefined, null, false, or 0.
       return {
         t: 2,
-        s: hasTransportError ? 3 : 2,
-        v: hasTransportError ? decodedWire.error : decodedWire.result,
+        s: hasResult ? 2 : 3,
+        v: hasResult ? decodedWire.result : decodedWire.error,
       };
     }
   }
@@ -892,6 +894,17 @@ async function assertSerovalReferenceDecoding() {
     || typeof decoded.v.serverFunction !== "function"
     || decoded.v.serverFunction.serverFnMeta?.id !== "rpc-test-server-function") {
     throw new Error("Seroval RPC decoder must restore shared references and TanStack Start server-function adapters.");
+  }
+
+  const successfulEnvelopeWithUndefinedErrorWire = await toCrossJSONAsync({
+    result: { ok: true, message: "successful fulfillment" },
+    error: undefined,
+    context: null,
+  });
+  const successfulEnvelopeWithUndefinedError = decodeOkValue(successfulEnvelopeWithUndefinedErrorWire);
+  if (successfulEnvelopeWithUndefinedError?.s !== 2
+    || successfulEnvelopeWithUndefinedError.v?.ok !== true) {
+    throw new Error("TanStack Start success envelopes with an explicit undefined error field must remain successful RPC results.");
   }
 
   const businessDenialWire = await toCrossJSONAsync({
