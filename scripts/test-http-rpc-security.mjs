@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
+import { defaultSerovalPlugins } from "@tanstack/react-router/ssr/client";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
@@ -771,7 +772,7 @@ function decodeOkValue(wire) {
   // TanStack Start returns a Seroval cross-reference node, not a toJSON tree.
   // Use the matching cross-reference reader so shared references in the result
   // envelope are resolved before the HTTP/RPC assertions inspect the payload.
-  const decodedWire = fromCrossJSON(wire, {});
+  const decodedWire = fromCrossJSON(wire, { plugins: defaultSerovalPlugins });
   if (decodedWire && typeof decodedWire === "object"
     && Object.prototype.hasOwnProperty.call(decodedWire, "result")) {
     const transportError = decodedWire.error;
