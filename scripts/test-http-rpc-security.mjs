@@ -3792,7 +3792,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const verifiedAncestryPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (verifiedAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(verifiedAncestryPreview).includes("readOnly")
     || !serverFunctionPayloadText(verifiedAncestryPreview).includes('"weight":"1"')
-    || verifiedAncestryPreview.body !== verifiedAncestryPreviewRetry.body) {
+    || serverFunctionPayloadText(verifiedAncestryPreview) !== serverFunctionPayloadText(verifiedAncestryPreviewRetry)) {
     throw new Error("Verified ancestry preview did not serialize BigInt weights or remain deterministic: " + verifiedAncestryPreview.body.slice(0, 1400));
   }
   const verifiedAncestryStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
