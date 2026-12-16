@@ -599,10 +599,10 @@ function runWrangler(args) {
   });
 }
 
-function runD1ScalarValue(command) {
+function runD1ScalarValue(command, databaseConfigPath = configPath) {
   const output = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
-    "--config", configPath, "--json", "--command", command,
+    "--config", databaseConfigPath, "--json", "--command", command,
   ]);
   let payload;
   try { payload = JSON.parse(output); } catch {
@@ -5034,7 +5034,7 @@ INSERT INTO orders (
   if (crossAccountV3CompensationRequest.response.status>=500 || !isRejectedServerFunctionResult(crossAccountV3CompensationRequest)) {
     throw new Error("A different account opened compensation for another user's V3 claim: "+crossAccountV3CompensationRequest.body.slice(0,1000));
   }
-  const v3BudgetStateBeforeCompensation=runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",v3ConfigPath,"--command","SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries);"]);
+  const v3BudgetStateBeforeCompensation = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries);", v3ConfigPath);
   const v3CompensationRequest = await postServerFunction(
     requestTahawyCompensationId,v3CompensationRequestPayload,
     {cookie:"swenetr_session=rpc-session-referrer-v3"},
@@ -5101,7 +5101,7 @@ INSERT INTO orders (
   if(v3CompensationFields.length!==11 || v3CompensationFields[0]!=="1" || v3CompensationFields[1]!=="1" || v3CompensationFields[2]!=="1" || v3CompensationFields[3]!=="1" || v3CompensationFields[4]!=="1" || v3CompensationFields[5]!==String(v3ExpectedCashReturnCount) || v3CompensationFields[6]!=="1" || v3CompensationFields[7]!=="reserved" || v3CompensationFields[8]!=="held" || v3CompensationFields[9]!=="1" || v3CompensationFields[10]!=="0") {
     throw new Error("Cash-backed V3 compensation did not atomically reverse the claim, return only its exact line amounts, and preserve remaining reserve/hold backing: "+v3CompensationState+"; source amount="+v3CashAmountState);
   }
-  const v3BudgetStateAfterCompensation=runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",v3ConfigPath,"--command","SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries);"]);
+  const v3BudgetStateAfterCompensation = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries);", v3ConfigPath);
   const compactBudgetState=(output)=>output.match(/([0-9]+\|[0-9]+\|[0-9]+)/)?.[1];
   if(!compactBudgetState(v3BudgetStateBeforeCompensation) || compactBudgetState(v3BudgetStateBeforeCompensation)!==compactBudgetState(v3BudgetStateAfterCompensation)) {
     throw new Error("V3 compensation changed Budget Surplus: before="+v3BudgetStateBeforeCompensation+" after="+v3BudgetStateAfterCompensation);
