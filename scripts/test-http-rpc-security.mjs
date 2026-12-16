@@ -599,6 +599,41 @@ function runWrangler(args) {
   });
 }
 
+function runD1ScalarValue(command) {
+  const output = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--json", "--command", command,
+  ]);
+  let payload;
+  try { payload = JSON.parse(output); } catch {
+    throw new Error("D1 JSON scalar query returned invalid JSON: " + output.slice(0, 500));
+  }
+  const rows = [];
+  function collect(value) {
+    if (Array.isArray(value)) {
+      for (const item of value) collect(item);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value.results)) {
+      rows.push(...value.results);
+      return;
+    }
+    for (const item of Object.values(value)) collect(item);
+  }
+  collect(payload);
+  if (rows.length !== 1 || !rows[0] || typeof rows[0] !== "object") {
+    throw new Error("D1 JSON scalar query expected exactly one result row; received " + rows.length);
+  }
+  const columns = Object.keys(rows[0]);
+  if (columns.length !== 1) {
+    throw new Error("D1 JSON scalar query expected exactly one result column; received " + columns.length);
+  }
+  const value = rows[0][columns[0]];
+  if (value === null || value === undefined) throw new Error("D1 JSON scalar query returned a null scalar.");
+  return String(value);
+}
+
 function runD1ScalarState(command) {
   const output = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
@@ -1701,8 +1736,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] historical commission batch preview denied non-owner, allowed configured owner, and performed no writes.");
 
-  const missingRestatementPreviewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries) AS state;"]);
+  const missingRestatementPreviewStateBefore = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries) AS state;");
   const nonOwnerPersistedPreview = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-missing-historical-allocation" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerPersistedPreview.response.status >= 500 || !isRejectedServerFunctionResult(nonOwnerPersistedPreview)) {
     throw new Error("Non-owner was not denied historical preview persistence: " + nonOwnerPersistedPreview.body.slice(0, 900));
@@ -1711,15 +1745,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (ownerMissingSourcePreview.response.status >= 500 || !serverFunctionPayloadText(ownerMissingSourcePreview).includes("سجل العمولة التاريخي غير موجود")) {
     throw new Error("Owner historical preview request did not fail closed for a missing source allocation: HTTP " + ownerMissingSourcePreview.response.status + " " + ownerMissingSourcePreview.body.slice(0, 900));
   }
-  const missingRestatementPreviewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries) AS state;"]);
+  const missingRestatementPreviewStateAfter = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries) AS state;");
   if (missingRestatementPreviewStateAfter !== missingRestatementPreviewStateBefore) {
     throw new Error("Missing-source historical preview attempt wrote preview or financial records: before=" + missingRestatementPreviewStateBefore + " after=" + missingRestatementPreviewStateAfter);
   }
   console.log("[http-rpc-security] historical preview persistence denied non-owner and rejected missing source without any preview or financial writes.");
 
-  const historicalFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const historicalFinancialStateBefore = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;");
   const persistedLegacyPreview = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (persistedLegacyPreview.response.status >= 500
     || !serverFunctionPayloadText(persistedLegacyPreview).includes("balanced")
@@ -1732,8 +1764,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!persistedLegacyPreviewState.includes("1|5|balanced|1000|10|25|15")) {
     throw new Error("Persisted historical preview did not reconcile one 1% source into five balanced 2.5% components: " + persistedLegacyPreviewState);
   }
-  const historicalFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const historicalFinancialStateAfter = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;");
   if (historicalFinancialStateAfter !== historicalFinancialStateBefore) {
     throw new Error("Persisting a historical preview changed financial ledgers: before=" + historicalFinancialStateBefore + " after=" + historicalFinancialStateAfter);
   }
@@ -3631,7 +3662,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
 
   const previewStateQuery = "SELECT (SELECT group_concat(v,';') FROM (SELECT id||':'||status||':'||commission_basis_minor AS v FROM orders ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||gross_minor||':'||commission_minor||':'||project_share_minor||':'||referral_share_minor||':'||association_pool_minor||':'||status AS v FROM commission_allocations ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason||':'||status AS v FROM commission_reserves ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||status AS v FROM commission_component_accruals ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM referral_tree_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason AS v FROM budget_surplus_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||reason AS v FROM budget_surplus_tahawy_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||reserve_id||':'||status||':'||COALESCE(committed_at,'') AS v FROM commission_referral_settlements ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||settlement_id||':'||allocation_id||':'||reserve_id||':'||component_key||':'||destination_kind||':'||destination_id||':'||amount_minor AS v FROM commission_reserve_reclassifications ORDER BY id));";
-  const previewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const previewStateBefore = runD1ScalarValue(previewStateQuery);
   const nonOwnerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (nonOwnerReferralPreview.response.status >= 500
     || !serverFunctionPayloadText(nonOwnerReferralPreview).includes("معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط")
@@ -3657,7 +3688,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (multiHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(multiHopReferralPreview).includes("readOnly")) {
     throw new Error("Configured owner could not verify a multi-hop stockout journey: " + multiHopReferralPreview.body.slice(0, 1200));
   }
-  const previewStateAfterValidReads = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const previewStateAfterValidReads = runD1ScalarValue(previewStateQuery);
   if (previewStateAfterValidReads !== previewStateBefore) {
     throw new Error("Valid read-only referral previews changed financial facts: before=" + previewStateBefore + " after=" + previewStateAfterValidReads);
   }
@@ -3689,37 +3720,37 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "DELETE FROM referral_tree_edges WHERE id='rpc-preview-verified-edge';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_commission_reserves_financial_facts_immutable; UPDATE commission_reserves SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND bucket_key='referral';"]);
-  const tamperedReserveStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedReserveStateBefore = runD1ScalarValue(previewStateQuery);
   const tamperedReservePreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (tamperedReservePreview.response.status >= 500 || !serverFunctionPayloadText(tamperedReservePreview).includes("reserve_mismatch")
     || serverFunctionPayloadText(tamperedReservePreview).includes("readOnly")) {
     throw new Error("Tampered referral reserve amount was not rejected: " + tamperedReservePreview.body.slice(0, 1200));
   }
-  const tamperedReserveStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedReserveStateAfter = runD1ScalarValue(previewStateQuery);
   if (tamperedReserveStateAfter !== tamperedReserveStateBefore) {
     throw new Error("Rejected tampered-reserve preview changed financial facts.");
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_commission_component_accrual_facts_immutable; UPDATE commission_component_accruals SET idempotency_key='tampered-component-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree';"]);
-  const tamperedAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedAccrualStateBefore = runD1ScalarValue(previewStateQuery);
   const tamperedAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (tamperedAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedAccrualPreview).includes("component_accrual_mismatch")
     || serverFunctionPayloadText(tamperedAccrualPreview).includes("readOnly")) {
     throw new Error("Tampered referral component idempotency key was not rejected: " + tamperedAccrualPreview.body.slice(0, 1200));
   }
-  const tamperedAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedAccrualStateAfter = runD1ScalarValue(previewStateQuery);
   if (tamperedAccrualStateAfter !== tamperedAccrualStateBefore) {
     throw new Error("Rejected tampered-accrual preview changed financial facts.");
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':referral_tree' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree'; UPDATE commission_component_accruals SET idempotency_key='tampered-project-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
-  const tamperedNonReferralAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedNonReferralAccrualStateBefore = runD1ScalarValue(previewStateQuery);
   const tamperedNonReferralAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (tamperedNonReferralAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedNonReferralAccrualPreview).includes("component_accrual_mismatch")
     || serverFunctionPayloadText(tamperedNonReferralAccrualPreview).includes("readOnly")) {
     throw new Error("Tampered project commission accrual was not rejected by the evidence preview: " + tamperedNonReferralAccrualPreview.body.slice(0, 1200));
   }
-  const tamperedNonReferralAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedNonReferralAccrualStateAfter = runD1ScalarValue(previewStateQuery);
   if (tamperedNonReferralAccrualStateAfter !== tamperedNonReferralAccrualStateBefore) {
     throw new Error("Rejected tampered non-referral accrual preview changed financial facts.");
   }
@@ -3727,13 +3758,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':project' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "UPDATE commission_component_accruals SET amount_tahawy='1' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='association';"]);
-  const tamperedAssociationAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedAssociationAccrualStateBefore = runD1ScalarValue(previewStateQuery);
   const tamperedAssociationAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (tamperedAssociationAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedAssociationAccrualPreview).includes("component_accrual_mismatch")
     || serverFunctionPayloadText(tamperedAssociationAccrualPreview).includes("readOnly")) {
     throw new Error("Tampered Association commission accrual was not rejected by the evidence preview: " + tamperedAssociationAccrualPreview.body.slice(0, 1200));
   }
-  const tamperedAssociationAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedAssociationAccrualStateAfter = runD1ScalarValue(previewStateQuery);
   if (tamperedAssociationAccrualStateAfter !== tamperedAssociationAccrualStateBefore) {
     throw new Error("Rejected tampered Association accrual preview changed financial facts.");
   }
@@ -3741,36 +3772,36 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "UPDATE commission_component_accruals SET amount_tahawy='0' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='association';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_session_update_guard;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "UPDATE stockout_route_chain_sessions SET path_snapshot_json='{}' WHERE order_id='" + multiHopOrderId + "';"]);
-  const corruptedSnapshotStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const corruptedSnapshotStateBefore = runD1ScalarValue(previewStateQuery);
   const corruptedSnapshotPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (corruptedSnapshotPreview.response.status >= 500 || !serverFunctionPayloadText(corruptedSnapshotPreview).includes("journey_mismatch")
     || serverFunctionPayloadText(corruptedSnapshotPreview).includes("readOnly")) {
     throw new Error("Corrupted multi-hop path snapshot was not rejected by the evidence reader: " + corruptedSnapshotPreview.body.slice(0, 1200));
   }
-  const corruptedSnapshotStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const corruptedSnapshotStateAfter = runD1ScalarValue(previewStateQuery);
   if (corruptedSnapshotStateAfter !== corruptedSnapshotStateBefore) {
     throw new Error("Rejected corrupted-snapshot preview changed financial facts.");
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_event_no_delete;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DELETE FROM stockout_route_chain_events WHERE journey_id=(SELECT journey_id FROM stockout_route_order_intents WHERE order_id='" + routedOrderId + "') AND to_status='fulfilled';"]);
-  const missingEventStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const missingEventStateBefore = runD1ScalarValue(previewStateQuery);
   const missingFulfillmentEventPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (missingFulfillmentEventPreview.response.status >= 500 || !serverFunctionPayloadText(missingFulfillmentEventPreview).includes("journey_mismatch")
     || serverFunctionPayloadText(missingFulfillmentEventPreview).includes("readOnly")) {
     throw new Error("Missing append-only fulfillment event was not rejected by the evidence reader: " + missingFulfillmentEventPreview.body.slice(0, 1200));
   }
-  const missingEventStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const missingEventStateAfter = runD1ScalarValue(previewStateQuery);
   if (missingEventStateAfter !== missingEventStateBefore) {
     throw new Error("Rejected missing-event preview changed financial facts.");
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_fulfilled_evidence_no_delete; DELETE FROM stockout_route_fulfilled_evidence WHERE order_id='" + routedOrderId + "';"]);
-  const missingEvidenceStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const missingEvidenceStateBefore = runD1ScalarValue(previewStateQuery);
   const missingFulfillmentEvidencePreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (missingFulfillmentEvidencePreview.response.status >= 500 || !serverFunctionPayloadText(missingFulfillmentEvidencePreview).includes("journey_mismatch")
     || serverFunctionPayloadText(missingFulfillmentEvidencePreview).includes("readOnly")) {
     throw new Error("Missing order-bound fulfillment evidence was not rejected: " + missingFulfillmentEvidencePreview.body.slice(0, 1200));
   }
-  const missingEvidenceStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const missingEvidenceStateAfter = runD1ScalarValue(previewStateQuery);
   if (missingEvidenceStateAfter !== missingEvidenceStateBefore) {
     throw new Error("Rejected missing-evidence preview changed financial facts.");
   }
@@ -3780,13 +3811,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const seededSettlement = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT status FROM commission_referral_settlements WHERE id='rpc-preview-existing-settlement';"]);
   if (!seededSettlement.includes("preparing")) throw new Error("Could not seed a valid preparing referral settlement for the materialization guard test.");
-  const existingSettlementStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const existingSettlementStateBefore = runD1ScalarValue(previewStateQuery);
   const existingSettlementPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (existingSettlementPreview.response.status >= 500 || !serverFunctionPayloadText(existingSettlementPreview).includes("settlement_already_materialized")
     || serverFunctionPayloadText(existingSettlementPreview).includes("readOnly")) {
     throw new Error("Preview did not fail closed when a referral settlement was already materialized: " + existingSettlementPreview.body.slice(0, 1200));
   }
-  const existingSettlementStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const existingSettlementStateAfter = runD1ScalarValue(previewStateQuery);
   if (existingSettlementStateAfter !== existingSettlementStateBefore) {
     throw new Error("Preview against an already materialized settlement changed financial facts.");
   }
@@ -3799,7 +3830,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !serverFunctionPayloadText(preparingSettlementMaterialization).includes("settlement_incomplete")) {
     throw new Error("Materializer did not fail closed for a pre-existing preparing header: " + preparingSettlementMaterialization.body.slice(0, 1000));
   }
-  const preparingSettlementMaterializationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const preparingSettlementMaterializationState = runD1ScalarValue(previewStateQuery);
   if (preparingSettlementMaterializationState !== existingSettlementStateBefore) {
     throw new Error("Materializer changed an incomplete preparing settlement instead of requiring manual reconciliation.");
   }
@@ -3823,7 +3854,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !serverFunctionPayloadText(nonOwnerMaterialization).includes("إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط")) {
     throw new Error("Non-owner could materialize held referral entitlements: " + nonOwnerMaterialization.body.slice(0, 1000));
   }
-  const beforeInjectedSettlementFailure = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  const beforeInjectedSettlementFailure = runD1ScalarValue(referralMaterializationStateQuery);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "CREATE TRIGGER rpc_force_referral_settlement_destination_failure BEFORE INSERT ON budget_surplus_entries WHEN NEW.bucket_key='referral' AND NEW.allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-referral-settlement') BEGIN SELECT RAISE(ABORT,'forced referral settlement destination failure'); END;"]);
   const failedReferralMaterialization = await postServerFunction(referralMaterializeId,
@@ -3833,7 +3864,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !serverFunctionPayloadText(failedReferralMaterialization).includes("settlement_unverified")) {
     throw new Error("Injected referral destination failure was not safely rejected: " + failedReferralMaterialization.body.slice(0, 1200));
   }
-  const afterInjectedSettlementFailure = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  const afterInjectedSettlementFailure = runD1ScalarValue(referralMaterializationStateQuery);
   if (afterInjectedSettlementFailure !== beforeInjectedSettlementFailure
     || !afterInjectedSettlementFailure.includes("fulfilled|0|0|0|0|0|0||10:reserved|4")) {
     throw new Error("Failed referral settlement left partial header, reclassification, destination, reserve or accrual changes: before=" + beforeInjectedSettlementFailure + " after=" + afterInjectedSettlementFailure);
@@ -3851,7 +3882,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Concurrent referral materialization did not reconcile one create and one exact replay: "
       + concurrentMaterializations.map((result) => result.body.slice(0, 1200)).join(" | "));
   }
-  const materializedReferralState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  const materializedReferralState = runD1ScalarValue(referralMaterializationStateQuery);
   if (!materializedReferralState.includes("fulfilled|1|2|0|0|1|10|no_referral_attribution|10:reserved|4")) {
     throw new Error("Held referral entitlement materialization did not conserve the full pool or preserve the reserve: " + materializedReferralState);
   }
@@ -3861,7 +3892,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (repeatedMaterialization.response.status >= 500 || !serverFunctionPayloadText(repeatedMaterialization).includes('"repeated":true')) {
     throw new Error("Repeated referral materialization was not reconciled to the committed result: " + repeatedMaterialization.body.slice(0, 1200));
   }
-  const materializedReferralStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  const materializedReferralStateAfterRetry = runD1ScalarValue(referralMaterializationStateQuery);
   if (materializedReferralStateAfterRetry !== materializedReferralState) {
     throw new Error("Referral settlement replay duplicated a held destination or changed the reserve: before=" + materializedReferralState + " after=" + materializedReferralStateAfterRetry);
   }
@@ -3900,8 +3931,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !serverFunctionPayloadText(positiveTreeMaterialization).includes('"heldSurplusCount":0')) {
     throw new Error("V2 lost-ack replay did not recover the exact committed held vertical entitlement: " + positiveTreeMaterialization.body.slice(0, 1200));
   }
-  const positiveTreeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;"]);
+  const positiveTreeState = runD1ScalarValue("SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;");
   if (!positiveTreeState.includes("committed|1|rpc-merchant-b:rpc-settlement-positive-customer:0:10:held|0|-|10:reserved|referral-channel-v2-full-share-to-sole-verified-path")) {
     throw new Error("Verified vertical referral entitlement, transaction-channel surplus or reserve preservation diverged: " + positiveTreeState);
   }
@@ -3941,8 +3971,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !serverFunctionPayloadText(positiveTreeAudit).includes('"liveCurrencyMoved":false')) {
     throw new Error("V2 owner audit did not preserve the held-only financial boundary: " + positiveTreeAudit.body.slice(0, 1200));
   }
-  const positiveTreeStateAfterAudit = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;"]);
+  const positiveTreeStateAfterAudit = runD1ScalarValue("SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;");
   if (positiveTreeStateAfterAudit !== positiveTreeState) {
     throw new Error("Read-only V2 owner audit changed vertical settlement or reserve facts: before=" + positiveTreeState + " after=" + positiveTreeStateAfterAudit);
   }
@@ -4172,8 +4201,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] V2 owner materialization consumed the earlier held entitlements; subsequent Worker fulfillments proved A/B fourth attempts are rejected independently and final executor C stays excluded.");
 
-  const multiHopAuditStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
+  const multiHopAuditStateBefore = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');");
   const nonOwnerReferralAudit = await postServerFunction(referralAuditId,
     { orderId: settlementMultiHopOrderId },
     { cookie: "swenetr_session=rpc-session-merchant-a" });
@@ -4198,8 +4226,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !serverFunctionPayloadText(ownerReferralAudit).includes('"status":"held"')) {
     throw new Error("Owner referral settlement audit did not report the exact A-to-B-to-C horizontal beneficiaries, held amounts, and component conservation: " + ownerReferralAudit.body.slice(0, 1800));
   }
-  const multiHopAuditStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
+  const multiHopAuditStateAfter = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');");
   if (multiHopAuditStateAfter !== multiHopAuditStateBefore) {
     throw new Error("Read-only referral settlement audit changed financial state: before=" + multiHopAuditStateBefore + " after=" + multiHopAuditStateAfter);
   }
@@ -4219,8 +4246,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     }
     if (!rejected) throw new Error("Committed referral settlement immutability guard accepted a direct mutation: " + sql);
   }
-  const multiHopAuditStateAfterTamperAttempts = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
+  const multiHopAuditStateAfterTamperAttempts = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');");
   if (multiHopAuditStateAfterTamperAttempts !== multiHopAuditStateBefore) {
     throw new Error("Rejected direct mutation changed committed referral settlement facts.");
   }
@@ -4501,7 +4527,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (noEligibleAssociation.response.status >= 500 || !isSuccessfulServerFunctionResult(noEligibleAssociation)) {
     throw new Error("Association no-eligible fulfillment failed: HTTP " + noEligibleAssociation.response.status + " " + noEligibleAssociation.body.slice(0, 1000));
   }
-  const noEligibleAssociationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';"]);
+  const noEligibleAssociationState = runD1ScalarValue("SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';");
   if (!noEligibleAssociationState.includes("fulfilled|1|0|1|1|no_eligible_merchants|0")) {
     throw new Error("Association pool without eligible merchants was not transferred to Budget Surplus exactly once: " + noEligibleAssociationState);
   }
@@ -4509,7 +4535,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (repeatedNoEligibleAssociation.response.status >= 500 || !isRejectedServerFunctionResult(repeatedNoEligibleAssociation)) {
     throw new Error("Terminal replay of no-eligible Association order was not safely rejected: HTTP " + repeatedNoEligibleAssociation.response.status + " " + repeatedNoEligibleAssociation.body.slice(0, 1000));
   }
-  const noEligibleAssociationStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';"]);
+  const noEligibleAssociationStateAfterRetry = runD1ScalarValue("SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';");
   if (noEligibleAssociationStateAfterRetry !== noEligibleAssociationState) {
     throw new Error("Terminal replay changed the no-eligible Association surplus state: before=" + noEligibleAssociationState + " after=" + noEligibleAssociationStateAfterRetry);
   }
