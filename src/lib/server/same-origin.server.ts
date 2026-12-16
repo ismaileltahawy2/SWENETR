@@ -1,7 +1,6 @@
 /**
- * Verify the browser's strongest available same-origin signal against the
- * authoritative incoming Request URL. Origin is authoritative when present;
- * Referer and Fetch Metadata are fallback signals only when Origin is absent.
+ * Pure request metadata helpers shared by server guards and their integration tests.
+ * Same-origin checks bind browser signals to the authoritative incoming Request URL.
  */
 export function normalizeRequestIp(headerValue: string | null | undefined): string | null {
   // Treat absent and whitespace-only values as unavailable, and normalize
