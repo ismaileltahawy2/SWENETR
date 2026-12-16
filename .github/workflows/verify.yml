@@ -29,6 +29,7 @@ jobs:
       - name: Confirm Bun version
         run: test "$(bun --version)" = "1.4.5"
       - name: Install dependencies
+        id: install_dependencies
         run: bun install --frozen-lockfile
       - name: Check UI contract
         run: bun run check:ui
@@ -57,8 +58,8 @@ jobs:
         run: bun run build:cloudflare
       - name: Run local HTTP/RPC security and workflow integration tests
         run: bun run test:http-rpc-security
-      # Keep runtime parity diagnostics independent from HTTP/RPC failures so
-      # one failed gate does not hide the result of the other.
+      # Keep runtime parity diagnostics independent from HTTP/RPC failures,
+      # but do not run if setup/dependency installation failed or the job was cancelled.
       - name: Verify local Bun/Workerd currency precision parity
-        if: always()
+        if: ${{ !cancelled() && steps.install_dependencies.outcome == 'success' }}
         run: bun run test:currency-precision-runtime
