@@ -824,7 +824,7 @@ function decodeOkValue(wire) {
       const transportError = errorIndex >= 0
         ? decodeSerovalValue(envelopeValues[errorIndex])
         : null;
-      const status = errorIndex >= 0 ? 3 : 2;
+      const status = transportError != null && transportError !== false ? 3 : 2;
       return { t: 2, s: status, v: decoded };
     }
     return result;
