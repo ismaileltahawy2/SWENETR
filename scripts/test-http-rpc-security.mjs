@@ -852,7 +852,7 @@ function serverFunctionPayloadText(result) {
 }
 
 async function assertSerovalReferenceDecoding() {
-  const shared = { fulfilledOrders: 5 };
+  const shared = { fulfilledOrders: 5, weight: 1n };
   const serverFunctionFixturePlugin = createPlugin({
     tag: "$TSR/t/$TSS/serverfn",
     test(value) {
@@ -888,6 +888,7 @@ async function assertSerovalReferenceDecoding() {
   if (decoded?.s !== 2
     || decoded.v?.stats?.fulfilledOrders !== 5
     || decoded.v.stats !== decoded.v.statsAlias
+    || !serverFunctionPayloadText({ okValue: decoded }).includes('"weight":"1"')
     || typeof decoded.v.serverFunction !== "function"
     || decoded.v.serverFunction.serverFnMeta?.id !== "rpc-test-server-function") {
     throw new Error("Seroval RPC decoder must restore shared references and TanStack Start server-function adapters.");
