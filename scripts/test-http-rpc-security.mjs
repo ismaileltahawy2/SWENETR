@@ -3619,11 +3619,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const hostileOriginWithTrustedReferer = await postServerFunction(
     id,
     { orderId: "rpc-order-own", status: "accepted" },
-    { cookie: "swenetr_session=rpc-session-merchant-a", origin: "https://attacker.example" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", origin: "null" },
   );
   if (hostileOriginWithTrustedReferer.response.status !== 403
     || !isRejectedServerFunctionResult(hostileOriginWithTrustedReferer)) {
-    throw new Error("A same-origin Referer incorrectly overrode an explicit hostile Origin.");
+    throw new Error("An opaque/null Origin was accepted or incorrectly overrode by a same-origin Referer.");
   }
   const missingOriginAndReferer = await postServerFunction(
     id,
@@ -3640,6 +3640,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   );
   if (crossSiteFetchMetadata.response.status !== 403 || !isRejectedServerFunctionResult(crossSiteFetchMetadata)) {
     throw new Error("Cross-site Fetch Metadata without Origin/Referer was not rejected with HTTP 403.");
+  }
+  const rejectedOriginMutationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-own') FROM orders WHERE id='rpc-order-own';"]);
+  if (!rejectedOriginMutationState.includes("pending|0")) {
+    throw new Error("A rejected cross-origin/missing-origin request changed the protected order before the trusted fallback: " + rejectedOriginMutationState);
   }
   const sameOriginRefererFallback = await postServerFunction(
     id,
