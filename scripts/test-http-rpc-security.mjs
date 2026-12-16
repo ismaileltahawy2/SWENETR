@@ -4,7 +4,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fromJSON, toJSONAsync } from "seroval";
+import { fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
@@ -733,11 +733,10 @@ function decodeSerovalValue(value) {
 }
 
 function decodeOkValue(wire) {
-  // Decode the complete Seroval JSON tree with the package's matching reader.
-  // Seroval may encode repeated objects as reference nodes; a hand-written
-  // partial decoder leaves those nodes as { t: 0, s: <index> } and makes
-  // valid RPC payloads look like missing fields to this harness.
-  const decodedWire = fromJSON(wire);
+  // TanStack Start returns a Seroval cross-reference node, not a toJSON tree.
+  // Use the matching cross-reference reader so shared references in the result
+  // envelope are resolved before the HTTP/RPC assertions inspect the payload.
+  const decodedWire = fromCrossJSON(wire);
   if (decodedWire && typeof decodedWire === "object"
     && Object.prototype.hasOwnProperty.call(decodedWire, "result")) {
     const transportError = decodedWire.error;
@@ -776,7 +775,7 @@ function decodeOkValue(wire) {
 
 async function assertSerovalReferenceDecoding() {
   const shared = { fulfilledOrders: 5 };
-  const wire = await toJSONAsync({
+  const wire = await toCrossJSONAsync({
     result: { stats: shared, statsAlias: shared },
     error: null,
     context: null,
