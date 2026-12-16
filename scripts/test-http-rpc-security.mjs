@@ -3775,19 +3775,19 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-held-edge','rpc-merchant-b','rpc-customer-a','TEST-HELD','held','referral-tree-v1-parent-half-child');"]);
-  const heldAncestryStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const heldAncestryStateBefore = runD1ScalarValue(previewStateQuery);
   const heldAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (heldAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(heldAncestryPreview).includes("attribution_invalid")
     || serverFunctionPayloadText(heldAncestryPreview).includes("readOnly")) {
     throw new Error("Held registration ancestry was not rejected by the evidence preview: " + heldAncestryPreview.body.slice(0, 1200));
   }
-  const heldAncestryStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const heldAncestryStateAfter = runD1ScalarValue(previewStateQuery);
   if (heldAncestryStateAfter !== heldAncestryStateBefore) throw new Error("Rejected held-ancestry preview changed financial facts.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_referral_tree_edge_no_delete; DELETE FROM referral_tree_edges WHERE id='rpc-preview-held-edge';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-verified-edge','rpc-merchant-b','rpc-customer-a','TEST-VERIFIED','verified','referral-tree-v1-parent-half-child');"]);
-  const verifiedAncestryStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const verifiedAncestryStateBefore = runD1ScalarValue(previewStateQuery);
   const verifiedAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   const verifiedAncestryPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (verifiedAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(verifiedAncestryPreview).includes("readOnly")
@@ -3795,7 +3795,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || serverFunctionPayloadText(verifiedAncestryPreview) !== serverFunctionPayloadText(verifiedAncestryPreviewRetry)) {
     throw new Error("Verified ancestry preview did not serialize BigInt weights or remain deterministic: " + verifiedAncestryPreview.body.slice(0, 1400));
   }
-  const verifiedAncestryStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const verifiedAncestryStateAfter = runD1ScalarValue(previewStateQuery);
   if (verifiedAncestryStateAfter !== verifiedAncestryStateBefore) throw new Error("Verified-ancestry preview changed financial facts.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DELETE FROM referral_tree_edges WHERE id='rpc-preview-verified-edge';"]);
