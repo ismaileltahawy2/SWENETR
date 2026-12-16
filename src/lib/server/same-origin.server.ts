@@ -37,6 +37,13 @@ export function isSameOriginRequest(
       return suppliedOrigin.origin === incomingRequest.origin;
     }
 
+    // When Origin is absent, Fetch Metadata is an independent browser signal.
+    // A cross-site/cross-origin value must not be overridden by a same-origin
+    // Referer, which may be absent, stale, or supplied by a non-browser client.
+    if (secFetchSiteHeader !== null && secFetchSiteHeader !== "same-origin") {
+      return false;
+    }
+
     if (refererHeader !== null) {
       const referer = new URL(refererHeader);
       if (
