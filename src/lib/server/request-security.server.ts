@@ -14,10 +14,19 @@ export function requestIp(): string | null {
 
 export async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
-  await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
-  await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
+  const cleanup = await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
+  if (cleanup.success !== true) {
+    throw new Error("rate-limit cleanup was not confirmed");
+  }
+  const increment = await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
+  if (increment.success !== true || Number(increment.meta?.changes ?? 0) !== 1) {
+    throw new Error("rate-limit increment was not confirmed");
+  }
   const row = await db.prepare("SELECT attempt_count FROM rate_limits WHERE rate_key=?").bind(key).first<{attempt_count:number}>();
-  return row?.attempt_count ?? 1;
+  if (!row || !Number.isSafeInteger(row.attempt_count) || row.attempt_count < 1) {
+    throw new Error("persisted rate-limit counter could not be confirmed");
+  }
+  return row.attempt_count;
 }
 
 export async function passwordHash(password: string, salt: string) {
