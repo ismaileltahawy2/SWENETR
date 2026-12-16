@@ -4,7 +4,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { toJSONAsync } from "seroval";
+import { fromJSON, toJSONAsync } from "seroval";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
@@ -733,9 +733,22 @@ function decodeSerovalValue(value) {
 }
 
 function decodeOkValue(wire) {
-  // Current TanStack Start transport wraps the function result in a
-  // { result, error, context } envelope. Check this shape first because the
-  // result object itself may also contain an "ok" property.
+  // Decode the complete Seroval JSON tree with the package's matching reader.
+  // Seroval may encode repeated objects as reference nodes; a hand-written
+  // partial decoder leaves those nodes as { t: 0, s: <index> } and makes
+  // valid RPC payloads look like missing fields to this harness.
+  const decodedWire = fromJSON(wire);
+  if (decodedWire && typeof decodedWire === "object"
+    && Object.prototype.hasOwnProperty.call(decodedWire, "result")) {
+    const transportError = decodedWire.error;
+    // A returned { ok: false } is a deliberate business-level result, not
+    // an RPC transport failure.
+    const status = transportError != null && transportError !== false ? 3 : 2;
+    return { t: 2, s: status, v: decodedWire.result };
+  }
+
+  // Retain the legacy envelope decoder for older generated server-function
+  // responses that predate the { result, error, context } wrapper.
   const envelopeKeys = wire?.p?.k;
   const envelopeValues = wire?.p?.v;
   const resultIndex = Array.isArray(envelopeKeys) ? envelopeKeys.indexOf("result") : -1;
@@ -747,20 +760,12 @@ function decodeOkValue(wire) {
       const transportError = errorIndex >= 0
         ? decodeSerovalValue(envelopeValues[errorIndex])
         : null;
-      // The transport status describes whether the server-function call
-      // completed or raised an RPC error. A returned { ok: false } is a
-      // deliberate business-level result (for example, a non-disclosing
-      // guest-claim verification denial), not a transport failure.
       const status = transportError != null && transportError !== false ? 3 : 2;
-      // Preserve the harness discriminator used by existing assertions while exposing
-      // the decoded application payload separately from the transport status.
       return { t: 2, s: status, v: decoded };
     }
     return result;
   }
 
-  // Legacy server-function wire shape: the result object directly exposes
-  // its "ok" discriminator.
   const legacyKeys = wire?.p?.v?.[0]?.p?.k;
   const legacyValues = wire?.p?.v?.[0]?.p?.v;
   const legacyOkIndex = Array.isArray(legacyKeys) ? legacyKeys.indexOf("ok") : -1;
