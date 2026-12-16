@@ -774,6 +774,24 @@ function decodeOkValue(wire) {
     : undefined;
 }
 
+async function assertSerovalReferenceDecoding() {
+  const shared = { fulfilledOrders: 5 };
+  const wire = await toJSONAsync({
+    result: { stats: shared, statsAlias: shared },
+    error: null,
+    context: null,
+  });
+  const decoded = decodeOkValue(wire);
+  if (decoded?.s !== 2
+    || decoded.v?.stats?.fulfilledOrders !== 5
+    || decoded.v.stats !== decoded.v.statsAlias) {
+    throw new Error("Seroval RPC decoder must restore shared object references before HTTP/RPC assertions.");
+  }
+}
+
+// Fail immediately if a Seroval upgrade or harness edit breaks reference decoding.
+await assertSerovalReferenceDecoding();
+
 async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
     "content-type": "application/json",
