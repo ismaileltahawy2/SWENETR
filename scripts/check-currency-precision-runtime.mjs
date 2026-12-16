@@ -15,6 +15,7 @@ const bunReport = collectCurrencyPrecision();
 
 let stdout = "";
 let stderr = "";
+let workerSpawnError = null;
 const worker = spawn(
   "node_modules/.bin/wrangler",
   [
@@ -41,16 +42,17 @@ const worker = spawn(
 );
 
 const workerClosed = new Promise((resolve) => worker.once("close", resolve));
+worker.once("error", (error) => { workerSpawnError = error; });
 
-worker.stdout.setEncoding("utf8");
-worker.stderr.setEncoding("utf8");
-worker.stdout.on("data", (chunk) => { stdout += chunk; });
-worker.stderr.on("data", (chunk) => { stderr += chunk; });
+worker.stdout?.setEncoding("utf8");
+worker.stderr?.setEncoding("utf8");
+worker.stdout?.on("data", (chunk) => { stdout += chunk; });
+worker.stderr?.on("data", (chunk) => { stderr += chunk; });
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function stopWorker() {
-  if (worker.exitCode !== null || worker.signalCode !== null) return;
+  if (workerSpawnError || worker.pid === undefined || worker.exitCode !== null || worker.signalCode !== null) return;
   worker.kill("SIGTERM");
   await Promise.race([
     new Promise((resolve) => worker.once("exit", resolve)),
@@ -64,6 +66,19 @@ try {
   let lastError = null;
 
   for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (workerSpawnError) {
+      await Promise.race([workerClosed, wait(1000)]);
+      throw new Error(
+        `Wrangler failed to spawn the local precision probe (code ${workerSpawnError.code ?? "unknown"}).
+`
+        + `spawn error: ${workerSpawnError.message}
+`
+        + `stderr:
+${stderr || "(empty)"}
+stdout:
+${stdout || "(empty)"}`,
+      );
+    }
     if (worker.exitCode !== null || worker.signalCode !== null) {
       // The child "exit" event can precede the final stdout/stderr data events.
       // Wait briefly for "close" so the original Wrangler diagnostic is retained.
