@@ -4,8 +4,9 @@ import { createServer, request as httpRequest } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
-import { defaultSerovalPlugins } from "@tanstack/react-router/ssr/client";
+import { createPlugin, fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
+import { createClientRpc } from "@tanstack/start-client-core/client-rpc";
+import { defaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/react-router/ssr/client";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
@@ -18,6 +19,24 @@ const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
 let approvedCurrencySnapshots = new Map();
+
+// TanStack Start appends this adapter to its server-function serialization
+// adapters. Router-core's default Seroval plugins alone cannot decode the
+// corresponding $TSS/serverfn nodes returned by the Worker.
+const serverFunctionSerializationAdapter = {
+  key: "$TSS/serverfn",
+  test(value) {
+    return typeof value === "function" && Boolean(value[Symbol.for("TSS_SERVER_FUNCTION")]);
+  },
+  toSerializable(value) {
+    return { functionId: value.serverFnMeta.id };
+  },
+  fromSerializable({ functionId }) {
+    return createClientRpc(functionId);
+  },
+};
+const serverFunctionSerializationPlugin = makeSerovalPlugin(serverFunctionSerializationAdapter);
+const rpcSerovalPlugins = [serverFunctionSerializationPlugin, ...defaultSerovalPlugins];
 
 function splitSqlList(source) {
   const values = [];
@@ -769,17 +788,27 @@ function decodeSerovalValue(value) {
 }
 
 function decodeOkValue(wire) {
-  // TanStack Start returns a Seroval cross-reference node, not a toJSON tree.
-  // Use the matching cross-reference reader so shared references in the result
-  // envelope are resolved before the HTTP/RPC assertions inspect the payload.
-  const decodedWire = fromCrossJSON(wire, { plugins: defaultSerovalPlugins });
-  if (decodedWire && typeof decodedWire === "object"
-    && Object.prototype.hasOwnProperty.call(decodedWire, "result")) {
-    const transportError = decodedWire.error;
-    // A returned { ok: false } is a deliberate business-level result, not
-    // an RPC transport failure.
-    const status = transportError != null && transportError !== false ? 3 : 2;
-    return { t: 2, s: status, v: decodedWire.result };
+  // Non-JSON HTTP failures (for example, a proxy or Worker HTML error page)
+  // are not Seroval nodes. Preserve their status/body for the caller's
+  // transport assertions instead of throwing a decoder TypeError here.
+  if (!wire || typeof wire !== "object" || !Number.isInteger(wire.t)) return undefined;
+
+  // Start's client decoder uses its registered serialization adapters before
+  // router-core defaults. In particular, the server-function adapter is
+  // mandatory because Start always registers it on the server.
+  const decodedWire = fromCrossJSON(wire, { plugins: rpcSerovalPlugins });
+  if (decodedWire && typeof decodedWire === "object") {
+    const hasResult = Object.prototype.hasOwnProperty.call(decodedWire, "result");
+    const hasTransportError = Object.prototype.hasOwnProperty.call(decodedWire, "error");
+    if (hasResult || hasTransportError) {
+      // Start signals a thrown value by the presence of the "error" key,
+      // including when the thrown value itself is undefined, null, false, or 0.
+      return {
+        t: 2,
+        s: hasTransportError ? 3 : 2,
+        v: hasTransportError ? decodedWire.error : decodedWire.result,
+      };
+    }
   }
 
   // Retain the legacy envelope decoder for older generated server-function
@@ -795,7 +824,7 @@ function decodeOkValue(wire) {
       const transportError = errorIndex >= 0
         ? decodeSerovalValue(envelopeValues[errorIndex])
         : null;
-      const status = transportError != null && transportError !== false ? 3 : 2;
+      const status = errorIndex >= 0 ? 3 : 2;
       return { t: 2, s: status, v: decoded };
     }
     return result;
@@ -820,16 +849,62 @@ function serverFunctionPayloadText(result) {
 
 async function assertSerovalReferenceDecoding() {
   const shared = { fulfilledOrders: 5 };
-  const wire = await toCrossJSONAsync({
-    result: { stats: shared, statsAlias: shared },
-    error: null,
-    context: null,
+  const serverFunctionFixturePlugin = createPlugin({
+    tag: "$TSR/t/$TSS/serverfn",
+    test(value) {
+      return typeof value === "function" && Boolean(value[Symbol.for("TSS_SERVER_FUNCTION")]);
+    },
+    parse: {
+      sync(value, ctx) {
+        return { v: ctx.parse({ functionId: value.serverFnMeta.id }) };
+      },
+      async async(value, ctx) {
+        return { v: await ctx.parse({ functionId: value.serverFnMeta.id }) };
+      },
+      stream(value, ctx) {
+        return { v: ctx.parse({ functionId: value.serverFnMeta.id }) };
+      },
+    },
+    serialize() {
+      return "";
+    },
+    deserialize(node, ctx) {
+      return createClientRpc(ctx.deserialize(node.v).functionId);
+    },
   });
+  const serverFunctionFixture = Object.assign(() => undefined, {
+    [Symbol.for("TSS_SERVER_FUNCTION")]: true,
+    serverFnMeta: { id: "rpc-test-server-function" },
+  });
+  const wire = await toCrossJSONAsync({
+    result: { stats: shared, statsAlias: shared, serverFunction: serverFunctionFixture },
+    context: null,
+  }, { plugins: [serverFunctionFixturePlugin, ...defaultSerovalPlugins] });
   const decoded = decodeOkValue(wire);
   if (decoded?.s !== 2
     || decoded.v?.stats?.fulfilledOrders !== 5
-    || decoded.v.stats !== decoded.v.statsAlias) {
-    throw new Error("Seroval RPC decoder must restore shared object references before HTTP/RPC assertions.");
+    || decoded.v.stats !== decoded.v.statsAlias
+    || typeof decoded.v.serverFunction !== "function"
+    || decoded.v.serverFunction.serverFnMeta?.id !== "rpc-test-server-function") {
+    throw new Error("Seroval RPC decoder must restore shared references and TanStack Start server-function adapters.");
+  }
+
+  const businessDenialWire = await toCrossJSONAsync({
+    result: { ok: false, message: "controlled business denial" },
+  });
+  const businessDenial = decodeOkValue(businessDenialWire);
+  if (businessDenial?.s !== 2 || businessDenial.v?.ok !== false) {
+    throw new Error("Seroval RPC decoder must preserve returned business denials as successful transport results.");
+  }
+
+  const thrownUndefinedWire = await toCrossJSONAsync({ error: undefined, context: null });
+  const thrownUndefined = decodeOkValue(thrownUndefinedWire);
+  if (thrownUndefined?.s !== 3 || thrownUndefined.v !== undefined) {
+    throw new Error("Seroval RPC decoder must recognize a thrown undefined value by the presence of the error key.");
+  }
+
+  if (decodeOkValue(null) !== undefined) {
+    throw new Error("Seroval RPC decoder must leave non-JSON HTTP bodies available to transport assertions.");
   }
 }
 
@@ -3676,9 +3751,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Configured owner could not read the read-only referral evidence preview: " + ownerReferralPreview.body.slice(0, 1200));
   }
   const ownerReferralPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  const previewDigest = ownerReferralPreview.body.match(/"evidenceSha256":"([0-9a-f]{64})"/)?.[1];
-  const retryPreviewDigest = ownerReferralPreviewRetry.body.match(/"evidenceSha256":"([0-9a-f]{64})"/)?.[1];
-  if (!previewDigest || retryPreviewDigest !== previewDigest) {
+  const previewDigest = ownerReferralPreview.okValue?.v?.evidenceSha256;
+  const retryPreviewDigest = ownerReferralPreviewRetry.okValue?.v?.evidenceSha256;
+  if (!/^[0-9a-f]{64}$/.test(previewDigest ?? "") || retryPreviewDigest !== previewDigest) {
     throw new Error("Repeated read-only referral preview was not deterministic: first=" + ownerReferralPreview.body.slice(0, 900) + " retry=" + ownerReferralPreviewRetry.body.slice(0, 900));
   }
   const oneHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
