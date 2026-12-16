@@ -842,7 +842,11 @@ function serverFunctionPayloadText(result) {
   // Server-function responses are Seroval cross-reference JSON. Semantic
   // assertions must inspect the decoded payload rather than serialized nodes.
   if (result?.okValue && Object.prototype.hasOwnProperty.call(result.okValue, "v")) {
-    return JSON.stringify(result.okValue.v ?? null);
+    // Seroval restores BigInt values as native BigInts. Keep the diagnostic
+    // and semantic-search representation JSON-safe without losing precision.
+    return JSON.stringify(result.okValue.v ?? null, (_key, value) =>
+      typeof value === "bigint" ? value.toString() : value,
+    );
   }
   return String(result?.body ?? "");
 }
