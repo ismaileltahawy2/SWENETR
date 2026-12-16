@@ -773,6 +773,15 @@ function decodeOkValue(wire) {
     : undefined;
 }
 
+function serverFunctionPayloadText(result) {
+  // Server-function responses are Seroval cross-reference JSON. Semantic
+  // assertions must inspect the decoded payload rather than serialized nodes.
+  if (result?.okValue && Object.prototype.hasOwnProperty.call(result.okValue, "v")) {
+    return JSON.stringify(result.okValue.v ?? null);
+  }
+  return String(result?.body ?? "");
+}
+
 async function assertSerovalReferenceDecoding() {
   const shared = { fulfilledOrders: 5 };
   const wire = await toCrossJSONAsync({
@@ -1699,7 +1708,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Non-owner was not denied historical preview persistence: " + nonOwnerPersistedPreview.body.slice(0, 900));
   }
   const ownerMissingSourcePreview = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-missing-historical-allocation" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (ownerMissingSourcePreview.response.status >= 500 || !ownerMissingSourcePreview.body.includes("سجل العمولة التاريخي غير موجود")) {
+  if (ownerMissingSourcePreview.response.status >= 500 || !serverFunctionPayloadText(ownerMissingSourcePreview).includes("سجل العمولة التاريخي غير موجود")) {
     throw new Error("Owner historical preview request did not fail closed for a missing source allocation: HTTP " + ownerMissingSourcePreview.response.status + " " + ownerMissingSourcePreview.body.slice(0, 900));
   }
   const missingRestatementPreviewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1713,9 +1722,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const persistedLegacyPreview = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (persistedLegacyPreview.response.status >= 500
-    || !persistedLegacyPreview.body.includes("balanced")
-    || !persistedLegacyPreview.body.includes("targetCommissionMinor")
-    || !persistedLegacyPreview.body.includes("totalDeltaMinor")) {
+    || !serverFunctionPayloadText(persistedLegacyPreview).includes("balanced")
+    || !serverFunctionPayloadText(persistedLegacyPreview).includes("targetCommissionMinor")
+    || !serverFunctionPayloadText(persistedLegacyPreview).includes("totalDeltaMinor")) {
     throw new Error("Owner could not persist a balanced preview for the verified legacy v1 allocation: HTTP " + persistedLegacyPreview.response.status + " " + persistedLegacyPreview.body.slice(0, 1400));
   }
   const persistedLegacyPreviewState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1729,7 +1738,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Persisting a historical preview changed financial ledgers: before=" + historicalFinancialStateBefore + " after=" + historicalFinancialStateAfter);
   }
   const persistedLegacyPreviewRetry = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (persistedLegacyPreviewRetry.response.status >= 500 || !persistedLegacyPreviewRetry.body.includes("balanced")) {
+  if (persistedLegacyPreviewRetry.response.status >= 500 || !serverFunctionPayloadText(persistedLegacyPreviewRetry).includes("balanced")) {
     throw new Error("Idempotent historical preview retry failed to reconcile the existing balanced record: " + persistedLegacyPreviewRetry.body.slice(0, 1200));
   }
   const persistedLegacyPreviewStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1743,7 +1752,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const injectedPreviewFailureSetup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "CREATE TRIGGER rpc_fail_restatement_preview_component BEFORE INSERT ON commission_rate_restatement_preview_components WHEN NEW.component_key='referral_aggregate' AND NEW.restatement_id IN (SELECT id FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd') BEGIN SELECT RAISE(ABORT,'injected restatement preview component failure'); END;"]);
   const injectedPreviewFailure = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (injectedPreviewFailure.response.status >= 500 || injectedPreviewFailure.body.includes('"balanced"')) {
+  if (injectedPreviewFailure.response.status >= 500 || serverFunctionPayloadText(injectedPreviewFailure).includes('"balanced"')) {
     throw new Error("Injected component failure did not fail safely through the actual Worker RPC: HTTP " + injectedPreviewFailure.response.status + " " + injectedPreviewFailure.body.slice(0, 1200));
   }
   const failedPreviewAtomicState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1761,7 +1770,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Lost-acknowledgement simulation did not reach a completed Worker response: " + JSON.stringify(lostAck));
   }
   const lostAckRetry = await postServerFunction(persistRestatementPreviewId, lostAckPayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (lostAckRetry.response.status >= 500 || !lostAckRetry.body.includes("balanced")) {
+  if (lostAckRetry.response.status >= 500 || !serverFunctionPayloadText(lostAckRetry).includes("balanced")) {
     throw new Error("Retry after discarded Worker response did not recover the persisted preview: HTTP " + lostAckRetry.response.status + " " + lostAckRetry.body.slice(0, 1200));
   }
   const lostAckState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1821,7 +1830,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   await previewProxyClosed;
   responseDropProxy = undefined;
   const preHeaderAbortRetry = await postServerFunction(persistRestatementPreviewId, preHeaderAbortPayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (preHeaderAbortRetry.response.status >= 500 || !preHeaderAbortRetry.body.includes("balanced")) {
+  if (preHeaderAbortRetry.response.status >= 500 || !serverFunctionPayloadText(preHeaderAbortRetry).includes("balanced")) {
     throw new Error("Retry after post-commit response loss did not converge to a balanced preview: HTTP " + preHeaderAbortRetry.response.status + " " + preHeaderAbortRetry.body.slice(0, 1200));
   }
   const preHeaderAbortState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1836,8 +1845,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
   ]);
   for (const [index, response] of concurrentPreviewResponses.entries()) {
-    if (response.response.status >= 500 || !response.body.includes("balanced")
-      || !response.body.includes("financialWritesPerformed")) {
+    if (response.response.status >= 500 || !serverFunctionPayloadText(response).includes("balanced")
+      || !serverFunctionPayloadText(response).includes("financialWritesPerformed")) {
       throw new Error("Concurrent owner restatement preview request " + index + " did not reconcile the winning immutable preview: HTTP " + response.response.status + " " + response.body.slice(0, 1200));
     }
   }
@@ -1984,7 +1993,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   });
   if (unknownRegistration.response.status >= 500
     || !isRejectedServerFunctionResult(unknownRegistration)
-    || !unknownRegistration.body.includes("كود الإحالة غير صحيح")) {
+    || !serverFunctionPayloadText(unknownRegistration).includes("كود الإحالة غير صحيح")) {
     throw new Error("Registration did not reject an unknown referral code through the actual Worker handler: HTTP "
       + unknownRegistration.response.status + " " + unknownRegistration.body.slice(0, 1000));
   }
@@ -2049,7 +2058,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   });
   if (unknownEmailLogin.response.status >= 500
     || !isRejectedServerFunctionResult(unknownEmailLogin)
-    || !unknownEmailLogin.body.includes("بيانات الدخول غير صحيحة")) {
+    || !serverFunctionPayloadText(unknownEmailLogin).includes("بيانات الدخول غير صحيحة")) {
     throw new Error("Login did not return the same controlled denial for an unknown email: HTTP "
       + unknownEmailLogin.response.status + " " + unknownEmailLogin.body.slice(0, 900));
   }
@@ -2100,7 +2109,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   });
   if (correctPasswordAfterLimit.response.status >= 500
     || !isRejectedServerFunctionResult(correctPasswordAfterLimit)
-    || !correctPasswordAfterLimit.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+    || !serverFunctionPayloadText(correctPasswordAfterLimit).includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
     throw new Error("Correct password was not blocked by the exhausted per-account login limit: HTTP "
       + correctPasswordAfterLimit.response.status + " " + correctPasswordAfterLimit.body.slice(0, 1000));
   }
@@ -2131,7 +2140,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     }, { clientIp: ipLimitFixtureIp });
     if (distinctAccountAttempt.response.status >= 500
       || !isRejectedServerFunctionResult(distinctAccountAttempt)
-      || distinctAccountAttempt.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+      || serverFunctionPayloadText(distinctAccountAttempt).includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
       throw new Error("IP-wide limiter rejected before attempt 30 across distinct accounts: HTTP "
         + distinctAccountAttempt.response.status + " " + distinctAccountAttempt.body.slice(0, 900));
     }
@@ -2142,7 +2151,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }, { clientIp: ipLimitFixtureIp });
   if (correctPasswordAfterIpLimit.response.status >= 500
     || !isRejectedServerFunctionResult(correctPasswordAfterIpLimit)
-    || !correctPasswordAfterIpLimit.body.includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
+    || !serverFunctionPayloadText(correctPasswordAfterIpLimit).includes("تم تجاوز عدد محاولات تسجيل الدخول")) {
     throw new Error("IP-wide limiter did not block attempt 31 after a successful login: HTTP "
       + correctPasswordAfterIpLimit.response.status + " " + correctPasswordAfterIpLimit.body.slice(0, 1000));
   }
@@ -2504,7 +2513,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: "10000000-0000-4000-8000-000000000027",
   }, { cookie: "swenetr_session=rpc-session-merchant-c" });
   if (foreignMerchantReplay.response.status >= 500 || !isRejectedServerFunctionResult(foreignMerchantReplay)
-    || foreignMerchantReplay.body.includes(persistedRouteId)) {
+    || serverFunctionPayloadText(foreignMerchantReplay).includes(persistedRouteId)) {
     throw new Error("A different merchant learned the existing route identity or received a successful replay: HTTP " + foreignMerchantReplay.response.status + " " + foreignMerchantReplay.body.slice(0, 900));
   }
   const foreignMerchantReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -2862,8 +2871,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const startJourneyId = findRpcId("startStockoutRouteJourney");
   const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
   const publicRouteOptions = await getServerFunction(publicRouteOptionsId);
-  if (publicRouteOptions.response.status >= 500 || !publicRouteOptions.body.includes(persistedRouteId)
-      || !publicRouteOptions.body.includes(downstreamRouteId) || !publicRouteOptions.body.includes("rpc-product-stockout-receiver-c")) {
+  if (publicRouteOptions.response.status >= 500 || !serverFunctionPayloadText(publicRouteOptions).includes(persistedRouteId)
+      || !serverFunctionPayloadText(publicRouteOptions).includes(downstreamRouteId) || !serverFunctionPayloadText(publicRouteOptions).includes("rpc-product-stockout-receiver-c")) {
     throw new Error("Public route discovery did not expose the complete A-to-B-to-C option: HTTP " + publicRouteOptions.response.status + " " + publicRouteOptions.body.slice(0, 1200));
   }
 
@@ -2907,7 +2916,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   });
   if (multiHopStartReplay.response.status >= 500
     || !isSuccessfulServerFunctionResult(multiHopStartReplay)
-    || !multiHopStartReplay.body.includes(multiHopJourneyId)) {
+    || !serverFunctionPayloadText(multiHopStartReplay).includes(multiHopJourneyId)) {
     throw new Error("Same-payload journey-start retry did not return the original journey: HTTP "
       + multiHopStartReplay.response.status + " " + multiHopStartReplay.body.slice(0, 1000));
   }
@@ -3322,8 +3331,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES ('rpc-product-stockout-extra-b','rpc-merchant-b','RPC extra B inventory guard fixture',1000,'EGP',1,'active','rpc-canonical-stockout'); INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES ('rpc-product-stockout-extra-f','rpc-merchant-f','RPC extra F inventory guard fixture',1000,'EGP',1,'active','rpc-canonical-stockout');"]);
   const staleRouteRecommendations = await getServerFunction(publicRouteOptionsId);
   if (staleRouteRecommendations.response.status >= 500
-    || staleRouteRecommendations.body.includes(persistedRouteId)
-    || staleRouteRecommendations.body.includes(independentRouteId)) {
+    || serverFunctionPayloadText(staleRouteRecommendations).includes(persistedRouteId)
+    || serverFunctionPayloadText(staleRouteRecommendations).includes(independentRouteId)) {
     throw new Error("Public route recommendations exposed paths after an intermediate/origin merchant regained aggregate canonical-product stock: HTTP " + staleRouteRecommendations.response.status + " " + staleRouteRecommendations.body.slice(0, 1200));
   }
   console.log("[http-rpc-security] four-hop journey accepted; fifth hop rejected; independent same-canonical chains isolated; public recommendations suppress routes after aggregate stock returns.");
@@ -3625,13 +3634,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const previewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const nonOwnerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (nonOwnerReferralPreview.response.status >= 500
-    || !nonOwnerReferralPreview.body.includes("معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط")
-    || nonOwnerReferralPreview.body.includes("readOnly")) {
+    || !serverFunctionPayloadText(nonOwnerReferralPreview).includes("معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط")
+    || serverFunctionPayloadText(nonOwnerReferralPreview).includes("readOnly")) {
     throw new Error("Non-owner was not denied the private referral evidence preview: " + nonOwnerReferralPreview.body.slice(0, 900));
   }
   const ownerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (ownerReferralPreview.response.status >= 500 || !ownerReferralPreview.body.includes("readOnly")
-    || !ownerReferralPreview.body.includes("settlementExecuted")) {
+  if (ownerReferralPreview.response.status >= 500 || !serverFunctionPayloadText(ownerReferralPreview).includes("readOnly")
+    || !serverFunctionPayloadText(ownerReferralPreview).includes("settlementExecuted")) {
     throw new Error("Configured owner could not read the read-only referral evidence preview: " + ownerReferralPreview.body.slice(0, 1200));
   }
   const ownerReferralPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
@@ -3641,11 +3650,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Repeated read-only referral preview was not deterministic: first=" + ownerReferralPreview.body.slice(0, 900) + " retry=" + ownerReferralPreviewRetry.body.slice(0, 900));
   }
   const oneHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (oneHopReferralPreview.response.status >= 500 || !oneHopReferralPreview.body.includes("readOnly")) {
+  if (oneHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(oneHopReferralPreview).includes("readOnly")) {
     throw new Error("Configured owner could not verify a one-hop stockout journey: " + oneHopReferralPreview.body.slice(0, 1200));
   }
   const multiHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (multiHopReferralPreview.response.status >= 500 || !multiHopReferralPreview.body.includes("readOnly")) {
+  if (multiHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(multiHopReferralPreview).includes("readOnly")) {
     throw new Error("Configured owner could not verify a multi-hop stockout journey: " + multiHopReferralPreview.body.slice(0, 1200));
   }
   const previewStateAfterValidReads = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3656,8 +3665,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-held-edge','rpc-merchant-b','rpc-customer-a','TEST-HELD','held','referral-tree-v1-parent-half-child');"]);
   const heldAncestryStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const heldAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (heldAncestryPreview.response.status >= 500 || !heldAncestryPreview.body.includes("attribution_invalid")
-    || heldAncestryPreview.body.includes("readOnly")) {
+  if (heldAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(heldAncestryPreview).includes("attribution_invalid")
+    || serverFunctionPayloadText(heldAncestryPreview).includes("readOnly")) {
     throw new Error("Held registration ancestry was not rejected by the evidence preview: " + heldAncestryPreview.body.slice(0, 1200));
   }
   const heldAncestryStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3669,8 +3678,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const verifiedAncestryStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const verifiedAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   const verifiedAncestryPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (verifiedAncestryPreview.response.status >= 500 || !verifiedAncestryPreview.body.includes("readOnly")
-    || !verifiedAncestryPreview.body.includes('"weight":"1"')
+  if (verifiedAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(verifiedAncestryPreview).includes("readOnly")
+    || !serverFunctionPayloadText(verifiedAncestryPreview).includes('"weight":"1"')
     || verifiedAncestryPreview.body !== verifiedAncestryPreviewRetry.body) {
     throw new Error("Verified ancestry preview did not serialize BigInt weights or remain deterministic: " + verifiedAncestryPreview.body.slice(0, 1400));
   }
@@ -3682,8 +3691,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "DROP TRIGGER trg_commission_reserves_financial_facts_immutable; UPDATE commission_reserves SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND bucket_key='referral';"]);
   const tamperedReserveStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const tamperedReservePreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedReservePreview.response.status >= 500 || !tamperedReservePreview.body.includes("reserve_mismatch")
-    || tamperedReservePreview.body.includes("readOnly")) {
+  if (tamperedReservePreview.response.status >= 500 || !serverFunctionPayloadText(tamperedReservePreview).includes("reserve_mismatch")
+    || serverFunctionPayloadText(tamperedReservePreview).includes("readOnly")) {
     throw new Error("Tampered referral reserve amount was not rejected: " + tamperedReservePreview.body.slice(0, 1200));
   }
   const tamperedReserveStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3694,8 +3703,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "DROP TRIGGER trg_commission_component_accrual_facts_immutable; UPDATE commission_component_accruals SET idempotency_key='tampered-component-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree';"]);
   const tamperedAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const tamperedAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedAccrualPreview.response.status >= 500 || !tamperedAccrualPreview.body.includes("component_accrual_mismatch")
-    || tamperedAccrualPreview.body.includes("readOnly")) {
+  if (tamperedAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedAccrualPreview).includes("component_accrual_mismatch")
+    || serverFunctionPayloadText(tamperedAccrualPreview).includes("readOnly")) {
     throw new Error("Tampered referral component idempotency key was not rejected: " + tamperedAccrualPreview.body.slice(0, 1200));
   }
   const tamperedAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3706,8 +3715,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':referral_tree' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree'; UPDATE commission_component_accruals SET idempotency_key='tampered-project-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
   const tamperedNonReferralAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const tamperedNonReferralAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedNonReferralAccrualPreview.response.status >= 500 || !tamperedNonReferralAccrualPreview.body.includes("component_accrual_mismatch")
-    || tamperedNonReferralAccrualPreview.body.includes("readOnly")) {
+  if (tamperedNonReferralAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedNonReferralAccrualPreview).includes("component_accrual_mismatch")
+    || serverFunctionPayloadText(tamperedNonReferralAccrualPreview).includes("readOnly")) {
     throw new Error("Tampered project commission accrual was not rejected by the evidence preview: " + tamperedNonReferralAccrualPreview.body.slice(0, 1200));
   }
   const tamperedNonReferralAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3720,8 +3729,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "UPDATE commission_component_accruals SET amount_tahawy='1' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='association';"]);
   const tamperedAssociationAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const tamperedAssociationAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedAssociationAccrualPreview.response.status >= 500 || !tamperedAssociationAccrualPreview.body.includes("component_accrual_mismatch")
-    || tamperedAssociationAccrualPreview.body.includes("readOnly")) {
+  if (tamperedAssociationAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedAssociationAccrualPreview).includes("component_accrual_mismatch")
+    || serverFunctionPayloadText(tamperedAssociationAccrualPreview).includes("readOnly")) {
     throw new Error("Tampered Association commission accrual was not rejected by the evidence preview: " + tamperedAssociationAccrualPreview.body.slice(0, 1200));
   }
   const tamperedAssociationAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3734,8 +3743,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "UPDATE stockout_route_chain_sessions SET path_snapshot_json='{}' WHERE order_id='" + multiHopOrderId + "';"]);
   const corruptedSnapshotStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const corruptedSnapshotPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (corruptedSnapshotPreview.response.status >= 500 || !corruptedSnapshotPreview.body.includes("journey_mismatch")
-    || corruptedSnapshotPreview.body.includes("readOnly")) {
+  if (corruptedSnapshotPreview.response.status >= 500 || !serverFunctionPayloadText(corruptedSnapshotPreview).includes("journey_mismatch")
+    || serverFunctionPayloadText(corruptedSnapshotPreview).includes("readOnly")) {
     throw new Error("Corrupted multi-hop path snapshot was not rejected by the evidence reader: " + corruptedSnapshotPreview.body.slice(0, 1200));
   }
   const corruptedSnapshotStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3746,8 +3755,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DELETE FROM stockout_route_chain_events WHERE journey_id=(SELECT journey_id FROM stockout_route_order_intents WHERE order_id='" + routedOrderId + "') AND to_status='fulfilled';"]);
   const missingEventStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const missingFulfillmentEventPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (missingFulfillmentEventPreview.response.status >= 500 || !missingFulfillmentEventPreview.body.includes("journey_mismatch")
-    || missingFulfillmentEventPreview.body.includes("readOnly")) {
+  if (missingFulfillmentEventPreview.response.status >= 500 || !serverFunctionPayloadText(missingFulfillmentEventPreview).includes("journey_mismatch")
+    || serverFunctionPayloadText(missingFulfillmentEventPreview).includes("readOnly")) {
     throw new Error("Missing append-only fulfillment event was not rejected by the evidence reader: " + missingFulfillmentEventPreview.body.slice(0, 1200));
   }
   const missingEventStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3757,8 +3766,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_fulfilled_evidence_no_delete; DELETE FROM stockout_route_fulfilled_evidence WHERE order_id='" + routedOrderId + "';"]);
   const missingEvidenceStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const missingFulfillmentEvidencePreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (missingFulfillmentEvidencePreview.response.status >= 500 || !missingFulfillmentEvidencePreview.body.includes("journey_mismatch")
-    || missingFulfillmentEvidencePreview.body.includes("readOnly")) {
+  if (missingFulfillmentEvidencePreview.response.status >= 500 || !serverFunctionPayloadText(missingFulfillmentEvidencePreview).includes("journey_mismatch")
+    || serverFunctionPayloadText(missingFulfillmentEvidencePreview).includes("readOnly")) {
     throw new Error("Missing order-bound fulfillment evidence was not rejected: " + missingFulfillmentEvidencePreview.body.slice(0, 1200));
   }
   const missingEvidenceStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3773,8 +3782,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!seededSettlement.includes("preparing")) throw new Error("Could not seed a valid preparing referral settlement for the materialization guard test.");
   const existingSettlementStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const existingSettlementPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (existingSettlementPreview.response.status >= 500 || !existingSettlementPreview.body.includes("settlement_already_materialized")
-    || existingSettlementPreview.body.includes("readOnly")) {
+  if (existingSettlementPreview.response.status >= 500 || !serverFunctionPayloadText(existingSettlementPreview).includes("settlement_already_materialized")
+    || serverFunctionPayloadText(existingSettlementPreview).includes("readOnly")) {
     throw new Error("Preview did not fail closed when a referral settlement was already materialized: " + existingSettlementPreview.body.slice(0, 1200));
   }
   const existingSettlementStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3787,7 +3796,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-fulfill" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (preparingSettlementMaterialization.response.status >= 500
-    || !preparingSettlementMaterialization.body.includes("settlement_incomplete")) {
+    || !serverFunctionPayloadText(preparingSettlementMaterialization).includes("settlement_incomplete")) {
     throw new Error("Materializer did not fail closed for a pre-existing preparing header: " + preparingSettlementMaterialization.body.slice(0, 1000));
   }
   const preparingSettlementMaterializationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
@@ -3811,7 +3820,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-referral-settlement" },
     { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerMaterialization.response.status >= 500
-    || !nonOwnerMaterialization.body.includes("إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط")) {
+    || !serverFunctionPayloadText(nonOwnerMaterialization).includes("إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط")) {
     throw new Error("Non-owner could materialize held referral entitlements: " + nonOwnerMaterialization.body.slice(0, 1000));
   }
   const beforeInjectedSettlementFailure = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
@@ -3821,7 +3830,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-referral-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (failedReferralMaterialization.response.status >= 500
-    || !failedReferralMaterialization.body.includes("settlement_unverified")) {
+    || !serverFunctionPayloadText(failedReferralMaterialization).includes("settlement_unverified")) {
     throw new Error("Injected referral destination failure was not safely rejected: " + failedReferralMaterialization.body.slice(0, 1200));
   }
   const afterInjectedSettlementFailure = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
@@ -3836,9 +3845,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     postServerFunction(referralMaterializeId, { orderId: "rpc-order-referral-settlement" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
     postServerFunction(referralMaterializeId, { orderId: "rpc-order-referral-settlement" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
   ]);
-  if (concurrentMaterializations.some((result) => result.response.status >= 500 || !result.body.includes('"ok":true'))
-    || !concurrentMaterializations.some((result) => result.body.includes('"created":true'))
-    || !concurrentMaterializations.some((result) => result.body.includes('"repeated":true'))) {
+  if (concurrentMaterializations.some((result) => result.response.status >= 500 || !serverFunctionPayloadText(result).includes('"ok":true'))
+    || !concurrentMaterializations.some((result) => serverFunctionPayloadText(result).includes('"created":true'))
+    || !concurrentMaterializations.some((result) => serverFunctionPayloadText(result).includes('"repeated":true'))) {
     throw new Error("Concurrent referral materialization did not reconcile one create and one exact replay: "
       + concurrentMaterializations.map((result) => result.body.slice(0, 1200)).join(" | "));
   }
@@ -3849,7 +3858,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const repeatedMaterialization = await postServerFunction(referralMaterializeId,
     { orderId: "rpc-order-referral-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (repeatedMaterialization.response.status >= 500 || !repeatedMaterialization.body.includes('"repeated":true')) {
+  if (repeatedMaterialization.response.status >= 500 || !serverFunctionPayloadText(repeatedMaterialization).includes('"repeated":true')) {
     throw new Error("Repeated referral materialization was not reconciled to the committed result: " + repeatedMaterialization.body.slice(0, 1200));
   }
   const materializedReferralStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
@@ -3869,8 +3878,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (positiveTreePreview.response.status >= 500
-    || !positiveTreePreview.body.includes('"readOnly":true')
-    || !positiveTreePreview.body.includes('"settlementExecuted":false')) {
+    || !serverFunctionPayloadText(positiveTreePreview).includes('"readOnly":true')
+    || !serverFunctionPayloadText(positiveTreePreview).includes('"settlementExecuted":false')) {
     throw new Error("Verified vertical fixture did not pass the owner read-only evidence preview: " + positiveTreePreview.body.slice(0, 1200));
   }
   const positiveTreeLostAck = await postServerFunctionDropResponseAfterHeaders(referralMaterializeId,
@@ -3885,10 +3894,10 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (positiveTreeMaterialization.response.status >= 500
-    || !positiveTreeMaterialization.body.includes('"repeated":true')
-    || !positiveTreeMaterialization.body.includes('"heldTreeRewardCount":1')
-    || !positiveTreeMaterialization.body.includes('"heldTransactionRewardCount":0')
-    || !positiveTreeMaterialization.body.includes('"heldSurplusCount":0')) {
+    || !serverFunctionPayloadText(positiveTreeMaterialization).includes('"repeated":true')
+    || !serverFunctionPayloadText(positiveTreeMaterialization).includes('"heldTreeRewardCount":1')
+    || !serverFunctionPayloadText(positiveTreeMaterialization).includes('"heldTransactionRewardCount":0')
+    || !serverFunctionPayloadText(positiveTreeMaterialization).includes('"heldSurplusCount":0')) {
     throw new Error("V2 lost-ack replay did not recover the exact committed held vertical entitlement: " + positiveTreeMaterialization.body.slice(0, 1200));
   }
   const positiveTreeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -3912,24 +3921,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (positiveTreeAudit.response.status >= 500
-    || !positiveTreeAudit.body.includes('"ok":true')
-    || !positiveTreeAudit.body.includes('"readOnly":true')
-    || !positiveTreeAudit.body.includes('"status":"committed"')
-    || !positiveTreeAudit.body.includes('"conserved":true')
-    || !positiveTreeAudit.body.includes('"expectedReferralShareMinor":10')
-    || !positiveTreeAudit.body.includes('"reclassifiedMinor":10')
-    || !positiveTreeAudit.body.includes('"referralTree":10')
-    || !positiveTreeAudit.body.includes('"transactionReferral":0')
-    || !positiveTreeAudit.body.includes('"beneficiary_user_id":"rpc-merchant-b"')
-    || !positiveTreeAudit.body.includes('"child_user_id":"rpc-settlement-positive-customer"')
-    || !positiveTreeAudit.body.includes('"depth_from_root":0')
-    || !positiveTreeAudit.body.includes('"amount_minor":10')
-    || !positiveTreeAudit.body.includes('"status":"held"')) {
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"ok":true')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"readOnly":true')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"status":"committed"')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"conserved":true')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"expectedReferralShareMinor":10')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"reclassifiedMinor":10')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"referralTree":10')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"transactionReferral":0')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"beneficiary_user_id":"rpc-merchant-b"')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"child_user_id":"rpc-settlement-positive-customer"')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"depth_from_root":0')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"amount_minor":10')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"status":"held"')) {
     throw new Error("Owner audit did not verify the exact V2 vertical settlement identity and conservation after lost-ack replay: " + positiveTreeAudit.body.slice(0, 1800));
   }
-  if (!positiveTreeAudit.body.includes('"reserveReleased":false')
-    || !positiveTreeAudit.body.includes('"payoutEnabled":false')
-    || !positiveTreeAudit.body.includes('"liveCurrencyMoved":false')) {
+  if (!serverFunctionPayloadText(positiveTreeAudit).includes('"reserveReleased":false')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"payoutEnabled":false')
+    || !serverFunctionPayloadText(positiveTreeAudit).includes('"liveCurrencyMoved":false')) {
     throw new Error("V2 owner audit did not preserve the held-only financial boundary: " + positiveTreeAudit.body.slice(0, 1200));
   }
   const positiveTreeStateAfterAudit = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -3951,7 +3960,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const positiveTreeReplay = await postServerFunction(referralMaterializeId,
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (positiveTreeReplay.response.status >= 500 || !positiveTreeReplay.body.includes('"repeated":true')) {
+  if (positiveTreeReplay.response.status >= 500 || !serverFunctionPayloadText(positiveTreeReplay).includes('"repeated":true')) {
     throw new Error("Positive tree settlement replay did not return the exact committed result: " + positiveTreeReplay.body.slice(0, 1000));
   }
   console.log("[http-rpc-security] verified vertical referral beneficiary was materialized as a held reward with immediate-child identity; transaction component was separately conserved to Budget Surplus.");
@@ -4010,8 +4019,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: routedSettlementOrderId },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (routedSettlementMaterialization.response.status >= 500
-    || !routedSettlementMaterialization.body.includes('"heldTransactionRewardCount":1')
-    || !routedSettlementMaterialization.body.includes('"heldTreeRewardCount":0')) {
+    || !serverFunctionPayloadText(routedSettlementMaterialization).includes('"heldTransactionRewardCount":1')
+    || !serverFunctionPayloadText(routedSettlementMaterialization).includes('"heldTreeRewardCount":0')) {
     throw new Error("Verified one-hop route attribution did not produce one horizontal held reward: " + routedSettlementMaterialization.body.slice(0, 1200));
   }
   const routedSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -4032,7 +4041,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const routedSettlementReplay = await postServerFunction(referralMaterializeId,
     { orderId: routedSettlementOrderId },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (routedSettlementReplay.response.status >= 500 || !routedSettlementReplay.body.includes('"repeated":true')) {
+  if (routedSettlementReplay.response.status >= 500 || !serverFunctionPayloadText(routedSettlementReplay).includes('"repeated":true')) {
     throw new Error("Routed horizontal referral settlement replay was not idempotent: " + routedSettlementReplay.body.slice(0, 1000));
   }
   console.log("[http-rpc-security] one-hop route settlement credited the original merchant, excluded the executing merchant, held the reward, and conserved the separate tree pool.");
@@ -4088,8 +4097,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: settlementMultiHopOrderId },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (settlementMultiHopMaterialization.response.status >= 500
-    || !settlementMultiHopMaterialization.body.includes('"heldTransactionRewardCount":2')
-    || !settlementMultiHopMaterialization.body.includes('"heldTreeRewardCount":0')) {
+    || !serverFunctionPayloadText(settlementMultiHopMaterialization).includes('"heldTransactionRewardCount":2')
+    || !serverFunctionPayloadText(settlementMultiHopMaterialization).includes('"heldTreeRewardCount":0')) {
     throw new Error("A-to-B-to-C settlement did not materialize exactly two prior-merchant rewards: " + settlementMultiHopMaterialization.body.slice(0, 1200));
   }
   const settlementMultiHopState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -4100,7 +4109,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const settlementMultiHopReplay = await postServerFunction(referralMaterializeId,
     { orderId: settlementMultiHopOrderId },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (settlementMultiHopReplay.response.status >= 500 || !settlementMultiHopReplay.body.includes('"repeated":true')) {
+  if (settlementMultiHopReplay.response.status >= 500 || !serverFunctionPayloadText(settlementMultiHopReplay).includes('"repeated":true')) {
     throw new Error("Multi-hop referral settlement replay was not idempotent: " + settlementMultiHopReplay.body.slice(0, 1000));
   }
   console.log("[http-rpc-security] multi-hop A-to-B-to-C settlement split the horizontal reward between A and B, excluded executing merchant C, and kept all entitlements held.");
@@ -4169,24 +4178,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: settlementMultiHopOrderId },
     { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerReferralAudit.response.status >= 500
-    || !nonOwnerReferralAudit.body.includes("مراجعة تسوية الإحالات متاحة لصاحب المشروع فقط")) {
+    || !serverFunctionPayloadText(nonOwnerReferralAudit).includes("مراجعة تسوية الإحالات متاحة لصاحب المشروع فقط")) {
     throw new Error("Non-owner could read the private referral settlement audit: " + nonOwnerReferralAudit.body.slice(0, 1000));
   }
   const ownerReferralAudit = await postServerFunction(referralAuditId,
     { orderId: settlementMultiHopOrderId },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (ownerReferralAudit.response.status >= 500 || !ownerReferralAudit.body.includes('"readOnly":true')
-    || !ownerReferralAudit.body.includes('"conserved":true')
-    || !ownerReferralAudit.body.includes('"expectedReferralShareMinor":10')
-    || !ownerReferralAudit.body.includes('"reclassifiedMinor":10')
-    || !ownerReferralAudit.body.includes('"transactionReferral":10')
-    || !ownerReferralAudit.body.includes('"referralTree":0')
-    || !ownerReferralAudit.body.includes('"beneficiary_merchant_id":"rpc-merchant-a"')
-    || !ownerReferralAudit.body.includes('"referred_to_merchant_id":"rpc-merchant-b"')
-    || !ownerReferralAudit.body.includes('"beneficiary_merchant_id":"rpc-merchant-b"')
-    || !ownerReferralAudit.body.includes('"referred_to_merchant_id":"rpc-merchant-c"')
-    || !ownerReferralAudit.body.includes('"amount_minor":5')
-    || !ownerReferralAudit.body.includes('"status":"held"')) {
+  if (ownerReferralAudit.response.status >= 500 || !serverFunctionPayloadText(ownerReferralAudit).includes('"readOnly":true')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"conserved":true')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"expectedReferralShareMinor":10')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"reclassifiedMinor":10')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"transactionReferral":10')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"referralTree":0')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"beneficiary_merchant_id":"rpc-merchant-a"')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"referred_to_merchant_id":"rpc-merchant-b"')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"beneficiary_merchant_id":"rpc-merchant-b"')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"referred_to_merchant_id":"rpc-merchant-c"')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"amount_minor":5')
+    || !serverFunctionPayloadText(ownerReferralAudit).includes('"status":"held"')) {
     throw new Error("Owner referral settlement audit did not report the exact A-to-B-to-C horizontal beneficiaries, held amounts, and component conservation: " + ownerReferralAudit.body.slice(0, 1800));
   }
   const multiHopAuditStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -5370,7 +5379,7 @@ INSERT INTO orders (
   );
   if (authenticatedCustomerCannotCancelUnclaimedGuestOrder.response.status >= 500
     || !isRejectedServerFunctionResult(authenticatedCustomerCannotCancelUnclaimedGuestOrder)
-    || !authenticatedCustomerCannotCancelUnclaimedGuestOrder.body.includes("الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها")) {
+    || !serverFunctionPayloadText(authenticatedCustomerCannotCancelUnclaimedGuestOrder).includes("الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها")) {
     throw new Error("Authenticated customer gained access to an unclaimed guest-checkout order: "
       + authenticatedCustomerCannotCancelUnclaimedGuestOrder.body.slice(0, 1000));
   }
@@ -5586,7 +5595,7 @@ INSERT INTO orders (
       clientIp: partialCancellationRateLimitIp,
     });
     if (result.response.status >= 500 || !isRejectedServerFunctionResult(result)
-      || !result.body.includes("الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها")) {
+      || !serverFunctionPayloadText(result).includes("الطلب غير موجود ضمن الطلبات التي يحق لهذا الحساب إدارتها")) {
       throw new Error("Partial-cancellation limiter blocked before attempt 21 or failed to reach the ownership-scoped order lookup at attempt "
         + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
     }
@@ -5602,7 +5611,7 @@ INSERT INTO orders (
   });
   if (partialCancellationRateLimitBlocked.response.status >= 500
     || !isRejectedServerFunctionResult(partialCancellationRateLimitBlocked)
-    || !partialCancellationRateLimitBlocked.body.includes("تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا")) {
+    || !serverFunctionPayloadText(partialCancellationRateLimitBlocked).includes("تم تجاوز عدد محاولات الإلغاء الجزئي مؤقتًا")) {
     throw new Error("Partial-cancellation limiter did not fail closed on attempt 21: HTTP "
       + partialCancellationRateLimitBlocked.response.status + " "
       + partialCancellationRateLimitBlocked.body.slice(0, 1000));
@@ -5897,9 +5906,9 @@ INSERT INTO orders (
 
   const hiddenIntermediatePublicOptions = await getServerFunction(publicRouteOptionsId);
   if (hiddenIntermediatePublicOptions.response.status >= 500
-    || !hiddenIntermediatePublicOptions.body.includes(persistedRouteId)
-    || !hiddenIntermediatePublicOptions.body.includes(downstreamRouteId)
-    || !hiddenIntermediatePublicOptions.body.includes("rpc-product-stockout-receiver-c")) {
+    || !serverFunctionPayloadText(hiddenIntermediatePublicOptions).includes(persistedRouteId)
+    || !serverFunctionPayloadText(hiddenIntermediatePublicOptions).includes(downstreamRouteId)
+    || !serverFunctionPayloadText(hiddenIntermediatePublicOptions).includes("rpc-product-stockout-receiver-c")) {
     throw new Error("Public route discovery did not retain the earlier A -> hidden B -> active C path after B's third route hid its listing: HTTP "
       + hiddenIntermediatePublicOptions.response.status + " " + hiddenIntermediatePublicOptions.body.slice(0, 1200));
   }
@@ -6289,8 +6298,8 @@ INSERT INTO orders (
       idempotencyKey: key,
     }, { clientIp: orderRateLimitIp });
     if (result.response.status >= 500 || !isRejectedServerFunctionResult(result)
-      || !result.body.includes("المنتج غير متاح للطلب حاليًا")
-      || result.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
+      || !serverFunctionPayloadText(result).includes("المنتج غير متاح للطلب حاليًا")
+      || serverFunctionPayloadText(result).includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
       throw new Error("Order limiter blocked before attempt 21 or returned an unexpected result at attempt "
         + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
     }
@@ -6305,7 +6314,7 @@ INSERT INTO orders (
     idempotencyKey: "20000000-0000-4000-8000-000000000021",
   }, { clientIp: orderRateLimitIp });
   if (orderRateLimitBlocked.response.status >= 500 || !isRejectedServerFunctionResult(orderRateLimitBlocked)
-    || !orderRateLimitBlocked.body.includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
+    || !serverFunctionPayloadText(orderRateLimitBlocked).includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
     throw new Error("Order IP limiter did not block attempt 21 after 20 allowed attempts: HTTP "
       + orderRateLimitBlocked.response.status + " " + orderRateLimitBlocked.body.slice(0, 900));
   }
