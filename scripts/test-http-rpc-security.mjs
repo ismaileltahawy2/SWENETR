@@ -1668,14 +1668,23 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Non-owner was not denied historical commission batch preview: " + nonOwnerBatchPreview.body.slice(0, 900));
   }
   const configuredOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  // TanStack Start serializes this response as Seroval cross-reference JSON.
+  // Assert against the decoded application payload, never the transport's
+  // internal node/key arrays (which are not ordinary JSON object properties).
+  const configuredOwnerBatchPreviewPayload = JSON.stringify(configuredOwnerBatchPreview.okValue?.v ?? null);
   if (configuredOwnerBatchPreview.response.status >= 500 || configuredOwnerBatchPreview.okValue?.s !== 2
-    || !configuredOwnerBatchPreview.body.includes("rpc-legacy-commission-allocation")
-    || !configuredOwnerBatchPreview.body.includes("targetCommissionMinor")
-    || !configuredOwnerBatchPreview.body.includes('"byCurrency"')
-    || !configuredOwnerBatchPreview.body.includes('"minorUnitTotalsAvailable":false')
-    || !configuredOwnerBatchPreview.body.includes('"currency":"EGP"')
-    || !configuredOwnerBatchPreview.body.includes('"currency":"USD"')) {
-    throw new Error("Configured owner could not read the populated historical commission batch preview: " + configuredOwnerBatchPreview.body.slice(0, 1200));
+    || !configuredOwnerBatchPreviewPayload.includes("rpc-legacy-commission-allocation")
+    || !configuredOwnerBatchPreviewPayload.includes("targetCommissionMinor")
+    || !configuredOwnerBatchPreviewPayload.includes('"byCurrency"')
+    || !configuredOwnerBatchPreviewPayload.includes('"minorUnitTotalsAvailable":false')
+    || !configuredOwnerBatchPreviewPayload.includes('"currency":"EGP"')
+    || !configuredOwnerBatchPreviewPayload.includes('"currency":"USD"')) {
+    throw new Error("Configured owner could not read the populated historical commission batch preview: " + JSON.stringify({
+      httpStatus: configuredOwnerBatchPreview.response.status,
+      transportStatus: configuredOwnerBatchPreview.okValue?.s ?? null,
+      payload: configuredOwnerBatchPreviewPayload.slice(0, 2400),
+      rawTransport: configuredOwnerBatchPreview.body.slice(0, 700),
+    }));
   }
   const batchPreviewStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;");
   if (batchPreviewStateAfter !== batchPreviewStateBefore) {
