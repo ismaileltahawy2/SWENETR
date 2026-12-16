@@ -2405,7 +2405,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // Simulate a corrupted persisted snapshot below the normal database guard.
   // An idempotent retry must fail closed instead of returning the altered fee.
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable; UPDATE orders SET buyer_commission_minor=14 WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
+    "DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable; DROP TRIGGER trg_orders_v5_commission_snapshot_immutable_after_activation; UPDATE orders SET buyer_commission_minor=14 WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
   const corruptedSnapshotRetry = await postOrder(sameKeyPayload);
   if (corruptedSnapshotRetry.response.status >= 500
     || !isRejectedServerFunctionResult(corruptedSnapshotRetry)) {
