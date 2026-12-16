@@ -43,6 +43,7 @@
         "@cloudflare/workers-types": "^5.20260708.1",
         "@eslint/js": "^10.0.1",
         "@tanstack/router-cli": "^1.167.18",
+        "@tanstack/router-core": "1.171.14",
         "@tanstack/start-client-core": "1.170.13",
         "@types/node": "^26.1.0",
         "@types/react": "^19.2.15",
