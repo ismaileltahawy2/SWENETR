@@ -24,6 +24,13 @@ export function isSameOriginRequest(
       return false;
     }
 
+    // A browser-provided Fetch Metadata value other than same-origin is
+    // contradictory to this state-changing RPC contract and must fail closed,
+    // even when another header claims the request is same-origin.
+    if (secFetchSiteHeader !== null && secFetchSiteHeader !== "same-origin") {
+      return false;
+    }
+
     if (originHeader !== null) {
       const suppliedOrigin = new URL(originHeader);
       if (
@@ -37,13 +44,7 @@ export function isSameOriginRequest(
       return suppliedOrigin.origin === incomingRequest.origin;
     }
 
-    // When Origin is absent, Fetch Metadata is an independent browser signal.
-    // A cross-site/cross-origin value must not be overridden by a same-origin
-    // Referer, which may be absent, stale, or supplied by a non-browser client.
-    if (secFetchSiteHeader !== null && secFetchSiteHeader !== "same-origin") {
-      return false;
-    }
-
+    // When Origin is absent, Referer is the remaining same-origin fallback.
     if (refererHeader !== null) {
       const referer = new URL(refererHeader);
       if (
