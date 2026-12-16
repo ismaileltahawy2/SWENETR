@@ -736,7 +736,7 @@ function decodeOkValue(wire) {
   // TanStack Start returns a Seroval cross-reference node, not a toJSON tree.
   // Use the matching cross-reference reader so shared references in the result
   // envelope are resolved before the HTTP/RPC assertions inspect the payload.
-  const decodedWire = fromCrossJSON(wire);
+  const decodedWire = fromCrossJSON(wire, {});
   if (decodedWire && typeof decodedWire === "object"
     && Object.prototype.hasOwnProperty.call(decodedWire, "result")) {
     const transportError = decodedWire.error;
