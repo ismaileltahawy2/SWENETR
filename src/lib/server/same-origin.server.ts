@@ -3,6 +3,15 @@
  * authoritative incoming Request URL. Origin is authoritative when present;
  * Referer and Fetch Metadata are fallback signals only when Origin is absent.
  */
+export function normalizeRequestIp(headerValue: string | null | undefined): string | null {
+  // Treat absent and whitespace-only values as unavailable, and normalize
+  // harmless surrounding whitespace so one client cannot split its limiter
+  // bucket across multiple textual representations of the same address.
+  if (typeof headerValue !== "string") return null;
+  const normalized = headerValue.trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
 export function isSameOriginRequest(
   originHeader: string | null,
   refererHeader: string | null,
