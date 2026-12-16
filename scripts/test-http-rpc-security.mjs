@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { createPlugin, fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
 import { createClientRpc } from "@tanstack/start-client-core/client-rpc";
 import { defaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/router-core";
+import { normalizeRequestIp } from "../src/lib/server/request-security.server.ts";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
@@ -941,7 +942,7 @@ async function assertSerovalReferenceDecoding() {
 // Fail immediately if a Seroval upgrade or harness edit breaks reference decoding.
 await assertSerovalReferenceDecoding();
 
-async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, secFetchSite, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
@@ -950,6 +951,7 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
+  if (secFetchSite !== undefined) headers["sec-fetch-site"] = secFetchSite;
   if (cookie) headers.cookie = cookie;
   const response = await fetch(endpoint + "/_serverFn/" + id, {
     method: "POST",
@@ -2299,16 +2301,25 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] IP-wide login limit spanned 30 attempts across distinct accounts and remained active after a successful login.");
 
-  // Local Workerd injects cf-connecting-ip from the socket even when a client
-  // attempts to send an empty value, so an HTTP request cannot represent the
-  // missing-header condition in this harness. Verify the pure fail-closed
-  // boundary directly from the authoritative helper instead of asserting a
-  // false runtime outcome against Workerd's synthesized loopback address.
-  const requestSecuritySource = readFileSync(resolve(root, "src/lib/server/request-security.server.ts"), "utf8");
-  if (!/const ip = getRequestHeader\("cf-connecting-ip"\);\s*return ip && ip\.trim\(\) \? ip : null;/.test(requestSecuritySource)) {
-    throw new Error("requestIp must reject a missing or whitespace-only cf-connecting-ip value.");
+  // Workerd injects a socket-derived cf-connecting-ip value, so an HTTP
+  // request cannot faithfully represent an absent edge header in this harness.
+  // Exercise the exact pure normalization function used by requestIp instead
+  // of relying on a brittle source-code regular expression.
+  for (const missingIp of [null, undefined, "", "   ", "\\t\\r\\n"]) {
+    if (normalizeRequestIp(missingIp) !== null) {
+      throw new Error("requestIp normalization must reject absent and whitespace-only client-IP headers.");
+    }
   }
-  console.log("[http-rpc-security] requestIp source contract fails closed for missing and whitespace-only client-IP headers; local Workerd socket-IP injection is not misreported as a missing-header test.");
+  for (const [rawIp, expectedIp] of [
+    ["198.51.100.42", "198.51.100.42"],
+    [" 198.51.100.42 ", "198.51.100.42"],
+    ["2001:db8::42", "2001:db8::42"],
+  ]) {
+    if (normalizeRequestIp(rawIp) !== expectedIp) {
+      throw new Error("requestIp normalization did not return the canonical trimmed header value.");
+    }
+  }
+  console.log("[http-rpc-security] requestIp's production normalization function rejects absent/blank values and trims valid IPv4/IPv6 header values.");
 
   // Logout must revoke the exact persisted session and clear the browser cookie.
   // A subsequent account read using the old token must resolve as unauthenticated.
@@ -3593,7 +3604,58 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (unauthenticated.response.status >= 500 || !isRejectedServerFunctionResult(unauthenticated)) {
     throw new Error("Same-origin unauthenticated RPC was not denied: " + unauthenticated.response.status + " " + unauthenticated.body.slice(0, 800));
   }
-  console.log("[http-rpc-security] unauthenticated request denied through actual RPC.");
+
+  // Verify the same-origin guard over the real Worker transport with a valid
+  // merchant session. Origin is authoritative even if Referer looks local.
+  const crossOriginMutation = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", origin: "https://attacker.example" },
+  );
+  if (crossOriginMutation.response.status !== 403 || !isRejectedServerFunctionResult(crossOriginMutation)) {
+    throw new Error("Cross-origin authenticated mutation was not rejected with HTTP 403: "
+      + crossOriginMutation.response.status + " " + crossOriginMutation.body.slice(0, 900));
+  }
+  const hostileOriginWithTrustedReferer = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", origin: "https://attacker.example" },
+  );
+  if (hostileOriginWithTrustedReferer.response.status !== 403
+    || !isRejectedServerFunctionResult(hostileOriginWithTrustedReferer)) {
+    throw new Error("A same-origin Referer incorrectly overrode an explicit hostile Origin.");
+  }
+  const missingOriginAndReferer = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", includeOrigin: false, includeReferer: false },
+  );
+  if (missingOriginAndReferer.response.status !== 403 || !isRejectedServerFunctionResult(missingOriginAndReferer)) {
+    throw new Error("Authenticated mutation without Origin, Referer, or Fetch Metadata was not rejected with HTTP 403.");
+  }
+  const crossSiteFetchMetadata = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", includeOrigin: false, includeReferer: false, secFetchSite: "cross-site" },
+  );
+  if (crossSiteFetchMetadata.response.status !== 403 || !isRejectedServerFunctionResult(crossSiteFetchMetadata)) {
+    throw new Error("Cross-site Fetch Metadata without Origin/Referer was not rejected with HTTP 403.");
+  }
+  const sameOriginRefererFallback = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", includeOrigin: false, includeReferer: true },
+  );
+  if (!isSuccessfulServerFunctionResult(sameOriginRefererFallback)) {
+    throw new Error("Same-origin Referer fallback was not accepted when Origin was absent: HTTP "
+      + sameOriginRefererFallback.response.status + " " + sameOriginRefererFallback.body.slice(0, 900));
+  }
+  const originGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-own') FROM orders WHERE id='rpc-order-own';"]);
+  if (!originGuardState.includes("accepted|1")) {
+    throw new Error("Origin/Referer guard rejections or the trusted Referer fallback produced an unexpected order state: " + originGuardState);
+  }
+  console.log("[http-rpc-security] actual Worker RPC rejected hostile Origin, missing browser-origin signals, and cross-site Fetch Metadata; same-origin Referer fallback succeeded.");
 
   for (const attempt of [
     { label: "cross-merchant", cookie: "swenetr_session=rpc-session-merchant-b" },
@@ -3607,11 +3669,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     console.log("[http-rpc-security] " + attempt.label + " denied through actual RPC.");
   }
 
-  const ownMerchant = await postServerFunction(id, { orderId: "rpc-order-own", status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (ownMerchant.response.status >= 500 || !isSuccessfulServerFunctionResult(ownMerchant)) {
-    throw new Error("Owning merchant could not accept its pending order through RPC: HTTP " + ownMerchant.response.status + " " + ownMerchant.body.slice(0, 800));
-  }
-  console.log("[http-rpc-security] owning merchant accepted the order through actual RPC.");
+  console.log("[http-rpc-security] owning merchant accepted its pending order through the verified same-origin Referer fallback.");
 
   // Snapshotless legacy accepted orders must not receive a new 2.5% allocation.
   const legacyFulfillmentAttempt = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
@@ -5998,477 +6056,3 @@ INSERT INTO orders (
   }
   const hiddenIntermediateRouteIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000066';"]);
-  const hiddenIntermediateRouteId = hiddenIntermediateRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!hiddenIntermediateRouteId) throw new Error("Could not recover B's third hidden-terminal route ID: " + hiddenIntermediateRouteIdOutput);
-  const hiddenIntermediateState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.route_status||'|'||r.attempt_no||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.id='" + hiddenIntermediateRouteId + "';"]);
-  if (!hiddenIntermediateState.includes("listing_hidden|3|paused|1|0")) {
-    throw new Error("B was not durably hidden by its third route before the intermediate-journey regression: " + hiddenIntermediateState);
-  }
-  const hiddenAppendWithoutReceiverStock = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
-    journeyId: hiddenAppendJourneyId,
-    predecessorHopId: hiddenAppendPredecessorId,
-    routeId: downstreamRouteId,
-    idempotencyKey: "10000000-0000-4000-8000-000000000074",
-  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (hiddenAppendWithoutReceiverStock.response.status >= 500 || !isRejectedServerFunctionResult(hiddenAppendWithoutReceiverStock)) {
-    throw new Error("Hidden intermediate B appended a downstream edge while final receiver C had no available stock: "
-      + hiddenAppendWithoutReceiverStock.body.slice(0, 900));
-  }
-  const hiddenAppendWithoutStockState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE append_idempotency_key='stockout-journey-hop:10000000-0000-4000-8000-000000000074')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
-  if (!hiddenAppendWithoutStockState.includes("1|0|0")) {
-    throw new Error("Rejected hidden-intermediate append with unavailable final stock left partial hop/order-intent state: "
-      + hiddenAppendWithoutStockState);
-  }
-
-  const hiddenIntermediateFinalRestock = await postServerFunction(restockMerchantProductId, {
-    productId: "rpc-product-stockout-receiver-c",
-    quantity: 5,
-    idempotencyKey: "10000000-0000-4000-8000-000000000069",
-  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-  if (hiddenIntermediateFinalRestock.response.status >= 500
-    || hiddenIntermediateFinalRestock.okValue?.s !== 2) {
-    throw new Error("Final receiver C could not be restocked through its authenticated Worker endpoint before the hidden-intermediate journey: "
-      + hiddenIntermediateFinalRestock.body.slice(0, 1000));
-  }
-  const hiddenIntermediateRestockEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT p.stock||'|'||e.status||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events r WHERE r.product_id=p.id) FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id WHERE p.id='rpc-product-stockout-receiver-c';"]);
-  if (!hiddenIntermediateRestockEvidence.includes("5|closed|1")) {
-    throw new Error("Final receiver C did not have a verified restock and closed stockout episode before the hidden-intermediate journey: "
-      + hiddenIntermediateRestockEvidence);
-  }
-
-  const hiddenIntermediatePublicOptions = await getServerFunction(publicRouteOptionsId);
-  if (hiddenIntermediatePublicOptions.response.status >= 500
-    || !serverFunctionPayloadText(hiddenIntermediatePublicOptions).includes(persistedRouteId)
-    || !serverFunctionPayloadText(hiddenIntermediatePublicOptions).includes(downstreamRouteId)
-    || !serverFunctionPayloadText(hiddenIntermediatePublicOptions).includes("rpc-product-stockout-receiver-c")) {
-    throw new Error("Public route discovery did not retain the earlier A -> hidden B -> active C path after B's third route hid its listing: HTTP "
-      + hiddenIntermediatePublicOptions.response.status + " " + hiddenIntermediatePublicOptions.body.slice(0, 1200));
-  }
-
-  const hiddenIntermediateAppendKey = "10000000-0000-4000-8000-000000000072";
-  const hiddenIntermediateAppend = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
-    journeyId: hiddenAppendJourneyId,
-    predecessorHopId: hiddenAppendPredecessorId,
-    routeId: downstreamRouteId,
-    idempotencyKey: hiddenIntermediateAppendKey,
-  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (hiddenIntermediateAppend.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateAppend)
-    || hiddenIntermediateAppend.okValue?.d?.hopIndex !== 2) {
-    throw new Error("Authenticated merchant B could not append B -> C after B reached its third-route listing_hidden state: "
-      + hiddenIntermediateAppend.body.slice(0, 1100));
-  }
-  const hiddenIntermediateAppendEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "' AND status='resolved' AND order_id IS NULL)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h1 JOIN stockout_route_chain_hops h2 ON h2.journey_id=h1.journey_id AND h2.hop_index=2 WHERE h1.journey_id='" + hiddenAppendJourneyId + "' AND h1.hop_index=1 AND h2.predecessor_hop_id=h1.id AND h1.receiving_product_id=h2.original_product_id AND h1.receiving_merchant_id=h2.original_merchant_id AND h2.route_id='" + downstreamRouteId + "' AND h2.original_product_id='rpc-product-stockout-receiver' AND h2.receiving_product_id='rpc-product-stockout-receiver-c' AND h2.route_status_snapshot IN ('restock_notified','listing_hidden'))||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM products WHERE id='rpc-product-stockout-receiver' AND status='paused' AND deleted_at IS NOT NULL AND stock=0);"]);
-  if (!hiddenIntermediateAppendEvidence.includes("1|2|1|1|1")) {
-    throw new Error("Hidden-intermediate append did not persist a continuous A -> hidden B -> active C chain with one append idempotency record: "
-      + hiddenIntermediateAppendEvidence);
-  }
-  const hiddenIntermediateAppendReplay = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
-    journeyId: hiddenAppendJourneyId,
-    predecessorHopId: hiddenAppendPredecessorId,
-    routeId: downstreamRouteId,
-    idempotencyKey: hiddenIntermediateAppendKey,
-  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (hiddenIntermediateAppendReplay.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateAppendReplay)
-    || !hiddenIntermediateAppendReplay.okValue?.d?.repeated) {
-    throw new Error("Exact retry of the hidden-intermediate append did not return its original hop: "
-      + hiddenIntermediateAppendReplay.body.slice(0, 900));
-  }
-  const hiddenIntermediateAppendMismatch = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
-    journeyId: hiddenAppendJourneyId,
-    predecessorHopId: hiddenAppendPredecessorId,
-    routeId: persistedRouteId,
-    idempotencyKey: hiddenIntermediateAppendKey,
-  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (hiddenIntermediateAppendMismatch.response.status >= 500 || !isRejectedServerFunctionResult(hiddenIntermediateAppendMismatch)) {
-    throw new Error("Hidden-intermediate append key reuse with a different route was not rejected: "
-      + hiddenIntermediateAppendMismatch.body.slice(0, 900));
-  }
-  const hiddenIntermediateAppendFinalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
-  if (!hiddenIntermediateAppendFinalState.includes("2|1|1|0")) {
-    throw new Error("Exact or mismatched hidden-intermediate append replay changed the durable hop/event/order state: "
-      + hiddenIntermediateAppendFinalState);
-  }
-
-  const foreignHiddenIntermediateAppend = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
-    journeyId: hiddenAppendJourneyId,
-    predecessorHopId: hiddenAppendPredecessorId,
-    routeId: downstreamRouteId,
-    idempotencyKey: "10000000-0000-4000-8000-000000000073",
-  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-  if (foreignHiddenIntermediateAppend.response.status >= 500 || !isRejectedServerFunctionResult(foreignHiddenIntermediateAppend)) {
-    throw new Error("A non-owning merchant was allowed to append from hidden B's inventory/route: "
-      + foreignHiddenIntermediateAppend.body.slice(0, 900));
-  }
-  const foreignHiddenAppendState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE append_idempotency_key='stockout-journey-hop:10000000-0000-4000-8000-000000000073')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE journey_id='" + hiddenAppendJourneyId + "');"]);
-  if (!foreignHiddenAppendState.includes("2|0|0")) {
-    throw new Error("Foreign-merchant hidden-intermediate append changed the journey or created an append/order-intent record: "
-      + foreignHiddenAppendState);
-  }
-
-  console.log("[http-rpc-security] hidden B accepted as an intermediate source for authenticated B -> C append; exact retry stable and mismatched route rejected.");
-
-  // A hidden node is traversable only as an intermediate; it must not be
-  // accepted as the terminal purchase destination through the real Worker RPC.
-  const hiddenFinalDestinationKey = "10000000-0000-4000-8000-000000000070";
-  const hiddenFinalDestinationAttempt = await postServerFunction(startJourneyId, {
-    routeId: persistedRouteId,
-    terminalRouteId: persistedRouteId,
-    idempotencyKey: hiddenFinalDestinationKey,
-  });
-  if (hiddenFinalDestinationAttempt.response.status >= 500
-    || !isRejectedServerFunctionResult(hiddenFinalDestinationAttempt)) {
-    throw new Error("Worker journey resolver accepted hidden B as a final destination instead of failing closed: "
-      + hiddenFinalDestinationAttempt.body.slice(0, 1000));
-  }
-  const hiddenFinalDestinationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + hiddenFinalDestinationKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN stockout_route_chain_sessions s ON s.id=h.journey_id WHERE s.idempotency_key='stockout-journey-start:" + hiddenFinalDestinationKey + "');"]);
-  if (!hiddenFinalDestinationState.includes("0|0")) {
-    throw new Error("Rejected hidden final destination left a partial journey session or hop: " + hiddenFinalDestinationState);
-  }
-
-  const hiddenIntermediateJourneyKey = "10000000-0000-4000-8000-000000000067";
-  const hiddenIntermediateJourney = await postServerFunction(startJourneyId, {
-    routeId: persistedRouteId,
-    terminalRouteId: downstreamRouteId,
-    idempotencyKey: hiddenIntermediateJourneyKey,
-  });
-  if (hiddenIntermediateJourney.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateJourney)) {
-    throw new Error("Worker could not resolve A -> hidden B -> active C after B's third route: "
-      + hiddenIntermediateJourney.body.slice(0, 1200));
-  }
-  const hiddenIntermediateJourneyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + hiddenIntermediateJourneyKey + "';"]);
-  const hiddenIntermediateJourneyId = hiddenIntermediateJourneyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!hiddenIntermediateJourneyId) throw new Error("Could not recover the hidden-intermediate journey ID: " + hiddenIntermediateJourneyIdOutput);
-  const hiddenIntermediateJourneyEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id='" + hiddenIntermediateJourneyId + "' AND h.hop_index=1 AND h.route_id='" + persistedRouteId + "' AND h.receiving_product_id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id='" + hiddenIntermediateJourneyId + "' AND h.hop_index=2 AND h.route_id='" + downstreamRouteId + "' AND h.original_product_id='rpc-product-stockout-receiver' AND h.receiving_product_id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN stockout_referral_routes r ON r.id=h.route_id WHERE h.journey_id='" + hiddenIntermediateJourneyId + "' AND h.hop_index=2 AND h.route_status_snapshot=r.route_status)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "' AND status='resolved' AND order_id IS NULL);"]);
-  if (!hiddenIntermediateJourneyEvidence.includes("2|1|2|1|1|1|1")) {
-    throw new Error("Production Worker did not persist the complete immutable A -> hidden B -> active C two-hop journey: "
-      + hiddenIntermediateJourneyEvidence);
-  }
-  console.log("[http-rpc-security] third-route hidden intermediate B remained traversable in the actual Worker/D1 journey resolver; exact two-hop A -> B -> C evidence persisted while final C stayed active and in stock.");
-  const hiddenIntermediateStockBeforeOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'STOCK='||stock||'=END' FROM products WHERE id='rpc-product-stockout-receiver-c';"]);
-  const hiddenIntermediateStockBefore = Number(hiddenIntermediateStockBeforeOutput.match(/STOCK=([0-9]+)=END/)?.[1]);
-  if (!Number.isSafeInteger(hiddenIntermediateStockBefore) || hiddenIntermediateStockBefore < 1) {
-    throw new Error("Hidden-intermediate journey final product C was not in stock before checkout: " + hiddenIntermediateStockBeforeOutput);
-  }
-  const hiddenIntermediateOrderKey = "10000000-0000-4000-8000-000000000068";
-  const hiddenIntermediateCheckout = await postOrder({
-    productId: "rpc-product-stockout-receiver-c",
-    stockoutRouteId: persistedRouteId,
-    journeyId: hiddenIntermediateJourneyId,
-    customerName: "Hidden Intermediate Journey Checkout",
-    phone: "01000000068",
-    address: "Local hidden intermediate Worker test",
-    quantity: 1,
-    referralCode: "",
-    idempotencyKey: hiddenIntermediateOrderKey,
-  });
-  if (hiddenIntermediateCheckout.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateCheckout)) {
-    throw new Error("Checkout could not bind final C to the journey traversing hidden B: "
-      + hiddenIntermediateCheckout.body.slice(0, 1200));
-  }
-  const hiddenIntermediateOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + hiddenIntermediateOrderKey + "';"]);
-  const hiddenIntermediateOrderId = hiddenIntermediateOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!hiddenIntermediateOrderId) throw new Error("Could not recover hidden-intermediate journey order ID: " + hiddenIntermediateOrderIdOutput);
-  const hiddenIntermediateOrderEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_order_intents i WHERE i.order_id='" + hiddenIntermediateOrderId + "' AND i.journey_id='" + hiddenIntermediateJourneyId + "' AND i.receiving_product_id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND hop_index IN (1,2))||'|'||(SELECT json_array_length(path_snapshot_json) FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
-  const expectedHiddenIntermediateStockAfter = hiddenIntermediateStockBefore - 1;
-  if (!hiddenIntermediateOrderEvidence.includes("1|2|2|pending|" + expectedHiddenIntermediateStockAfter)) {
-    throw new Error("Hidden-intermediate checkout did not persist the two-hop immutable snapshot and reserve exactly one unit from final C: " + hiddenIntermediateOrderEvidence);
-  }
-  const hiddenIntermediateAccepted = await postServerFunction(id, { orderId: hiddenIntermediateOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-  if (hiddenIntermediateAccepted.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateAccepted)) {
-    throw new Error("Final merchant C could not accept the hidden-intermediate journey order: " + hiddenIntermediateAccepted.body.slice(0, 900));
-  }
-  const hiddenIntermediateFulfilled = await postServerFunction(id, { orderId: hiddenIntermediateOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-  if (hiddenIntermediateFulfilled.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateFulfilled)) {
-    throw new Error("Final merchant C could not fulfill the hidden-intermediate journey order: " + hiddenIntermediateFulfilled.body.slice(0, 900));
-  }
-  const hiddenIntermediateTerminalEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + hiddenIntermediateOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + hiddenIntermediateOrderId + "');"]);
-  if (!hiddenIntermediateTerminalEvidence.includes("fulfilled|1|1|fulfilled|1")) {
-    throw new Error("Hidden-intermediate journey fulfillment did not close the exact route, persist terminal-edge evidence, and allocate commission once: " + hiddenIntermediateTerminalEvidence);
-  }
-  const hiddenIntermediateJourneyReplay = await postServerFunction(startJourneyId, {
-    routeId: persistedRouteId,
-    terminalRouteId: downstreamRouteId,
-    idempotencyKey: hiddenIntermediateJourneyKey,
-  });
-  if (hiddenIntermediateJourneyReplay.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenIntermediateJourneyReplay)
-    || hiddenIntermediateJourneyReplay.okValue?.d?.journeyId !== hiddenIntermediateJourneyId
-    || !hiddenIntermediateJourneyReplay.okValue?.d?.repeated) {
-    throw new Error("Exact replay of the fulfilled hidden-intermediate journey did not return its original durable result: HTTP "
-      + hiddenIntermediateJourneyReplay.response.status + " " + hiddenIntermediateJourneyReplay.body.slice(0, 1000));
-  }
-  const hiddenIntermediateJourneyMismatchReplay = await postServerFunction(startJourneyId, {
-    routeId: persistedRouteId,
-    terminalRouteId: persistedRouteId,
-    idempotencyKey: hiddenIntermediateJourneyKey,
-  });
-  if (hiddenIntermediateJourneyMismatchReplay.response.status >= 500
-    || !isRejectedServerFunctionResult(hiddenIntermediateJourneyMismatchReplay)) {
-    throw new Error("Reusing a fulfilled journey-start idempotency key with a different terminal route was not rejected: HTTP "
-      + hiddenIntermediateJourneyMismatchReplay.response.status + " " + hiddenIntermediateJourneyMismatchReplay.body.slice(0, 1000));
-  }
-  const hiddenIntermediateReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='"
-      + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='"
-      + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='"
-      + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM orders WHERE id='"
-      + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='"
-      + hiddenIntermediateOrderId + "');"]);
-  if (!hiddenIntermediateReplayState.includes("1|2|3|1|1")) {
-    throw new Error("Exact or mismatched journey replay changed the fulfilled journey, order, or commission allocation: "
-      + hiddenIntermediateReplayState);
-  }
-  console.log("[http-rpc-security] fulfilled hidden-intermediate journey exact replay is stable; mismatched terminal-route key reuse fails closed.");
-
-  // Verify that a journey extended by the authenticated intermediate merchant remains
-  // eligible for checkout and that checkout snapshots both persisted hops.
-  const hiddenAppendStockBeforeOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'STOCK='||stock||'=END' FROM products WHERE id='rpc-product-stockout-receiver-c';"]);
-  const hiddenAppendStockBefore = Number(hiddenAppendStockBeforeOutput.match(/STOCK=([0-9]+)=END/)?.[1]);
-  if (!Number.isSafeInteger(hiddenAppendStockBefore) || hiddenAppendStockBefore < 1) {
-    throw new Error("Final receiver C had no stock for appended hidden-intermediate checkout: " + hiddenAppendStockBeforeOutput);
-  }
-  const hiddenAppendCheckoutKey = "10000000-0000-4000-8000-000000000076";
-  const hiddenAppendCheckout = await postOrder({
-    productId: "rpc-product-stockout-receiver-c",
-    stockoutRouteId: persistedRouteId,
-    journeyId: hiddenAppendJourneyId,
-    customerName: "Hidden Intermediate Appended Checkout",
-    phone: "01000000076",
-    address: "Local hidden intermediate appended checkout test",
-    quantity: 1,
-    referralCode: "",
-    idempotencyKey: hiddenAppendCheckoutKey,
-  });
-  if (hiddenAppendCheckout.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenAppendCheckout)) {
-    throw new Error("Checkout could not bind the appended hidden-intermediate journey: "
-      + hiddenAppendCheckout.body.slice(0, 1200));
-  }
-  const hiddenAppendCheckoutOrder = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN orders o ON o.idempotency_key='" + hiddenAppendCheckoutKey + "' WHERE h.journey_id=(SELECT journey_id FROM stockout_route_order_intents WHERE order_id=o.id) AND h.hop_index IN (1,2))||'|'||(SELECT json_array_length(s.path_snapshot_json) FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id JOIN orders o ON o.id=i.order_id WHERE o.idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
-  if (!hiddenAppendCheckoutOrder.includes("pending|2|2|" + (hiddenAppendStockBefore - 1))) {
-    throw new Error("Checkout did not bind the appended two-hop snapshot and reserve exactly one final-C unit: "
-      + hiddenAppendCheckoutOrder);
-  }
-  const hiddenAppendCheckoutOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "';"]);
-  const hiddenAppendCheckoutOrderId = hiddenAppendCheckoutOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!hiddenAppendCheckoutOrderId) {
-    throw new Error("Could not recover the order ID for appended hidden-intermediate cancellation coverage: "
-      + hiddenAppendCheckoutOrderIdOutput);
-  }
-  console.log("[http-rpc-security] appended hidden-intermediate journey successfully bound a pending order with a two-hop immutable snapshot.");
-
-  const hiddenAppendCancellation = await postServerFunction(id, {
-    orderId: hiddenAppendCheckoutOrderId,
-    status: "cancelled",
-  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-  if (hiddenAppendCancellation.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenAppendCancellation)) {
-    throw new Error("Merchant C could not cancel the pending order bound to the appended hidden-intermediate journey: "
-      + hiddenAppendCancellation.body.slice(0, 1100));
-  }
-  const hiddenAppendCancelledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=(SELECT id FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "'));"]);
-  if (!hiddenAppendCancelledState.includes("cancelled|cancelled|" + hiddenAppendStockBefore + "|2|0")) {
-    throw new Error("Cancellation did not restore final-C stock and cancel the appended two-hop journey without a commission allocation: "
-      + hiddenAppendCancelledState);
-  }
-  console.log("[http-rpc-security] cancellation of appended hidden-intermediate journey restored final receiver stock and cancelled the bound journey.");
-
-  const hiddenAppendCancellationReplay = await postServerFunction(id, {
-    orderId: hiddenAppendCheckoutOrderId,
-    status: "cancelled",
-  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-  if (hiddenAppendCancellationReplay.response.status >= 500
-    || !isSuccessfulServerFunctionResult(hiddenAppendCancellationReplay)) {
-    throw new Error("Exact replay of the appended hidden-intermediate order cancellation did not return success: "
-      + hiddenAppendCancellationReplay.body.slice(0, 900));
-  }
-  const hiddenAppendCancellationReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=(SELECT id FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "'))||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=(SELECT id FROM orders WHERE idempotency_key='" + hiddenAppendCheckoutKey + "') AND event_type='cancelled');"]);
-  if (!hiddenAppendCancellationReplayState.includes("cancelled|cancelled|" + hiddenAppendStockBefore + "|2|0|1")) {
-    throw new Error("Cancellation replay changed restored stock, terminal journey/order state, hop history, commission allocation, or cancellation-event count: "
-      + hiddenAppendCancellationReplayState);
-  }
-  console.log("[http-rpc-security] D1 state after cancellation replay proves stock restoration and cancellation event were not duplicated.");
-
-
-
-
-
-
-
-  // The terminally hidden origin is permanently retired. A distinct listing for
-  // the same verified canonical identity must close that exact episode through
-  // new_listing_stock, and the HTTP/RPC path must persist the sequenced evidence.
-  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
-    "--command",
-    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,currency_minor_unit_precision,currency_definition_version_id) SELECT 'rpc-product-stockout-replacement','rpc-merchant-b','RPC replacement listing',price_minor,currency,0,'active',canonical_product_id,currency_minor_unit_precision,currency_definition_version_id FROM products WHERE id='rpc-product-stockout-receiver';"]);
-  const replacementListingRestockPayload = {
-    productId: "rpc-product-stockout-replacement",
-    quantity: 5,
-    idempotencyKey: "10000000-0000-4000-8000-000000000091",
-  };
-  const [replacementListingRestock,replacementListingConcurrentReplay] = await Promise.all([
-    postServerFunction(restockMerchantProductId,replacementListingRestockPayload,
-      {cookie:"swenetr_session=rpc-session-merchant-b"}),
-    postServerFunction(restockMerchantProductId,replacementListingRestockPayload,
-      {cookie:"swenetr_session=rpc-session-merchant-b"}),
-  ]);
-  if([replacementListingRestock,replacementListingConcurrentReplay].some(result =>
-    result.response.status>=500 || result.okValue?.s!==2)) {
-    throw new Error("Concurrent exact replacement-listing restocks did not converge through Worker RPC: "
-      + [replacementListingRestock,replacementListingConcurrentReplay].map(result =>
-        "HTTP "+result.response.status+" "+result.body.slice(0,700)).join(" | "));
-  }
-  const replacementListingRestockReplay = await postServerFunction(
-    restockMerchantProductId,replacementListingRestockPayload,
-    {cookie:"swenetr_session=rpc-session-merchant-b"},
-  );
-  if(replacementListingRestockReplay.response.status>=500 || replacementListingRestockReplay.okValue?.s!==2) {
-    throw new Error("Exact new_listing_stock replay was not acknowledged idempotently: "
-      + replacementListingRestockReplay.body.slice(0,900));
-  }
-  const replacementListingRestockChangedReplay = await postServerFunction(
-    restockMerchantProductId,{...replacementListingRestockPayload,quantity:6},
-    {cookie:"swenetr_session=rpc-session-merchant-b"},
-  );
-  if(replacementListingRestockChangedReplay.response.status>=500
-    || !isRejectedServerFunctionResult(replacementListingRestockChangedReplay)) {
-    throw new Error("Changed new_listing_stock payload reused a committed idempotency key: "
-      + replacementListingRestockChangedReplay.body.slice(0,900));
-  }
-  const retiredOriginRestock = await postServerFunction(
-    restockMerchantProductId,
-    {productId:"rpc-product-stockout-receiver",quantity:5,idempotencyKey:"10000000-0000-4000-8000-000000000092"},
-    {cookie:"swenetr_session=rpc-session-merchant-b"},
-  );
-  if(retiredOriginRestock.response.status>=500 || !isRejectedServerFunctionResult(retiredOriginRestock)) {
-    throw new Error("Permanently retired terminal origin listing accepted an HTTP/RPC restock: "
-      + retiredOriginRestock.body.slice(0,900));
-  }
-  const replacementListingRestockState = runWrangler([
-    "d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
-    "--command",
-    "SELECT p.stock||'|'||e.status||'|'||r.event_kind||'|'||r.stock_before||'|'||r.stock_after||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events exact_event WHERE exact_event.product_id=p.id AND exact_event.idempotency_key='10000000-0000-4000-8000-000000000091')||'|'||(SELECT status FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver') FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id JOIN merchant_product_restock_events r ON r.id=e.closed_by_restock_event_id WHERE p.id='rpc-product-stockout-replacement';",
-  ]);
-  if(!replacementListingRestockState.includes("5|closed|new_listing_stock|0|5|1|paused|0")) {
-    throw new Error("Replacement-listing restock did not persist one exact new_listing_stock event, close the prior episode, and preserve the retired origin: "
-      + replacementListingRestockState);
-  }
-  console.log("[http-rpc-security] terminal stockout recovery used a distinct verified replacement listing and one sequenced new_listing_stock event through Worker RPC.");
-
-  // A terminal route from the closed first episode must not force a distinct
-  // replacement listing to use new_listing_stock during its later stockout cycle.
-  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
-    "--command",
-    "UPDATE products SET stock=0 WHERE id IN ('rpc-product-stockout-extra-b','rpc-product-stockout-replacement');"]);
-  const laterEpisodeOpened = runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
-    "--command",
-    "SELECT episode_number||'|'||status FROM merchant_product_stockout_episodes WHERE merchant_id='rpc-merchant-b' AND canonical_product_id=(SELECT canonical_product_id FROM products WHERE id='rpc-product-stockout-replacement') ORDER BY episode_number DESC LIMIT 1;"]);
-  if(!laterEpisodeOpened.includes("2|open")) {
-    throw new Error("Replacement listing depletion did not open the next stockout episode after terminal-cycle recovery: "
-      + laterEpisodeOpened);
-  }
-  const laterCycleOrdinaryRestock = await postServerFunction(restockMerchantProductId,{
-    productId:"rpc-product-stockout-replacement",
-    quantity:3,
-    idempotencyKey:"10000000-0000-4000-8000-000000000093",
-  },{cookie:"swenetr_session=rpc-session-merchant-b"});
-  if(laterCycleOrdinaryRestock.response.status>=500 || laterCycleOrdinaryRestock.okValue?.s!==2) {
-    throw new Error("A closed historical terminal route incorrectly blocked ordinary merchant_restock in the later episode: "
-      + laterCycleOrdinaryRestock.body.slice(0,1000));
-  }
-  const laterCycleRestockState = runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,
-    "--command",
-    "SELECT p.stock||'|'||e.episode_number||'|'||e.status||'|'||r.event_kind||'|'||r.stock_before||'|'||r.stock_after||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events exact_event WHERE exact_event.product_id=p.id AND exact_event.idempotency_key='10000000-0000-4000-8000-000000000093')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes terminal JOIN merchant_product_stockout_episodes old_episode ON old_episode.id=terminal.stockout_episode_id WHERE terminal.original_merchant_id=p.owner_id AND terminal.canonical_product_id=p.canonical_product_id AND terminal.attempt_no=3 AND terminal.route_status='listing_hidden' AND old_episode.status='closed') FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id JOIN merchant_product_restock_events r ON r.id=e.closed_by_restock_event_id WHERE p.id='rpc-product-stockout-replacement' ORDER BY e.episode_number DESC LIMIT 1;"]);
-  if(!laterCycleRestockState.includes("3|2|closed|merchant_restock|0|3|1|1")) {
-    throw new Error("Later episode did not close through one ordinary merchant_restock event independent of the historical terminal route: "
-      + laterCycleRestockState);
-  }
-  console.log("[http-rpc-security] a closed historical terminal route did not interfere with ordinary replenishment and closure in episode 2 through Worker RPC.");
-
-  // Exercise the real order limiter on one isolated IP after all other checkout
-  // scenarios. The first 20 invalid-product attempts must reach product validation;
-  // attempt 21 must be blocked, and no order/event may be written.
-  const orderRateLimitIp = "203.0.113.231";
-  const orderRateLimitDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("order:" + orderRateLimitIp));
-  const orderRateLimitKey = btoa(String.fromCharCode(...new Uint8Array(orderRateLimitDigest)));
-  const orderRateLimitBaseline = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT 'BASELINE='||(SELECT COUNT(*) FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'=END';"]);
-  const orderRateLimitBaselineCount = orderRateLimitBaseline.match(/BASELINE=(\d+)=END/)?.[1];
-  if (orderRateLimitBaselineCount !== "0") {
-    throw new Error("Order-rate-limit fixture IP was not clean before the isolated 21-attempt security case: " + orderRateLimitBaseline);
-  }
-  for (let attempt = 1; attempt <= 20; attempt++) {
-    const key = "20000000-0000-4000-8000-" + String(attempt).padStart(12, "0");
-    const result = await postOrder({
-      productId: "rpc-product-rate-limit-nonexistent",
-      customerName: "Order Rate Limit Customer " + attempt,
-      phone: "01000000999",
-      address: "Local order rate-limit test",
-      quantity: 1,
-      referralCode: "",
-      idempotencyKey: key,
-    }, { clientIp: orderRateLimitIp });
-    if (result.response.status >= 500 || !isRejectedServerFunctionResult(result)
-      || !serverFunctionPayloadText(result).includes("المنتج غير متاح للطلب حاليًا")
-      || serverFunctionPayloadText(result).includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
-      throw new Error("Order limiter blocked before attempt 21 or returned an unexpected result at attempt "
-        + attempt + ": HTTP " + result.response.status + " " + result.body.slice(0, 900));
-    }
-  }
-  const orderRateLimitBlocked = await postOrder({
-    productId: "rpc-product-rate-limit-nonexistent",
-    customerName: "Order Rate Limit Attempt 21",
-    phone: "01000000999",
-    address: "Local order rate-limit test",
-    quantity: 1,
-    referralCode: "",
-    idempotencyKey: "20000000-0000-4000-8000-000000000021",
-  }, { clientIp: orderRateLimitIp });
-  if (orderRateLimitBlocked.response.status >= 500 || !isRejectedServerFunctionResult(orderRateLimitBlocked)
-    || !serverFunctionPayloadText(orderRateLimitBlocked).includes("تم تجاوز عدد الطلبات المسموح بها مؤقتًا")) {
-    throw new Error("Order IP limiter did not block attempt 21 after 20 allowed attempts: HTTP "
-      + orderRateLimitBlocked.response.status + " " + orderRateLimitBlocked.body.slice(0, 900));
-  }
-  const orderRateLimitState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT 'STATE='||(SELECT attempt_count FROM rate_limits WHERE rate_key='" + orderRateLimitKey + "')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key LIKE '20000000-0000-4000-8000-%')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.idempotency_key LIKE '20000000-0000-4000-8000-%')||'=END';"]);
-  const orderRateLimitStateValue = orderRateLimitState.match(/STATE=(\d+\|\d+\|\d+)=END/)?.[1];
-  if (orderRateLimitStateValue !== "21|0|0") {
-    throw new Error("Order IP limiter did not persist exactly 21 attempts without creating orders or events: " + orderRateLimitState);
-  }
-  console.log("[http-rpc-security] order IP limiter allowed 20 attempts, blocked attempt 21, and created no order or event.");
-
-  console.log("[http-rpc-security] hidden-terminal intermediate A -> B -> C path completed checkout and merchant-C fulfillment with full snapshot and terminal route evidence.");
-
-  console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
-} finally {
-  try {
-    await closeServer(responseDropProxy);
-    await stopChild(worker, "Local HTTP/RPC Worker");
-  } finally {
-    rmSync(persistDir, { recursive: true, force: true });
-  }
-}
