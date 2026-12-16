@@ -36,6 +36,7 @@ const api = [
   readFileSync(new URL("../src/lib/server/identity-context.server.ts", import.meta.url), "utf8"),
   readFileSync(new URL("../src/lib/server/request-security.server.ts", import.meta.url), "utf8"),
 ].join("\n");
+const sameOrigin = readFileSync(new URL("../src/lib/server/same-origin.server.ts", import.meta.url), "utf8");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const orderPlacementIdempotency = readFileSync(new URL("../src/lib/commerce/order-placement-idempotency.ts", import.meta.url), "utf8");
 const orderReferralChannelAvailability = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
@@ -574,7 +575,14 @@ test("order state changes require the authenticated merchant to own the order", 
 test("registration and login fail closed when trusted edge client IP is absent", () => {
   const ipHelper = api.slice(api.indexOf("function requestIp()"), api.indexOf("async function incrementRateLimit"));
   expect(ipHelper).toContain('getRequestHeader("cf-connecting-ip")');
-  expect(ipHelper).toContain("return ip && ip.trim() ? ip : null");
+  expect(ipHelper).toContain('return normalizeRequestIp(getRequestHeader("cf-connecting-ip"));');
+  const normalizeStart = sameOrigin.indexOf("export function normalizeRequestIp");
+  const normalizeEnd = sameOrigin.indexOf("\n}", normalizeStart);
+  const normalizeHelper = sameOrigin.slice(normalizeStart, normalizeEnd);
+  expect(normalizeStart).toBeGreaterThanOrEqual(0);
+  expect(normalizeHelper).toContain('if (typeof headerValue !== "string") return null');
+  expect(normalizeHelper).toContain("const normalized = headerValue.trim()");
+  expect(normalizeHelper).toContain("return normalized.length > 0 ? normalized : null");
 
   for (const name of ["registerAccount", "loginAccount", "placeOrder"]) {
     const start = api.indexOf(`export const ${name}`);
