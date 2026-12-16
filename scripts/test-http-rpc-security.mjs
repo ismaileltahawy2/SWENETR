@@ -2036,7 +2036,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 
 
 
-  const ownerPolicyFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const ownerPolicyFinancialStateBefore = runD1ScalarState("SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;");
 
   const ownerPolicyEnablePayload = {
     enabled: true,
@@ -2112,7 +2112,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Owner policy disable did not preserve sequential state/audit history: " + disabledOwnerPolicyState);
   }
 
-  const ownerPolicyFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const ownerPolicyFinancialStateAfter = runD1ScalarState("SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;");
   if (ownerPolicyFinancialStateAfter !== ownerPolicyFinancialStateBefore) {
     throw new Error("Owner policy mutation altered financial ledger row counts: before=" + ownerPolicyFinancialStateBefore + " after=" + ownerPolicyFinancialStateAfter);
   }
@@ -2444,6 +2444,17 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] concurrent same-key requests converged to one order; mismatched-payload key reuse was rejected without changing state.");
 
+  // Verify the actual Worker/D1 order snapshot, not only the order/event count.
+  // The merchant's 1,000-minor-unit gross remains unchanged; the buyer pays
+  // a 25-minor-unit total fee split into buyer 13 and seller 12.
+  const buyerPaidSnapshotState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT total_minor||'|'||commission_basis_minor||'|'||commission_snapshot_required||'|'||commission_policy_version||'|'||commission_payer||'|'||commission_rate_basis_points||'|'||commission_split_rule_version||'|'||commission_total_minor||'|'||buyer_commission_minor||'|'||seller_commission_minor||'|'||buyer_payable_total_minor||'|'||seller_net_minor FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
+  const expectedBuyerPaidSnapshot = "1000|1000|1|commission-policy-v5-ordinary-250bp-shared-payers|shared|250|commission-split-v2-50-20-20-10|25|13|12|1013|988";
+  if (!buyerPaidSnapshotState.includes(expectedBuyerPaidSnapshot)) {
+    throw new Error("Worker/D1 checkout did not persist the complete shared-payer 250bp immutable order snapshot: " + buyerPaidSnapshotState);
+  }
+  console.log("[http-rpc-security] Worker/D1 checkout preserved merchant gross and persisted the shared buyer/seller 2.5% fee and buyer payable total.");
+
   // Simulate a corrupted persisted snapshot below the normal database guard.
   // An idempotent retry must fail closed instead of returning the altered fee.
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -2459,17 +2470,6 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Corrupted-snapshot retry changed stock/order/event state: " + afterCorruptedSnapshotRetry);
   }
   console.log("[http-rpc-security] idempotent retry rejected a corrupted persisted buyer-fee snapshot without changing stock, orders, or events.");
-
-  // Verify the actual Worker/D1 order snapshot, not only the order/event count.
-  // The merchant's 1,000-minor-unit gross remains unchanged; the buyer pays
-  // a 25-minor-unit total fee split into buyer 13 and seller 12.
-  const buyerPaidSnapshotState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT total_minor||'|'||commission_basis_minor||'|'||commission_snapshot_required||'|'||commission_policy_version||'|'||commission_payer||'|'||commission_rate_basis_points||'|'||commission_split_rule_version||'|'||commission_total_minor||'|'||buyer_commission_minor||'|'||seller_commission_minor||'|'||buyer_payable_total_minor||'|'||seller_net_minor FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
-  const expectedBuyerPaidSnapshot = "1000|1000|1|commission-policy-v5-ordinary-250bp-shared-payers|shared|250|commission-split-v2-50-20-20-10|25|13|12|1013|988";
-  if (!buyerPaidSnapshotState.includes(expectedBuyerPaidSnapshot)) {
-    throw new Error("Worker/D1 checkout did not persist the complete shared-payer 250bp immutable order snapshot: " + buyerPaidSnapshotState);
-  }
-  console.log("[http-rpc-security] Worker/D1 checkout preserved merchant gross and persisted the shared buyer/seller 2.5% fee and buyer payable total.");
 
   // Simulate a transport that drops the response only after the Worker has
   // completed the request and returned its upstream response. Retry must replay
