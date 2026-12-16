@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createPlugin, fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
 import { createClientRpc } from "@tanstack/start-client-core/client-rpc";
-import { defaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/react-router/ssr/client";
+import { defaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/router-core";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
