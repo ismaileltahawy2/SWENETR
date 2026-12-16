@@ -57,5 +57,8 @@ jobs:
         run: bun run build:cloudflare
       - name: Run local HTTP/RPC security and workflow integration tests
         run: bun run test:http-rpc-security
+      # Keep runtime parity diagnostics independent from HTTP/RPC failures so
+      # one failed gate does not hide the result of the other.
       - name: Verify local Bun/Workerd currency precision parity
+        if: always()
         run: bun run test:currency-precision-runtime
