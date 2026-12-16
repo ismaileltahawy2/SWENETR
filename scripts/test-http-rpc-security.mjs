@@ -801,14 +801,16 @@ function decodeOkValue(wire) {
     const hasResult = Object.prototype.hasOwnProperty.call(decodedWire, "result");
     const hasTransportError = Object.prototype.hasOwnProperty.call(decodedWire, "error");
     if (hasResult || hasTransportError) {
-      // TanStack Start serializes the { result, error, context } envelope for
-      // successful calls too, with error: undefined. The result key is the
-      // discriminator for success; an error-only envelope is a thrown value,
-      // including when that thrown value is undefined, null, false, or 0.
+      // TanStack Start includes error: undefined in successful envelopes.
+      // A populated error always wins, even if a malformed envelope also has
+      // a result. An error-only envelope remains a thrown value when its value
+      // is undefined, null, false, or 0.
+      const hasThrownValue = hasTransportError && decodedWire.error !== undefined;
+      const isSuccess = hasResult && !hasThrownValue;
       return {
         t: 2,
-        s: hasResult ? 2 : 3,
-        v: hasResult ? decodedWire.result : decodedWire.error,
+        s: isSuccess ? 2 : 3,
+        v: hasThrownValue || !hasResult ? decodedWire.error : decodedWire.result,
       };
     }
   }
@@ -919,6 +921,16 @@ async function assertSerovalReferenceDecoding() {
   const thrownUndefined = decodeOkValue(thrownUndefinedWire);
   if (thrownUndefined?.s !== 3 || thrownUndefined.v !== undefined) {
     throw new Error("Seroval RPC decoder must recognize a thrown undefined value by the presence of the error key.");
+  }
+
+  const populatedErrorWire = await toCrossJSONAsync({
+    result: { ok: true, message: "must not mask a transport error" },
+    error: null,
+    context: null,
+  });
+  const populatedError = decodeOkValue(populatedErrorWire);
+  if (populatedError?.s !== 3 || populatedError.v !== null) {
+    throw new Error("Seroval RPC decoder must prioritize a populated transport error over a conflicting result.");
   }
 
   if (decodeOkValue(null) !== undefined) {
