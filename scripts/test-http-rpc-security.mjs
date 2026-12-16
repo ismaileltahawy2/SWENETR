@@ -951,6 +951,13 @@ function assertRequestBoundaryHelpers() {
     ["Fetch Metadata same-origin fallback", null, null, "same-origin", true],
     ["Fetch Metadata cross-site overrides Origin", sameOrigin, null, "cross-site", false],
     ["Fetch Metadata cross-site overrides Referer", null, sameOrigin + "/", "cross-site", false],
+    ["Fetch Metadata same-site is not same-origin", sameOrigin, null, "same-site", false],
+    ["Fetch Metadata none is not same-origin", sameOrigin, null, "none", false],
+    ["Empty Fetch Metadata is invalid", sameOrigin, null, "", false],
+    ["Sibling subdomain Origin", "https://shop.swenetr.example", null, null, false],
+    ["Different scheme Origin", "http://swenetr.example", null, null, false],
+    ["Referer with credentials", null, "https://user:pass@swenetr.example/page", null, false],
+    ["Malformed Referer fallback", null, "not-a-url", null, false],
     ["Origin with credentials", "https://user:pass@swenetr.example", null, null, false],
     ["non-HTTP request URL", sameOrigin, null, null, false, "file:///tmp/request"],
   ];
