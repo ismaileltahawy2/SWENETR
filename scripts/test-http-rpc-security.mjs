@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { createPlugin, fromCrossJSON, toCrossJSONAsync, toJSONAsync } from "seroval";
 import { createClientRpc } from "@tanstack/start-client-core/client-rpc";
 import { defaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/router-core";
-import { normalizeRequestIp } from "../src/lib/server/same-origin.server.ts";
+import { isSameOriginRequest, normalizeRequestIp } from "../src/lib/server/same-origin.server.ts";
 
 const root = process.cwd();
 const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
@@ -939,8 +939,32 @@ async function assertSerovalReferenceDecoding() {
   }
 }
 
+function assertRequestBoundaryHelpers() {
+  const requestUrl = "https://swenetr.example/_serverFn/test";
+  const sameOrigin = "https://swenetr.example";
+  const cases = [
+    ["exact Origin", sameOrigin, null, null, true],
+    ["hostile Origin despite trusted Referer", "https://attacker.example", sameOrigin + "/", null, false],
+    ["opaque Origin", "null", sameOrigin + "/", null, false],
+    ["same-origin Referer fallback", null, sameOrigin + "/page", null, true],
+    ["hostile Referer fallback", null, "https://attacker.example/page", null, false],
+    ["Fetch Metadata same-origin fallback", null, null, "same-origin", true],
+    ["Fetch Metadata cross-site overrides Origin", sameOrigin, null, "cross-site", false],
+    ["Fetch Metadata cross-site overrides Referer", null, sameOrigin + "/", "cross-site", false],
+    ["Origin with credentials", "https://user:pass@swenetr.example", null, null, false],
+    ["non-HTTP request URL", sameOrigin, null, null, false, "file:///tmp/request"],
+  ];
+  for (const [label, origin, referer, fetchSite, expected, url = requestUrl] of cases) {
+    const actual = isSameOriginRequest(origin, referer, fetchSite, url);
+    if (actual !== expected) {
+      throw new Error("Request-origin helper failed case '" + label + "': expected " + expected + ", received " + actual + ".");
+    }
+  }
+}
+
 // Fail immediately if a Seroval upgrade or harness edit breaks reference decoding.
 await assertSerovalReferenceDecoding();
+assertRequestBoundaryHelpers();
 
 async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, secFetchSite, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
