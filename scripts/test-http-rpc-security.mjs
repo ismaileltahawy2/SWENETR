@@ -924,7 +924,7 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   const response = await fetch(endpoint + "/_serverFn/" + id, {
     method: "POST",
     headers,
-    body: JSON.stringify(await toJSONAsync({ data })),
+    body: JSON.stringify(await toJSONAsync({ data }, { plugins: rpcSerovalPlugins })),
     signal: AbortSignal.timeout(30000),
   });
   const body = await response.text();
@@ -947,7 +947,7 @@ async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint =
   const response = await fetch(endpoint + "/_serverFn/" + id, {
     method: "POST",
     headers,
-    body: JSON.stringify(await toJSONAsync({ data })),
+    body: JSON.stringify(await toJSONAsync({ data }, { plugins: rpcSerovalPlugins })),
     signal: controller.signal,
   });
   // The server has completed the request and sent response headers; discard the body
