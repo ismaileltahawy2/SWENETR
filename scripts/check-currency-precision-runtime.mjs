@@ -40,6 +40,8 @@ const worker = spawn(
   },
 );
 
+const workerClosed = new Promise((resolve) => worker.once("close", resolve));
+
 worker.stdout.setEncoding("utf8");
 worker.stderr.setEncoding("utf8");
 worker.stdout.on("data", (chunk) => { stdout += chunk; });
@@ -62,8 +64,14 @@ try {
   let lastError = null;
 
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    if (worker.exitCode !== null) {
-      throw new Error(`Wrangler exited before the probe was ready (code ${worker.exitCode}).`);
+    if (worker.exitCode !== null || worker.signalCode !== null) {
+      // The child "exit" event can precede the final stdout/stderr data events.
+      // Wait briefly for "close" so the original Wrangler diagnostic is retained.
+      await Promise.race([workerClosed, wait(1000)]);
+      throw new Error(
+        `Wrangler exited before the probe was ready (code ${worker.exitCode}, signal ${worker.signalCode}).\n`
+        + `stderr:\n${stderr || "(empty)"}\nstdout:\n${stdout || "(empty)"}`,
+      );
     }
 
     try {
