@@ -3649,6 +3649,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (conflictingFetchMetadata.response.status !== 403 || !isRejectedServerFunctionResult(conflictingFetchMetadata)) {
     throw new Error("Cross-site Fetch Metadata was incorrectly overridden by a same-origin Referer.");
   }
+  const conflictingFetchMetadataWithOrigin = await postServerFunction(
+    id,
+    { orderId: "rpc-order-own", status: "accepted" },
+    { cookie: "swenetr_session=rpc-session-merchant-a", secFetchSite: "cross-site" },
+  );
+  if (conflictingFetchMetadataWithOrigin.response.status !== 403
+    || !isRejectedServerFunctionResult(conflictingFetchMetadataWithOrigin)) {
+    throw new Error("Cross-site Fetch Metadata was incorrectly overridden by a same-origin Origin.");
+  }
   const rejectedOriginMutationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-own') FROM orders WHERE id='rpc-order-own';"]);
   if (!rejectedOriginMutationState.includes("pending|0")) {
