@@ -99,6 +99,10 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل.");
     expect(harness).toContain("Repeated fulfillment RPC transport failed after the terminal state:");
     expect(harness).toContain('; Worker logs: " + logStream.join("").slice(-16000)');
+    expect(harness).toContain("agent: false");
+    expect(harness).toContain("httpRequest(requestUrl");
+    expect(harness).toContain("json_array_length(s.path_snapshot_json)=1");
+    expect(harness).not.toContain("json_array_length(i.path_snapshot_json)");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
     expect(harness).toContain("routeReplayStateQuery");
     expect(harness).toContain("allocation_mismatch");

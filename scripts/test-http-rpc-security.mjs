@@ -984,16 +984,45 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   if (includeReferer) headers.referer = baseUrl + "/";
   if (secFetchSite !== undefined) headers["sec-fetch-site"] = secFetchSite;
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(endpoint + "/_serverFn/" + id, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(await toJSONAsync({ data }, { plugins: rpcSerovalPlugins })),
-    signal: AbortSignal.timeout(30000),
+  const body = JSON.stringify(await toJSONAsync({ data }, { plugins: rpcSerovalPlugins }));
+  const requestUrl = new URL("/_serverFn/" + id, endpoint);
+
+  // Use a one-request socket for each RPC. The long integration sequence
+  // deliberately restarts Wrangler and drops responses; reusing a pooled
+  // keep-alive socket can otherwise target a connection already closed by
+  // the local Worker, producing UND_ERR_SOCKET before the handler is reached.
+  return await new Promise((resolve, reject) => {
+    const request = httpRequest(requestUrl, {
+      method: "POST",
+      headers: { ...headers, "content-length": String(Buffer.byteLength(body)) },
+      agent: false,
+    }, (incoming) => {
+      const chunks = [];
+      incoming.setEncoding("utf8");
+      incoming.on("data", (chunk) => chunks.push(chunk));
+      incoming.on("end", () => {
+        const responseBody = chunks.join("");
+        let wire;
+        try { wire = JSON.parse(responseBody); } catch { wire = null; }
+        const responseHeaders = {
+          get(name) {
+            const value = incoming.headers[String(name).toLowerCase()];
+            return Array.isArray(value) ? value.join(", ") : value ?? null;
+          },
+        };
+        resolve({
+          response: { status: incoming.statusCode ?? 0, headers: responseHeaders },
+          body: responseBody,
+          wire,
+          okValue: decodeOkValue(wire),
+        });
+      });
+      incoming.on("error", reject);
+    });
+    request.setTimeout(30000, () => request.destroy(new Error("HTTP/RPC request timed out after 30000ms.")));
+    request.on("error", reject);
+    request.end(body);
   });
-  const body = await response.text();
-  let wire;
-  try { wire = JSON.parse(body); } catch { wire = null; }
-  return { response, body, wire, okValue: decodeOkValue(wire) };
 }
 
 async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint = baseUrl, origin = baseUrl, cookie } = {}) {
@@ -3083,7 +3112,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const downstreamRouteId = downstreamRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!downstreamRouteId) throw new Error("Could not recover downstream B-to-C route ID: " + downstreamRouteIdOutput);
   const earlierOrderSnapshotAfterLaterRoute = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*) FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.idempotency_key='10000000-0000-4000-8000-000000000028' AND s.status='fulfilled' AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND json_array_length(i.path_snapshot_json)=1 AND (SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id)=1 AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.hop_index=1 AND h.route_id='" + persistedRouteId + "');"]);
+    "SELECT COUNT(*) FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.idempotency_key='10000000-0000-4000-8000-000000000028' AND s.status='fulfilled' AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND json_array_length(s.path_snapshot_json)=1 AND (SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id)=1 AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.hop_index=1 AND h.route_id='" + persistedRouteId + "');"]);
   if (!earlierOrderSnapshotAfterLaterRoute.includes("1")) {
     throw new Error("Appending the later B-to-C reusable route changed or invalidated the earlier fulfilled A-to-B order's immutable one-hop snapshot: " + earlierOrderSnapshotAfterLaterRoute);
   }
