@@ -91,7 +91,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("retriedJourneyCancellationState");
     expect(harness).toContain("cancelled|4|1|cancelled|1");
     expect(harness).toContain("duplicateJourneyCancellation");
-    expect(harness).toContain("duplicate retry was acknowledged idempotently");
+    expect(harness).toContain("Duplicate journey cancellation replay was not acknowledged idempotently");
     expect(harness).toContain("fulfilledRouteCancellation");
     expect(harness).toContain("fulfilled|1|3|0|0|0");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
