@@ -697,7 +697,7 @@ test(
           idempotencyKey: "route-inflated-sales-key",
           confirmedFulfilledSales: 4,
         }),
-      ).toThrow(/stockout route requires three real fulfilled sales of the exact canonical product/);
+      ).toThrow(/stockout route requires matching verified manufacturing year and three persisted fulfilled sales/);
 
       expect(() =>
         insertRoute(db, {
