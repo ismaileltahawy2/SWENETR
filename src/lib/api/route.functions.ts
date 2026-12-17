@@ -237,6 +237,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     try { db = requireDb(); } catch {
       return {ok:false as const,message:"خدمة إحالات نفاد المخزون غير متاحة حاليًا."};
     }
+    let creationLease: { originalProductId: string; stockoutEpisodeId: string; leaseToken: string } | null = null;
     try {
     const existing = await db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
@@ -326,6 +327,29 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       || origin.verification_status !== "verified"
       || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون مخزون التاجر للهوية نفسها نافدًا بالكامل، مع وجود دورة نفاد مفتوحة وهوية موثقة و3 مبيعات مكتملة على الأقل." };
+    }
+
+    // Serialize route creation per origin listing and exact open episode. The
+    // lease is acquired before receiver/attempt preflight so concurrent requests
+    // cannot both consume successive attempt numbers. Expiry recovers crashed workers.
+    const leaseToken = uuid();
+    try {
+      await db.prepare(
+        "DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND expires_at<=unixepoch()",
+      ).bind(origin.id,origin.open_stockout_episode_id).run();
+      const leaseClaim = await db.prepare(
+        "INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)",
+      ).bind(origin.id,origin.open_stockout_episode_id,leaseToken).run();
+      if (leaseClaim.success !== true || Number(leaseClaim.meta?.changes ?? 0) !== 1) {
+        return {ok:false as const,message:"توجد إحالة قيد المعالجة لهذا المنتج؛ انتظر اكتمالها ثم أعد المحاولة بالمفتاح نفسه."};
+      }
+      creationLease = {
+        originalProductId: origin.id,
+        stockoutEpisodeId: origin.open_stockout_episode_id,
+        leaseToken,
+      };
+    } catch {
+      return {ok:false as const,message:"تعذر حجز معالجة إحالة المنتج بأمان؛ لم ننشئ إحالة أو إشعارات."};
     }
 
     const receiver = await db.prepare(
@@ -524,6 +548,17 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         return {ok:false as const,message:"تعذر تأكيد نتيجة إنشاء إحالة نفاد المخزون؛ لا تبدأ محاولة بمفتاح جديد قبل مراجعة سجل الإحالة."};
       }
       return {ok:false as const,message:"تعذر إنشاء إحالة نفاد المخزون أو تأكيدها؛ لم نعتبر أي سجل غير مكتمل نجاحًا."};
+    } finally {
+      if (creationLease) {
+        try {
+          await db.prepare(
+            "DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND lease_token=?",
+          ).bind(creationLease.originalProductId,creationLease.stockoutEpisodeId,creationLease.leaseToken).run();
+        } catch {
+          // The lease self-expires after 120 seconds if cleanup acknowledgement is lost.
+          console.error("[stockout-referral] route creation lease cleanup deferred to expiry");
+        }
+      }
     }
   });
 

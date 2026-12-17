@@ -1286,6 +1286,21 @@ if printf '%s' "$ROUTE_TABLE_SQL" | grep -Fq "UNIQUE (original_product_id, attem
   echo "D1 smoke check failed: obsolete lifetime attempt uniqueness remains active" >&2
   exit 1
 fi
+
+# 0399 provides a bounded, token-owned lease for concurrent route creation.
+ROUTE_CREATION_LEASE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_creation_leases';")"
+for REQUIRED_SQL in "PRIMARY KEY(original_product_id,stockout_episode_id)" "lease_tokenTEXTNOTNULLUNIQUE" "expires_atINTEGERNOTNULL"; do
+  contains_sql_fragment "$ROUTE_CREATION_LEASE_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: route-creation lease schema is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+ROUTE_CREATION_LEASE_INDEX="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_stockout_referral_creation_leases_expiry';")"
+printf '%s' "$ROUTE_CREATION_LEASE_INDEX" | grep -Fq "idx_stockout_referral_creation_leases_expiry" || {
+  echo "D1 smoke check failed: route-creation lease expiry index is missing" >&2
+  exit 1
+}
+
 for SPEC in "trg_stockout_route_sequential_attempt|stockout_episode_id=NEW.stockout_episode_id" "trg_stockout_route_next_attempt_requires_notification|previous_route.stockout_episode_id=NEW.stockout_episode_id" "trg_stockout_route_reject_replacement|existing.stockout_episode_id=NEW.stockout_episode_id"; do
   TRIGGER="${SPEC%%|*}"
   REQUIRED="${SPEC#*|}"
