@@ -3012,15 +3012,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const routedOrderFulfilled = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedOrderFulfilled.response.status >= 500 || !isSuccessfulServerFunctionResult(routedOrderFulfilled)) {
-    throw new Error("Receiving merchant could not fulfill the routed order with its commission allocation: HTTP " + routedOrderFulfilled.response.status + " " + routedOrderFulfilled.body.slice(0, 800));
+    throw new Error("Receiving merchant could not fulfill the routed order with its immutable pending-vault snapshot: HTTP " + routedOrderFulfilled.response.status + " " + routedOrderFulfilled.body.slice(0, 800));
   }
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_pending_vault v WHERE v.order_id='" + routedOrderId + "' AND v.state='policy_review' AND v.gross_minor=1000 AND v.commission_total_minor=25 AND v.currency='EGP')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id)||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "');"]);
   if (!routedFulfillmentEvidence.includes("1|1|1|0")) throw new Error("Fulfilled routed order lacks its immutable policy-review vault and exact fulfilled-route evidence, or posted an allocation while the commission gate is held: " + routedFulfillmentEvidence);
 
-  // Once fulfillment has created a commission allocation and immutable route
-  // evidence, cancellation must be rejected without changing any terminal or
-  // financial state.
+  // Once fulfillment has created its immutable pending-vault anchor and route
+  // evidence, cancellation must be rejected without changing terminal or financial
+  // state. The closed commission gate intentionally prevents final allocation.
   const fulfilledRouteCancellation = await postServerFunction(id, { orderId: routedOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (fulfilledRouteCancellation.response.status >= 500 || !isRejectedServerFunctionResult(fulfilledRouteCancellation)) {
     throw new Error("Fulfilled routed order cancellation was not safely rejected: HTTP " + fulfilledRouteCancellation.response.status + " " + fulfilledRouteCancellation.body.slice(0, 900));
@@ -3052,7 +3052,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const routedFulfillmentReplayEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_pending_vault WHERE order_id='" + routedOrderId + "' AND state='policy_review')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id='" + routedOrderId + "');"]);
   if (!routedFulfillmentReplayEvidence.includes("1|1|0|1")) throw new Error("Repeated fulfillment duplicated the pending vault, route evidence, or horizontal eligibility decision, or posted a commission allocation while the gate is held: " + routedFulfillmentReplayEvidence);
-  console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, commission allocation, and fulfilled-route evidence are covered through Worker RPC.");
+  console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, pending-vault snapshot, and fulfilled-route evidence are covered through Worker RPC.");
 
   // Resolve a complete A -> B -> C route path and bind the final product C order to the full immutable path.
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
