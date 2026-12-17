@@ -455,7 +455,14 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         || expectedChanges.some((expected,index) => Number(results[index]?.meta?.changes ?? 0) !== expected)) {
         throw new Error("stockout referral route batch result envelope mismatch");
       }
-    } catch {
+    } catch (error) {
+      // Keep the client response generic, but preserve the underlying D1 failure
+      // in Worker diagnostics so trigger/constraint failures are actionable.
+      console.error("[stockout-referral] route batch failed", {
+        error: error instanceof Error ? error.message : String(error),
+        attemptNo,
+        finalAttempt,
+      });
       const retry = await db.prepare(
         `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
                 r.attempt_no,r.route_status,
