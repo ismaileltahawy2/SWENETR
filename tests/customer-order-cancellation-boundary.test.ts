@@ -93,7 +93,8 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("duplicateJourneyCancellation");
     expect(harness).toContain("Duplicate journey cancellation replay was not acknowledged idempotently");
     expect(harness).toContain("fulfilledRouteCancellation");
-    expect(harness).toContain("fulfilled|1|3|1|1|0|0|1");
+    expect(harness).toContain("1|1|1|0|4");
+    expect(harness).toContain("fulfilled|1|4|1|1|0|0|1");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
     expect(harness).toContain("rpc-order-accept-cancel-race");
     expect(harness).toContain("acceptanceCancellationAttempts");
