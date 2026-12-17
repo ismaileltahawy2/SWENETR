@@ -60,6 +60,6 @@ jobs:
         run: bun run test:http-rpc-security
       # Keep runtime parity diagnostics independent from HTTP/RPC failures,
       # but do not run if setup/dependency installation failed or the job was cancelled.
-      - name: Verify local Bun/Workerd currency precision parity
+      - name: Report local Bun/Workerd currency precision diagnostics (non-authoritative)
         if: ${{ !cancelled() && steps.install_dependencies.outcome == 'success' }}
         run: bun run test:currency-precision-runtime

@@ -2777,25 +2777,88 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     referralCode: "",
     idempotencyKey: "10000000-0000-4000-8000-000000000028",
   };
+  // Approved guest checkout policy applies to routed orders too. Use a dedicated
+  // journey so the later authenticated-customer checkout can independently prove
+  // that the same route edge remains reusable after this guest order is cancelled.
   const guestRoutedCheckoutKey = "10000000-0000-4000-8000-000000000078";
-  const guestRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + routedCheckoutJourneyId + "');";
+  const guestRoutedJourneyKey = "10000000-0000-4000-8000-000000000083";
+  const guestRoutedJourneyStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: guestRoutedJourneyKey,
+  });
+  if (guestRoutedJourneyStart.response.status >= 500
+    || !isSuccessfulServerFunctionResult(guestRoutedJourneyStart)) {
+    throw new Error("Could not start the isolated guest-checkout journey: "
+      + guestRoutedJourneyStart.body.slice(0, 900));
+  }
+  const guestRoutedJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + guestRoutedJourneyKey + "';"]);
+  const guestRoutedJourneyId = guestRoutedJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!guestRoutedJourneyId) throw new Error("Could not recover the guest-checkout journey ID: " + guestRoutedJourneyOutput);
+  const guestRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + guestRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + guestRoutedJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + guestRoutedJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + guestRoutedJourneyId + "' AND to_status='order_pending');";
   const guestRouteStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
   const guestRoutedCheckout = await postOrder({
     ...routedCheckoutPayload,
-    customerName: "Guest Routed Checkout Must Be Rejected",
+    journeyId: guestRoutedJourneyId,
+    customerName: "Guest Routed Checkout",
     idempotencyKey: guestRoutedCheckoutKey,
   }, { cookie: null });
   if (guestRoutedCheckout.response.status >= 500
-    || !isRejectedServerFunctionResult(guestRoutedCheckout)) {
-    throw new Error("Guest checkout was not rejected before stockout-route order creation: HTTP "
+    || !isSuccessfulServerFunctionResult(guestRoutedCheckout)) {
+    throw new Error("Approved guest checkout was rejected for a valid stockout route: HTTP "
       + guestRoutedCheckout.response.status + " " + guestRoutedCheckout.body.slice(0, 900));
   }
   const guestRoutedCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", guestRouteStateQuery]);
-  const guestRouteStateBeforeValue = guestRouteStateBefore.match(/\b\d+\|0\|0\|resolved\|\d+\|\d+\b/)?.[0];
-  if (!guestRouteStateBeforeValue || !guestRoutedCheckoutState.includes(guestRouteStateBeforeValue)) {
-    throw new Error("Rejected guest routed checkout changed inventory, created an order/route intent, or consumed the journey: before="
+  if (!guestRouteStateBefore.includes("5|0|0|resolved|1|0")
+    || !guestRoutedCheckoutState.includes("4|1|1|order_pending|1|1")) {
+    throw new Error("Guest routed checkout did not create exactly one pending order/route intent and reserve one unit: before="
       + guestRouteStateBefore + " after=" + guestRoutedCheckoutState);
   }
+  const guestRoutedOrderOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + guestRoutedCheckoutKey + "' AND customer_user_id IS NULL AND status='pending';"]);
+  const guestRoutedOrderId = guestRoutedOrderOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!guestRoutedOrderId) throw new Error("Guest route order was not persisted as an unclaimed pending order: " + guestRoutedOrderOutput);
+  const guestRoutedFulfillment = await postServerFunction(id, {
+    orderId: guestRoutedOrderId,
+    status: "accepted",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (guestRoutedFulfillment.response.status >= 500
+    || !isSuccessfulServerFunctionResult(guestRoutedFulfillment)) {
+    throw new Error("Receiving merchant could not accept a valid guest routed order: "
+      + guestRoutedFulfillment.body.slice(0, 900));
+  }
+  const unclaimedGuestFulfillment = await postServerFunction(id, {
+    orderId: guestRoutedOrderId,
+    status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (unclaimedGuestFulfillment.response.status >= 500
+    || !isRejectedServerFunctionResult(unclaimedGuestFulfillment)) {
+    throw new Error("Unclaimed guest routed order bypassed the verified-contact fulfillment gate: "
+      + unclaimedGuestFulfillment.body.slice(0, 900));
+  }
+  const guestFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||(o.customer_user_id IS NULL)||'|'||p.stock||'|'||s.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id) FROM orders o JOIN products p ON p.id=o.product_id JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + guestRoutedOrderId + "';"]);
+  if (!guestFulfillmentState.includes("accepted|1|4|order_pending|0")) {
+    throw new Error("Denied unclaimed guest fulfillment changed order, inventory, journey, or commission state: "
+      + guestFulfillmentState);
+  }
+  const guestRoutedCancellation = await postServerFunction(id, {
+    orderId: guestRoutedOrderId,
+    status: "cancelled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (guestRoutedCancellation.response.status >= 500
+    || !isSuccessfulServerFunctionResult(guestRoutedCancellation)) {
+    throw new Error("Merchant could not cancel the unclaimed guest route order after its fulfillment was safely blocked: "
+      + guestRoutedCancellation.body.slice(0, 900));
+  }
+  const guestRoutedCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||(o.customer_user_id IS NULL)||'|'||p.stock||'|'||s.status||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id) FROM orders o JOIN products p ON p.id=o.product_id JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + guestRoutedOrderId + "';"]);
+  if (!guestRoutedCancellationState.includes("cancelled|1|5|cancelled|1|0")) {
+    throw new Error("Guest route cancellation did not restore the exact reservation and terminalize its journey once: "
+      + guestRoutedCancellationState);
+  }
+  console.log("[http-rpc-security] guest routed checkout remains available; unclaimed guest fulfillment is blocked until verified contact ownership, and merchant cancellation restores the reservation.");
 
   const merchantRoutedCheckoutKey = "10000000-0000-4000-8000-000000000079";
   const merchantRouteStateQuery = "SELECT (SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM orders WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + merchantRoutedCheckoutKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + routedCheckoutJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + routedCheckoutJourneyId + "');";
