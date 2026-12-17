@@ -3128,6 +3128,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (fourHopAppendB.response.status >= 500 || !isSuccessfulServerFunctionResult(fourHopAppendB)) {
     throw new Error("Intermediate merchant B could not append the second four-hop edge through Worker RPC: HTTP " + fourHopAppendB.response.status + " " + fourHopAppendB.body.slice(0, 900));
   }
+  // These are competing payloads for one logical submission, so both must
+  // carry the same idempotency key. Distinct keys represent separate, valid
+  // referral attempts and may legitimately advance the episode sequence.
   const competingRouteCreations = await Promise.all([
     postServerFunction(createStockoutReferralId, {
       originalProductId: "rpc-product-stockout-receiver",
@@ -3137,15 +3140,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     postServerFunction(createStockoutReferralId, {
       originalProductId: "rpc-product-stockout-receiver",
       receivingProductId: "rpc-product-stockout-receiver-i",
-      idempotencyKey: "10000000-0000-4000-8000-000000000062",
+      idempotencyKey: "10000000-0000-4000-8000-000000000061",
     }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
   ]);
   const competingRouteSuccesses = competingRouteCreations.filter(result => result.okValue?.t === 2 && isSuccessfulServerFunctionResult(result)).length;
   const competingRouteFailures = competingRouteCreations.filter(result => isRejectedServerFunctionResult(result)).length;
   const competingRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*)||'|'||MIN(attempt_no)||'|'||MAX(attempt_no)||'|'||COUNT(DISTINCT receiving_merchant_id)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-receiver' AND r.attempt_no=2 AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key IN ('10000000-0000-4000-8000-000000000061','10000000-0000-4000-8000-000000000062')) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-receiver';"]);
+    "SELECT COUNT(*)||'|'||MIN(attempt_no)||'|'||MAX(attempt_no)||'|'||COUNT(DISTINCT receiving_merchant_id)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-receiver' AND r.attempt_no=2 AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000061') FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-receiver';"]);
   if (competingRouteSuccesses !== 1 || competingRouteFailures !== 1 || !competingRouteState.includes("2|1|2|2|2|1")) {
-    throw new Error("Concurrent route creation for one origin did not commit exactly one contiguous attempt with one paired notification set: successes=" + competingRouteSuccesses + " failures=" + competingRouteFailures + " state=" + competingRouteState);
+    throw new Error("Competing payloads for one idempotency key did not commit exactly one contiguous attempt with one paired notification set: successes=" + competingRouteSuccesses + " failures=" + competingRouteFailures + " state=" + competingRouteState);
   }
   const thirdAttemptReceiver = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'PRODUCT_ID='||p.id||'=END' FROM products p WHERE p.id IN ('rpc-product-stockout-receiver-h','rpc-product-stockout-receiver-i') AND NOT EXISTS (SELECT 1 FROM stockout_referral_routes r WHERE r.original_product_id='rpc-product-stockout-receiver' AND r.receiving_product_id=p.id) LIMIT 1;"]).match(/PRODUCT_ID=([A-Za-z0-9_-]+)=END/)?.[1];
