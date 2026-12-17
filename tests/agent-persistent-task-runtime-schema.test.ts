@@ -3758,20 +3758,14 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("cancellation request invalidation covers mission, task, dispatch, lease, effect, attempt and verifier changes", async () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
-    const now=Math.floor(Date.now()/1000);
+    const now=Math.floor(Date.now()/1000)-1;
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatchAdapter=makeD1Adapter(db);
-    const originalDateNow=Date.now;
     let clockRead=0;
-    Date.now=()=>clockRead++===0 ? now*1000+999 : (now+1)*1000;
-    let dispatched: Awaited<ReturnType<typeof dispatchAgentTask>>;
-    try {
-      dispatched=await dispatchAgentTask(dispatchAdapter,principal,{
-        taskId:"task:test",idempotencyKey:"cancel-invalidation:dispatch:initial",dispatchLifetimeSeconds:180,
-      });
-    } finally {
-      Date.now=originalDateNow;
-    }
+    const dispatchClock=()=>clockRead++===0 ? now : now+1;
+    const dispatched=await dispatchAgentTask(dispatchAdapter,principal,{
+      taskId:"task:test",idempotencyKey:"cancel-invalidation:dispatch:initial",dispatchLifetimeSeconds:180,
+    },dispatchClock);
     if(dispatched.status!=="dispatched") {
       throw new Error(`Second-boundary dispatch regression: ${dispatched.status}; batchError=${dispatchAdapter.lastBatchError() ?? "none"}; batchSql=${dispatchAdapter.lastBatchSql() ?? "none"}; prepareError=${dispatchAdapter.lastPrepareError() ?? "none"}`);
     }

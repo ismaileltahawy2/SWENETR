@@ -96,6 +96,7 @@ export async function authorizeAgentCapability(
   db: D1Database,
   principal: VerifiedAgentWorkload,
   request: AgentCapabilityAuthorizationRequest,
+  nowEpochSecondsProvider: () => number = () => Math.floor(Date.now() / 1000),
 ): Promise<AgentAuthorizationResult> {
   if (
     !principal ||
@@ -109,7 +110,7 @@ export async function authorizeAgentCapability(
   ) {
     return denied("grant_missing");
   }
-  const nowEpochSeconds = Math.floor(Date.now() / 1000);
+  const nowEpochSeconds = nowEpochSecondsProvider();
 
   const [workload, capability] = await Promise.all([
     db.prepare(
