@@ -96,6 +96,11 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("1|1|1|0|4");
     expect(harness).toContain("fulfilled|1|4|1|1|0|0|1");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
+    expect(harness).toContain("routeReplayStateQuery");
+    expect(harness).toContain("allocation_mismatch");
+    expect(harness).toContain("trg_stockout_route_vault_fulfilled_evidence_no_delete");
+    expect(harness).toContain("stockout_route_vault_fulfilled_evidence WHERE order_id='");
+
     expect(harness).toContain("rpc-order-accept-cancel-race");
     expect(harness).toContain("acceptanceCancellationAttempts");
     expect(harness).toContain("expectedAcceptedEvents");
