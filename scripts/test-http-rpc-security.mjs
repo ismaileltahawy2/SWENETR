@@ -3015,8 +3015,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Receiving merchant could not fulfill the routed order with its commission allocation: HTTP " + routedOrderFulfilled.response.status + " " + routedOrderFulfilled.body.slice(0, 800));
   }
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
-  if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+    "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_pending_vault v WHERE v.order_id='" + routedOrderId + "' AND v.state='policy_review' AND v.gross_minor=1000 AND v.commission_total_minor=25 AND v.currency='EGP')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id)||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "');"]);
+  if (!routedFulfillmentEvidence.includes("1|1|1|0")) throw new Error("Fulfilled routed order lacks its immutable policy-review vault and exact fulfilled-route evidence, or posted an allocation while the commission gate is held: " + routedFulfillmentEvidence);
 
   // Once fulfillment has created a commission allocation and immutable route
   // evidence, cancellation must be rejected without changing any terminal or
@@ -3026,13 +3026,13 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Fulfilled routed order cancellation was not safely rejected: HTTP " + fulfilledRouteCancellation.response.status + " " + fulfilledRouteCancellation.body.slice(0, 900));
   }
   const fulfilledRouteCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||s.status||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + routedOrderId + "';"]);
-  if (!fulfilledRouteCancellationState.includes("fulfilled|1|3|0|0|0")) {
-    throw new Error("Rejected post-fulfillment cancellation mutated the order, allocation, inventory or route journey: " + fulfilledRouteCancellationState);
+    "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_pending_vault v WHERE v.order_id=o.id AND v.state='policy_review')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||s.status||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + routedOrderId + "';"]);
+  if (!fulfilledRouteCancellationState.includes("fulfilled|1|3|fulfilled|0|0")) {
+    throw new Error("Rejected post-fulfillment cancellation mutated the order, pending vault, inventory or route journey: " + fulfilledRouteCancellationState);
   }
   console.log("[http-rpc-security] post-fulfillment routed cancellation was rejected without changing commission, stock or journey evidence.");
   const horizontalEntitlementEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||entitlement_sequence||'|'||eligible||'|'||reason||'|'||(stockout_episode_id IS NOT NULL) FROM horizontal_referral_eligibility_decisions WHERE order_id='" + routedOrderId + "' ORDER BY merchant_id;"]);
+    "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||entitlement_sequence||'|'||eligible||'|'||reason||'|'||(stockout_episode_id IS NOT NULL) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id='" + routedOrderId + "' ORDER BY merchant_id;"]);
   if (!horizontalEntitlementEvidence.includes("rpc-merchant-a|3|0|1|1|eligible_within_post_stockout_allowance|1")
     || horizontalEntitlementEvidence.includes("rpc-merchant-b|")) {
     throw new Error("Fulfilled stockout route did not reserve exactly one eligible prior-merchant entitlement while excluding the executing merchant: " + horizontalEntitlementEvidence);
@@ -3041,17 +3041,17 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN s.status='fulfilled' AND s.path_snapshot_sha256=i.path_snapshot_sha256 THEN 1 ELSE 0 END),0)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='fulfilled') FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id WHERE i.order_id='" + routedOrderId + "';"]);
   if (!fulfilledJourneyEvidence.includes("1|1|1")) throw new Error("Fulfillment did not terminalize the exact journey with immutable evidence and one audit event: " + fulfilledJourneyEvidence);
   const routedCommissionBreakdown = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT commission_basis_minor||'|'||commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND currency='EGP';"]);
-  if (!routedCommissionBreakdown.includes("1000|25|13|5|5|2")) {
-    throw new Error("Routed order commission allocation does not match the 2.5% gross-sale policy and 50/20/20/10 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
+    "SELECT gross_minor||'|'||commission_total_minor||'|'||json_extract(payload_json,'$.destinationPolicy.plan.projectShareMinor')||'|'||json_extract(payload_json,'$.destinationPolicy.plan.associationPoolMinor')||'|'||json_extract(payload_json,'$.destinationPolicy.plan.verticalPoolMinor')||'|'||json_extract(payload_json,'$.destinationPolicy.plan.horizontalPoolMinor') FROM commission_pending_vault WHERE order_id='" + routedOrderId + "' AND currency='EGP' AND state='policy_review';"]);
+  if (!routedCommissionBreakdown.includes("1000|25|13|2|5|5")) {
+    throw new Error("Routed order's immutable pending-vault plan does not match the 2.5% gross-sale policy and 50/10/20/20 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
   }
   const routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedFulfillmentReplay.response.status >= 500 || !isRejectedServerFunctionResult(routedFulfillmentReplay)) {
     throw new Error("Repeated fulfillment was not rejected safely after the terminal state: HTTP " + routedFulfillmentReplay.response.status + " " + routedFulfillmentReplay.body.slice(0, 800));
   }
   const routedFulfillmentReplayEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='" + routedOrderId + "');"]);
-  if (!routedFulfillmentReplayEvidence.includes("1|1|4")) throw new Error("Repeated fulfillment duplicated commission allocations, component accruals, or route evidence: " + routedFulfillmentReplayEvidence);
+    "SELECT (SELECT COUNT(*) FROM commission_pending_vault WHERE order_id='" + routedOrderId + "' AND state='policy_review')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id='" + routedOrderId + "');"]);
+  if (!routedFulfillmentReplayEvidence.includes("1|1|0|1")) throw new Error("Repeated fulfillment duplicated the pending vault, route evidence, or horizontal eligibility decision, or posted a commission allocation while the gate is held: " + routedFulfillmentReplayEvidence);
   console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, commission allocation, and fulfilled-route evidence are covered through Worker RPC.");
 
   // Resolve a complete A -> B -> C route path and bind the final product C order to the full immutable path.
@@ -3252,7 +3252,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Final receiving merchant C could not fulfill the multi-hop order: HTTP " + multiHopFulfilled.response.status + " " + multiHopFulfilled.body.slice(0, 800));
   }
   const multiHopTerminalEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + multiHopOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + multiHopJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + multiHopOrderId + "');"]);
+    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id='" + multiHopOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + multiHopJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + multiHopOrderId + "');"]);
   if (!multiHopTerminalEvidence.includes("fulfilled|1|1|fulfilled")) {
     throw new Error("Multi-hop fulfillment did not terminalize the exact journey and preserve terminal-edge evidence: " + multiHopTerminalEvidence);
   }
@@ -3592,7 +3592,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] four-hop journey accepted; fifth hop rejected; independent same-canonical chains isolated; public recommendations suppress routes after aggregate stock returns.");
   const firstMultiHopEntitlements = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM horizontal_referral_eligibility_decisions WHERE order_id='" + multiHopOrderId + "' ORDER BY merchant_id;"]);
+    "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id='" + multiHopOrderId + "' ORDER BY merchant_id;"]);
   if (!firstMultiHopEntitlements.includes("rpc-merchant-a|3|1|2|1|eligible_within_post_stockout_allowance")
     || !firstMultiHopEntitlements.includes("rpc-merchant-b|3|0|1|1|eligible_within_post_stockout_allowance")
     || firstMultiHopEntitlements.includes("rpc-merchant-c|")) {
@@ -6384,9 +6384,9 @@ INSERT INTO orders (
     throw new Error("Final merchant C could not fulfill the hidden-intermediate journey order: " + hiddenIntermediateFulfilled.body.slice(0, 900));
   }
   const hiddenIntermediateTerminalEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + hiddenIntermediateOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + hiddenIntermediateOrderId + "');"]);
+    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id='" + hiddenIntermediateOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + hiddenIntermediateJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_pending_vault WHERE order_id='" + hiddenIntermediateOrderId + "' AND state='policy_review');"]);
   if (!hiddenIntermediateTerminalEvidence.includes("fulfilled|1|1|fulfilled|1")) {
-    throw new Error("Hidden-intermediate journey fulfillment did not close the exact route, persist terminal-edge evidence, and allocate commission once: " + hiddenIntermediateTerminalEvidence);
+    throw new Error("Hidden-intermediate journey fulfillment did not close the exact route, persist terminal-edge evidence, and create one immutable pending-vault anchor: " + hiddenIntermediateTerminalEvidence);
   }
   const hiddenIntermediateJourneyReplay = await postServerFunction(startJourneyId, {
     routeId: persistedRouteId,
@@ -6415,8 +6415,8 @@ INSERT INTO orders (
       + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='"
       + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='"
       + hiddenIntermediateJourneyId + "')||'|'||(SELECT COUNT(*) FROM orders WHERE id='"
-      + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='"
-      + hiddenIntermediateOrderId + "');"]);
+      + hiddenIntermediateOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_pending_vault WHERE order_id='"
+      + hiddenIntermediateOrderId + "' AND state='policy_review');"]);
   if (!hiddenIntermediateReplayState.includes("1|2|3|1|1")) {
     throw new Error("Exact or mismatched journey replay changed the fulfilled journey, order, or commission allocation: "
       + hiddenIntermediateReplayState);
