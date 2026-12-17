@@ -1676,6 +1676,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const stockoutSaleEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' THEN 1 ELSE 0 END),0)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' AND canonical_product_id='rpc-canonical-stockout' AND merchant_id='rpc-merchant-a' THEN 1 ELSE 0 END),0) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3');"]);
   if (!stockoutSaleEvidence.includes("3|3|3")) throw new Error("Stockout eligibility fixtures did not produce three Worker-fulfilled sales for the exact canonical identity: " + stockoutSaleEvidence);
+  // The three historical orders are seeded directly, so Worker fulfillment does not reserve/decrement
+  // this separate history listing. Drive its inventory through the real positive-to-zero transition
+  // so the database trigger opens the merchant/canonical-identity stockout episode used by routing.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-history' AND stock=3;"]);
+  const stockoutEpisodeEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COALESCE(SUM(stock),0) FROM products WHERE owner_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout' AND deleted_at IS NULL)||'|'||(SELECT COUNT(*) FROM merchant_product_stockout_episodes WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout' AND status='open');"]);
+  if (!stockoutEpisodeEvidence.includes("0|1")) {
+    throw new Error("Stockout history fixture did not open exactly one episode after the real inventory transition: " + stockoutEpisodeEvidence);
+  }
   for (const stockoutSaleId of ["rpc-stockout-sale-b-1", "rpc-stockout-sale-b-2"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
     if (stockoutSale.response.status >= 500 || !isSuccessfulServerFunctionResult(stockoutSale)) {
