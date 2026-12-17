@@ -30,5 +30,5 @@ WHEN NOT EXISTS (
     )
 )
 BEGIN
-  SELECT RAISE(ABORT,'stockout route requires matching verified manufacturing year and three persisted fulfilled canonical-product sales');
+  SELECT RAISE(ABORT,'stockout route requires matching verified manufacturing year and three persisted fulfilled sales');
 END;
