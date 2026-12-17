@@ -182,12 +182,12 @@ function insertSharedPayerOrderFixture(db: Database, input: {
   );
 }
 
-function seedThreeCanonicalFulfilledSales(db: Database) {
+function seedThreeCanonicalFulfilledSales(db: Database, productId = "origin-product") {
   for (let index=1; index<=3; index+=1) {
     const orderId = "stockout-qualified-sale-" + index;
     const idempotencyKey = "stockout-qualified-sale-key-" + index;
     insertSharedPayerOrderFixture(db,{
-      id:orderId,productId:"origin-product",merchantId:"merchant-a",
+      id:orderId,productId,merchantId:"merchant-a",
       customerName:"Verified Sale Customer "+index,customerPhone:"0000000000",
       deliveryAddress:"Stockout route qualifying sale",quantity:1,unitPriceMinor:1000,
       totalMinor:1000,canonicalProductId:"canonical-1",idempotencyKey,status:"accepted",
@@ -3357,3 +3357,39 @@ test("0394 scopes immutable referral attempt identity to the exact listing episo
     db.close();
   }
 });
+
+test("three fulfilled sales on another merchant listing of the same canonical identity qualify the stockout route", () => {
+  const db = createDatabase(Number.POSITIVE_INFINITY, false);
+
+  try {
+    const currencyDefinition = db.query(
+      "SELECT definition_version_id FROM currency_definition_registry_current WHERE currency_code='EGP' AND registry_status='active'",
+    ).get() as { definition_version_id:string };
+
+    db.query(`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,stock,status,canonical_product_id,currency,currency_minor_unit_precision,currency_definition_version_id)
+      VALUES ('sales-history-product','merchant-a','Historical Sales Listing',100,0,'active','canonical-1','EGP',2,?)
+    `).run(currencyDefinition.definition_version_id);
+
+    seedThreeCanonicalFulfilledSales(db,"sales-history-product");
+
+    const evidence = db.query(`
+      SELECT COUNT(*) AS count
+      FROM orders
+      WHERE merchant_id='merchant-a'
+        AND product_id='sales-history-product'
+        AND canonical_product_id='canonical-1'
+        AND status='fulfilled'
+    `).get() as {count:number};
+    expect(evidence.count).toBe(3);
+
+    expect(() => insertRoute(db)).not.toThrow();
+    expect(db.query(
+      "SELECT confirmed_fulfilled_sales FROM stockout_referral_routes WHERE id='route-1'",
+    ).get()).toEqual({confirmed_fulfilled_sales:3});
+  } finally {
+    db.close();
+  }
+});
+
