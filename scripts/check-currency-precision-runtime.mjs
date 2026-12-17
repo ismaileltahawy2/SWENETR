@@ -13,6 +13,11 @@ const config = JSON.parse(await readFile(configPath, "utf8"));
 const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 const bunReport = collectCurrencyPrecision();
 
+// Wrangler validates the configured assets directory even though this probe
+// serves only its dedicated Worker entry. The full production build is an
+// earlier CI gate and may be skipped after an unrelated contract failure.
+await mkdir("dist/client", { recursive: true });
+
 let stdout = "";
 let stderr = "";
 let workerSpawnError = null;
