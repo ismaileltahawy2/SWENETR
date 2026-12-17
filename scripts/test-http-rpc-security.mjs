@@ -2645,7 +2645,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: stockoutSuccessKey,
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (stockoutSuccess.response.status >= 500 || !isSuccessfulServerFunctionResult(stockoutSuccess)) {
-    throw new Error("Eligible stockout route was not created through the actual Worker RPC: HTTP " + stockoutSuccess.response.status + " " + stockoutSuccess.body.slice(0, 800));
+    throw new Error("Eligible stockout route was not created through the actual Worker RPC: HTTP " + stockoutSuccess.response.status + " " + stockoutSuccess.body.slice(0, 800) + "; Worker logs: " + logStream.join("").slice(-12000));
   }
   const stockoutSuccessState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT r.route_status||'|'||r.attempt_no||'|'||r.confirmed_fulfilled_sales||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS state FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027';"]);
