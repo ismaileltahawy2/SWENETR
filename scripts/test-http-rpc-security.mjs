@@ -2993,15 +2993,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Successful retry after injected failure did not persist one complete cancellation and stock restoration: " + retriedJourneyCancellationState);
   }
   const duplicateJourneyCancellation = await postServerFunction(id, { orderId: failureJourneyOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (duplicateJourneyCancellation.response.status >= 500 || !isRejectedServerFunctionResult(duplicateJourneyCancellation)) {
-    throw new Error("Duplicate journey cancellation was not safely rejected: HTTP " + duplicateJourneyCancellation.response.status + " " + duplicateJourneyCancellation.body.slice(0, 900));
+  if (duplicateJourneyCancellation.response.status >= 500 || !isSuccessfulServerFunctionResult(duplicateJourneyCancellation)) {
+    throw new Error("Duplicate journey cancellation replay was not acknowledged idempotently: HTTP " + duplicateJourneyCancellation.response.status + " " + duplicateJourneyCancellation.body.slice(0, 900));
   }
   const duplicateJourneyCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT o.status||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||s.status||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + failureJourneyOrderId + "';"]);
   if (!duplicateJourneyCancellationState.includes("cancelled|4|1|cancelled|1")) {
     throw new Error("Duplicate journey cancellation changed stock or duplicated its order/journey audit: " + duplicateJourneyCancellationState);
   }
-  console.log("[http-rpc-security] injected journey cancellation event failure rolled back the complete batch; retry committed once and duplicate retry was denied.");
+  console.log("[http-rpc-security] injected journey cancellation event failure rolled back the complete batch; retry committed once and duplicate retry reconciled idempotently.");
   const routedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028';"]);
   const routedOrderId = routedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
@@ -3834,12 +3834,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const cancelledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
   if (!cancelledState.includes("cancelled|1|5|0")) throw new Error("Cancellation did not restore stock and write one event exactly once: " + cancelledState);
   const cancelledRetry = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (cancelledRetry.response.status >= 500 || !isRejectedServerFunctionResult(cancelledRetry)) {
-    throw new Error("Repeated cancellation was not rejected: HTTP " + cancelledRetry.response.status + " " + cancelledRetry.body.slice(0, 800));
+  if (cancelledRetry.response.status >= 500 || !isSuccessfulServerFunctionResult(cancelledRetry)) {
+    throw new Error("Repeated cancellation replay was not acknowledged idempotently: HTTP " + cancelledRetry.response.status + " " + cancelledRetry.body.slice(0, 800));
   }
   const cancelledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
   if (!cancelledRetryState.includes("cancelled|1|5|0")) throw new Error("Cancellation retry changed stock/events/allocation: " + cancelledRetryState);
-  console.log("[http-rpc-security] cancellation restored stock once; retry was idempotently denied.");
+  console.log("[http-rpc-security] cancellation restored stock once; exact retry was acknowledged idempotently without repeating writes.");
 
   // Force the cancellation audit insert to abort after the guarded status and
   // inventory statements have run. The D1 batch must roll the whole operation
@@ -4615,7 +4615,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const terminalRaceRetry = cancelWon
     ? await postServerFunction(id, { orderId: "rpc-order-race", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" })
     : await postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  const expectedRaceRetryStatus = cancelWon ? 3 : 2;
+  const expectedRaceRetryStatus = 2; // Exact terminal replays are acknowledged idempotently for both cancellation and fulfillment.
   if (terminalRaceRetry.response.status >= 500 || !(terminalRaceRetry.okValue?.t === 2 && terminalRaceRetry.okValue?.s === expectedRaceRetryStatus)) {
     throw new Error("Terminal replay after cancellation/fulfillment race did not follow the expected idempotency contract: "
       + JSON.stringify({ cancelWon, status: terminalRaceRetry.response.status, body: terminalRaceRetry.body.slice(0, 900), ok: terminalRaceRetry.okValue }));
@@ -4688,8 +4688,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { cookie: "swenetr_session=rpc-session-merchant-a" },
   );
   if (acceptanceCancellationRetry.response.status >= 500
-    || !isRejectedServerFunctionResult(acceptanceCancellationRetry)) {
-    throw new Error("Post-race duplicate cancellation was not safely rejected: HTTP "
+    || !isSuccessfulServerFunctionResult(acceptanceCancellationRetry)) {
+    throw new Error("Post-race duplicate cancellation replay was not acknowledged idempotently: HTTP "
       + acceptanceCancellationRetry.response.status + " " + acceptanceCancellationRetry.body.slice(0, 900));
   }
   const acceptanceCancellationRetryState = runWrangler([
@@ -4701,7 +4701,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Post-race cancellation retry changed order, stock, audit, commission, reserve, reward, or Budget Surplus facts: "
       + acceptanceCancellationRetryState);
   }
-  console.log("[http-rpc-security] post-race cancellation replay was rejected; inventory, terminal events, commission ledgers, reserves, rewards and Budget Surplus remained unchanged.");
+  console.log("[http-rpc-security] post-race cancellation replay was acknowledged idempotently; inventory, terminal events, commission ledgers, reserves, rewards and Budget Surplus remained unchanged.");
 
   const associationValid = await postServerFunction(id, { orderId: "rpc-order-association-valid", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (associationValid.response.status >= 500 || !isSuccessfulServerFunctionResult(associationValid)) {
