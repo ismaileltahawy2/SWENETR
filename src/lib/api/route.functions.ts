@@ -410,7 +410,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         ).bind(originNotificationId,actor.id,routeId,title,originMessage),
         db.prepare(
           "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
-        ).bind(receiverNotificationId,receiver.owner_id,"stockout_referral",routeId,title,receiverMessage),
+        ).bind(receiverNotificationId,receiver.owner_id,routeId,title,receiverMessage),
         db.prepare(
           "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=? AND route_status='created'",
         ).bind(routeId),
