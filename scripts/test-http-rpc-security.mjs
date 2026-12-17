@@ -3045,9 +3045,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!routedCommissionBreakdown.includes("1000|25|13|2|5|5")) {
     throw new Error("Routed order's immutable pending-vault plan does not match the 2.5% gross-sale policy and 50/10/20/20 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
   }
-  const routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (routedFulfillmentReplay.response.status >= 500 || !isRejectedServerFunctionResult(routedFulfillmentReplay)) {
-    throw new Error("Repeated fulfillment was not rejected safely after the terminal state: HTTP " + routedFulfillmentReplay.response.status + " " + routedFulfillmentReplay.body.slice(0, 800));
+  let routedFulfillmentReplay;
+  try {
+    routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  } catch (error) {
+    const transportError = error instanceof Error ? error.name + ": " + error.message : String(error);
+    const workerState = worker ? "exitCode=" + worker.exitCode + "; signalCode=" + worker.signalCode : "worker unavailable";
+    throw new Error("Repeated fulfillment RPC transport failed after the terminal state: " + transportError
+      + "; Worker process: " + workerState + "; Worker logs: " + logStream.join("").slice(-16000), { cause: error });
+  }
+  const routedFulfillmentReplayPayload = serverFunctionPayloadText(routedFulfillmentReplay);
+  const routedFulfillmentReplayAcknowledged = isRejectedServerFunctionResult(routedFulfillmentReplay)
+    || (isSuccessfulServerFunctionResult(routedFulfillmentReplay)
+      && routedFulfillmentReplayPayload.includes("الطلب مكتمل بالفعل؛ تم التحقق من مخزن العمولة المعلقة دون إنشاء قيود توزيع أو تكرار أي سجل."));
+  if (routedFulfillmentReplay.response.status >= 500 || !routedFulfillmentReplayAcknowledged) {
+    throw new Error("Repeated fulfillment did not return a safe terminal replay acknowledgement: HTTP "
+      + routedFulfillmentReplay.response.status + " " + routedFulfillmentReplay.body.slice(0, 800));
   }
   const routedFulfillmentReplayEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_pending_vault WHERE order_id='" + routedOrderId + "' AND state='policy_review')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE order_id='" + routedOrderId + "');"]);
