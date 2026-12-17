@@ -91,7 +91,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("retriedJourneyCancellationState");
     expect(harness).toContain("cancelled|4|1|cancelled|1");
     expect(harness).toContain("duplicateJourneyCancellation");
-    expect(harness).toContain("duplicate retry was denied");
+    expect(harness).toContain("duplicate retry was acknowledged idempotently");
     expect(harness).toContain("fulfilledRouteCancellation");
     expect(harness).toContain("fulfilled|1|3|0|0|0");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
@@ -122,7 +122,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("Cancellation/fulfillment retry changed terminal, inventory, commission, reserve, accrual, referral, Association, or Budget Surplus facts");
     expect(harness).toContain("acceptanceCancellationRetry");
     expect(harness).toContain("acceptanceCancellationRetryState");
-    expect(harness).toContain("Post-race duplicate cancellation was not safely rejected");
+    expect(harness).toContain("Post-race duplicate cancellation replay was not acknowledged idempotently");
     expect(harness).toContain("commission_component_accruals WHERE order_id='rpc-order-accept-cancel-race'");
     expect(harness).toContain("commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-accept-cancel-race'");
     expect(harness).toContain("association_reward_tahawy WHERE order_id='rpc-order-accept-cancel-race'");
