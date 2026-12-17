@@ -89,7 +89,7 @@ export async function dispatchAgentTask(
       expiresAtEpochSeconds: existingDispatch.expires_at_epoch_seconds };
   }
 
-  const now = Math.floor(Date.now()/1000);
+  let now = Math.floor(Date.now()/1000);
   const row = await db.prepare(
     `SELECT t.task_id,t.mission_id,t.status AS task_status,t.assigned_agent_id,t.tenant_id,
       t.resource_type,t.resource_id,t.operation,t.policy_version,t.not_before_epoch_seconds,
@@ -138,6 +138,11 @@ export async function dispatchAgentTask(
   if (authorization.status === "needs_approval") return { status: "needs_approval" };
   if (authorization.status !== "allow" || !authorization.grantId) return { status: "denied" };
 
+  // The policy decision is timestamped inside authorizeAgentCapability. Refresh
+  // the dispatch clock after that await so a Unix-second rollover cannot make
+  // a freshly persisted decision appear to be from the future.
+  now = Math.floor(Date.now()/1000);
+
   const policy = await db.prepare(
     `SELECT decision_id,grant_id,expires_at_epoch_seconds,decision
      FROM agent_policy_decisions WHERE idempotency_key=? AND workload_id=?
@@ -154,6 +159,7 @@ export async function dispatchAgentTask(
      WHERE grant_id=? AND workload_id=? AND status='active' LIMIT 1`,
   ).bind(policy.grant_id,principal.workloadId).first<{expires_at_epoch_seconds:number}>();
   if (!grant) return { status: "denied" };
+  now = Math.floor(Date.now()/1000);
   const expiresAt = Math.min(
     now+input.dispatchLifetimeSeconds,
     row.workload_expires_at,
