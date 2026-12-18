@@ -8609,3 +8609,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - Static audit found that the 0396 D1 section verified the seven replacement trigger names but did not actually assert their SQL bodies, despite the earlier execution note saying it did.
 - Added a reusable effective-trigger-body assertion and checked all 15 canonical integer payer fields, the shared-payer identity equalities, required-field presence, contiguous sequence linkage, and legacy TAHAWY-field absence. Added a focused source-contract regression for those predicates.
 - This strengthens the D1 verification harness only. It remains unexecuted; no SQLite/D1/Bun test was started.
+
+
+## 2026-12-18 — authoritative guest stockout-route checkout policy
+
+- Stockout-route purchases support guests as well as authenticated customers. An authenticated non-customer principal (merchant/owner) cannot impersonate a buyer on a routed purchase.
+- Guest route orders persist with `customer_user_id=NULL`; migration 0361 and the fulfillment API prevent fulfillment and commission allocation until the one-time verified phone/email ownership claim binds the order to a customer account. A failed/unavailable claim does not silently grant fulfillment.
+- The HTTP/RPC harness covers successful guest route order creation and reservation, the unclaimed fulfillment denial with no side effects, and cancellation/restoration. Live OTP delivery remains unavailable while the protected provider binding and HMAC pepper are absent.
+- This supersedes earlier dated notes that rejected guest stockout-route checkout. No tests were run during this source/documentation review.
