@@ -79,7 +79,7 @@ function createEvidenceDb(options: {
           }
           if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
             if (!options.routePresent || options.omitEligibilityDecision) return { success: true, results: [] };
-            const episodeId = options.routeEpisodeId ?? null;
+            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : options.routeEpisodeId ?? null;
             const stockAtDecision = options.stockAtDecision ?? 1;
             const entitlementCountBefore = options.entitlementCountBefore ?? 0;
             const priorFulfilledSales = options.insufficientSales ? 2 : 3;
