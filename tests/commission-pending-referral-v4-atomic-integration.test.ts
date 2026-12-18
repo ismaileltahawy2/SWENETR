@@ -122,10 +122,17 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
   const snapshotDigest = "a".repeat(64);
   const routeAbsenceDigest = await digest(JSON.stringify({
     orderId,
+    orderStatus: "accepted",
+    orderMerchantId: merchantId,
+    orderProductId: "product-fixture",
+    canonicalProductId: null,
     executingMerchantId: merchantId,
     routeIntentCount: 0,
     journeyCount: 0,
     fulfilledEvidenceCount: 0,
+    resolvedEventCount: 0,
+    orderPendingEventCount: 0,
+    journeyEventCount: 0,
     queryEvidenceId: "stockout-route-preflight:" + orderId,
   }));
   const eligibilitySnapshotJson = JSON.stringify({
