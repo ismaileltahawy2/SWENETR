@@ -1085,20 +1085,23 @@ async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint =
 }
 
 function isSuccessfulServerFunctionResult(result) {
-  return result?.response?.status < 400
+  const status = result?.response?.status;
+  return Number.isInteger(status) && status >= 200 && status < 300
     && result?.okValue?.s === 2
     && result?.okValue?.v?.ok !== false;
 }
 
 function isRejectedServerFunctionResult(result) {
-  return result?.response?.status < 500
+  const status = result?.response?.status;
+  return Number.isInteger(status) && status >= 200 && status < 500
     && (result?.okValue?.s === 3
       || (result?.okValue?.s === 2 && result?.okValue?.v?.ok === false));
 }
 
 function isControlledBusinessDenial(result) {
+  const status = result?.response?.status;
   const payload = result?.okValue?.v;
-  return result?.response?.status < 500
+  return Number.isInteger(status) && status >= 200 && status < 500
     && result?.okValue?.s === 2
     && payload?.ok === false
     && typeof payload.message === "string"
