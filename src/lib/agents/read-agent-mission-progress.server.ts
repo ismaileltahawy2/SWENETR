@@ -94,6 +94,9 @@ export async function readAgentMissionProgress(
       )) return { status: "conflict" };
   const dependencyMap = new Map<string,string[]>();
   for (const edge of dependencyRows) {
+    if (typeof edge.task_key !== "string" || typeof edge.depends_on_task_key !== "string") {
+      return { status: "conflict" };
+    }
     const list = dependencyMap.get(edge.task_key) ?? [];
     list.push(edge.depends_on_task_key);
     dependencyMap.set(edge.task_key,list);
