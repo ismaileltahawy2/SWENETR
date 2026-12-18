@@ -2,6 +2,7 @@ import type { ReferralV3OrderEvidence, ReferralV3Evidence } from "./referral-v3-
 import type { ReferralV3RoleAncestryResult } from "./referral-v3-role-ancestry-loader";
 import type { ReferralV3HorizontalMerchantPreflightResult } from "./referral-v3-horizontal-merchant-preflight";
 import type { HorizontalReferralEligibilityDecision } from "./horizontal-referral-eligibility-evidence";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "./horizontal-referral-eligibility";
 
 const sha256Hex = async (value: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -19,6 +20,8 @@ export type PendingReferralV4FulfillmentEvidenceInput = {
   customerPath: ReferralV3RoleAncestryResult | null;
   routePreflight: ReferralV3HorizontalMerchantPreflightResult;
   horizontalEvidenceVerified: boolean;
+  canonicalProductId: string | null;
+  eligibilitySnapshotJson: string | null;
   eligibilitySnapshotSha256: string;
   eligibilityDecisions: readonly (HorizontalReferralEligibilityDecision & { id: string })[];
   fulfilledEvidenceId: string | null;
@@ -89,6 +92,73 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
   };
 
+  if (!input.horizontalEvidenceVerified) {
+    if (input.eligibilitySnapshotJson !== null || input.eligibilitySnapshotSha256 !== ""
+      || input.eligibilityDecisions.length !== 0) {
+      throw new TypeError("Unverified V4 horizontal evidence cannot carry partial eligibility snapshot material");
+    }
+  } else {
+    if (!input.eligibilitySnapshotJson
+      || !/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
+      || await sha256Hex(input.eligibilitySnapshotJson) !== input.eligibilitySnapshotSha256) {
+      throw new TypeError("V4 horizontal eligibility snapshot digest does not match its canonical JSON");
+    }
+    let parsedSnapshot: {
+      policyVersion?: unknown;
+      canonicalProductId?: unknown;
+      executingMerchantId?: unknown;
+      decisions?: unknown;
+    };
+    try {
+      parsedSnapshot = JSON.parse(input.eligibilitySnapshotJson);
+    } catch {
+      throw new TypeError("V4 horizontal eligibility snapshot is not valid JSON");
+    }
+    if (parsedSnapshot.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+      || parsedSnapshot.canonicalProductId !== input.canonicalProductId
+      || parsedSnapshot.executingMerchantId !== input.merchantId
+      || !Array.isArray(parsedSnapshot.decisions)
+      || parsedSnapshot.decisions.length !== input.eligibilityDecisions.length) {
+      throw new TypeError("V4 horizontal eligibility snapshot is not bound to the order, merchant, and decision set");
+    }
+    const snapshotDecisions = input.eligibilityDecisions.map((decision) => {
+      let snapshotDecision: unknown;
+      try {
+        snapshotDecision = JSON.parse(decision.snapshotJson);
+      } catch {
+        throw new TypeError("V4 horizontal eligibility decision snapshot is not valid JSON");
+      }
+      if (!snapshotDecision || typeof snapshotDecision !== "object" || Array.isArray(snapshotDecision)) {
+        throw new TypeError("V4 horizontal eligibility decision snapshot must be an object");
+      }
+      const row = snapshotDecision as Record<string, unknown>;
+      if (row.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+        || row.merchantId !== decision.merchantId
+        || row.hopIndex !== decision.hopIndex
+        || row.routeHopId !== decision.routeHopId
+        || row.canonicalProductId !== decision.canonicalProductId
+        || row.priorFulfilledSales !== decision.priorFulfilledSales
+        || row.stockAtDecision !== decision.stockAtDecision
+        || row.stockoutEpisodeId !== decision.stockoutEpisodeId
+        || row.entitlementCountBefore !== decision.entitlementCountBefore
+        || row.entitlementSequence !== decision.entitlementSequence
+        || row.eligible !== decision.eligible
+        || row.reason !== decision.reason) {
+        throw new TypeError("V4 horizontal eligibility decision fields do not match their immutable snapshot");
+      }
+      return row;
+    });
+    const canonicalSnapshot = JSON.stringify({
+      policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      canonicalProductId: input.canonicalProductId,
+      executingMerchantId: input.merchantId,
+      decisions: snapshotDecisions,
+    });
+    if (canonicalSnapshot !== input.eligibilitySnapshotJson) {
+      throw new TypeError("V4 horizontal eligibility snapshot is not canonical or does not match its decision snapshots");
+    }
+  }
+
   const route = input.routePreflight;
   let horizontalEvidence: ReferralV3Evidence;
   if (route.evidence.state === "unverified") {
@@ -133,23 +203,20 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       throw new TypeError("V4 verified-absent route evidence contains unexpected route material");
     }
     if (input.horizontalEvidenceVerified) {
-      if (!/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)) {
-        throw new TypeError("V4 verified-absent horizontal eligibility lacks its canonical snapshot");
+      if (input.eligibilityDecisions.length !== 0) {
+        throw new TypeError("V4 verified-absent route cannot contain horizontal eligibility decisions");
       }
       horizontalEvidence = {
         state: "verified_absent",
         orderId: input.orderId,
         subjectId: input.merchantId,
-        source: "stockout_route_order_intents.accepted_order_preflight",
-        evidenceIds: route.evidence.evidenceIds,
+        source: "horizontal_referral_eligibility.accepted_order_preflight",
+        evidenceIds: [...route.evidence.evidenceIds, "horizontal-eligibility-preflight:" + input.orderId],
         beneficiaryIds: [],
-        snapshotDigest: route.evidence.snapshotDigest,
+        snapshotDigest: input.eligibilitySnapshotSha256,
         authoritativeComplete: true,
       };
     } else {
-      if (input.eligibilitySnapshotSha256 !== "") {
-        throw new TypeError("Unverified V4 horizontal evidence cannot carry a verified eligibility digest");
-      }
       horizontalEvidence = {
         state: "unverified",
         orderId: input.orderId,
@@ -182,9 +249,6 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       throw new TypeError("V4 horizontal route proof is not complete for the pending-vault fulfillment batch");
     }
     if (!input.horizontalEvidenceVerified) {
-      if (input.eligibilitySnapshotSha256 !== "" || input.eligibilityDecisions.length !== 0) {
-        throw new TypeError("Unverified V4 horizontal evidence cannot carry partial eligibility decisions");
-      }
       const evidenceIds = [
         ...route.evidence.evidenceIds,
         input.fulfilledEvidenceId,
@@ -205,8 +269,9 @@ export async function buildPendingReferralV4FulfillmentEvidence(
         authoritativeComplete: false,
       };
     } else {
-      if (!/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
-        || input.eligibilityDecisions.length !== route.hops.length) {
+      if (input.eligibilityDecisions.length !== route.hops.length
+        || input.canonicalProductId === null
+        || route.hops.some((hop) => hop.canonicalProductId !== input.canonicalProductId)) {
         throw new TypeError("V4 horizontal eligibility snapshot is incomplete for the immutable route");
       }
       const eligible = input.eligibilityDecisions
