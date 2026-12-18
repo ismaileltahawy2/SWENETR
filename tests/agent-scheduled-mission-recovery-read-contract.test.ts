@@ -28,17 +28,17 @@ function sequenceDatabase(results: Array<{ success: boolean; results: unknown[] 
 }
 
 
-function missionSchedulerDatabase(allResults: Array<{ success: boolean; results: unknown[] }>): D1Database {
-  let index = 0;
+function missionSchedulerDatabase(allResults: Array<{ success: boolean; results: unknown[] }>, throwBatch = false): D1Database {
   const statement = {
     bind() { return statement; },
-    async first<T>() { return { mission_id: "mission:test", status: "queued" } as T; },
-    async all<T>() {
-      const result = allResults[index++] ?? { success: false, results: [] };
-      return result as { success: boolean; results: T[] };
-    },
   };
-  return { prepare() { return statement; } } as unknown as D1Database;
+  return {
+    prepare() { return statement; },
+    async batch() {
+      if (throwBatch) throw new Error("simulated scheduler snapshot failure");
+      return allResults;
+    },
+  } as unknown as D1Database;
 }
 
 const scheduler = {
@@ -95,27 +95,45 @@ describe("scheduled mission recovery D1 read boundary", () => {
     expect(source).toContain("// The operation may have committed before its acknowledgement failed.");
     expect(source).toContain('return {status:"conflict",summary:finalSummary};');
     expect(source).toContain("const finalSummary: MissionDispatchSummary");
+    expect(source).toContain("readResults = await db.batch([");
+    expect(source).toContain("task.mission_id=? AND mission.tenant_id=?");
+    expect(source).toContain("edge.mission_id=? AND mission.tenant_id=?");
   });
 
   test("mission scheduling fails closed when task selection is unconfirmed", async () => {
     await expect(dispatchReadyMissionTasks(
-      missionSchedulerDatabase([{ success: false, results: [] }]),
+      missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: false, results: [] },
+        { success: true, results: [] },
+      ]),
       scheduler,
       dispatchInput,
       async () => null,
-    )).rejects.toThrow("task selection was not confirmed by D1");
+    )).rejects.toThrow("snapshot selection was not confirmed by D1");
   });
 
   test("mission scheduling fails closed when dependency selection is unconfirmed", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
         { success: true, results: [] },
         { success: false, results: [] },
       ]),
       scheduler,
       dispatchInput,
       async () => null,
-    )).rejects.toThrow("dependency selection was not confirmed by D1");
+    )).rejects.toThrow("snapshot selection was not confirmed by D1");
+  });
+
+
+  test("mission scheduling fails closed when the atomic snapshot batch throws", async () => {
+    await expect(dispatchReadyMissionTasks(
+      missionSchedulerDatabase([], true),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    )).rejects.toThrow("snapshot selection failed in D1");
   });
 
   test("tenant-scoped recovery fails closed when dispatch selection is unconfirmed", async () => {
