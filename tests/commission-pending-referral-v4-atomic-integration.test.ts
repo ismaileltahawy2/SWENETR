@@ -43,6 +43,7 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
   }) : null;
   const hop = {
     hopId: "hop-1", journeyId: "journey-1", predecessorHopId: null, routeId: "route-1",
+    stockoutEpisodeId: "episode-1",
     hopIndex: 1, originalProductId: "product-origin", originalMerchantId: "merchant-prior",
     receivingProductId: "product-executor", receivingMerchantId: merchantId,
     canonicalProductId: "canonical-1", manufacturingYear: "2025", routeStatus: "restock_notified" as const,
