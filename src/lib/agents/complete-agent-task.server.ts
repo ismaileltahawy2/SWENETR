@@ -228,6 +228,8 @@ export async function completeAgentTask(
          request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
          tenant_id=excluded.tenant_id,
          reason_code=excluded.reason_code,
+           last_attempt_at_epoch_seconds=NULL,
+           last_error_code=NULL,
          requested_at_epoch_seconds=MIN(
            agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
            excluded.requested_at_epoch_seconds
