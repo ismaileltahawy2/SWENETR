@@ -966,6 +966,20 @@ async function assertSerovalReferenceDecoding() {
   if (legacyErrorOnlyUndefined.s !== 3 || legacyErrorOnlyUndefined.v !== undefined) {
     throw new Error("Legacy error-only envelopes must remain thrown values when their error is explicitly undefined.");
   }
+  const validHttpSuccess = { response: { status: 200 }, okValue: { s: 2, v: { ok: true } } };
+  if (!isSuccessfulServerFunctionResult(validHttpSuccess)
+    || isSuccessfulServerFunctionResult({ ...validHttpSuccess, response: { status: 0 } })
+    || isSuccessfulServerFunctionResult({ ...validHttpSuccess, response: { status: 302 } })) {
+    throw new Error("HTTP/RPC success classification must accept only actual 2xx responses and reject missing-status or redirect responses.");
+  }
+  const validHttpDenial = { response: { status: 403 }, okValue: { s: 2, v: { ok: false, message: "forbidden" } } };
+  if (!isRejectedServerFunctionResult(validHttpDenial)
+    || !isControlledBusinessDenial({ response: { status: 200 }, okValue: { s: 2, v: { ok: false, message: "controlled denial" } } })
+    || isRejectedServerFunctionResult({ response: { status: 0 }, okValue: { s: 3, v: new Error("transport") } })
+    || isRejectedServerFunctionResult({ response: { status: 500 }, okValue: { s: 3, v: new Error("server failure") } })
+    || isControlledBusinessDenial({ response: { status: 0 }, okValue: { s: 2, v: { ok: false, message: "denial" } } })) {
+    throw new Error("HTTP/RPC rejection classification must require a real response status and keep 5xx failures distinct from controlled denials.");
+  }
   if (populatedError?.s !== 3 || populatedError.v !== null) {
     throw new Error("Seroval RPC decoder must prioritize a populated transport error over a conflicting result.");
   }
