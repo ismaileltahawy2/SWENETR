@@ -397,11 +397,18 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   const routeLoader = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
   const eligibilityLoader = readFileSync(new URL("../src/lib/commerce/horizontal-referral-eligibility-evidence.ts", import.meta.url), "utf8");
   const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  const preflight = readFileSync(new URL("../src/lib/commerce/referral-v3-horizontal-merchant-preflight.ts", import.meta.url), "utf8");
+  const v4Evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence.ts", import.meta.url), "utf8");
 
   expect(routeLoader).toContain("intentResult.success !== true || !Array.isArray(intentResult.results)");
   expect(routeLoader).toContain("hopResult.success !== true || !Array.isArray(hopResult.results)");
   expect(eligibilityLoader).toContain("rows.success !== true || !Array.isArray(rows.results)");
   expect(routeLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
+  expect(preflight).toContain("route.stockout_episode_id AS stockoutEpisodeId");
+  expect(preflight).toContain("route.id AS persistedRouteId");
+  expect(preflight).toContain("row.persistedRouteId !== row.routeId");
+  expect(v4Evidence).toContain("decision.stockoutEpisodeId !== route.hops[index]?.stockoutEpisodeId");
+  expect(v4Evidence).toContain("decision.canonicalProductId !== input.canonicalProductId");
   expect(routeLoader).toContain("horizontalReferralEvidenceVerified:horizontal.evidenceVerified");
   expect(routeLoader).toContain("horizontalReferralEvidenceVerified:noOrphans && horizontal.evidenceVerified");
   expect(fulfillment).toContain('const horizontalState = !channelAvailability.horizontalReferralEvidenceVerified');
