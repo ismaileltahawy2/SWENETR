@@ -135,6 +135,23 @@ test("routes an indivisible minor unit from an equal two-sided vertical split to
   expect(plan.totalAccountedMinor).toBe(1003);
 });
 
+test("omits zero-value weighted vertical recipient lines for a one-minor-unit pool", () => {
+  const input = base();
+  input.commissionMinor = 5;
+  input.verticalCustomer = { state: "verified_absent", recipients: [] };
+  const plan = buildCommissionDestinationPlanV2(input);
+  const verticalRewards = plan.lines.filter(line =>
+    line.sourceComponent === "vertical" && line.disposition === "reward"
+  );
+  expect(verticalRewards).toEqual([expect.objectContaining({
+    destination: "vertical_merchant",
+    recipientId: "merchant-near",
+    amountMinor: 1,
+  })]);
+  expect(plan.lines.every(line => line.amountMinor > 0)).toBe(true);
+  expect(plan.totalAccountedMinor).toBe(input.commissionMinor);
+});
+
 test("new destination policy rejects the historical reverse 4:2:1 weighting rule", () => {
   const input = base();
   input.treeWeightingRuleVersion = "registration-tree-v2-parent-double-child" as never;
