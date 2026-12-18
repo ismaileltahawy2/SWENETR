@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestHex, digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { REGISTRATION_TREE_RULE_V1 } from "../commerce/registration-referral-weighting";
 import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../commerce/referral-channel-allocation";
@@ -47,6 +48,7 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
   }))
   .handler(async({data})=>{
     requireSameOriginRequest();
+    setPrivateNoStore();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor=await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من جلسة المستخدم؛ لم يتم تعديل الطلب أو المخزون."};
