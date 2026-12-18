@@ -108,14 +108,22 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.pathSnapshotSha256 !== null || route.hops.length !== 0
       || route.recipientIdsInJourneyOrder.length !== 0
       || route.evidence.beneficiaryIds.length !== 0
-      || route.evidence.evidenceIds.length === 0
+      || route.evidence.evidenceIds.length !== 1
+      || route.evidence.evidenceIds[0] !== "stockout-route-preflight:" + input.orderId
       || route.evidence.evidenceIds.some((id) => !clean(id))
-      || new Set(route.evidence.evidenceIds).size !== route.evidence.evidenceIds.length
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
       || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
       || !route.evidence.authoritativeComplete
-      || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")) {
+      || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")
+      || route.evidence.snapshotDigest !== await sha256Hex(JSON.stringify({
+        orderId: input.orderId,
+        executingMerchantId: input.merchantId,
+        routeIntentCount: 0,
+        journeyCount: 0,
+        fulfilledEvidenceCount: 0,
+        queryEvidenceId: "stockout-route-preflight:" + input.orderId,
+      }))) {
       throw new TypeError("V4 verified-absent route evidence contains unexpected route material");
     }
     horizontalEvidence = {
