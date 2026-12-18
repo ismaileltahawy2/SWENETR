@@ -123,6 +123,39 @@ describe("scheduled mission recovery D1 read boundary", () => {
     expect(source).toContain("prerequisite_tenant_id!==scheduler.tenantId");
   });
 
+  test("mission scheduling returns conflict for an unknown persisted task status", async () => {
+    const result = await dispatchReadyMissionTasks(
+      missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
+        { success: true, results: [{
+          task_id: "task:test", mission_id: "mission:test", tenant_id: "tenant:test",
+          task_key: "task:test", assigned_agent_id: "agent:test", status: "corrupt_status",
+          not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
+        }] },
+        { success: true, results: [] },
+      ]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    );
+    expect(result.status).toBe("conflict");
+    if (result.status === "conflict") expect(result.summary.eligibleTaskKeys).toEqual([]);
+  });
+
+  test("mission scheduling returns conflict for an unknown persisted mission status", async () => {
+    const result = await dispatchReadyMissionTasks(
+      missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "corrupt_status" }] },
+        { success: true, results: [] },
+        { success: true, results: [] },
+      ]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    );
+    expect(result.status).toBe("conflict");
+  });
+
   test("mission scheduling rejects persisted tasks owned by a different tenant", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
