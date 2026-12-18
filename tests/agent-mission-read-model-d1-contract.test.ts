@@ -20,7 +20,13 @@ function makeDatabase(reads: ReadResult[]) {
   };
   const db = {
     prepare() { return statement; },
-    async batch() { batchCalls += 1; return []; },
+    async batch(statements: unknown[]) {
+      batchCalls += 1;
+      if (statements.length === 3) {
+        return statements.map(() => reads[index++] ?? { success: false, results: [] });
+      }
+      return [];
+    },
   } as unknown as D1Database;
   return { db, batchCalls: () => batchCalls };
 }
@@ -65,8 +71,33 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(fixture.batchCalls()).toBe(0);
   });
 
+  test("mission progress reads mission, tasks and dependencies in one confirmed D1 batch", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
+      { success: true, results: [] },
+      { success: true, results: [] },
+    ]);
+    const result = await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    );
+    expect(result.status).toBe("ok");
+    expect(fixture.batchCalls()).toBe(1);
+  });
+
   test("mission progress refuses an unconfirmed task read", async () => {
-    const fixture = makeDatabase([{ success: false, results: [] }]);
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
+      { success: false, results: [] },
+      { success: true, results: [] },
+    ]);
     expect(await readAgentMissionProgress(
       fixture.db,
       {
@@ -82,6 +113,7 @@ describe("mission read models require confirmed D1 source rows", () => {
 
   test("mission progress refuses an unconfirmed dependency read", async () => {
     const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
       { success: true, results: [] },
       { success: false, results: [] },
     ]);
