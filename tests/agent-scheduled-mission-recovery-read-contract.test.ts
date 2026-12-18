@@ -5,6 +5,8 @@ import { describe, expect, test } from "bun:test";
 import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
 import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
+import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
+import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 
 function selectionDatabase(result: { success: boolean; results: unknown[] }): D1Database {
   const statement = {
@@ -39,6 +41,21 @@ function missionSchedulerDatabase(allResults: Array<{ success: boolean; results:
       return allResults;
     },
   } as unknown as D1Database;
+}
+
+function mismatchedRecoveryDatabase(row: Record<string, unknown>) {
+  let batchCalls = 0;
+  const statement = {
+    bind() { return statement; },
+    async first<T>() { return row as unknown as T; },
+  };
+  return {
+    db: {
+      prepare() { return statement; },
+      async batch() { batchCalls += 1; throw new Error("recovery must not write"); },
+    } as unknown as D1Database,
+    batchCalls: () => batchCalls,
+  };
 }
 
 const scheduler = {
@@ -200,6 +217,55 @@ describe("scheduled mission recovery D1 read boundary", () => {
       dispatchInput,
       async () => null,
     )).rejects.toThrow("snapshot selection failed in D1");
+  });
+
+  test("expired dispatch recovery refuses task and mission tenant mismatch before writing", async () => {
+    const fixture = mismatchedRecoveryDatabase({
+      mission_id: "mission:test",
+      task_tenant_id: "tenant:other",
+      mission_tenant_id: "tenant:test",
+      task_status: "dispatched",
+      current_dispatch_id: "dispatch:test",
+      dispatch_status: "issued",
+      expires_at_epoch_seconds: 1,
+    });
+    expect(await recoverExpiredAgentDispatch(fixture.db, {
+      taskId: "task:test", dispatchId: "dispatch:test", idempotencyKey: "dispatch:tenant-mismatch:idem",
+    })).toEqual({ status: "not_recoverable" });
+    expect(fixture.batchCalls()).toBe(0);
+  });
+
+  test("expired lease recovery refuses task and mission tenant mismatch before writing", async () => {
+    const fixture = mismatchedRecoveryDatabase({
+      mission_id: "mission:test",
+      task_tenant_id: "tenant:other",
+      mission_tenant_id: "tenant:test",
+      task_status: "claimed",
+      current_lease_id: "lease:test",
+      lease_expires_at: 1,
+      released_at: null,
+      dispatch_id: "dispatch:test",
+      workload_id: "workload:test",
+    });
+    expect(await recoverExpiredAgentTask(fixture.db, {
+      taskId: "task:test", leaseId: "lease:test", idempotencyKey: "lease:tenant-mismatch:idem",
+    })).toEqual({ status: "not_recoverable" });
+    expect(fixture.batchCalls()).toBe(0);
+  });
+
+  test("expired recovery mutations and follow-up writes remain bound to mission tenant ownership", () => {
+    const dispatchSource = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/recover-expired-agent-dispatch.server.ts"),
+      "utf8",
+    );
+    const leaseSource = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/recover-expired-agent-task.server.ts"),
+      "utf8",
+    );
+    expect(dispatchSource).toContain("row.task_tenant_id !== row.mission_tenant_id");
+    expect(dispatchSource).toContain("WHERE task_id=? AND mission_id=? AND tenant_id=?");
+    expect(leaseSource).toContain("row.task_tenant_id !== row.mission_tenant_id");
+    expect(leaseSource).toContain("WHERE task_id=? AND mission_id=? AND tenant_id=?");
   });
 
   test("tenant-scoped recovery fails closed when dispatch selection is unconfirmed", async () => {
