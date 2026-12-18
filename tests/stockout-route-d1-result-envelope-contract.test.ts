@@ -124,7 +124,7 @@ test("stockout route creation uses the contiguous per-origin sequence and never 
   const createEnd = routeApi.indexOf("export const startStockoutRouteJourney", createStart);
   const createHandler = routeApi.slice(createStart, createEnd);
   expect(createHandler).toContain("SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=?");
-  expect(createHandler).toContain("const attemptNo = (previous?.count ?? 0) + 1");
+  expect(createHandler).toContain("const attemptNo = previous.count + 1");
   expect(createHandler).toContain("if (attemptNo < 1 || attemptNo > 3)");
   expect(createHandler).toContain("attemptNo,data.idempotencyKey,origin.open_stockout_episode_id");
 
