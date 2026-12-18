@@ -156,9 +156,9 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(routeInsert).toContain("lease.stockout_episode_id=?");
   expect(routeInsert).toContain("lease.lease_token=?");
   expect(routeInsert).toContain("lease.expires_at>unixepoch()");
-  expect(routeInsert).toContain("creationLease.originalProductId");
-  expect(routeInsert).toContain("creationLease.stockoutEpisodeId");
-  expect(routeInsert).toContain("creationLease.leaseToken");
+  expect(routeInsert).toContain("activeLease.originalProductId");
+  expect(routeInsert).toContain("activeLease.stockoutEpisodeId");
+  expect(routeInsert).toContain("activeLease.leaseToken");
   expect(d1Harness).toContain('PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"');
   expect(d1Harness).toContain("ROUTE_CREATION_LEASE_SQL");
   expect(d1Harness).toContain("tests/stockout-route-creation-lease.test.ts");
