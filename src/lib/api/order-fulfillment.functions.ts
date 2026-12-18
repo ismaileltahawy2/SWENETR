@@ -999,6 +999,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 referralV4OrderEvidence?:unknown;
                 verticalAncestryEvidence?:{merchant?:unknown;customer?:unknown};
                 channelAvailability?:{
+                  horizontalReferralEvidenceVerified?:boolean;
                   horizontalReferralEligibilitySnapshotSha256?:string|null;
                   horizontalReferralEligibilityDecisions?:Array<Record<string,unknown>>;
                 };
@@ -1036,6 +1037,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     ? verticalEvidence.customer as never
                     : null,
                   routePreflight:fulfillment.referralV3RoutePreflight as never,
+                  horizontalEvidenceVerified:availability.horizontalReferralEvidenceVerified
+                    ?? typeof availability.horizontalReferralEligibilitySnapshotSha256 === "string",
                   eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
                   eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
                     ...decision,
@@ -1450,8 +1453,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const mustHoldCommission = true;
       if(mustHoldCommission){
         const channelAvailability=await loadOrderReferralChannelAvailability(db,{...order,referral_distribution_policy_version:order.referral_distribution_policy_version!},user.id,"order_pending");
-        if(!channelAvailability.routeValid || !channelAvailability.horizontalReferralEligibilitySnapshotJson
-          || !channelAvailability.horizontalReferralEligibilitySnapshotSha256)
+        if(!channelAvailability.routeValid
+          || (channelAvailability.horizontalReferralEvidenceVerified
+            && (!channelAvailability.horizontalReferralEligibilitySnapshotJson
+              || !channelAvailability.horizontalReferralEligibilitySnapshotSha256))
+          || (!channelAvailability.horizontalReferralEvidenceVerified
+            && (channelAvailability.horizontalReferralEligibilitySnapshotJson !== null
+              || channelAvailability.horizontalReferralEligibilitySnapshotSha256 !== null
+              || channelAvailability.horizontalReferralEligibilityDecisions.length !== 0)))
           return {ok:false as const,message:"تعذر تثبيت أدلة الإحالة والمسار وقت إتمام الطلب؛ لم يتم تغيير حالة الطلب أو إنشاء قيود مالية."};
         const associationCandidates=await loadAssociationFulfillmentCandidates(db as never,order.canonical_product_id ?? null,user.id,customerUserId);
         const routeIntent=await db.prepare(`SELECT i.id,i.route_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256,
@@ -1510,10 +1519,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             : !associationIdentityVerified
               ? "unverified" as const
               : associationCandidates.candidates.length > 0 ? "verified_present" as const : "verified_absent" as const;
-          const horizontalRecipients = [...new Set(channelAvailability.horizontalReferralEligibilityDecisions
-            .filter((decision) => decision.eligible)
-            .map((decision) => decision.merchantId))];
-          const horizontalState = !channelAvailability.evidenceVerified
+          const horizontalRecipients = channelAvailability.horizontalReferralEvidenceVerified
+            ? [...new Set(channelAvailability.horizontalReferralEligibilityDecisions
+              .filter((decision) => decision.eligible)
+              .map((decision) => decision.merchantId))]
+            : [];
+          const horizontalState = !channelAvailability.horizontalReferralEvidenceVerified
             ? "unverified" as const
             : horizontalRecipients.length > 0 ? "verified_present" as const : "verified_absent" as const;
           const verticalMerchantRecipients = merchantPath.beneficiaryIdsRootToLeaf
@@ -1659,7 +1670,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               merchantPath:merchantPath!,
               customerPath,
               routePreflight:referralV3RoutePreflight,
-              eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
+              horizontalEvidenceVerified:channelAvailability.horizontalReferralEvidenceVerified,
+              eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256 ?? "",
               eligibilityDecisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
                 ...decision,
                 id:"horizontal-referral-eligibility-preflight:"+fulfilledOrderId+":"+decision.routeHopId,
