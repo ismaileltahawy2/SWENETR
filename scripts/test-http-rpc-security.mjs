@@ -702,14 +702,21 @@ function runD1ScalarState(command) {
       return;
     }
     if (!value || typeof value !== "object") return;
-    if (typeof value.state === "string") rows.push(value.state);
+    if (Array.isArray(value.results)) {
+      rows.push(...value.results);
+      return;
+    }
     for (const item of Object.values(value)) collect(item);
   }
   collect(payload);
-  if (rows.length !== 1) {
-    throw new Error("D1 JSON state query expected exactly one scalar row; received " + rows.length);
+  if (rows.length !== 1 || !rows[0] || typeof rows[0] !== "object") {
+    throw new Error("D1 JSON state query expected exactly one result row; received " + rows.length);
   }
-  return rows[0];
+  const columns = Object.keys(rows[0]);
+  if (columns.length !== 1 || columns[0] !== "state" || typeof rows[0].state !== "string") {
+    throw new Error("D1 JSON state query expected exactly one string state column.");
+  }
+  return rows[0].state;
 }
 
 async function waitForChildExit(child, timeoutMs) {
