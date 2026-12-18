@@ -106,6 +106,9 @@ async function syncAgentMissionAggregateInternal(
      )) return {status:"conflict"};
   const dependencies=new Map<string,string[]>();
   for(const edge of dependencyRows) {
+    if(typeof edge.task_key!=="string" || typeof edge.depends_on_task_key!=="string") {
+      return {status:"conflict"};
+    }
     const list=dependencies.get(edge.task_key)??[];
     list.push(edge.depends_on_task_key);
     dependencies.set(edge.task_key,list);
