@@ -227,6 +227,45 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(fixture.batchCalls()).toBe(1);
   });
 
+  test("mission progress rejects cross-tenant dependency endpoints", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
+      { success: true, results: [] },
+      { success: true, results: [{
+        task_key: "task:test", depends_on_task_key: "dependency:other",
+        task_mission_id: "mission:test", task_tenant_id: "tenant:test",
+        prerequisite_mission_id: "mission:other", prerequisite_tenant_id: "tenant:other",
+      }] },
+    ]);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+
+  test("aggregate synchronization rejects cross-tenant dependency endpoints", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", status: "running" }] },
+      { success: true, results: [] },
+      { success: true, results: [{
+        task_id: "task:test", task_key: "task:test", depends_on_task_id: "dependency:other",
+        depends_on_task_key: "dependency:other", dependency_order: 0,
+        task_mission_id: "mission:test", task_tenant_id: "tenant:test",
+        prerequisite_mission_id: "mission:other", prerequisite_tenant_id: "tenant:other",
+      }] },
+    ]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(1);
+  });
+
   test("aggregate synchronization catches failures from both the write and acknowledgement-recovery read", () => {
     const source = readFileSync(
       join(import.meta.dir, "../src/lib/agents/sync-agent-mission-aggregate.server.ts"),
