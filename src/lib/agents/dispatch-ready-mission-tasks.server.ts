@@ -133,6 +133,9 @@ export async function dispatchReadyMissionTasks(
   }
   const dependencies = new Map<string,string[]>();
   for (const edge of edges.results ?? []) {
+    if (typeof edge.task_key !== "string" || typeof edge.depends_on_task_key !== "string") {
+      throw new Error("Mission scheduler dependency snapshot contains an orphaned endpoint.");
+    }
     const values = dependencies.get(edge.task_key) ?? [];
     values.push(edge.depends_on_task_key);
     dependencies.set(edge.task_key,values);
