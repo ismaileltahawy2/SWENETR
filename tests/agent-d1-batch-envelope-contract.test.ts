@@ -48,20 +48,20 @@ describe("agent D1 batch-envelope confirmation contracts", () => {
     const dispatchRecovery = source("src/lib/agents/recover-expired-agent-dispatch.server.ts");
     const leaseRecovery = source("src/lib/agents/recover-expired-agent-task.server.ts");
     expect(effectRecovery).toContain("results.length===3");
-    expect(taskReview).toContain("batch.length!==3");
-    expect(dispatchRecovery).toContain("batch.length!==3");
-    expect(leaseRecovery).toContain("batch.length!==3");
+    expect(taskReview).toContain("batch.length !== 6");
+    expect(dispatchRecovery).toContain("batch.length!==4");
+    expect(leaseRecovery).toContain("batch.length!==4");
   });
 
 
   test("dispatch, claim, start, commit, complete and fail transitions require exact batch sizes", () => {
     const expected: Array<[string,string]> = [
-      ["src/lib/agents/dispatch-agent-task.server.ts", "batch.length !== 5"],
+      ["src/lib/agents/dispatch-agent-task.server.ts", "batch.length !== 6"],
       ["src/lib/agents/claim-agent-task.server.ts", "batch.length !== 4"],
       ["src/lib/agents/start-agent-task.server.ts", "batch.length !== 2"],
       ["src/lib/agents/commit-verified-agent-effect.server.ts", "results.length !== 3"],
       ["src/lib/agents/complete-agent-task.server.ts", "batch.length !== 4"],
-      ["src/lib/agents/fail-agent-task.server.ts", "batch.length !== 3"],
+      ["src/lib/agents/fail-agent-task.server.ts", "batch.length !== 4"],
     ];
     for (const [path, predicate] of expected) expect(source(path)).toContain(predicate);
   });
