@@ -63,7 +63,7 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
     stockoutEpisodeId: "episode-1",
   };
   return {
-    orderId, merchantId, customerId: null,
+    orderId, orderProductId: "product-executor", merchantId, customerId: null,
     merchantPath: {
       evidence: {
         state: "verified_absent", orderId, subjectId: merchantId,
