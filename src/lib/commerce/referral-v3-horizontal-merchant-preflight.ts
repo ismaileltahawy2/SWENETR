@@ -199,13 +199,14 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     const same = (selector: (row: PreflightRow) => string | null) =>
       new Set(rows.map(selector)).size === 1;
-    if (!same((row) => row.journeyId) || !same((row) => row.intentId)
-      || !same((row) => row.intentOrderId) || !same((row) => row.intentRouteId)
-      || !same((row) => row.intentJourneyId) || !same((row) => row.intentTerminalHopId)
-      || !same((row) => row.intentSnapshotSha256)
-      || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)
-      || !same((row) => row.pathSnapshotSha256)
-      || !same((row) => row.terminalHopId) || !same((row) => row.startingRouteId)) return unverified();
+    if (!same((row) => row.journeyId) || !same((row) => row.sessionOrderId)
+      || !same((row) => row.sessionStatus) || !same((row) => row.resolutionPolicyVersion)
+      || !same((row) => row.startingRouteId) || !same((row) => row.terminalHopId)
+      || !same((row) => row.pathSnapshotJson) || !same((row) => row.pathSnapshotSha256)
+      || !same((row) => row.intentId) || !same((row) => row.intentOrderId)
+      || !same((row) => row.intentRouteId) || !same((row) => row.intentJourneyId)
+      || !same((row) => row.intentTerminalHopId) || !same((row) => row.intentSnapshotSha256)
+      || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)) return unverified();
 
     const hops = rows.map((row) => {
       if (!clean(row.hopId) || !Number.isSafeInteger(row.hopIndex)
