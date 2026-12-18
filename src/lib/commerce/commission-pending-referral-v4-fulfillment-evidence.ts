@@ -316,8 +316,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     const lastHop = route.hops[route.hops.length - 1];
     const expectedRouteEvidenceIds = [
       "stockout-route-preflight:" + input.orderId,
-      route.journeyId,
-      route.intentId,
+      route.journeyId!,
+      route.intentId!,
       route.evidence.evidenceIds[3],
       route.evidence.evidenceIds[4],
       ...route.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
