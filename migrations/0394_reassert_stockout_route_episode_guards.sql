@@ -239,25 +239,30 @@ WHEN NEW.idempotency_key<>'horizontal-referral-eligibility:' || NEW.order_id || 
       AND EXISTS (
         SELECT 1 FROM stockout_route_chain_hops route_hop
         JOIN stockout_referral_routes route ON route.id=route_hop.route_id
-        JOIN merchant_product_stockout_episodes route_episode
+        LEFT JOIN merchant_product_stockout_episodes route_episode
           ON route_episode.id=route.stockout_episode_id
         WHERE route_hop.id=NEW.route_hop_id
           AND route.original_merchant_id=NEW.merchant_id
           AND route.canonical_product_id=NEW.canonical_product_id
-          AND route_episode.merchant_id=NEW.merchant_id
-          AND route_episode.canonical_product_id=NEW.canonical_product_id
+          AND (
+            (route.stockout_episode_id IS NULL AND route_episode.id IS NULL
+              AND NEW.stockout_episode_id IS NULL)
+            OR (
+              route.stockout_episode_id IS NOT NULL
+              AND route_episode.id=route.stockout_episode_id
+              AND route_episode.merchant_id=NEW.merchant_id
+              AND route_episode.canonical_product_id=NEW.canonical_product_id
+              AND NEW.stockout_episode_id=route_episode.id
+            )
+          )
       )
       AND NEW.stockout_episode_id IS (
-        SELECT route_episode.id
+        SELECT route.stockout_episode_id
         FROM stockout_route_chain_hops route_hop
         JOIN stockout_referral_routes route ON route.id=route_hop.route_id
-        JOIN merchant_product_stockout_episodes route_episode
-          ON route_episode.id=route.stockout_episode_id
         WHERE route_hop.id=NEW.route_hop_id
           AND route.original_merchant_id=NEW.merchant_id
           AND route.canonical_product_id=NEW.canonical_product_id
-          AND route_episode.merchant_id=NEW.merchant_id
-          AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
       AND NEW.entitlement_count_before=CASE
         WHEN NEW.stockout_episode_id IS NULL THEN 0
