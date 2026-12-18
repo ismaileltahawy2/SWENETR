@@ -41,16 +41,19 @@ export async function readAgentMissionProgress(
          FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1`,
       ).bind(missionId,reader.tenantId),
       db.prepare(
-        `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
-         FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
-      ).bind(missionId),
+        `SELECT task.task_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds
+         FROM agent_tasks task
+         JOIN agent_missions mission ON mission.mission_id=task.mission_id
+         WHERE task.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key`,
+      ).bind(missionId,reader.tenantId),
       db.prepare(
         `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
          FROM agent_task_dependencies edge
          JOIN agent_tasks task ON task.task_id=edge.task_id
          JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
-         WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
-      ).bind(missionId),
+         JOIN agent_missions mission ON mission.mission_id=edge.mission_id
+         WHERE edge.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key,edge.dependency_order`,
+      ).bind(missionId,reader.tenantId),
     ]);
   } catch {
     return { status: "conflict" };
