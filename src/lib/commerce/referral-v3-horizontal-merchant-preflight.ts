@@ -155,6 +155,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
     const first = rows[0];
     if (!first || first.orderId !== orderId || first.orderStatus !== "accepted"
       || first.orderMerchantId !== executingMerchantId
+      || !clean(first.orderProductId)
+      || (first.orderCanonicalProductId !== null && !clean(first.orderCanonicalProductId))
       || !Number.isSafeInteger(first.routeIntentCount)
       || !Number.isSafeInteger(first.journeyCount)
       || !Number.isSafeInteger(first.fulfilledEvidenceCount)
@@ -164,9 +166,23 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     if (first.routeIntentCount === 0 && first.journeyCount === 0
       && first.fulfilledEvidenceCount === 0) {
-      if (rows.length !== 1 || first.journeyId !== null || first.intentId !== null
-        || first.hopId !== null || first.resolvedEventCount !== 0
-        || first.orderPendingEventCount !== 0 || first.journeyEventCount !== 0) return unverified();
+      if (rows.length !== 1 || first.journeyId !== null || first.sessionOrderId !== null
+        || first.sessionStatus !== null || first.resolutionPolicyVersion !== null
+        || first.startingRouteId !== null || first.terminalHopId !== null
+        || first.pathSnapshotJson !== null || first.pathSnapshotSha256 !== null
+        || first.intentId !== null || first.intentOrderId !== null || first.intentRouteId !== null
+        || first.intentJourneyId !== null || first.intentTerminalHopId !== null
+        || first.intentSnapshotSha256 !== null
+        || first.hopId !== null || first.hopIndex !== null || first.routeId !== null
+        || first.persistedRouteId !== null || first.stockoutEpisodeId !== null
+        || first.predecessorHopId !== null || first.originalProductId !== null
+        || first.originalMerchantId !== null || first.originalMerchantRole !== null
+        || first.receivingProductId !== null || first.receivingMerchantId !== null
+        || first.receivingMerchantRole !== null || first.canonicalProductId !== null
+        || first.manufacturingYear !== null || first.routeStatus !== null
+        || first.resolvedEventId !== null || first.orderPendingEventId !== null
+        || first.resolvedEventCount !== 0 || first.orderPendingEventCount !== 0
+        || first.journeyEventCount !== 0) return unverified();
       const canonical = JSON.stringify({
         orderId,
         orderStatus: "accepted",
