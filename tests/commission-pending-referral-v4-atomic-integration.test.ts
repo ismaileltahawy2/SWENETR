@@ -18,7 +18,20 @@ async function digest(value: string): Promise<string> {
 async function presentRouteInput(routeSource = "stockout_route_order_intents.accepted_order_preflight", overridePathDigest?: string, horizontalEvidenceVerified = true) {
   const orderId = "present-route-order";
   const merchantId = "merchant-executor";
-  const pathSnapshotJson = JSON.stringify({ policyVersion: "route-policy-v1", hops: [{ hopIndex: 1, routeId: "route-1" }] });
+  const pathSnapshotJson = JSON.stringify({
+    policyVersion: "route-policy-v1",
+    hops: [{
+      hopIndex: 1,
+      routeId: "route-1",
+      originalProductId: "product-origin",
+      originalMerchantId: "merchant-prior",
+      receivingProductId: "product-executor",
+      receivingMerchantId: merchantId,
+      canonicalProductId: "canonical-1",
+      manufacturingYear: "2025",
+      routeStatus: "restock_notified",
+    }],
+  });
   const pathSnapshotSha256 = overridePathDigest ?? await digest(pathSnapshotJson);
   const evidenceIds = ["stockout-route-preflight:" + orderId, "journey-1", "intent-1", "resolved-event-1", "order-pending-event-1", "hop-1", "route-1"];
   const eligibilityDecisionSnapshot = {
