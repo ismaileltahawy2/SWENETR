@@ -34,9 +34,9 @@ test("0391 and 0394 preserve in-stock eligibility for legacy routes without inve
   for (const file of files) {
     const sql = readFileSync(join(migrationDirectory, file), "utf8");
     const permanentStart = sql.indexOf("CREATE TRIGGER trg_horizontal_referral_eligibility_decision_insert_guard");
-    const permanentEnd = sql.indexOf("\\nEND;", permanentStart);
+    const permanentEnd = sql.indexOf("\nEND;", permanentStart);
     const pendingStart = sql.indexOf("CREATE TRIGGER trg_pending_horizontal_eligibility_insert_guard");
-    const pendingEnd = sql.indexOf("\\nEND;", pendingStart);
+    const pendingEnd = sql.indexOf("\nEND;", pendingStart);
     const permanent = sql.slice(permanentStart, permanentEnd + 5);
     const pending = sql.slice(pendingStart, pendingEnd + 5);
     expect(permanentStart).toBeGreaterThanOrEqual(0);
