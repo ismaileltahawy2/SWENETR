@@ -4837,7 +4837,7 @@ test("agent claim, dispatch and heartbeat primitives fail closed on unexpected p
 test("task completion and failure convert unexpected hashing, D1 and aggregate errors into rejected results", () => {
   const cases = [
     ["../src/lib/agents/complete-agent-task.server.ts", "export async function completeAgentTask(", "  try {\n  const resultSha256 =", "return { status: \"rejected\" };"],
-    ["../src/lib/agents/fail-agent-task.server.ts", "export async function failAgentTask(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
+    ["../src/lib/agents/fail-agent-task.server.ts", "export async function failAgentTask(", "  try {\n    const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
   ] as const;
   for (const [path, fn, boundary, fallback] of cases) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -4855,8 +4855,8 @@ test("task completion and failure convert unexpected hashing, D1 and aggregate e
 
 test("task start and expired-task recovery primitives fail closed on unexpected D1 and crypto failures", () => {
   const cases = [
-    ["../src/lib/agents/recover-expired-agent-task.server.ts", "export async function recoverExpiredAgentTask(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"not_recoverable\" };"],
-    ["../src/lib/agents/recover-expired-agent-dispatch.server.ts", "export async function recoverExpiredAgentDispatch(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"not_recoverable\" };"],
+    ["../src/lib/agents/recover-expired-agent-task.server.ts", "export async function recoverExpiredAgentTask(", "  try {\n    const now = Math.floor(Date.now()/1000);", "return { status: \"not_recoverable\" };"],
+    ["../src/lib/agents/recover-expired-agent-dispatch.server.ts", "export async function recoverExpiredAgentDispatch(", "  try {\n    const now = Math.floor(Date.now()/1000);", "return { status: \"not_recoverable\" };"],
     ["../src/lib/agents/start-agent-task.server.ts", "export async function startAgentTask(", "  try {\n  const now = Math.floor(Date.now() / 1000);", "return { status: \"rejected\" };"],
   ] as const;
   for (const [path, fn, boundary, fallback] of cases) {
