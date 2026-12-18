@@ -179,8 +179,22 @@ export async function failAgentTask(
          AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?) AND changes()=1`,
     ).bind(eventId,input.taskId,row.task_status,input.agentId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now),
+    db.prepare(
+      `INSERT INTO agent_mission_aggregate_reconciliation_queue
+       (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+       SELECT mission_id,tenant_id,'task_failure',? FROM agent_tasks
+       WHERE task_id=? AND status='failed' AND changes()=1
+       ON CONFLICT(mission_id) DO UPDATE SET
+         request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
+         tenant_id=excluded.tenant_id,
+         reason_code=excluded.reason_code,
+         requested_at_epoch_seconds=MIN(
+           agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+           excluded.requested_at_epoch_seconds
+         )`,
+    ).bind(now,input.taskId),
   ]);
-  if (!Array.isArray(batch) || batch.length !== 3 ||
+  if (!Array.isArray(batch) || batch.length !== 4 ||
       batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
