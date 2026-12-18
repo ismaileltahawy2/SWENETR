@@ -151,6 +151,7 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(handler).toContain("if (!previous || !Number.isSafeInteger(previous.count) || previous.count < 0)");
   expect(handler).toContain("const attemptNo = previous.count + 1;");
   expect(handler).toContain("Number.isSafeInteger(origin.fulfilled_sales)");
+  expect(handler).toContain("Number.isSafeInteger(origin.open_order_count)");
   expect(handler).toContain("Number.isSafeInteger(origin.merchant_product_stock)");
   expect(handler).toContain("Number.isSafeInteger(origin.open_stockout_episode_count)");
   expect(handler).toContain("origin.open_stockout_episode_id.trim() !== origin.open_stockout_episode_id");
