@@ -110,6 +110,7 @@ export async function completeAgentTask(
   try { outputValid = validateOutput(input.outputSchemaVersion,input.result) === true; }
   catch { return { status: "rejected" }; }
   if (!outputValid) return { status: "rejected" };
+  try {
   const resultSha256 = await sha256Hex(resultJson);
   const tokenHash = await sha256Hex(input.leaseToken);
   const now = Math.floor(Date.now()/1000);
@@ -227,4 +228,7 @@ export async function completeAgentTask(
   }
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "succeeded", resultSha256, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
+  } catch {
+    return { status: "rejected" };
+  }
 }
