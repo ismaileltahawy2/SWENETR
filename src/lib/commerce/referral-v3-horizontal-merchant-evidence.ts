@@ -352,6 +352,10 @@ async function loadPersistedEligibility(
       || decision.idempotency_key !== `horizontal-referral-eligibility:${orderId}:${participant.merchantId}`
       || decision.merchant_id !== participant.merchantId || decision.hop_index !== participant.hopIndex
       || decision.route_hop_id !== participant.routeHopId || decision.canonical_product_id !== participant.canonicalProductId
+      || typeof decision.stockout_episode_id !== "string" || decision.stockout_episode_id.trim() !== decision.stockout_episode_id
+      || decision.stockout_episode_id.length === 0
+      || typeof decision.route_stockout_episode_id !== "string" || decision.route_stockout_episode_id.trim() !== decision.route_stockout_episode_id
+      || decision.route_stockout_episode_id.length === 0
       || decision.stockout_episode_id !== decision.route_stockout_episode_id
       || decision.snapshot_json !== JSON.stringify(snap) || snap.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
       || snap.merchantId !== decision.merchant_id || snap.hopIndex !== decision.hop_index
