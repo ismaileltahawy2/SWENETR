@@ -3052,7 +3052,11 @@ bun test \
   tests/commission-payer-tahawy-activation-gross-arithmetic.sqlite.test.ts \
   tests/commission-destination-snapshot-migration.test.ts \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
+  tests/commission-canonical-ledger-destination-source-digest.test.ts \
   tests/commission-pending-vault-contract.test.ts \
+  tests/append-only-core-ledger-replace-guard.test.ts \
+  tests/append-only-legacy-referral-replace-guard.test.ts \
+  tests/append-only-pending-commission-replace-guard.test.ts \
   tests/referral-v4-tahawy-pending-persistence.sqlite.test.ts \
   tests/budget-surplus-correction-reconciliation-contract.test.ts \
   tests/budget-surplus-canonical-ledger-read.test.ts \
