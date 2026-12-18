@@ -188,18 +188,21 @@ export async function loadReferralV3HorizontalMerchantPreflight(
     if (first.routeIntentCount !== 1 || first.journeyCount !== 1
       || first.fulfilledEvidenceCount !== 0 || first.resolvedEventCount !== 1
       || first.orderPendingEventCount !== 1 || first.journeyEventCount !== 2
-      || !first.resolvedEventId || !first.orderPendingEventId || !first.journeyId
+      || !clean(first.resolvedEventId) || !clean(first.orderPendingEventId) || !clean(first.journeyId)
       || first.sessionOrderId !== orderId || first.sessionStatus !== "order_pending"
-      || !clean(first.resolutionPolicyVersion) || !first.startingRouteId || !first.terminalHopId
-      || !first.pathSnapshotJson || !first.pathSnapshotSha256
-      || !first.intentId || first.intentOrderId !== orderId
-      || !first.intentRouteId || first.intentJourneyId !== first.journeyId
-      || first.intentTerminalHopId !== first.terminalHopId
+      || !clean(first.resolutionPolicyVersion) || !clean(first.startingRouteId) || !clean(first.terminalHopId)
+      || !clean(first.pathSnapshotJson) || !/^[0-9a-f]{64}$/.test(first.pathSnapshotSha256 ?? "")
+      || !clean(first.intentId) || first.intentOrderId !== orderId
+      || !clean(first.intentRouteId) || first.intentJourneyId !== first.journeyId
+      || !clean(first.intentTerminalHopId) || first.intentTerminalHopId !== first.terminalHopId
       || first.intentSnapshotSha256 !== first.pathSnapshotSha256) return unverified();
 
     const same = (selector: (row: PreflightRow) => string | null) =>
       new Set(rows.map(selector)).size === 1;
     if (!same((row) => row.journeyId) || !same((row) => row.intentId)
+      || !same((row) => row.intentOrderId) || !same((row) => row.intentRouteId)
+      || !same((row) => row.intentJourneyId) || !same((row) => row.intentTerminalHopId)
+      || !same((row) => row.intentSnapshotSha256)
       || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)
       || !same((row) => row.pathSnapshotSha256)
       || !same((row) => row.terminalHopId) || !same((row) => row.startingRouteId)) return unverified();
