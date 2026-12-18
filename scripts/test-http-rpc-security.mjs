@@ -3384,7 +3384,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: "10000000-0000-4000-8000-000000000056",
   }, { cookie: "swenetr_session=rpc-session-merchant-d" });
   if (fourHopFinalReplay.response.status >= 500 || !isSuccessfulServerFunctionResult(fourHopFinalReplay)
-    || !fourHopFinalReplay.okValue?.d?.repeated) {
+    || !fourHopFinalReplay.okValue?.v?.repeated) {
     throw new Error("Exact replay of the fourth hop did not return its durable original result: HTTP " + fourHopFinalReplay.response.status + " " + fourHopFinalReplay.body.slice(0, 900));
   }
   const fourHopMismatchReplay = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
@@ -3618,7 +3618,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     idempotencyKey: "10000000-0000-4000-8000-000000000065",
   }, { cookie: "swenetr_session=rpc-session-merchant-f" });
   if (independentFinalReplay.response.status >= 500 || !isSuccessfulServerFunctionResult(independentFinalReplay)
-    || !independentFinalReplay.okValue?.d?.repeated) {
+    || !independentFinalReplay.okValue?.v?.repeated) {
     throw new Error("Third-attempt terminal replay did not return its exact completed route without duplicating effects: HTTP " + independentFinalReplay.response.status + " " + independentFinalReplay.body.slice(0, 900));
   }
   const independentFinalReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -5210,7 +5210,7 @@ INSERT INTO orders (
   );
   if (committedV3Replay.response.status >= 500
     || committedV3Replay.okValue?.s !== 2
-    || committedV3Replay.okValue?.d?.repeated !== true) {
+    || committedV3Replay.okValue?.v?.repeated !== true) {
     throw new Error("Committed V3 settlement replay did not return the exact existing settlement as repeated: HTTP " + committedV3Replay.response.status + " " + committedV3Replay.body.slice(0, 1200));
   }
   const committedV3ReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
@@ -5261,7 +5261,7 @@ INSERT INTO orders (
   );
   if (lostAckV3SettlementRetry.response.status >= 500
     || lostAckV3SettlementRetry.okValue?.s !== 2
-    || lostAckV3SettlementRetry.okValue?.d?.repeated !== true) {
+    || lostAckV3SettlementRetry.okValue?.v?.repeated !== true) {
     throw new Error("Exact V3 settlement retry after lost acknowledgement did not return the committed settlement: HTTP "
       + lostAckV3SettlementRetry.response.status + " " + lostAckV3SettlementRetry.body.slice(0, 1200));
   }
@@ -6348,7 +6348,7 @@ INSERT INTO orders (
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (hiddenIntermediateAppend.response.status >= 500
     || !isSuccessfulServerFunctionResult(hiddenIntermediateAppend)
-    || hiddenIntermediateAppend.okValue?.d?.hopIndex !== 2) {
+    || hiddenIntermediateAppend.okValue?.v?.hopIndex !== 2) {
     throw new Error("Authenticated merchant B could not append B -> C after B reached its third-route listing_hidden state: "
       + hiddenIntermediateAppend.body.slice(0, 1100));
   }
@@ -6366,7 +6366,7 @@ INSERT INTO orders (
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (hiddenIntermediateAppendReplay.response.status >= 500
     || !isSuccessfulServerFunctionResult(hiddenIntermediateAppendReplay)
-    || !hiddenIntermediateAppendReplay.okValue?.d?.repeated) {
+    || !hiddenIntermediateAppendReplay.okValue?.v?.repeated) {
     throw new Error("Exact retry of the hidden-intermediate append did not return its original hop: "
       + hiddenIntermediateAppendReplay.body.slice(0, 900));
   }
@@ -6501,8 +6501,8 @@ INSERT INTO orders (
   });
   if (hiddenIntermediateJourneyReplay.response.status >= 500
     || !isSuccessfulServerFunctionResult(hiddenIntermediateJourneyReplay)
-    || hiddenIntermediateJourneyReplay.okValue?.d?.journeyId !== hiddenIntermediateJourneyId
-    || !hiddenIntermediateJourneyReplay.okValue?.d?.repeated) {
+    || hiddenIntermediateJourneyReplay.okValue?.v?.journeyId !== hiddenIntermediateJourneyId
+    || !hiddenIntermediateJourneyReplay.okValue?.v?.repeated) {
     throw new Error("Exact replay of the fulfilled hidden-intermediate journey did not return its original durable result: HTTP "
       + hiddenIntermediateJourneyReplay.response.status + " " + hiddenIntermediateJourneyReplay.body.slice(0, 1000));
   }
