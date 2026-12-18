@@ -142,7 +142,7 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
     decisions: [],
   });
   const eligibilitySnapshotSha256 = await digest(eligibilitySnapshotJson);
-  const result = await buildPendingReferralV4FulfillmentEvidence({
+  const input = {
     orderId,
     orderProductId: "product-fixture",
     merchantId,
@@ -176,7 +176,12 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
     eligibilityDecisions: [],
     fulfilledEvidenceId: null,
     fulfilledEventId: null,
-  });
+  };
+  const result = await buildPendingReferralV4FulfillmentEvidence(input as never);
+  await expect(buildPendingReferralV4FulfillmentEvidence({
+    ...input,
+    orderProductId: "different-product",
+  } as never)).rejects.toThrow();
   const verified = validateReferralV3OrderEvidence(result.orderEvidence);
   expect(verified.orderId).toBe(orderId);
   expect(result.orderEvidence.customerId).toBe("guest-order:" + orderId);
