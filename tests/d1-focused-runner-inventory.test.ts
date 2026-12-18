@@ -27,6 +27,7 @@ const requiredDatabaseRegressionTests = [
   "tests/order-product-snapshot-replace-guard.sqlite.test.ts",
   "tests/product-global-replace-guard.sqlite.test.ts",
   "tests/stockout-origin-listing-terminal-lock.test.ts",
+  "tests/stockout-origin-listing-lock.test.ts",
   "tests/partial-cancellation-replace-guard.sqlite.test.ts",
   "tests/referral-v4-tahawy-pending-persistence.sqlite.test.ts",
   "tests/user-account-replace-guard.sqlite.test.ts",
