@@ -81,6 +81,16 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(fixture.batchCalls()).toBe(1);
   });
 
+  test("mission progress scopes task and dependency reads to the verified tenant", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/read-agent-mission-progress.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("WHERE task.mission_id=? AND mission.tenant_id=?");
+    expect(source).toContain("WHERE edge.mission_id=? AND mission.tenant_id=?");
+    expect(source).toContain(").bind(missionId,reader.tenantId)");
+  });
+
   test("mission progress reads mission, tasks and dependencies in one confirmed D1 batch", async () => {
     const fixture = makeDatabase([
       { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
