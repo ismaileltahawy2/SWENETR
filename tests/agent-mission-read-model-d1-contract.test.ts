@@ -171,7 +171,7 @@ describe("mission read models require confirmed D1 source rows", () => {
     const fixture = makeDatabase([
       { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
       { success: true, results: [{
-        task_id: "task:test", task_key: "task:test", status: "corrupt_status",
+        task_id: "task:test", mission_id: "mission:test", tenant_id: "tenant:test", task_key: "task:test", status: "corrupt_status",
         not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
       }] },
       { success: true, results: [] },
@@ -216,7 +216,7 @@ describe("mission read models require confirmed D1 source rows", () => {
           return [
             { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
             { success: true, results: [{
-              task_id: "task:test", task_key: "task:test", status: "running",
+              task_id: "task:test", mission_id: "mission:test", tenant_id: "tenant:test", task_key: "task:test", status: "running",
               not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
             }] },
             { success: true, results: [] },
