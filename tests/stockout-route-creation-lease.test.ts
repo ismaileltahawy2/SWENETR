@@ -155,6 +155,10 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(handler).toContain("Number.isSafeInteger(origin.merchant_product_stock)");
   expect(handler).toContain("Number.isSafeInteger(origin.open_stockout_episode_count)");
   expect(handler).toContain("origin.open_stockout_episode_id.trim() !== origin.open_stockout_episode_id");
+  const appendStart = routeApi.indexOf("export const appendStockoutRouteJourneyHop");
+  const appendHandler = routeApi.slice(appendStart);
+  expect(appendHandler).toContain("Number.isSafeInteger(source.fulfilled_sales)");
+  expect(appendHandler).toContain("Number.isSafeInteger(route.receiving_stock)");
   expect(handler).not.toContain("(previous?.count ?? 0) + 1");
   const routeInsertStart = handler.indexOf("INSERT INTO stockout_referral_routes");
   const routeInsertEnd = handler.indexOf('db.prepare(\n          "INSERT INTO user_notifications', routeInsertStart);
