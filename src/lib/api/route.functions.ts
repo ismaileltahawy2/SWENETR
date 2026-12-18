@@ -401,6 +401,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const receiverMessage = "تم توجيه العملاء إليك لمنتج مطابق لهوية المنتج الموثقة. راجع المخزون والطلبات من لوحة التاجر.";
 
     try {
+      const activeLease = creationLease;
+      if (!activeLease) throw new Error("stockout referral creation lease was not retained before route commit");
       const statements = [
         db.prepare(
           `INSERT INTO stockout_referral_routes
@@ -436,7 +438,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
           origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
           attemptNo,data.idempotencyKey,origin.open_stockout_episode_id,
           origin.id,actor.id,receiver.id,receiver.owner_id,
-          creationLease.originalProductId,creationLease.stockoutEpisodeId,creationLease.leaseToken),
+          activeLease.originalProductId,activeLease.stockoutEpisodeId,activeLease.leaseToken),
         db.prepare(
           "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
         ).bind(originNotificationId,actor.id,routeId,title,originMessage),
