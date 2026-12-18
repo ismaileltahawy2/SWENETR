@@ -208,8 +208,24 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   const route = input.routePreflight;
   let horizontalEvidence: ReferralV3Evidence;
   if (route.evidence.state === "unverified") {
-    if (input.horizontalEvidenceVerified) {
-      throw new TypeError("V4 horizontal evidence cannot be verified when the route preflight is unverified");
+    if (input.horizontalEvidenceVerified
+      || route.journeyId !== null || route.intentId !== null
+      || route.intentRouteId !== null || route.intentTerminalHopId !== null
+      || route.resolutionPolicyVersion !== null || route.startingRouteId !== null
+      || route.terminalHopId !== null || route.pathSnapshotJson !== null
+      || route.pathSnapshotSha256 !== null || route.hops.length !== 0
+      || route.recipientIdsInJourneyOrder.length !== 0
+      || route.evidence.orderId !== input.orderId
+      || route.evidence.subjectId !== input.merchantId
+      || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
+      || route.evidence.authoritativeComplete !== false
+      || route.evidence.snapshotDigest !== null
+      || route.evidence.beneficiaryIds.length !== 0
+      || route.evidence.evidenceIds.length !== 1
+      || route.evidence.evidenceIds[0] !== "stockout-route-preflight:" + input.orderId
+      || input.fulfilledEvidenceId !== null || input.fulfilledEventId !== null
+      || input.eligibilityDecisions.length !== 0) {
+      throw new TypeError("V4 unverified route preflight contains partial or mismatched route material");
     }
     horizontalEvidence = {
       state: "unverified",
@@ -223,6 +239,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     };
   } else if (route.evidence.state === "verified_absent") {
     if (route.journeyId !== null || route.intentId !== null
+      || route.intentRouteId !== null || route.intentTerminalHopId !== null
       || route.resolutionPolicyVersion !== null || route.startingRouteId !== null
       || route.terminalHopId !== null || route.pathSnapshotJson !== null
       || route.pathSnapshotSha256 !== null || route.hops.length !== 0
@@ -277,6 +294,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   } else {
     if (!clean(input.fulfilledEvidenceId) || !clean(input.fulfilledEventId)
       || !clean(route.journeyId) || !clean(route.intentId)
+      || !clean(route.intentRouteId) || !clean(route.intentTerminalHopId)
       || !clean(route.resolutionPolicyVersion) || !clean(route.startingRouteId)
       || !clean(route.terminalHopId) || !route.pathSnapshotJson || !route.pathSnapshotSha256
       || !/^[0-9a-f]{64}$/.test(route.pathSnapshotSha256)
@@ -334,6 +352,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || firstHop.routeId !== route.startingRouteId
       || firstHop.predecessorHopId !== null
       || lastHop.hopId !== route.terminalHopId
+      || lastHop.hopId !== route.intentTerminalHopId
+      || lastHop.routeId !== route.intentRouteId
       || lastHop.receivingMerchantId !== input.merchantId
       || lastHop.receivingProductId !== input.orderProductId
       || lastHop.canonicalProductId !== input.canonicalProductId
