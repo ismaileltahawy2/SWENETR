@@ -192,8 +192,8 @@ const uuid = () => crypto.randomUUID();
 export const createOwnerCommissionRateRestatementPreview = createServerFn({ method: "POST" }).validator(z.object({
   allocationId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
   try {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
