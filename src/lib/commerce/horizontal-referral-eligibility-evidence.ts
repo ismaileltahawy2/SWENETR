@@ -35,7 +35,9 @@ export type HorizontalReferralEligibilityDecision = {
 export type ReferralChannelAvailabilityEvidence = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
+  /** Combined route, horizontal, and vertical ancestry completeness for legacy callers. */
   evidenceVerified: boolean;
+  /** Horizontal route/eligibility evidence only; never downgrade it for vertical ancestry failure. */
   horizontalReferralEvidenceVerified: boolean;
   routeValid: boolean;
   horizontalReferralRuleVersion: string;
