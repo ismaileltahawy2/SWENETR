@@ -159,12 +159,9 @@ describe("no-approval authorization authority snapshot migration", () => {
       expect(() => insert.run(...base,null,"policy-2")).toThrow();
       expect(() => insert.run(...base,"grant-2",null)).toThrow();
       expect(() => insert.run(...base,"grant-2","policy-1")).toThrow();
-      expect(() => insert.run(
-        ...base.slice(0, 4),"agent-2","lease-2",1,
-        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-        "idempotency-3",3,"grant-2","policy-2",
-      )).toThrow();
+      const wrongWorkload: Array<string | number> = [...base];
+      wrongWorkload[2] = "workload-not-bound-to-effect";
+      expect(() => insert.run(...wrongWorkload,"grant-2","policy-2")).toThrow();
       expect(() => insert.run(...base,"grant-2","policy-2")).not.toThrow();
     } finally {
       db.close();
