@@ -630,11 +630,14 @@ function readMigrationTrigger(migrationPath, triggerName) {
 function runWrangler(args) {
   const normalizedArgs = [...args];
   const configIndex = normalizedArgs.indexOf("--config");
+  const unsafeExecutionFlag = normalizedArgs.some((arg) =>
+    typeof arg === "string" && (arg.startsWith("--remote") || arg.startsWith("--preview"))
+  );
   if (!normalizedArgs.includes("--local")
-    || normalizedArgs.includes("--remote")
-    || normalizedArgs.includes("--preview")
+    || unsafeExecutionFlag
     || configIndex < 0
-    || typeof normalizedArgs[configIndex + 1] !== "string") {
+    || typeof normalizedArgs[configIndex + 1] !== "string"
+    || normalizedArgs[configIndex + 1].trim().length === 0) {
     throw new Error("Refusing HTTP/RPC D1 execution without an explicit local-only config; remote and preview modes are forbidden.");
   }
   const commandIndex = normalizedArgs.indexOf("--command");
