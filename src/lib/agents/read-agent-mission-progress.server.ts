@@ -33,7 +33,7 @@ export async function readAgentMissionProgress(
   }
   if (typeof missionId !== "string" || missionId.trim() === "") return { status: "invalid_request" };
 
-  let readResults;
+  let readResults: Array<{success:boolean; results?:unknown[]}>;
   try {
     readResults = await db.batch([
     db.prepare(
