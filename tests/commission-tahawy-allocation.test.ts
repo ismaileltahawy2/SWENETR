@@ -155,6 +155,21 @@ test("rejects association candidates when the TAHAWY evidence is absent or unver
   })).toThrow("non-present association evidence cannot carry beneficiary candidates");
 });
 
+test("rejects unknown vertical and horizontal TAHAWY path states", () => {
+  expect(() => planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({
+      verticalMerchant: { state: "unknown", recipients: [] },
+    }),
+  })).toThrow("vertical merchant evidence state is invalid");
+  expect(() => planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({
+      horizontalMerchant: { state: "unknown", recipients: [] },
+    }),
+  })).toThrow("horizontal merchant evidence state is invalid");
+});
+
 test("rejects unknown TAHAWY association evidence states instead of treating them as absence", () => {
   expect(() => planCommissionTahawyEntitlements({
     grossMinor: 20,
