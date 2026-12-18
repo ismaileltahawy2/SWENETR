@@ -61,6 +61,13 @@ describe("read-only quarantined task review UI contract", () => {
     expect(apiSource).not.toContain("resolveAgentTaskReviewFromSnapshot");
   });
 
+  test("surfaces temporary inbox and detail read conflicts instead of silently treating them as empty", () => {
+    expect(routeSource).toContain('taskReviewInbox.status === "conflict"');
+    expect(routeSource).toContain('result.status === "conflict"');
+    expect(inboxServiceSource).toContain('return { status: "conflict" };');
+    expect(detailServiceSource).toContain('return { status: "conflict" };');
+  });
+
   test("task detail panel contains no task decision or execution controls", () => {
     const start=routeSource.indexOf("{taskReviewDetail && (");
     expect(start).toBeGreaterThanOrEqual(0);
