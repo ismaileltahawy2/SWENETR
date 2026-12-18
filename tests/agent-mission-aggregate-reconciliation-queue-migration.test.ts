@@ -78,6 +78,7 @@ describe("durable mission aggregate reconciliation queue migration 0401", () => 
         (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
         VALUES ('mission-1','tenant-1','later_reason',40)
         ON CONFLICT(mission_id) DO UPDATE SET
+          request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
           reason_code=excluded.reason_code,
           requested_at_epoch_seconds=MIN(
             agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
