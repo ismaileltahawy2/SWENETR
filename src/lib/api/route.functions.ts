@@ -225,6 +225,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor = await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من هوية التاجر؛ لم تُنشأ إحالة نفاد المخزون."};
@@ -584,6 +585,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     let db: ReturnType<typeof requireDb>;
     try { db = requireDb(); } catch {
       return {ok:false as const,message:"خدمة بدء رحلة الإحالة غير متاحة حاليًا؛ لم تُنشأ رحلة."};
@@ -948,6 +950,7 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor = await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من هوية التاجر؛ لم تُضف أي مرحلة للمسار."};
@@ -1122,6 +1125,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     try {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
