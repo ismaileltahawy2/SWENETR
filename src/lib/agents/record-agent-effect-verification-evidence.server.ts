@@ -97,7 +97,7 @@ export async function recordAgentEffectVerificationEvidence(
   expectedAudience: string,
 ): Promise<RecordAgentEffectVerificationResult> {
   try {
-      const principal=await verifyAgentVerifierBearerCredential(
+    const principal=await verifyAgentVerifierBearerCredential(
       db,authorizationHeader,secrets,expectedIssuer,expectedAudience,
     );
     if(!principal) return {status:"unauthorized"};
@@ -148,108 +148,108 @@ export async function recordAgentEffectVerificationEvidence(
         payload,
         externalIdempotencyKey:row.attempt_id,
       });
-  } catch {
-    return {status:"invalid_observation"};
-  }
+    } catch {
+      return {status:"invalid_observation"};
+    }
 
-  const now=Math.floor(Date.now()/1000);
-  if(
-    !observation ||
-    !Number.isSafeInteger(observation.observedAtEpochSeconds) ||
-    observation.observedAtEpochSeconds<row.started_at_epoch_seconds ||
-    observation.observedAtEpochSeconds>now ||
-    !isBoundedJson(observation.observation) ||
-    (observation.providerReference!==null &&
-      (typeof observation.providerReference!=="string" ||
-       !observation.providerReference.trim() ||
-       observation.providerReference.length>512))
-  ) return {status:"invalid_observation"};
+    const now=Math.floor(Date.now()/1000);
+    if(
+      !observation ||
+      !Number.isSafeInteger(observation.observedAtEpochSeconds) ||
+      observation.observedAtEpochSeconds<row.started_at_epoch_seconds ||
+      observation.observedAtEpochSeconds>now ||
+      !isBoundedJson(observation.observation) ||
+      (observation.providerReference!==null &&
+        (typeof observation.providerReference!=="string" ||
+         !observation.providerReference.trim() ||
+         observation.providerReference.length>512))
+    ) return {status:"invalid_observation"};
 
-  let evaluated: ReturnType<AgentVerifierReadOnlyAdapter["evaluatePostcondition"]>;
-  try {
-    evaluated=adapter.evaluatePostcondition({
-      expected:{
-        attemptId:row.attempt_id,effectId:row.effect_id,
-        effectSha256:row.effect_sha256,payloadSha256:row.payload_sha256,
-        resourceType:row.resource_type,resourceId:row.resource_id,
-        operation:row.operation,effectType:row.effect_type,payload,
-      },
-      observation:observation.observation,
+    let evaluated: ReturnType<AgentVerifierReadOnlyAdapter["evaluatePostcondition"]>;
+    try {
+      evaluated=adapter.evaluatePostcondition({
+        expected:{
+          attemptId:row.attempt_id,effectId:row.effect_id,
+          effectSha256:row.effect_sha256,payloadSha256:row.payload_sha256,
+          resourceType:row.resource_type,resourceId:row.resource_id,
+          operation:row.operation,effectType:row.effect_type,payload,
+        },
+        observation:observation.observation,
+      });
+    } catch {
+      return {status:"invalid_observation"};
+    }
+
+    if(
+      !evaluated ||
+      !["confirmed_applied","confirmed_not_applied","inconclusive"].includes(evaluated.verdict) ||
+      !isBoundedJson(evaluated.canonicalOutcome) ||
+      (evaluated.verdict==="confirmed_applied" &&
+        (!evaluated.externalReference || !evaluated.externalReference.trim() ||
+         evaluated.externalReference.length>512 ||
+         evaluated.externalReference!==observation.providerReference)) ||
+      (evaluated.verdict!=="confirmed_applied" && evaluated.externalReference!==null)
+    ) return {status:"invalid_observation"};
+
+    const canonicalEvidence=JSON.stringify({
+      verifierId:principal.verifierId,
+      verifierVersion:principal.verifierVersion,
+      verifierGrantId:principal.verifierGrantId,
+      sourceSystem:principal.sourceSystem,
+      implementationSha256:principal.implementationSha256,
+      attemptId:row.attempt_id,
+      effectId:row.effect_id,
+      effectSha256:row.effect_sha256,
+      payloadSha256:row.payload_sha256,
+      observedAtEpochSeconds:observation.observedAtEpochSeconds,
+      providerReference:observation.providerReference,
+      verdict:evaluated.verdict,
+      externalReference:evaluated.externalReference,
+      canonicalOutcome:evaluated.canonicalOutcome,
     });
-  } catch {
-    return {status:"invalid_observation"};
-  }
-
-  if(
-    !evaluated ||
-    !["confirmed_applied","confirmed_not_applied","inconclusive"].includes(evaluated.verdict) ||
-    !isBoundedJson(evaluated.canonicalOutcome) ||
-    (evaluated.verdict==="confirmed_applied" &&
-      (!evaluated.externalReference || !evaluated.externalReference.trim() ||
-       evaluated.externalReference.length>512 ||
-       evaluated.externalReference!==observation.providerReference)) ||
-    (evaluated.verdict!=="confirmed_applied" && evaluated.externalReference!==null)
-  ) return {status:"invalid_observation"};
-
-  const canonicalEvidence=JSON.stringify({
-    verifierId:principal.verifierId,
-    verifierVersion:principal.verifierVersion,
-    verifierGrantId:principal.verifierGrantId,
-    sourceSystem:principal.sourceSystem,
-    implementationSha256:principal.implementationSha256,
-    attemptId:row.attempt_id,
-    effectId:row.effect_id,
-    effectSha256:row.effect_sha256,
-    payloadSha256:row.payload_sha256,
-    observedAtEpochSeconds:observation.observedAtEpochSeconds,
-    providerReference:observation.providerReference,
-    verdict:evaluated.verdict,
-    externalReference:evaluated.externalReference,
-    canonicalOutcome:evaluated.canonicalOutcome,
-  });
-  const evidenceSha256=await sha256Hex(canonicalEvidence);
-  const verificationId="verification:"+crypto.randomUUID();
-  const idempotencyKey="verification:"+row.attempt_id+":"+evidenceSha256;
-  const existing=await db.prepare(
-    "SELECT verification_id,evidence_sha256,verdict FROM agent_effect_verification_evidence WHERE idempotency_key=? LIMIT 1",
-  ).bind(idempotencyKey).first<{verification_id:string;evidence_sha256:string;verdict:"confirmed_applied"|"confirmed_not_applied"|"inconclusive"}>();
-  if(existing) {
-    if(existing.evidence_sha256!==evidenceSha256||existing.verdict!==evaluated.verdict) {
+    const evidenceSha256=await sha256Hex(canonicalEvidence);
+    const verificationId="verification:"+crypto.randomUUID();
+    const idempotencyKey="verification:"+row.attempt_id+":"+evidenceSha256;
+    const existing=await db.prepare(
+      "SELECT verification_id,evidence_sha256,verdict FROM agent_effect_verification_evidence WHERE idempotency_key=? LIMIT 1",
+    ).bind(idempotencyKey).first<{verification_id:string;evidence_sha256:string;verdict:"confirmed_applied"|"confirmed_not_applied"|"inconclusive"}>();
+    if(existing) {
+      if(existing.evidence_sha256!==evidenceSha256||existing.verdict!==evaluated.verdict) {
+        return {status:"conflict"};
+      }
+      return {
+        status:"recorded",
+        verificationId:existing.verification_id,
+        verdict:existing.verdict,
+        evidenceSha256:existing.evidence_sha256,
+      };
+    }
+    try {
+      const result=await db.prepare(
+        `INSERT INTO agent_effect_verification_evidence
+         (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,
+          verifier_id,verifier_version,source_system,external_reference,
+          observed_at_epoch_seconds,evidence_sha256,created_at_epoch_seconds,
+          idempotency_key,verifier_grant_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(
+        verificationId,row.attempt_id,row.effect_id,row.effect_sha256,row.payload_sha256,
+        evaluated.verdict,principal.verifierId,principal.verifierVersion,
+        principal.sourceSystem,evaluated.externalReference,
+        observation.observedAtEpochSeconds,evidenceSha256,now,idempotencyKey,
+        principal.verifierGrantId,
+      ).run();
+      if(result.success!==true || (result.meta?.changes??0)!==1) return {status:"conflict"};
+    } catch {
       return {status:"conflict"};
     }
+
     return {
       status:"recorded",
-      verificationId:existing.verification_id,
-      verdict:existing.verdict,
-      evidenceSha256:existing.evidence_sha256,
+      verificationId,
+      verdict:evaluated.verdict,
+      evidenceSha256,
     };
-  }
-  try {
-    const result=await db.prepare(
-      `INSERT INTO agent_effect_verification_evidence
-       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,
-        verifier_id,verifier_version,source_system,external_reference,
-        observed_at_epoch_seconds,evidence_sha256,created_at_epoch_seconds,
-        idempotency_key,verifier_grant_id)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(
-      verificationId,row.attempt_id,row.effect_id,row.effect_sha256,row.payload_sha256,
-      evaluated.verdict,principal.verifierId,principal.verifierVersion,
-      principal.sourceSystem,evaluated.externalReference,
-      observation.observedAtEpochSeconds,evidenceSha256,now,idempotencyKey,
-      principal.verifierGrantId,
-    ).run();
-    if(result.success!==true || (result.meta?.changes??0)!==1) return {status:"conflict"};
-  } catch {
-    return {status:"conflict"};
-  }
-
-  return {
-    status:"recorded",
-    verificationId,
-    verdict:evaluated.verdict,
-    evidenceSha256,
-  };
   } catch {
     return {status:"conflict"};
   }
