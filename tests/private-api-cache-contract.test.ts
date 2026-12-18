@@ -155,4 +155,25 @@ describe("private server-function response cache boundary", () => {
     }
   });
 
+  test("all API POST handlers opt out of shared caching except the stateless greeting example", () => {
+    const missingCacheBoundary: string[] = [];
+    for (const file of apiSources) {
+      const declarations = [
+        ...file.content.matchAll(
+          /^export const ([A-Za-z0-9_]+)\\s*=\\s*createServerFn\\(\\{\\s*method:\\s*[\"']POST[\"']\\s*\\}\\)/gm,
+        ),
+      ];
+      for (const declaration of declarations) {
+        const start = declaration.index ?? -1;
+        const next = file.content.indexOf("\\nexport const ", start + declaration[0].length);
+        const handler = file.content.slice(start, next < 0 ? file.content.length : next);
+        if (!handler.includes("setPrivateNoStore()")
+          && !(file.name === "example.functions.ts" && declaration[1] === "getGreeting")) {
+          missingCacheBoundary.push(file.name + ":" + declaration[1]);
+        }
+      }
+    }
+    expect(missingCacheBoundary).toEqual([]);
+  });
+
 });
