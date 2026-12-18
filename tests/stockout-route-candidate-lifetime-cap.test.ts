@@ -101,3 +101,13 @@ test("candidate enumeration keeps lifetime attempts after the listing enters a l
     db.close();
   }
 });
+
+test("candidate eligibility fails closed on malformed aggregate evidence", () => {
+  const start = routeApi.indexOf("export const listStockoutReferralCandidates");
+  const end = routeApi.indexOf("export const listMyStockoutReferrals", start);
+  const handler = routeApi.slice(start, end);
+  expect(handler).toContain("Number.isSafeInteger(origin.fulfilled_sales)");
+  expect(handler).toContain("Number.isSafeInteger(origin.route_count)");
+  expect(handler).toContain("Number.isSafeInteger(origin.merchant_product_stock)");
+  expect(handler).toContain("Number.isSafeInteger(origin.open_stockout_episode_count)");
+});
