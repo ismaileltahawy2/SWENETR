@@ -82,8 +82,11 @@ jobs:
 
 workflows:
   build-and-test:
-    # Hold CircleCI as well as GitHub Actions until the complete source and
-    # fixture review is explicitly released. A skipped workflow is not a pass.
-    when: false
     jobs:
-      - verify
+      # Keep the verification gate visibly pending; do not mark an unrun suite
+      # successful merely because the workflow was skipped during source review.
+      - source-review-hold:
+          type: approval
+      - verify:
+          requires:
+            - source-review-hold
