@@ -952,7 +952,8 @@ for TRIGGER in \
 done
 
 # 0334 replaces the D1-depth-sensitive no-approval authorization proof only
-# after every independently bounded authority guard has been installed.
+# after every independently bounded authority guard has been installed; 0400
+# adds the persisted grant/policy snapshots and their exact-effect insert guard.
 for TRIGGER in \
   trg_agent_no_approval_authorization_created_at_guard \
   trg_agent_no_approval_authorization_effect_guard \
@@ -3119,4 +3120,4 @@ bun test \
   tests/pending-horizontal-eligibility-closed-episode.test.ts \
   tests/stockout-terminal-hide-episode-scope.test.ts
 
-echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, exact-episode terminal-hide isolation, migration 0395 route-eligibility/terminal-hide guards, migration 0397 open-episode restoration, migration 0398 canonical-identity fulfilled-sales eligibility, and all seven bounded migration 0396 partial-cancellation TAHAWY payer guards are installed."
+echo "PASS: D1 bounded execution guards, no-approval authorization grant/policy snapshots and exact-effect insert guard, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, exact-episode terminal-hide isolation, migration 0395 route-eligibility/terminal-hide guards, migration 0397 open-episode restoration, migration 0398 canonical-identity fulfilled-sales eligibility, and all seven bounded migration 0396 partial-cancellation TAHAWY payer guards are installed."
