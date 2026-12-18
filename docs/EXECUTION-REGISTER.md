@@ -8568,7 +8568,7 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 
 ## 2026-12-18 — repeated migration-prefix inventory
 
-- Static inventory of 113 numbered migration files found four repeated numeric prefixes: 0218, 0390, 0391, and 0392; all full migration file names are distinct.
+- Static inventory of 114 numbered migration files found four repeated numeric prefixes: 0218, 0390, 0391, and 0392; all full migration file names are distinct.
 - The paired 0390, 0391, and 0392 migrations install different trigger sets and have no same-trigger create/drop collision within each pair.
 - The 0218 pair intentionally redefines `trg_agent_effect_attempt_context_guard`: the `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` file drops the earlier 0218 form and installs its bounded replacement. This is an explicit late retirement migration.
 - Static inspection only. No migration replay was started; ordered D1 migration verification remains held.

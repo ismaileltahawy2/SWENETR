@@ -1781,7 +1781,7 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 ## 2026-12-18 — repeated migration-prefix inventory
 
-- Static inventory of the 113 numbered migration files found four repeated numeric prefixes: 0218, 0390, 0391, and 0392. File names are distinct.
+- Static inventory of the 114 numbered migration files found four repeated numeric prefixes: 0218, 0390, 0391, and 0392. File names are distinct.
 - The paired 0390 files create different trigger sets (terminal listing lifecycle vs. route/episode binding); the paired 0391 files create different trigger sets (horizontal eligibility binding vs. explicit episode-open timestamp); the paired 0392 files create different trigger sets (commission ledger source projection vs. exact-episode listing locks). No trigger-name collision exists within those three pairs.
 - The 0218 pair intentionally redefines one trigger: `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` drops and recreates `trg_agent_effect_attempt_context_guard` after the base 0218 file installs the earlier form. This is an explicit late retirement/simplification migration, not an accidental duplicate definition.
 - Static inspection only; no migration was executed. The actual ordered migration replay remains part of the held D1 verification gate.
