@@ -67,10 +67,10 @@ d1_execute() {
       fi
     fi
     echo "D1 schema snapshot miss for $object_type $object_name; confirming directly" >&2
-    "$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
+    wrangler d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
     return $?
   fi
-  "$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
+  wrangler d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"
 }
 
 contains_sql_fragment() {
@@ -95,7 +95,7 @@ require_trigger_sql_fragments() {
 }
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"
+WRANGLER_ENTRY="$PROJECT_ROOT/node_modules/wrangler/bin/wrangler.js"
 CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
 PERSIST="$(mktemp -d "${TMPDIR:-/tmp}/swenetr-d1-local.XXXXXX")"
@@ -141,7 +141,8 @@ trap finish_d1_diagnostics EXIT
 # Wrangler must execute under Node.js; Bun launching Wrangler can crash its
 # native SQLite/SQLite-vec memory allocator before D1 migrations even start.
 command -v node >/dev/null 2>&1 || { echo "Node.js is required to run Wrangler D1 checks" >&2; exit 1; }
-[[ -x "$WRANGLER" ]] || { echo "Pinned project Wrangler executable is missing: $WRANGLER" >&2; exit 1; }
+[[ -f "$WRANGLER_ENTRY" ]] || { echo "Pinned Wrangler Node.js entrypoint is missing: $WRANGLER_ENTRY" >&2; exit 1; }
+wrangler() { node "$WRANGLER_ENTRY" "$@"; }
 
 # Fail closed if this harness is changed to point at a non-test database.
 test -f "$CONFIG" || { echo "Missing local D1 test config: $CONFIG" >&2; exit 1; }
@@ -152,7 +153,7 @@ grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 mig
 
 # This harness intentionally always uses Wrangler's local D1 emulator.
 # Never remove --local, add --remote, or add a remote database identifier here.
-WRANGLER_COMMAND='"$WRANGLER" d1 '
+WRANGLER_COMMAND='wrangler d1 '
 if grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Fv 'd1 execute "$database"' | grep -Ev -- '--local'; then
   echo "Every Wrangler D1 command in this harness must include --local" >&2
   exit 1
@@ -163,10 +164,10 @@ if grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Eq -- 
 fi
 
 # Wrangler skips the confirmation prompt in non-interactive CI; --yes is not a supported flag.
-"$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
+wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
-"$WRANGLER" d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
-MIGRATION_STATUS="$("$WRANGLER" d1 migrations list "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST")"
+wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST"
+MIGRATION_STATUS="$(wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST")"
 # Keep a narrow status trace so a missing ledger entry can be distinguished
 # from a Wrangler output/formatting issue without dumping the full migration list.
 printf '%s\n' "$MIGRATION_STATUS" | grep -E '0050_commerce_currency_code_shape|0051_payout_release_fail_closed|0059_legacy_paid_ledger_status_immutable|[Pp]ending|[Aa]pplied' || true
@@ -216,7 +217,7 @@ printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
 # many assertions below; an unexpected cache miss is confirmed with one live lookup.
 refresh_schema_objects() {
   local raw_snapshot
-  raw_snapshot="$("$WRANGLER" d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT json_group_array(json_object('type',type,'name',name,'sql',sql)) AS schema_objects_json FROM sqlite_master WHERE name IS NOT NULL AND type IN ('table','view','trigger','index');")"
+  raw_snapshot="$(wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --persist-to "$PERSIST" --command "SELECT json_group_array(json_object('type',type,'name',name,'sql',sql)) AS schema_objects_json FROM sqlite_master WHERE name IS NOT NULL AND type IN ('table','view','trigger','index');")"
   SCHEMA_OBJECTS_JSON="$(printf '%s' "$raw_snapshot" | node -e '
     let input = "";
     process.stdin.setEncoding("utf8");
