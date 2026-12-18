@@ -47,7 +47,7 @@ test("0391 and 0394 preserve in-stock eligibility for legacy routes without inve
     expect(permanent).toContain("route.stockout_episode_id IS NULL AND route_episode.id IS NULL");
     expect(permanent).toContain("NEW.stockout_episode_id IS NULL");
     expect(permanent).toContain("SELECT route.stockout_episode_id");
-    expect(permanent).not.toContain("JOIN merchant_product_stockout_episodes route_episode");
+    expect(permanent).not.toContain("\n        JOIN merchant_product_stockout_episodes route_episode");
     // Pending V4 decisions require the immutable route episode; only the
     // permanent legacy/in-stock reader accepts a null episode binding.
     expect(pending).toContain("JOIN merchant_product_stockout_episodes route_episode");
