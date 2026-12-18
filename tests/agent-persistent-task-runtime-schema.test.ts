@@ -1334,7 +1334,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(summary).toEqual({
       tenantsExamined:1,examined:1,dispatchesExpired:1,leasesExpired:0,
       tasksQuarantinedForReview:0,conflicts:0,aggregateSyncPending:0,
-      aggregateQueueExamined:0,aggregateQueueReconciled:1,aggregateQueueConflicts:0,aggregateQueuePending:0,
+      aggregateQueueExamined:1,aggregateQueueReconciled:1,aggregateQueueConflicts:0,aggregateQueuePending:0,
     });
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"failed"});
