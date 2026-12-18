@@ -5147,24 +5147,30 @@ INSERT INTO orders (
     const v2Worker = worker;
     await stopChild(v2Worker, "V2 local Worker");
   }
+  workerSpawnError = null;
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "info"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
+  });
+  worker.once("error", (error) => {
+    workerSpawnError = error;
   });
   worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
   worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
   const v3StartedAt = Date.now();
   let v3Ready = false;
   while (Date.now() - v3StartedAt < 45000) {
-    if (worker.exitCode !== null) break;
+    if (workerSpawnError || worker.exitCode !== null) break;
     try {
       const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
       if (response.status === 200) { v3Ready = true; break; }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  if (!v3Ready) throw new Error("Opt-in V3 local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+  if (!v3Ready) throw new Error("Opt-in V3 local Worker did not become ready."
+    + (workerSpawnError ? " Spawn error: " + workerSpawnError.message : "")
+    + " Logs: " + logStream.join("").slice(-12000));
 
   const v3Fulfillment = await postServerFunction(id, {
     orderId: "rpc-order-v3-replay", status: "fulfilled",
