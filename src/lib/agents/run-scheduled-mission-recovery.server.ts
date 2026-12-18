@@ -25,6 +25,7 @@ interface ExpiredWorkCandidate {
   readonly task_id: string;
   readonly target_id: string;
   readonly tenant_id: string;
+  readonly task_tenant_id: string;
 }
 
 export async function runScheduledMissionRecovery(
@@ -37,9 +38,10 @@ export async function runScheduledMissionRecovery(
 
   const now=Math.floor(Date.now()/1000);
   const candidates=await db.prepare(
-    `SELECT kind,task_id,target_id,tenant_id FROM (
+    `SELECT kind,task_id,target_id,tenant_id,task_tenant_id FROM (
        SELECT 'dispatch' AS kind,task.task_id AS task_id,
          dispatch.dispatch_id AS target_id,mission.tenant_id AS tenant_id,
+         task.tenant_id AS task_tenant_id,
          dispatch.expires_at_epoch_seconds AS expires_at
        FROM agent_task_dispatches dispatch
        JOIN agent_tasks task ON task.task_id=dispatch.task_id
@@ -51,6 +53,7 @@ export async function runScheduledMissionRecovery(
        UNION ALL
        SELECT 'lease' AS kind,task.task_id AS task_id,
          lease.lease_id AS target_id,mission.tenant_id AS tenant_id,
+         task.tenant_id AS task_tenant_id,
          lease.expires_at_epoch_seconds AS expires_at
        FROM agent_task_leases lease
        JOIN agent_tasks task ON task.task_id=lease.task_id
@@ -65,6 +68,10 @@ export async function runScheduledMissionRecovery(
   ).bind(now,now,maxRecoveries).all<ExpiredWorkCandidate>();
   if (candidates.success !== true || !Array.isArray(candidates.results)) {
     throw new Error("Scheduled mission recovery candidate selection was not confirmed by D1.");
+  }
+
+  if (candidates.results.some(candidate=>candidate.task_tenant_id!==candidate.tenant_id)) {
+    throw new Error("Scheduled mission recovery found inconsistent task ownership.");
   }
 
   const summary: ScheduledMissionRecoverySummary = {
