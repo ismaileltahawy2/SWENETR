@@ -49,7 +49,7 @@ describe("mission read models require confirmed D1 source rows", () => {
     const fixture = makeDatabase([
       { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
       { success: true, results: [{
-        task_id: "task:test", task_key: "task:test", status: "running",
+        task_id: "task:test", mission_id: "mission:test", tenant_id: "tenant:test", task_key: "task:test", status: "running",
         not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
       }] },
       { success: true, results: [] },
@@ -88,8 +88,8 @@ describe("mission read models require confirmed D1 source rows", () => {
     );
     expect(source).toContain("WHERE task.mission_id=? AND mission.tenant_id=?");
     expect(source).toContain("WHERE edge.mission_id=? AND mission.tenant_id=?");
-    expect(source).toContain("task.tenant_id=mission.tenant_id");
-    expect(source).toContain("prerequisite.tenant_id=mission.tenant_id");
+    expect(source).toContain("task.tenant_id !== reader.tenantId");
+    expect(source).toContain("prerequisite_tenant_id !== reader.tenantId");
     expect(source).toContain(").bind(missionId,reader.tenantId)");
   });
 
@@ -246,8 +246,8 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(source).toContain("readResults=await db.batch([");
     expect(source).toContain("WHERE task.mission_id=? AND mission.tenant_id=?");
     expect(source).toContain("WHERE edge.mission_id=? AND mission.tenant_id=?");
-    expect(source).toContain("task.tenant_id=mission.tenant_id");
-    expect(source).toContain("prerequisite.tenant_id=mission.tenant_id");
+    expect(source).toContain("task.tenant_id!==tenantId");
+    expect(source).toContain("prerequisite_tenant_id!==tenantId");
     expect(source).toContain("readResults.length!==3");
     expect(source).toContain("const mission=missionResult.results[0] as MissionRow | undefined;");
     expect(source).toContain("const tasks=taskResult.results as TaskRow[];");
