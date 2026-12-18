@@ -164,6 +164,10 @@ describe("durable mission aggregate reconciliation queue migration 0401", () => 
     expect(reconciler).toContain("SELECT request_revision FROM agent_mission_aggregate_reconciliation_queue");
     expect(leaseRecovery).toContain("request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1");
     expect(dispatchRecovery).toContain("request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1");
+    for (const source of [leaseRecovery,dispatchRecovery,completion,failure,dispatch,review,snapshotReview]) {
+      expect(source).toContain("last_attempt_at_epoch_seconds=NULL");
+      expect(source).toContain("last_error_code=NULL");
+    }
     expect(reconciler).toContain("attempts=MIN(attempts+1,2147483647)");
     expect(reconciler).toContain("ORDER BY COALESCE(last_attempt_at_epoch_seconds,requested_at_epoch_seconds)");
     expect(reconciler).toContain("last_error_code='aggregate_reconciliation_unconfirmed'");
