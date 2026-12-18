@@ -12,7 +12,7 @@ if (commandStart < 0) {
 
 const focusedTestPaths = new Set<string>();
 for (let index = commandStart + 1; index < runnerLines.length && runnerLines[index].trim(); index += 1) {
-  const path = runnerLines[index].trim().replace(/\\\\$/, "");
+  const path = runnerLines[index].trim().replace(/\\$/, "");
   if (path) focusedTestPaths.add(path);
 }
 
