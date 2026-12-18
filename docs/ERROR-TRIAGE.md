@@ -1886,3 +1886,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Commits: `817fe7d7acc742a493b79efb7b2a5da9531a9608` (lease-fenced route INSERT), `674bbe9b9d039c9609db60c48991375c478f81e5` (explicit active-lease narrowing), and `dacf3ec8dcf34d189e29a3d71a42655627d54ef2` / `9c120e72720b2f36da72e6edfab5cf9d9420b707` (SQLite race regression and binding contract).
 - Static source reconciliation confirmed 18 SQL placeholders match 18 bound arguments in the extracted route statement; the exact predicate is present, and the regression file remains in the 55-path focused D1 Bun command. This is not a test pass.
 - No Bun tests, shell execution, Wrangler/D1 migration replay, Worker/HTTP-RPC, build, lint, typecheck, backup/restore, or Android verification was executed. The verification hold remains active; skipped GitHub checks and pending CircleCI are not passes.
+
+
+## 2026-12-18 — same-origin POST endpoint count reconciliation
+
+- Audited every `src/lib/api/*.functions.ts` file with the exact declaration matcher used by `tests/server-function-same-origin-contract.test.ts`. The current source contains 51 exported POST server functions, not 50.
+- The source scan found a shared `requireSameOriginRequest()` guard in all 51 handlers, before the first identity, database, binding, or other sensitive operation detected by the contract's operation list. The test's hard-coded count of 50 was stale and would fail despite the source coverage being complete.
+- Updated the contract count to 51. The test remains in the focused D1 test command; it has not been run.
+- Commit: `a6d2c1a69b0c9fd8be40e9d311e2355c0873a275`.
+- This is a source/test contract correction only. No Bun, D1, Worker/HTTP-RPC, build, lint, typecheck, backup/restore, or Android verification was executed. The verification hold remains active.
