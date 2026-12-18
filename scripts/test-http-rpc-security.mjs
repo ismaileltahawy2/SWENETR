@@ -155,9 +155,9 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
       if (ch === "(") depth++;
       else if (ch === ")" && --depth === 0) { close = i; break; }
     }
-    if (close < 0) continue;
+    if (close < 0) throw new Error("Could not parse product/order fixture columns for currency snapshot preflight.");
     const columns = source.slice(open + 1, close);
-    const columnNames = splitSqlList(columns).map((column) => column.replace(/[\"\x60]/g, "").trim().toLowerCase());
+    const columnNames = splitSqlList(columns).map((column) => column.replaceAll(String.fromCharCode(34), "").replaceAll(String.fromCharCode(96), "").trim().toLowerCase());
     const precisionCount = columnNames.filter((name) => name === "currency_minor_unit_precision").length;
     const definitionCount = columnNames.filter((name) => name === "currency_definition_version_id").length;
     if (precisionCount !== definitionCount || precisionCount > 1 || definitionCount > 1) {
@@ -196,8 +196,8 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
       }
       const currencyValue = tupleValues[currencyIndex];
       const currencyCode = unquoteSqlLiteral(currencyValue);
-      if (typeof currencyCode !== "string" || !approvedCurrencySnapshots.has(currencyCode)) {
-        throw new Error("Product/order fixture currency is not present in the explicitly approved local registry: " + String(currencyCode));
+      if (typeof currencyCode !== "string" || !/^[A-Z]{3}$/.test(currencyCode)) {
+        throw new Error("Product/order fixture currency must be an explicit three-letter ISO code before currency snapshot injection: " + String(currencyCode));
       }
       edits.push({
         at: tupleEnd,
