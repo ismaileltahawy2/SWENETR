@@ -20,8 +20,8 @@ function randomSalt() {
 }
 
 export const registerAccount = createServerFn({ method: "POST" }).validator(registrationInput).handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
-  setPrivateNoStore();
   let ip:string|null;
   try { ip=requestIp(); } catch {
     return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لإنشاء الحساب؛ لم يتم إنشاء حساب."};
@@ -113,8 +113,8 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(regi
 });
 
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
-  setPrivateNoStore();
   let ip:string|null;
   try { ip=requestIp(); } catch {
     return {ok:false as const,message:"تعذر التحقق من عنوان الاتصال لتسجيل الدخول؛ لم تُنشأ جلسة."};
@@ -173,8 +173,8 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
 });
 
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
+    setPrivateNoStore();
     requireSameOriginRequest();
-  setPrivateNoStore();
   const token = cookieValue();
   if (token) {
     const db = requireDb();
