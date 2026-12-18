@@ -168,4 +168,17 @@ describe("scheduled mission recovery D1 read boundary", () => {
       tenantsExamined: 0,
     });
   });
+
+  test("mission scheduling rejects a truncated atomic D1 snapshot", async () => {
+    await expect(dispatchReadyMissionTasks(
+      missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [] },
+      ]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    )).rejects.toThrow("snapshot selection was not confirmed by D1");
+  });
+
 });
