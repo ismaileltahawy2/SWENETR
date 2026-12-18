@@ -40,19 +40,20 @@ test("one original listing cannot hold separate leases across different stockout
   db.close();
 });
 
-test("expired route-creation lease can be reclaimed and stale cleanup cannot release the new owner", () => {
+test("expired route-creation lease can be reclaimed across episodes and stale cleanup cannot release the new owner", () => {
   const db = createLeaseDatabase();
+  db.query("INSERT INTO merchant_product_stockout_episodes (id) VALUES ('episode-next')").run();
   db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()-1)")
     .run("origin", "episode", "expired-lease");
   db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()")
     .run("origin");
   db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)")
-    .run("origin", "episode", "replacement-lease");
+    .run("origin", "episode-next", "replacement-lease");
   const staleRelease = db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND lease_token=?")
     .run("origin", "episode", "expired-lease");
   expect(staleRelease.changes).toBe(0);
-  expect(db.prepare("SELECT lease_token FROM stockout_referral_creation_leases WHERE original_product_id=?")
-    .get("origin")).toEqual({ lease_token: "replacement-lease" });
+  expect(db.prepare("SELECT stockout_episode_id,lease_token FROM stockout_referral_creation_leases WHERE original_product_id=?")
+    .get("origin")).toEqual({stockout_episode_id:"episode-next",lease_token:"replacement-lease"});
   db.close();
 });
 
