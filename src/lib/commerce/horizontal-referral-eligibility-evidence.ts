@@ -132,9 +132,12 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         throw new Error("horizontal eligibility snapshot header mismatch");
       }
       const rows = await input.db.prepare(
-        `SELECT decision.*,hop.hop_index
+        `SELECT decision.*,hop.hop_index,route.stockout_episode_id AS route_stockout_episode_id
          FROM horizontal_referral_eligibility_decisions decision
          JOIN stockout_route_chain_hops hop ON hop.id=decision.route_hop_id
+         JOIN stockout_referral_routes route ON route.id=hop.route_id
+           AND route.original_merchant_id=decision.merchant_id
+           AND route.canonical_product_id=decision.canonical_product_id
          WHERE decision.order_id=? AND decision.allocation_id=?
          ORDER BY hop.hop_index ASC`,
       ).bind(input.order.id,input.allocationId).all<{
@@ -142,7 +145,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         route_hop_id:string;policy_version:string;prior_fulfilled_sales:number;stock_at_decision:number;
         stockout_episode_id:string;entitlement_count_before:number;entitlement_sequence:number|null;
         eligible:number;reason:HorizontalReferralEligibilityReason;snapshot_json:string;idempotency_key:string;
-        hop_index:number;
+        hop_index:number;route_stockout_episode_id:string|null;
       }>();
       if (rows.success !== true || !Array.isArray(rows.results)) {
         throw new Error("horizontal eligibility decision read was not confirmed");
@@ -154,6 +157,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         const snapshotDecision=parsed.decisions[index];
         const referrer=input.referrers[index];
         if (row.merchant_id!==referrer.merchantId || row.hop_index!==referrer.hopIndex
+          || row.stockout_episode_id!==row.route_stockout_episode_id
           || row.route_hop_id!==snapshotDecision.routeHopId
           || row.snapshot_json!==JSON.stringify(snapshotDecision)
           || snapshotDecision.merchantId!==row.merchant_id

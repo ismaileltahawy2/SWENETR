@@ -79,20 +79,27 @@ test("fulfilled horizontal eligibility does not accept an unconfirmed empty ledg
 });
 
 
-test("horizontal eligibility never borrows a newer open episode for an older route", async () => {
+test("horizontal eligibility retains the closed episode captured by an older route", async () => {
+  const statements: Array<{sql:string;values:unknown[]}> = [];
   const db = {
     prepare(sql: string) {
       return {
-        bind(..._values: unknown[]) {
+        bind(...values: unknown[]) {
+          statements.push({sql,values});
           return {
-            first: async () => sql.includes("verification_status")
-              ? { verification_status: "verified" }
-              : {
+            first: async () => {
+              if (sql.includes("verification_status")) return { verification_status: "verified" };
+              if (sql.includes("route_episode.id AS route_episode_id")) {
+                return {
                   prior_fulfilled_sales: 3,
                   stock_at_decision: 4,
                   route_episode_id: "episode-from-route",
-                  stockout_episode_id: null,
-                },
+                  stockout_episode_id: "episode-from-route",
+                };
+              }
+              if (sql.includes("horizontal_referral_eligibility_decisions")) return {count:2};
+              throw new Error("unexpected eligibility evidence read");
+            },
             all: async () => ({ success: true, results: [] }),
           };
         },
@@ -123,11 +130,16 @@ test("horizontal eligibility never borrows a newer open episode for an older rou
   });
   expect(result.evidenceVerified).toBe(true);
   expect(result.horizontalReferralEligibilityDecisions[0]).toMatchObject({
-    stockoutEpisodeId: null,
-    entitlementSequence: null,
+    stockoutEpisodeId: "episode-from-route",
+    entitlementCountBefore: 2,
+    entitlementSequence: 3,
     eligible: true,
     reason: "eligible_in_stock",
   });
+  const cursorRead = statements.find((item) => item.sql.includes("horizontal_referral_eligibility_decisions"));
+  expect(cursorRead?.values).toEqual(["episode-from-route","episode-from-route"]);
+  const routeEpisodeRead = statements.find((item) => item.sql.includes("route_episode.id AS route_episode_id"));
+  expect(routeEpisodeRead?.sql).not.toContain("status='open'");
 });
 
 test("the route availability and horizontal eligibility loaders explicitly require successful D1 result envelopes", () => {
@@ -141,7 +153,11 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(routeLoader).toContain("route.stockout_episode_id IS NOT NULL");
   expect(eligibilityLoader).toContain("routeHop.stockoutEpisodeId");
   expect(eligibilityLoader).toContain("route_episode.id=? AND route_episode.merchant_id=?");
+  expect(eligibilityLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
+  expect(eligibilityLoader).toContain("row.stockout_episode_id!==row.route_stockout_episode_id");
   const routeEpisodeGuard = readFileSync(new URL("../migrations/0391_bind_horizontal_eligibility_to_route_episode.sql", import.meta.url), "utf8");
   expect(routeEpisodeGuard).toContain("route_episode.id=route.stockout_episode_id");
-  expect(routeEpisodeGuard).toContain("CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END");
+  expect(routeEpisodeGuard).toContain("NEW.stockout_episode_id IS (");
+  expect(routeEpisodeGuard).not.toContain("CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END");
+  expect(routeEpisodeGuard).not.toContain("route_episode.status='open'");
 });
