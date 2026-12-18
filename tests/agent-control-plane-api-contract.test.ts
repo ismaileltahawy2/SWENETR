@@ -482,10 +482,11 @@ test("owner approval requires every authority lease to cover the complete effect
 });
 
 test("no-approval idempotent race recovery rechecks live authority before returning success", () => {
-  const catchStart = noApprovalAuthorization.lastIndexOf("} catch {");
+  const catchStart = noApprovalAuthorization.indexOf("    } catch {", noApprovalAuthorization.indexOf("const results = await db.batch"));
   const recovery = noApprovalAuthorization.slice(catchStart);
   expect(catchStart).toBeGreaterThanOrEqual(0);
-  expect(recovery).toContain("if (raced && liveAuthority &&");
+  expect(recovery).toContain("const liveAfterRace = await db.prepare(");
+  expect(recovery).toContain("if (raced && liveAfterRace?.valid === 1 &&");
   expect(recovery).toContain("raced.status===\"authorized\"");
 });
 
