@@ -1887,9 +1887,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Expired session did not resolve to an unauthenticated account read: HTTP "
       + expiredSessionAccountRead.response.status + " " + expiredSessionAccountRead.body.slice(0, 1000));
   }
-  const expiredSessionPersistence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT id||'|'||CASE WHEN expires_at<=datetime('now') THEN 'expired' ELSE 'active' END FROM sessions WHERE id='rpc-session-expired';"]);
-  if (!expiredSessionPersistence.includes("rpc-session-expired|expired")) {
+  const expiredSessionPersistence = runD1ScalarValue("SELECT id||'|'||CASE WHEN expires_at<=datetime('now') THEN 'expired' ELSE 'active' END FROM sessions WHERE id='rpc-session-expired';");
+  if (expiredSessionPersistence !== "rpc-session-expired|expired") {
     throw new Error("Expired-session account check did not retain the expired fixture row for the persistence assertion: " + expiredSessionPersistence);
   }
   console.log("[http-rpc-security] expired session resolved to an unauthenticated account while its expired D1 row remained present.");
@@ -2239,8 +2238,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (failedRegistration.response.status < 400 && isSuccessfulServerFunctionResult(failedRegistration)) {
     throw new Error("Registration unexpectedly succeeded despite the forced session INSERT failure.");
   }
-  const registrationRollback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email='rpc-register-failure@example.invalid')=0 AND (SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register-failure@example.invalid')=0 THEN 'rolled-back' ELSE 'partial' END AS state;"]);
-  if (!registrationRollback.includes("rolled-back")) throw new Error("Failed registration left an account/session behind: " + registrationRollback);
+  const registrationRollback = runD1ScalarValue("SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email='rpc-register-failure@example.invalid')=0 AND (SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register-failure@example.invalid')=0 THEN 'rolled-back' ELSE 'partial' END AS state;");
+  if (registrationRollback !== "rolled-back") throw new Error("Failed registration left an account/session behind: " + registrationRollback);
   console.log("[http-rpc-security] forced initial-session failure rolled back account creation.");
 
   const registrationPassword = "RPC-Test-Password-123!";
@@ -2261,8 +2260,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Registration did not issue a persistent session cookie: " + registrationCookie);
   }
   if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(registrationToken))) throw new Error("Registration returned a malformed session token.");
-  const registrationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='" + decodeURIComponent(registrationToken) + "') THEN 'account-session-ok' ELSE 'account-session-missing' END AS state;"]);
-  if (!registrationState.includes("account-session-ok")) throw new Error("Registration cookie does not match the persisted account/session: " + registrationState);
+  const registrationState = runD1ScalarValue("SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='");
+  if (registrationState !== "account-session-ok") throw new Error("Registration cookie does not match the persisted account/session: " + registrationState);
   console.log("[http-rpc-security] registration created account+session atomically and issued the matching cookie.");
 
   const unknownRegistration = await postServerFunction(registerId, {
@@ -2278,9 +2277,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Registration did not reject an unknown referral code through the actual Worker handler: HTTP "
       + unknownRegistration.response.status + " " + unknownRegistration.body.slice(0, 1000));
   }
-  const unknownReferralState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-register-invalid-referral@example.invalid')||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users u ON u.id=e.child_user_id WHERE u.email='rpc-register-invalid-referral@example.invalid') AS state;"]);
-  if (!unknownReferralState.includes("0|0")) {
+  const unknownReferralState = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-register-invalid-referral@example.invalid')||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users u ON u.id=e.child_user_id WHERE u.email='rpc-register-invalid-referral@example.invalid') AS state;");
+  if (unknownReferralState !== "0|0") {
     throw new Error("Unknown referral code left an account or ancestry edge behind: " + unknownReferralState);
   }
 
@@ -2308,9 +2306,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!referredRegistrationToken || !referredRegistrationCookie.includes("Max-Age=2592000")) {
     throw new Error("Referred registration did not issue a persistent session cookie: " + referredRegistrationCookie);
   }
-  const referredRegistrationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id='" + decodeURIComponent(referredRegistrationToken) + "')||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users child ON child.id=e.child_user_id JOIN users parent ON parent.id=e.parent_user_id JOIN user_referral_codes c ON c.user_id=parent.id WHERE child.email='rpc-register-referred@example.invalid' AND parent.id='rpc-merchant-a' AND e.status='verified' AND e.referral_code_snapshot=c.referral_code AND json_extract(e.verification_evidence,'$.method')='registration_code' AND json_extract(e.verification_evidence,'$.sessionId')='" + decodeURIComponent(referredRegistrationToken) + "' )||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users child ON child.id=e.child_user_id JOIN users parent ON parent.id=e.parent_user_id WHERE child.email='rpc-register-referred@example.invalid' AND parent.id='rpc-merchant-a' AND e.parent_role_at_creation='merchant' AND e.child_role_at_creation='customer') AS state;"]);
-  if (!referredRegistrationState.includes("1|1|1")) {
+  const referredRegistrationState = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id='");
+  if (referredRegistrationState !== "1|1|1") {
     throw new Error("Referred registration did not atomically persist account/session and verified role-snapshotted ancestry: " + referredRegistrationState);
   }
   console.log("[http-rpc-security] Worker registration rejected an unknown code without partial writes and accepted a case-insensitive active code with verified ancestry.");
@@ -2324,8 +2321,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const loginToken = loginCookie.match(/swenetr_session=([^;]+)/)?.[1];
   if (!loginToken || !loginCookie.includes("Max-Age=2592000")) throw new Error("Login did not issue a persistent session cookie: " + loginCookie);
   if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(loginToken))) throw new Error("Login returned a malformed session token.");
-  const loginState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='" + decodeURIComponent(loginToken) + "') THEN 'login-session-ok' ELSE 'login-session-missing' END AS state;"]);
-  if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
+  const loginState = runD1ScalarValue("SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='");
+  if (loginState !== "login-session-ok") throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
 
   const unknownEmailSessionCountBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -2363,9 +2360,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Login did not reject an incorrect password: HTTP "
       + rejectedPasswordLogin.response.status + " " + rejectedPasswordLogin.body.slice(0, 800));
   }
-  const rejectedPasswordState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT CASE WHEN COUNT(*)=2 THEN 'no-extra-session' ELSE 'unexpected-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
-  if (!rejectedPasswordState.includes("no-extra-session")) {
+  const rejectedPasswordState = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=2 THEN 'no-extra-session' ELSE 'unexpected-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';");
+  if (rejectedPasswordState !== "no-extra-session") {
     throw new Error("Incorrect-password login created a session: " + rejectedPasswordState);
   }
   console.log("[http-rpc-security] incorrect password was rejected without creating a session.");
@@ -2394,9 +2390,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Correct password was not blocked by the exhausted per-account login limit: HTTP "
       + correctPasswordAfterLimit.response.status + " " + correctPasswordAfterLimit.body.slice(0, 1000));
   }
-  const rateLimitedSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT CASE WHEN COUNT(*)=2 THEN 'rate-limit-no-session' ELSE 'rate-limit-created-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
-  if (!rateLimitedSessionState.includes("rate-limit-no-session")) {
+  const rateLimitedSessionState = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=2 THEN 'rate-limit-no-session' ELSE 'rate-limit-created-session' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';");
+  if (rateLimitedSessionState !== "rate-limit-no-session") {
     throw new Error("Rate-limited correct-password login created a session: " + rateLimitedSessionState);
   }
   console.log("[http-rpc-security] per-account login limit blocked the 11th attempt before session creation.");
@@ -2436,9 +2431,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("IP-wide limiter did not block attempt 31 after a successful login: HTTP "
       + correctPasswordAfterIpLimit.response.status + " " + correctPasswordAfterIpLimit.body.slice(0, 1000));
   }
-  const ipLimitedSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT CASE WHEN COUNT(*)=3 THEN 'one-valid-session-only' ELSE 'unexpected-session-count' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
-  if (!ipLimitedSessionState.includes("one-valid-session-only")) {
+  const ipLimitedSessionState = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=3 THEN 'one-valid-session-only' ELSE 'unexpected-session-count' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';");
+  if (ipLimitedSessionState !== "one-valid-session-only") {
     throw new Error("IP-limited correct-password login created an unexpected additional session: " + ipLimitedSessionState);
   }
   console.log("[http-rpc-security] IP-wide login limit spanned 30 attempts across distinct accounts and remained active after a successful login.");
@@ -2474,9 +2468,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!/Max-Age=0(?:;|$)/i.test(logoutCookie)) {
     throw new Error("Logout did not clear the session cookie with Max-Age=0: " + logoutCookie);
   }
-  const logoutPersistence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT CASE WHEN COUNT(*)=0 THEN 'session-revoked' ELSE 'session-still-active' END AS state FROM sessions WHERE id='" + decodeURIComponent(loginToken) + "';"]);
-  if (!logoutPersistence.includes("session-revoked")) {
+  const logoutPersistence = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=0 THEN 'session-revoked' ELSE 'session-still-active' END AS state FROM sessions WHERE id='");
+  if (logoutPersistence !== "session-revoked") {
     throw new Error("Logout did not revoke the persisted login session: " + logoutPersistence);
   }
   const accountAfterLogout = await getServerFunction(getAccountId, { cookie: "swenetr_session=" + loginToken });
