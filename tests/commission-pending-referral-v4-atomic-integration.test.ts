@@ -137,6 +137,7 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
   const eligibilitySnapshotSha256 = await digest(eligibilitySnapshotJson);
   const result = await buildPendingReferralV4FulfillmentEvidence({
     orderId,
+    orderProductId: "product-fixture",
     merchantId,
     customerId: null,
     merchantPath: {
