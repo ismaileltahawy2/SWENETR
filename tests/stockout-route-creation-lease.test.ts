@@ -148,6 +148,9 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(handler).toContain("unixepoch()+120");
   expect(handler).toContain("finally {");
   expect(handler).toContain("leaseClaim.meta?.changes ?? 0");
+  expect(handler).toContain("if (!previous || !Number.isSafeInteger(previous.count) || previous.count < 0)");
+  expect(handler).toContain("const attemptNo = previous.count + 1;");
+  expect(handler).not.toContain("(previous?.count ?? 0) + 1");
   const routeInsertStart = handler.indexOf("INSERT INTO stockout_referral_routes");
   const routeInsertEnd = handler.indexOf('db.prepare(\n          "INSERT INTO user_notifications', routeInsertStart);
   const routeInsert = handler.slice(routeInsertStart, routeInsertEnd);
