@@ -58,11 +58,16 @@ function database() {
 }
 
 describe("no-approval authorization authority snapshot migration", () => {
-  test("backfills immutable grant and policy snapshots without re-adding columns from migration 0221", () => {
+  test("adds the missing authority columns and backfills the original migration 0218 schema", () => {
     expect(migration).toContain("ADD COLUMN grant_id TEXT REFERENCES agent_capability_grants(grant_id)");
     expect(migration).toContain("ADD COLUMN policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)");
     const db = database();
     try {
+      const originalColumns = db.query(
+        "PRAGMA table_info(agent_effect_no_approval_authorizations)",
+      ).all() as Array<{ name: string }>;
+      expect(originalColumns.some(column => column.name === "grant_id")).toBe(false);
+      expect(originalColumns.some(column => column.name === "policy_decision_id")).toBe(false);
       db.exec(migration);
       expect(db.query(`
         SELECT grant_id,policy_decision_id
