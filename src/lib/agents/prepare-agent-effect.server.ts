@@ -246,10 +246,10 @@ export async function prepareAgentEffect(
           batch.some(result => result.success !== true) ||
           (batch[0]?.meta?.changes ?? 0) !== 1 ||
           (batch[1]?.meta?.changes ?? 0) !== 1) return { status: "rejected" };
-  } catch {
-    return { status: "conflict" };
-  }
-  return { status, effectId, effectSha256, approvalRequired: row.approval_class !== "none" };
+    } catch {
+      return { status: "conflict" };
+    }
+    return { status, effectId, effectSha256, approvalRequired: row.approval_class !== "none" };
   } catch {
     return { status: "conflict" };
   }
