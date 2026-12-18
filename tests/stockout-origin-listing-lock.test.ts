@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync("migrations/0362_lock_origin_listing_during_stockout_routes.sql", "utf8");
 const preservedLockMigration = readFileSync("migrations/0363_preserve_origin_listing_lock_after_terminal_hide.sql", "utf8");
 const episodeScopedLockMigration = readFileSync("migrations/0392_scope_origin_listing_lock_to_route_episode.sql", "utf8");
+const openEpisodeReplaceGuardMigration = readFileSync("migrations/0372_block_replace_on_stockout_evidence_ledgers.sql", "utf8");
+const openEpisodeReplaceGuardSql = openEpisodeReplaceGuardMigration.match(/CREATE TRIGGER trg_products_reject_replace_open_stockout_origin[\s\S]*?\nEND;/)?.[0];
+if (!openEpisodeReplaceGuardSql) throw new Error("0372 open-episode product REPLACE guard is missing");
 const productApi = readFileSync("src/lib/api/product.functions.ts", "utf8");
 
 function setup() {
@@ -56,6 +59,7 @@ function setup() {
   db.exec(migration);
   db.exec(preservedLockMigration);
   db.exec(episodeScopedLockMigration);
+  db.exec(openEpisodeReplaceGuardSql);
   return db;
 }
 
@@ -74,6 +78,24 @@ test("origin listing commercial and identity fields cannot change while a stocko
       .toThrow(/cannot be deleted while a related stockout route episode is open/);
     expect(db.query("SELECT price_minor,title,status,deleted_at FROM products WHERE id='origin'").get())
       .toEqual({price_minor:1000,title:"Original",status:"active",deleted_at:null});
+  } finally {
+    db.close();
+  }
+});
+
+test("SQLite REPLACE cannot bypass the origin listing lock during an open stockout episode", () => {
+  const db = setup();
+  try {
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO products
+        (id,owner_id,title,price_minor,currency,currency_minor_unit_precision,
+         currency_definition_version_id,stock,status,deleted_at,canonical_product_id)
+      SELECT id,owner_id,'Replacement',price_minor,currency,currency_minor_unit_precision,
+        currency_definition_version_id,stock,status,deleted_at,canonical_product_id
+      FROM products WHERE id='origin'
+    `).run()).toThrow(/origin product cannot be replaced while its stockout episode is open/);
+    expect(db.query("SELECT id,title,price_minor,status FROM products WHERE id='origin'").get())
+      .toEqual({id:"origin",title:"Original",price_minor:1000,status:"active"});
   } finally {
     db.close();
   }
