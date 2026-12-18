@@ -12,7 +12,7 @@ function candidateOriginQuery() {
   const end = routeApi.indexOf("export const listMyStockoutReferrals", start);
   const branch = routeApi.slice(start, end);
   const match = branch.match(
-    /const origin = await db\.prepare\(\s*[\x60]([\s\S]*?)[\x60]\s*\)\.bind\(data\.originalProductId,actor\.id\)/,
+    /const origin = await db\.prepare\(\s*[\x60]([\s\S]*?)[\x60]\s*,?\s*\)\.bind\(data\.originalProductId,actor\.id\)/,
   );
   if (!match) throw new Error("Could not locate the candidate endpoint origin query.");
   return match[1];
