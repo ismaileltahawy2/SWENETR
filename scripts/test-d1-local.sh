@@ -3069,6 +3069,7 @@ bun test \
   tests/public-platform-stats-read-envelope.test.ts \
   tests/notification-rpc-fail-closed-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
+  tests/guest-order-contact-email-contract.test.ts \
   tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts \
