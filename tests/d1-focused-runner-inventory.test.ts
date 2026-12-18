@@ -41,3 +41,23 @@ test("focused D1 runner includes critical SQLite migration and lifecycle regress
     expect(focusedTestPaths.has(path), path).toBe(true);
   }
 });
+
+
+test("D1 harness trigger-presence loops do not repeat guard names", () => {
+  const duplicates: string[] = [];
+  for (let index = 0; index < runnerLines.length; index += 1) {
+    if (runnerLines[index].trim() !== "for TRIGGER in \\") continue;
+    const names = new Set<string>();
+    for (let cursor = index + 1; cursor < runnerLines.length; cursor += 1) {
+      const row = runnerLines[cursor].trim();
+      const terminal = row.endsWith("; do");
+      const name = row.replace(/; do$/, "").replace(/\\$/, "");
+      if (name.startsWith("trg_")) {
+        if (names.has(name)) duplicates.push(name);
+        names.add(name);
+      }
+      if (terminal) break;
+    }
+  }
+  expect(duplicates).toEqual([]);
+});
