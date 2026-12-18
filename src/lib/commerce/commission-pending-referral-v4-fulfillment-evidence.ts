@@ -299,7 +299,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
         authoritativeComplete: false,
       };
     }
-  } else {
+  } else if (route.evidence.state === "verified_present") {
     if (!clean(input.fulfilledEvidenceId) || !clean(input.fulfilledEventId)
       || !clean(route.journeyId) || !clean(route.intentId)
       || !clean(route.intentRouteId) || !clean(route.intentTerminalHopId)
@@ -456,6 +456,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
         authoritativeComplete: true,
       };
     }
+  } else {
+    throw new TypeError("V4 route preflight state is not recognized");
   }
 
   const orderEvidence: ReferralV3OrderEvidence = {
