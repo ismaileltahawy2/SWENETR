@@ -5,6 +5,7 @@ CREATE TABLE agent_mission_aggregate_reconciliation_queue (
   tenant_id TEXT NOT NULL CHECK(length(trim(tenant_id))>0),
   reason_code TEXT NOT NULL CHECK(length(trim(reason_code))>0),
   requested_at_epoch_seconds INTEGER NOT NULL CHECK(requested_at_epoch_seconds>=0),
+  request_revision INTEGER NOT NULL DEFAULT 1 CHECK(request_revision>=1),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts>=0),
   last_attempt_at_epoch_seconds INTEGER,
   last_error_code TEXT,
