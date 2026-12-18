@@ -322,11 +322,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     }>();
 
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
-      || origin.merchant_product_stock !== 0 || origin.open_stockout_episode_count !== 1
+      || !Number.isSafeInteger(origin.merchant_product_stock) || origin.merchant_product_stock !== 0
+      || !Number.isSafeInteger(origin.open_stockout_episode_count) || origin.open_stockout_episode_count !== 1
       || origin.status !== "active" || origin.deleted_at !== null
-      || !origin.open_stockout_episode_id
+      || !origin.open_stockout_episode_id || origin.open_stockout_episode_id.trim() !== origin.open_stockout_episode_id
       || origin.verification_status !== "verified"
-      || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
+      || !origin.manufacturing_year || origin.manufacturing_year.trim() !== origin.manufacturing_year
+      || !Number.isSafeInteger(origin.fulfilled_sales) || origin.fulfilled_sales < 3) {
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون مخزون التاجر للهوية نفسها نافدًا بالكامل، مع وجود دورة نفاد مفتوحة وهوية موثقة و3 مبيعات مكتملة على الأقل." };
     }
 
@@ -1172,10 +1174,12 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       open_stockout_episode_count:number;
     }>();
     if (!origin || !origin.canonical_product_id || origin.stock !== 0
-      || origin.merchant_product_stock !== 0 || origin.open_stockout_episode_count !== 1
+      || !Number.isSafeInteger(origin.merchant_product_stock) || origin.merchant_product_stock !== 0
+      || !Number.isSafeInteger(origin.open_stockout_episode_count) || origin.open_stockout_episode_count !== 1
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
-      || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
+      || !Number.isSafeInteger(origin.fulfilled_sales) || origin.fulfilled_sales < 3
+      || !Number.isSafeInteger(origin.route_count) || origin.route_count < 0 || origin.route_count >= 3) {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_unit_precision:number;stock:number}>,readError:false as const };
     }
     const rows = await db.prepare(
