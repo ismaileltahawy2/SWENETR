@@ -47,8 +47,8 @@ export const partiallyCancelOrder = createServerFn({method:"POST"})
     idempotencyKey:z.string().trim().min(8).max(160),
   }))
   .handler(async({data})=>{
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor=await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من جلسة المستخدم؛ لم يتم تعديل الطلب أو المخزون."};
