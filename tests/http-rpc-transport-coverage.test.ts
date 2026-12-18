@@ -169,3 +169,17 @@ test("HTTP/RPC stockout identity enrichment rejects malformed order fixture rows
   expect(helper).toContain("rpc-customer-a");
 });
 
+test("HTTP/RPC fixture preflight reads exact D1 scalar values", () => {
+  for (const [name, value] of [
+    ["partialCancellationFixtureState", "3|3|3"],
+    ["restoredLegacyGuardState", "all-eight-commission-and-customer-claim-guards-present"],
+    ["legacyFixtureState", "fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10"],
+    ["status", "expected-order-fixtures"],
+    ["stockoutFixtureSnapshotState", "13|13|13"],
+    ["stockoutSaleEvidence", "3|3|3"],
+    ["stockoutEpisodeEvidence", "0|1"],
+  ]) {
+    expect(httpRpcHarness).toContain("const " + name + " = runD1ScalarValue(");
+    expect(httpRpcHarness).toContain(name + " !== " + JSON.stringify(value));
+  }
+});
