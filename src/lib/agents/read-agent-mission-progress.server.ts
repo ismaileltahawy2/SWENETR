@@ -33,7 +33,9 @@ export async function readAgentMissionProgress(
   }
   if (typeof missionId !== "string" || missionId.trim() === "") return { status: "invalid_request" };
 
-  const [missionResult,tasks,dependencies] = await db.batch([
+  let readResults;
+  try {
+    readResults = await db.batch([
     db.prepare(
       `SELECT mission_id,tenant_id,requester_principal_type,requester_principal_id,status
        FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1`,
@@ -49,7 +51,11 @@ export async function readAgentMissionProgress(
        JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
        WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
     ).bind(missionId),
-  ]);
+    ]);
+  } catch {
+    return { status: "conflict" };
+  }
+  const [missionResult,tasks,dependencies] = readResults;
   if (!Array.isArray(missionResult.results) || missionResult.success !== true ||
       tasks.success !== true || !Array.isArray(tasks.results) ||
       dependencies.success !== true || !Array.isArray(dependencies.results)) {
