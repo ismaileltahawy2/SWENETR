@@ -172,11 +172,11 @@ export function buildCommissionDestinationPlanV2(input: {
   if (components.association === 0) {
     // No line is needed for a zero minor-unit component.
   } else if (input.associationState === "unverified") {
-    if (associationIds.length > 0) throw new TypeError("unverified Association evidence cannot carry beneficiaries");
+    if (associationCandidateIds.length > 0) throw new TypeError("unverified Association evidence cannot carry beneficiary candidates");
     lines.push({ sourceComponent: "association", destination: "association", recipientId: null, disposition: "held",
       reason: "evidence_unverified", amountMinor: components.association, depthFromRoot: null });
   } else if (input.associationState === "verified_absent") {
-    if (associationIds.length > 0) throw new TypeError("verified-absent Association evidence cannot carry beneficiaries");
+    if (associationCandidateIds.length > 0) throw new TypeError("verified-absent Association evidence cannot carry beneficiary candidates");
     pushSurplus(lines, "association", components.association, "verified_absent");
   } else if (associationIds.length === 0) {
     if (associationCandidateIds.length === 0) {
