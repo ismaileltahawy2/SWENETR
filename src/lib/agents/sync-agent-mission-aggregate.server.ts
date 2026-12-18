@@ -75,14 +75,17 @@ async function syncAgentMissionAggregateInternal(
   } catch {
     return {status:"conflict"};
   }
-  if(!Array.isArray(readResults) || readResults.length!==3 ||
-     readResults.some(result=>result.success!==true || !Array.isArray(result.results))) {
+  if(!Array.isArray(readResults) || readResults.length!==3) return {status:"conflict"};
+  const [missionResult,taskResult,dependencyResult]=readResults;
+  if(missionResult.success!==true || !Array.isArray(missionResult.results) ||
+     taskResult.success!==true || !Array.isArray(taskResult.results) ||
+     dependencyResult.success!==true || !Array.isArray(dependencyResult.results)) {
     return {status:"conflict"};
   }
-  const mission=readResults[0].results[0] as MissionRow | undefined;
+  const mission=missionResult.results[0] as MissionRow | undefined;
   if(!mission) return {status:"not_found"};
-  const tasks=readResults[1].results as TaskRow[];
-  const dependencyRows=readResults[2].results as {
+  const tasks=taskResult.results as TaskRow[];
+  const dependencyRows=dependencyResult.results as {
     task_id:string;task_key:string;depends_on_task_id:string;
     depends_on_task_key:string;dependency_order:number
   }[]; 
