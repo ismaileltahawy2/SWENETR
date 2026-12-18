@@ -138,6 +138,30 @@ test("rejects verified-present Association evidence without source candidates", 
   })).toThrow("verified association presence requires source candidates");
 });
 
+test("rejects association candidates when the TAHAWY evidence is absent or unverified", () => {
+  expect(() => planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({
+      associationState: "unverified",
+      associationMerchantIds: ["unverified-candidate"],
+    }),
+  })).toThrow("non-present association evidence cannot carry beneficiary candidates");
+  expect(() => planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({
+      associationState: "verified_absent",
+      associationMerchantIds: ["stale-candidate"],
+    }),
+  })).toThrow("non-present association evidence cannot carry beneficiary candidates");
+});
+
+test("rejects unknown TAHAWY association evidence states instead of treating them as absence", () => {
+  expect(() => planCommissionTahawyEntitlements({
+    grossMinor: 20,
+    evidence: evidence({ associationState: "unknown" }),
+  })).toThrow("association evidence state is invalid");
+});
+
 test("rejects unverified identities and seller self-referral in TAHAWY entitlements", () => {
   expect(() => planCommissionTahawyEntitlements({
     grossMinor:20,
