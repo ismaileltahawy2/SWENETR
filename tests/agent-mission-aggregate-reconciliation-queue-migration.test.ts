@@ -15,6 +15,14 @@ const dispatchRecovery = readFileSync(
   join(import.meta.dir,"../src/lib/agents/recover-expired-agent-dispatch.server.ts"),
   "utf8",
 );
+const completion = readFileSync(
+  join(import.meta.dir,"../src/lib/agents/complete-agent-task.server.ts"),
+  "utf8",
+);
+const failure = readFileSync(
+  join(import.meta.dir,"../src/lib/agents/fail-agent-task.server.ts"),
+  "utf8",
+);
 const reconciler = readFileSync(
   join(import.meta.dir,"../src/lib/agents/reconcile-pending-agent-mission-aggregates.server.ts"),
   "utf8",
@@ -117,6 +125,15 @@ describe("durable mission aggregate reconciliation queue migration 0401", () => 
       expect(source).toContain("SELECT ?,?,?,? WHERE changes()=1");
       expect(source).toContain("batch.length!==4");
     }
+  });
+
+  test("successful and failed task terminal batches durably enqueue aggregate reconciliation", () => {
+    expect(completion).toContain("INSERT INTO agent_mission_aggregate_reconciliation_queue");
+    expect(completion).toContain("SELECT mission_id,tenant_id,'task_completion'");
+    expect(completion).toContain("batch.length !== 5");
+    expect(failure).toContain("INSERT INTO agent_mission_aggregate_reconciliation_queue");
+    expect(failure).toContain("SELECT mission_id,tenant_id,'task_failure'");
+    expect(failure).toContain("batch.length !== 4");
   });
 
   test("scheduled recovery drains only confirmed reconciliations and retains failures", () => {
