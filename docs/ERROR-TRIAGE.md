@@ -1802,3 +1802,10 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Changed migration 0399 to enforce one lease per original product listing. The episode ID remains captured on the lease row as immutable request provenance, not as a second lease namespace. Expired-lease cleanup now deletes by original listing; release remains protected by the exact episode and unguessable lease token.
 - Added source/SQLite contract coverage for cross-episode lease exclusion, lifetime-listing expiry cleanup, and the exact D1 schema/source predicates. No test, D1 replay, Worker, build, lint, typecheck, or Android verification was executed.
 - Current verification hold remains active. No Actions run is in progress; skipped runs are not passes. PR #238 remains Draft/open/unmerged pending owner authorization and complete exact-head verification.
+
+
+## 2026-12-18 — D1 harness project-root correction
+
+- Static review of the new 0399 lease assertion found that it referenced `$ROOT`, but the harness already initializes `PROJECT_ROOT` and runs with `set -u`. The undefined variable would abort the D1 script before the assertion.
+- Replaced the path with the existing `$PROJECT_ROOT` and extended the lease contract to require the initialized project-root declaration. No runtime or test command was run.
+- All GitHub Actions verification jobs remain held; current Actions in-progress count is zero. CircleCI status is checked separately and is not treated as a passing result.
