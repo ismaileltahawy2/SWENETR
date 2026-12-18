@@ -45,11 +45,14 @@ export interface MissionDispatchSummary {
   readonly deniedTaskKeys: readonly string[];
   readonly unavailableWorkloadTaskKeys: readonly string[];
   readonly notReadyTaskKeys: readonly string[];
+  /** A dispatch operation threw after selection; persisted state must be reconciled before retry. */
+  readonly uncertainTaskKeys: readonly string[];
 }
 
 export type DispatchReadyMissionResult =
   | { readonly status: "scheduled"; readonly summary: MissionDispatchSummary }
-  | { readonly status: "blocked" | "not_found" | "not_authorized" | "invalid_request" | "conflict" };
+  | { readonly status: "conflict"; readonly summary: MissionDispatchSummary }
+  | { readonly status: "blocked" | "not_found" | "not_authorized" | "invalid_request" };
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
@@ -130,6 +133,7 @@ export async function dispatchReadyMissionTasks(
     deniedTaskKeys:[],
     unavailableWorkloadTaskKeys:[],
     notReadyTaskKeys:[],
+    uncertainTaskKeys:[],
   };
   const results = await Promise.all(selected.map(async taskKey => {
     const task = byKey.get(taskKey)!;
@@ -139,16 +143,23 @@ export async function dispatchReadyMissionTasks(
     if (!workload || workload.agentId !== task.assigned_agent_id) {
       return { taskKey,status:"unavailable" as const };
     }
-    const idempotencyKey = "mission-dispatch:"+await sha256Hex(input.missionId+":"+task.task_id)+":v1";
-    const result: DispatchAgentTaskResult = await dispatchAgentTask(db,workload,{
-      taskId:task.task_id,idempotencyKey,dispatchLifetimeSeconds:input.dispatchLifetimeSeconds,
-    });
-    switch(result.status) {
-      case "dispatched": return { taskKey,status:"dispatched" as const,dispatchId:result.dispatchId };
-      case "already_dispatched": return { taskKey,status:"already" as const };
-      case "needs_approval": return { taskKey,status:"approval" as const };
-      case "denied": case "not_authorized": return { taskKey,status:"denied" as const };
-      default: return { taskKey,status:"not_ready" as const };
+    try {
+      const idempotencyKey = "mission-dispatch:"+await sha256Hex(input.missionId+":"+task.task_id)+":v1";
+      const result: DispatchAgentTaskResult = await dispatchAgentTask(db,workload,{
+        taskId:task.task_id,idempotencyKey,dispatchLifetimeSeconds:input.dispatchLifetimeSeconds,
+      });
+      switch(result.status) {
+        case "dispatched": return { taskKey,status:"dispatched" as const,dispatchId:result.dispatchId };
+        case "already_dispatched": return { taskKey,status:"already" as const };
+        case "needs_approval": return { taskKey,status:"approval" as const };
+        case "denied": case "not_authorized": return { taskKey,status:"denied" as const };
+        case "conflict": return { taskKey,status:"uncertain" as const };
+        default: return { taskKey,status:"not_ready" as const };
+      }
+    } catch {
+      // The operation may have committed before its acknowledgement failed.
+      // Preserve this task as uncertain; never relabel it not_ready or retry it here.
+      return { taskKey,status:"uncertain" as const };
     }
   }));
   const dispatched: {taskKey:string;dispatchId:string}[] = [];
@@ -157,24 +168,29 @@ export async function dispatchReadyMissionTasks(
   const denied: string[] = [];
   const unavailable: string[] = [];
   const notReady: string[] = [];
+  const uncertain: string[] = [];
   for(const result of results) {
     if(result.status==="dispatched") dispatched.push({taskKey:result.taskKey,dispatchId:result.dispatchId});
     else if(result.status==="already") already.push(result.taskKey);
     else if(result.status==="approval") approval.push(result.taskKey);
     else if(result.status==="denied") denied.push(result.taskKey);
     else if(result.status==="unavailable") unavailable.push(result.taskKey);
+    else if(result.status==="uncertain") uncertain.push(result.taskKey);
     else notReady.push(result.taskKey);
   }
-  const aggregate = await syncAgentMissionAggregate(db,scheduler.tenantId,input.missionId);
-  if(aggregate.status!=="updated" && aggregate.status!=="unchanged") {
-    return {status:"conflict"};
-  }
-  return {
-    status:"scheduled",
-    summary:{
-      ...summary,dispatched,alreadyDispatchedTaskKeys:already,
-      approvalRequiredTaskKeys:approval,deniedTaskKeys:denied,
-      unavailableWorkloadTaskKeys:unavailable,notReadyTaskKeys:notReady,
-    },
+  const finalSummary: MissionDispatchSummary = {
+    ...summary,dispatched,alreadyDispatchedTaskKeys:already,
+    approvalRequiredTaskKeys:approval,deniedTaskKeys:denied,
+    unavailableWorkloadTaskKeys:unavailable,notReadyTaskKeys:notReady,
+    uncertainTaskKeys:uncertain,
   };
+  let aggregateStatus: "updated" | "unchanged" | "conflict" = "conflict";
+  try {
+    const aggregate = await syncAgentMissionAggregate(db,scheduler.tenantId,input.missionId);
+    if(aggregate.status==="updated" || aggregate.status==="unchanged") aggregateStatus=aggregate.status;
+  } catch {
+    // Keep the dispatch outcomes visible. The next reconciliation pass owns aggregate repair.
+  }
+  if(aggregateStatus==="conflict") return {status:"conflict",summary:finalSummary};
+  return {status:"scheduled",summary:finalSummary};
 }
