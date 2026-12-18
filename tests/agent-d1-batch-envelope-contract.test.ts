@@ -42,13 +42,13 @@ describe("agent D1 batch-envelope confirmation contracts", () => {
   });
 
 
-  test("effect, task-review, dispatch and lease recovery require complete three-write batches", () => {
+  test("effect, task-review, dispatch and lease recovery require complete write batches", () => {
     const effectRecovery = source("src/lib/agents/recover-agent-effect-execution.server.ts");
     const taskReview = source("src/lib/agents/resolve-agent-task-review.server.ts");
     const dispatchRecovery = source("src/lib/agents/recover-expired-agent-dispatch.server.ts");
     const leaseRecovery = source("src/lib/agents/recover-expired-agent-task.server.ts");
     expect(effectRecovery).toContain("results.length===3");
-    expect(taskReview).toContain("batch.length !== 6");
+    expect(taskReview).toContain("batch.length!==4");
     expect(dispatchRecovery).toContain("batch.length!==4");
     expect(leaseRecovery).toContain("batch.length!==4");
   });
