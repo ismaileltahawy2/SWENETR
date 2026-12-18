@@ -247,8 +247,22 @@ export async function dispatchAgentTask(
            AND changes()=1`,
       ).bind(dispatchEventId,row.task_id,principal.workloadId,dispatchHash,dispatchDetails,
         input.idempotencyKey+":dispatch-event",dispatchNow,row.task_id,dispatchId),
+      db.prepare(
+        `INSERT INTO agent_mission_aggregate_reconciliation_queue
+         (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+         SELECT mission_id,tenant_id,'task_dispatch',? FROM agent_tasks
+         WHERE task_id=? AND status='dispatched' AND changes()=1
+         ON CONFLICT(mission_id) DO UPDATE SET
+           request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
+           tenant_id=excluded.tenant_id,
+           reason_code=excluded.reason_code,
+           requested_at_epoch_seconds=MIN(
+             agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+             excluded.requested_at_epoch_seconds
+           )`,
+      ).bind(dispatchNow,row.task_id),
     ]);
-    if (!Array.isArray(batch) || batch.length !== 5 ||
+    if (!Array.isArray(batch) || batch.length !== 6 ||
         batch.some(result => result.success !== true) ||
         batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
