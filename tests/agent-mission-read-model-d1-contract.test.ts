@@ -227,6 +227,38 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(fixture.batchCalls()).toBe(1);
   });
 
+  test("mission progress rejects orphaned dependency endpoints", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
+      { success: true, results: [] },
+      { success: true, results: [{
+        task_key: null, depends_on_task_key: null,
+        task_mission_id: null, task_tenant_id: null,
+        prerequisite_mission_id: null, prerequisite_tenant_id: null,
+      }] },
+    ]);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+
+  test("mission progress preserves missing dependency endpoints for validation", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/read-agent-mission-progress.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("LEFT JOIN agent_tasks task ON task.task_id=edge.task_id");
+    expect(source).toContain("LEFT JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id");
+  });
+
   test("mission progress rejects cross-tenant dependency endpoints", async () => {
     const fixture = makeDatabase([
       { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
@@ -248,6 +280,22 @@ describe("mission read models require confirmed D1 source rows", () => {
       },
       "mission:test",
     )).toEqual({ status: "conflict" });
+  });
+
+  test("aggregate synchronization rejects orphaned dependency endpoints", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", status: "running" }] },
+      { success: true, results: [] },
+      { success: true, results: [{
+        task_id: null, task_key: null, depends_on_task_id: null,
+        depends_on_task_key: null, dependency_order: 0,
+        task_mission_id: null, task_tenant_id: null,
+        prerequisite_mission_id: null, prerequisite_tenant_id: null,
+      }] },
+    ]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(1);
   });
 
   test("aggregate synchronization rejects cross-tenant dependency endpoints", async () => {
