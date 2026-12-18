@@ -56,6 +56,21 @@ export type DispatchReadyMissionResult =
   | { readonly status: "conflict"; readonly summary: MissionDispatchSummary }
   | { readonly status: "blocked" | "not_found" | "not_authorized" | "invalid_request" };
 
+function emptyMissionDispatchSummary(missionId: string): MissionDispatchSummary {
+  return {
+    missionId,
+    eligibleTaskKeys: [],
+    deferredTaskKeys: [],
+    dispatched: [],
+    alreadyDispatchedTaskKeys: [],
+    approvalRequiredTaskKeys: [],
+    deniedTaskKeys: [],
+    unavailableWorkloadTaskKeys: [],
+    notReadyTaskKeys: [],
+    uncertainTaskKeys: [],
+  };
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -119,6 +134,9 @@ export async function dispatchReadyMissionTasks(
   }
   const mission = missionResult.results[0] as {mission_id:string;status:string} | undefined;
   if (!mission) return { status: "not_found" };
+  if (!["planning","ready","running","needs_human_review","succeeded","failed","cancelled","abstained"].includes(mission.status)) {
+    return { status: "conflict", summary: emptyMissionDispatchSummary(input.missionId) };
+  }
   const tasks = taskResult.results as MissionSchedulerTask[];
   const edges = { results: edgeResult.results as {
     task_key:string|null;depends_on_task_key:string|null;task_mission_id:string|null;task_tenant_id:string|null;
@@ -141,13 +159,18 @@ export async function dispatchReadyMissionTasks(
     dependencies.set(edge.task_key,values);
   }
   const now = Math.floor(Date.now()/1000);
-  const progress = deriveMissionProgress(tasks.map(task => ({
-    taskKey:task.task_key,
-    status:task.status,
-    dependsOn:dependencies.get(task.task_key) ?? [],
-    notBeforeEpochSeconds:task.not_before_epoch_seconds,
-    ...(task.deadline_epoch_seconds !== null ? { deadlineEpochSeconds:task.deadline_epoch_seconds } : {}),
-  })),now);
+  let progress;
+  try {
+    progress = deriveMissionProgress(tasks.map(task => ({
+      taskKey:task.task_key,
+      status:task.status,
+      dependsOn:dependencies.get(task.task_key) ?? [],
+      notBeforeEpochSeconds:task.not_before_epoch_seconds,
+      ...(task.deadline_epoch_seconds !== null ? { deadlineEpochSeconds:task.deadline_epoch_seconds } : {}),
+    })),now);
+  } catch {
+    return { status: "conflict", summary: emptyMissionDispatchSummary(input.missionId) };
+  }
   if (["succeeded","failed","cancelled","abstained","needs_human_review"].includes(mission.status) ||
       ["needs_human_review","failed","cancelled","abstained","succeeded","planning"].includes(progress.status)) {
     return { status: "blocked" };
