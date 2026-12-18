@@ -3,18 +3,18 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const runner = readFileSync(join(import.meta.dir, "../scripts/test-d1-local.sh"), "utf8");
-const command = runner.match(/(?:^|\\n)bun test \\\\?\\n([\\s\\S]*?)\\n\\n/);
+const runnerLines = runner.split("\n");
+const commandStart = runnerLines.findIndex((line) => line.trim() === "bun test \\");
 
-if (!command) {
+if (commandStart < 0) {
   throw new Error("Focused D1 test command could not be identified.");
 }
 
-const focusedTestPaths = new Set(
-  command[1]
-    .split("\\n")
-    .map((line) => line.trim().replace(/\\\\$/, ""))
-    .filter(Boolean),
-);
+const focusedTestPaths = new Set<string>();
+for (let index = commandStart + 1; index < runnerLines.length && runnerLines[index].trim(); index += 1) {
+  const path = runnerLines[index].trim().replace(/\\\\$/, "");
+  if (path) focusedTestPaths.add(path);
+}
 
 const requiredDatabaseRegressionTests = [
   "tests/agent-approval-full-lifetime-guards.test.ts",
@@ -26,6 +26,7 @@ const requiredDatabaseRegressionTests = [
   "tests/stockout-route-creation-lease.test.ts",
   "tests/stockout-route-candidate-lifetime-cap.test.ts",
   "tests/pending-horizontal-eligibility-closed-episode.test.ts",
+  "tests/d1-focused-runner-inventory.test.ts",
 ] as const;
 
 test("focused D1 runner includes critical SQLite migration and lifecycle regressions", () => {
