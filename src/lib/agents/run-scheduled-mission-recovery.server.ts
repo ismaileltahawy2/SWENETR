@@ -16,7 +16,7 @@ export interface ScheduledMissionRecoverySummary {
   leasesExpired: number;
   tasksQuarantinedForReview: number;
   conflicts: number;
-  /** Tasks whose terminal transition succeeded but parent aggregate reconciliation remains pending. */
+  /** Number of task transitions whose immediate aggregate sync needed durable retry. */
   aggregateSyncPending: number;
   aggregateQueueExamined: number;
   aggregateQueueReconciled: number;
