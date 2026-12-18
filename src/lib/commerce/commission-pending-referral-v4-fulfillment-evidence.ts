@@ -72,6 +72,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   };
   if (!clean(input.orderId) || !clean(input.merchantId)
     || (input.customerId !== null && !clean(input.customerId))
+    || (input.canonicalProductId !== null && !clean(input.canonicalProductId))
     || !validRolePath(input.merchantPath, input.merchantId)) {
     throw new TypeError("V4 fulfillment evidence lacks a valid order-bound merchant ancestry state");
   }
@@ -171,7 +172,24 @@ export async function buildPendingReferralV4FulfillmentEvidence(
         || row.reason !== decision.reason) {
         throw new TypeError("V4 horizontal eligibility decision fields do not match their immutable snapshot");
       }
-      return row;
+      const canonicalDecision = {
+        policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+        merchantId: decision.merchantId,
+        hopIndex: decision.hopIndex,
+        routeHopId: decision.routeHopId,
+        canonicalProductId: decision.canonicalProductId,
+        priorFulfilledSales: decision.priorFulfilledSales,
+        stockAtDecision: decision.stockAtDecision,
+        stockoutEpisodeId: decision.stockoutEpisodeId,
+        entitlementCountBefore: decision.entitlementCountBefore,
+        entitlementSequence: decision.entitlementSequence,
+        eligible: decision.eligible,
+        reason: decision.reason,
+      };
+      if (JSON.stringify(canonicalDecision) !== decision.snapshotJson) {
+        throw new TypeError("V4 horizontal eligibility decision snapshot is not canonical");
+      }
+      return canonicalDecision;
     });
     const canonicalSnapshot = JSON.stringify({
       policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
