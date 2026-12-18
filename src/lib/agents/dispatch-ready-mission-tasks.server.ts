@@ -78,7 +78,7 @@ export async function dispatchReadyMissionTasks(
     return { status: "invalid_request" };
   }
 
-  let readResults;
+  let readResults: Awaited<ReturnType<D1Database["batch"]>>;
   try {
     readResults = await db.batch([
       db.prepare(
