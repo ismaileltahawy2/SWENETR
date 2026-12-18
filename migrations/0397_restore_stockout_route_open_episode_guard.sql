@@ -1,6 +1,8 @@
 -- Restore the merchant-level stockout episode guard after migration 0394
 -- rebuilt stockout_referral_routes and SQLite dropped its attached triggers.
 -- Keep the original fail-closed eligibility predicate unchanged.
+DROP TRIGGER IF EXISTS trg_stockout_route_requires_open_merchant_product_episode;
+
 CREATE TRIGGER trg_stockout_route_requires_open_merchant_product_episode
 BEFORE INSERT ON stockout_referral_routes
 WHEN NOT EXISTS (

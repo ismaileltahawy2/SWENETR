@@ -82,7 +82,7 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
           AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
       AND NEW.stockout_episode_id IS (
-        SELECT CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END
+        SELECT route_episode.id
         FROM stockout_route_chain_hops route_hop
         JOIN stockout_referral_routes route ON route.id=route_hop.route_id
         JOIN merchant_product_stockout_episodes route_episode
@@ -93,11 +93,6 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
           AND route_episode.merchant_id=NEW.merchant_id
           AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
-      AND (NEW.stockout_episode_id IS NULL OR EXISTS (
-        SELECT 1 FROM merchant_product_stockout_episodes episode
-        WHERE episode.id=NEW.stockout_episode_id AND episode.merchant_id=NEW.merchant_id
-          AND episode.canonical_product_id=NEW.canonical_product_id AND episode.status='open'
-      ))
       AND NEW.entitlement_count_before=CASE WHEN NEW.stockout_episode_id IS NULL THEN 0 ELSE
         (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions prior
           WHERE prior.stockout_episode_id=NEW.stockout_episode_id AND prior.eligible=1 AND prior.entitlement_sequence IS NOT NULL)
@@ -193,7 +188,7 @@ WHEN NEW.idempotency_key<>'horizontal-referral-eligibility:' || NEW.order_id || 
           AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
       AND NEW.stockout_episode_id IS (
-        SELECT CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END
+        SELECT route_episode.id
         FROM stockout_route_chain_hops route_hop
         JOIN stockout_referral_routes route ON route.id=route_hop.route_id
         JOIN merchant_product_stockout_episodes route_episode

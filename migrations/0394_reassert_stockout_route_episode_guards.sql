@@ -1,14 +1,23 @@
--- Re-scope the referral attempt sequence to the exact origin listing and stockout
--- episode. A replacement cycle may begin at attempt 1 without mutating or
--- reusing any historical route evidence from a closed episode.
---
--- Child route ledgers use NO ACTION foreign keys. Defer validation during the
--- same-name rebuild, preserve every route row and restore all route-owned
--- indexes/guards before checking the complete FK graph.
-PRAGMA defer_foreign_keys = ON;
-
--- D1 reparses dependent trigger SQL when a referenced parent table is dropped.
--- Detach those guards for the table swap and restore their exact latest definitions below.
+-- Reassert route and episode lifecycle guards without rebuilding the route ledger.
+-- `attempt_no` remains a lifetime sequence 1–3 per original product listing.
+-- Receiving-merchant non-reuse also remains lifetime-per-listing. The immutable
+-- route episode ID is provenance for horizontal entitlement and historical
+-- order settlement; it is not part of route-attempt identity or sequencing.
+DROP TRIGGER IF EXISTS trg_products_reject_replacement;
+DROP TRIGGER IF EXISTS trg_pending_horizontal_eligibility_insert_guard;
+DROP TRIGGER IF EXISTS trg_horizontal_referral_eligibility_decision_insert_guard;
+DROP TRIGGER IF EXISTS trg_stockout_terminal_origin_restock_reject;
+DROP TRIGGER IF EXISTS trg_stockout_terminal_new_listing_restock_guard;
+DROP TRIGGER IF EXISTS trg_stockout_route_insert_verified_state;
+DROP TRIGGER IF EXISTS trg_stockout_route_immutable;
+DROP TRIGGER IF EXISTS trg_stockout_route_no_delete;
+DROP TRIGGER IF EXISTS trg_stockout_route_canonical_identity_verified;
+DROP TRIGGER IF EXISTS trg_stockout_route_year_and_fulfilled_sales_guard;
+DROP TRIGGER IF EXISTS trg_stockout_route_hide_requires_final_notified_attempt;
+DROP TRIGGER IF EXISTS trg_stockout_route_status_requires_both_notifications;
+DROP TRIGGER IF EXISTS trg_stockout_route_episode_insert_guard;
+DROP TRIGGER IF EXISTS trg_stockout_terminal_hide_requires_open_zero_stock_origin;
+DROP TRIGGER IF EXISTS trg_stockout_route_insert_requires_created_status;
 DROP TRIGGER IF EXISTS trg_stockout_route_intent_verified_insert;
 DROP TRIGGER IF EXISTS trg_stockout_route_fulfilled_evidence_valid_insert;
 DROP TRIGGER IF EXISTS trg_stockout_route_chain_session_insert_guard;
@@ -22,55 +31,13 @@ DROP TRIGGER IF EXISTS trg_stockout_terminal_hidden_listing_no_reopen;
 DROP TRIGGER IF EXISTS trg_stockout_terminal_hidden_listing_no_delete;
 DROP TRIGGER IF EXISTS trg_stockout_terminal_hidden_listing_no_replace;
 DROP TRIGGER IF EXISTS trg_products_with_order_history_reject_delete;
-DROP TRIGGER IF EXISTS trg_stockout_terminal_origin_restock_reject;
-DROP TRIGGER IF EXISTS trg_stockout_terminal_new_listing_restock_guard;
-DROP TRIGGER IF EXISTS trg_products_reject_replacement;
-DROP TRIGGER IF EXISTS trg_pending_horizontal_eligibility_insert_guard;
-DROP TRIGGER IF EXISTS trg_horizontal_referral_eligibility_decision_insert_guard;
 
-CREATE TABLE stockout_referral_routes_rebuild_0394 (
-  id TEXT PRIMARY KEY,
-  original_product_id TEXT NOT NULL REFERENCES products(id),
-  original_merchant_id TEXT NOT NULL REFERENCES users(id),
-  receiving_product_id TEXT NOT NULL REFERENCES products(id),
-  receiving_merchant_id TEXT NOT NULL REFERENCES users(id),
-  canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
-  manufacturing_year TEXT NOT NULL CHECK (length(trim(manufacturing_year)) BETWEEN 4 AND 10),
-  confirmed_fulfilled_sales INTEGER NOT NULL CHECK (confirmed_fulfilled_sales >= 3),
-  identity_verified INTEGER NOT NULL CHECK (identity_verified = 1),
-  original_stock_at_route INTEGER NOT NULL CHECK (original_stock_at_route = 0),
-  attempt_no INTEGER NOT NULL CHECK (attempt_no BETWEEN 1 AND 3),
-  idempotency_key TEXT NOT NULL UNIQUE CHECK (length(trim(idempotency_key)) > 0),
-  route_status TEXT NOT NULL DEFAULT 'created' CHECK (route_status IN ('created','restock_notified','listing_hidden')),
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id),
-  UNIQUE (original_product_id, stockout_episode_id, attempt_no),
-  CHECK (original_product_id <> receiving_product_id),
-  CHECK (original_merchant_id <> receiving_merchant_id)
-);
-
-INSERT INTO stockout_referral_routes_rebuild_0394 (
-  id,original_product_id,original_merchant_id,receiving_product_id,
-  receiving_merchant_id,canonical_product_id,manufacturing_year,
-  confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-  attempt_no,idempotency_key,route_status,created_at,stockout_episode_id
-)
-SELECT
-  id,original_product_id,original_merchant_id,receiving_product_id,
-  receiving_merchant_id,canonical_product_id,manufacturing_year,
-  confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-  attempt_no,idempotency_key,route_status,created_at,stockout_episode_id
-FROM stockout_referral_routes;
-
-DROP TABLE stockout_referral_routes;
-ALTER TABLE stockout_referral_routes_rebuild_0394 RENAME TO stockout_referral_routes;
-
-CREATE INDEX idx_stockout_routes_origin_created
+CREATE INDEX IF NOT EXISTS idx_stockout_routes_origin_created
   ON stockout_referral_routes(original_product_id,created_at);
-CREATE INDEX idx_stockout_routes_episode
+CREATE INDEX IF NOT EXISTS idx_stockout_routes_episode
   ON stockout_referral_routes(stockout_episode_id,route_status);
 
--- Restore external product and eligibility guards that depend on the rebuilt route table.
+-- Reassert external product and eligibility guards using immutable route episode snapshots.
 CREATE TRIGGER trg_products_reject_replacement
 BEFORE INSERT ON products
 WHEN EXISTS (
@@ -175,7 +142,7 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
           AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
       AND NEW.stockout_episode_id IS (
-        SELECT CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END
+        SELECT route_episode.id
         FROM stockout_route_chain_hops route_hop
         JOIN stockout_referral_routes route ON route.id=route_hop.route_id
         JOIN merchant_product_stockout_episodes route_episode
@@ -186,11 +153,6 @@ WHEN NEW.idempotency_key<>'commission-pending-horizontal-eligibility:' || NEW.va
           AND route_episode.merchant_id=NEW.merchant_id
           AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
-      AND (NEW.stockout_episode_id IS NULL OR EXISTS (
-        SELECT 1 FROM merchant_product_stockout_episodes episode
-        WHERE episode.id=NEW.stockout_episode_id AND episode.merchant_id=NEW.merchant_id
-          AND episode.canonical_product_id=NEW.canonical_product_id AND episode.status='open'
-      ))
       AND NEW.entitlement_count_before=CASE WHEN NEW.stockout_episode_id IS NULL THEN 0 ELSE
         (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions prior
           WHERE prior.stockout_episode_id=NEW.stockout_episode_id AND prior.eligible=1 AND prior.entitlement_sequence IS NOT NULL)
@@ -286,7 +248,7 @@ WHEN NEW.idempotency_key<>'horizontal-referral-eligibility:' || NEW.order_id || 
           AND route_episode.canonical_product_id=NEW.canonical_product_id
       )
       AND NEW.stockout_episode_id IS (
-        SELECT CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END
+        SELECT route_episode.id
         FROM stockout_route_chain_hops route_hop
         JOIN stockout_referral_routes route ON route.id=route_hop.route_id
         JOIN merchant_product_stockout_episodes route_episode
@@ -446,22 +408,7 @@ BEGIN
   SELECT RAISE(ABORT,'stockout route records are append-only');
 END;
 
-CREATE TRIGGER trg_stockout_route_sequential_attempt
-BEFORE INSERT ON stockout_referral_routes
-WHEN NEW.attempt_no <> (
-  SELECT COUNT(*)+1 FROM stockout_referral_routes
-  WHERE original_product_id=NEW.original_product_id
-    AND stockout_episode_id=NEW.stockout_episode_id
-)
-OR EXISTS (
-  SELECT 1 FROM stockout_referral_routes
-  WHERE original_product_id=NEW.original_product_id
-    AND stockout_episode_id=NEW.stockout_episode_id
-    AND receiving_merchant_id=NEW.receiving_merchant_id
-)
-BEGIN
-  SELECT RAISE(ABORT,'stockout route attempt must be sequential within its episode and use a new receiving merchant');
-END;
+
 
 CREATE TRIGGER trg_stockout_route_canonical_identity_verified
 BEFORE INSERT ON stockout_referral_routes
@@ -504,19 +451,7 @@ BEGIN
   SELECT RAISE(ABORT,'stockout listing can be hidden only after notification on the third referral attempt');
 END;
 
-CREATE TRIGGER trg_stockout_route_next_attempt_requires_notification
-BEFORE INSERT ON stockout_referral_routes
-WHEN NEW.attempt_no>1
-  AND NOT EXISTS (
-    SELECT 1 FROM stockout_referral_routes previous_route
-    WHERE previous_route.original_product_id=NEW.original_product_id
-      AND previous_route.stockout_episode_id=NEW.stockout_episode_id
-      AND previous_route.attempt_no=NEW.attempt_no-1
-      AND previous_route.route_status='restock_notified'
-  )
-BEGIN
-  SELECT RAISE(ABORT,'stockout reroute requires notification of the previous attempt in the same episode');
-END;
+
 
 CREATE TRIGGER trg_stockout_route_status_requires_both_notifications
 BEFORE UPDATE OF route_status ON stockout_referral_routes
@@ -591,19 +526,7 @@ BEGIN
   SELECT RAISE(ABORT,'stockout route must begin in created status');
 END;
 
-CREATE TRIGGER trg_stockout_route_reject_replacement
-BEFORE INSERT ON stockout_referral_routes
-WHEN EXISTS (
-  SELECT 1 FROM stockout_referral_routes existing
-  WHERE existing.id=NEW.id
-     OR existing.idempotency_key=NEW.idempotency_key
-     OR (existing.original_product_id=NEW.original_product_id
-       AND existing.stockout_episode_id=NEW.stockout_episode_id
-       AND existing.attempt_no=NEW.attempt_no)
-)
-BEGIN
-  SELECT RAISE(ABORT,'stockout route records are append-only and cannot be replaced');
-END;
+
 
 
 -- Restore external route-dependent guards with their latest episode-aware definitions.
@@ -1080,7 +1003,3 @@ AND NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT,'product with order history cannot be deleted; use soft deletion');
 END;
-
--- Validate that the rebuild retained every child-ledger reference.
-PRAGMA foreign_key_check;
-PRAGMA defer_foreign_keys = OFF;
