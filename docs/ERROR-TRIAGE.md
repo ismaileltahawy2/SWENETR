@@ -1936,3 +1936,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Re-read every exported POST handler after the ordering correction. Static checks confirmed no duplicated `setPrivateNoStore()` calls, no missing helper import in any source file that uses it, and no private POST handler without exactly one cache-boundary call. The public `getGreeting` example is the sole zero-call exception.
 - The three source groups contained 24, 7, and 19 exported POST handlers respectively (50 total); the result is consistent across the current exact branch head. No runtime test was performed.
 - Authorization source review also traced configured-owner gating and exact effect/reviewer-grant binding for human approval. No further source change was made in that review pass; corresponding tests remain unexecuted.
+
+## Repository-wide API cache-contract expansion — 2026-12-18
+
+- Enumerated all 25 files ending in `.functions.ts` under `src/lib/api` and statically extracted their exported server-function declarations with the corrected GET/POST patterns.
+- The complete scan found 50 POST handlers. All 50 require the Same-Origin guard; 49 private/stateful handlers set `private, no-store` before that guard. The one explicit exception is `example.functions.ts:getGreeting`, a stateless example response that still requires Same-Origin.
+- The full scan found 29 identity/owner/reviewer-bound GET handlers; all 29 set `private, no-store`. The dynamic GET contract was expanded to classify direct `canReadBudgetSurplus` calls and explicit `SWENETR_OWNER_USER_ID` / `SWENETR_ADMIN_USER_ID` binding references in addition to current-session and reviewer/owner helper calls.
+- Static scan was split over all 25 API modules: POST counts were 28 + 11 + 11 = 50; private GET counts were 22 + 4 + 3 = 29. No missing or misordered private cache boundary was found. This is source parsing, not execution of Bun tests.
+- Expanded GET-marker contract commit: `caa6fc1b662a18dc0728cadc9962dd83828a60ff`. Exact-head docs update follows. Tests, lint, typecheck, build, D1, Worker/HTTP-RPC, and Android verification remain unrun and held.
