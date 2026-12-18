@@ -82,6 +82,9 @@ describe("private server-function response cache boundary", () => {
       "currentUser(",
       "requireConfiguredOwner(",
       "requireAuthenticatedAgentReviewer(",
+      "canReadBudgetSurplus(",
+      "SWENETR_OWNER_USER_ID",
+      "SWENETR_ADMIN_USER_ID",
     ];
     const handlers: Array<{ file: string; name: string; source: string }> = [];
     for (const file of apiSources) {
