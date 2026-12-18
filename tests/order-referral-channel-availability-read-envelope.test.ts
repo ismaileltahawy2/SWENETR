@@ -409,6 +409,8 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(routeLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
   expect(preflight).toContain("route.stockout_episode_id AS stockoutEpisodeId");
   expect(preflight).toContain("route.id AS persistedRouteId");
+  expect(preflight).toContain("intentRouteId: first.intentRouteId");
+  expect(preflight).toContain("intentTerminalHopId: first.intentTerminalHopId");
   expect(preflight).toContain("row.persistedRouteId !== row.routeId");
   expect(v4Evidence).toContain("decision.stockoutEpisodeId !== route.hops[index]?.stockoutEpisodeId");
   expect(v4Evidence).toContain("decision.canonicalProductId !== input.canonicalProductId");
