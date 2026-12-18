@@ -60,6 +60,7 @@ export async function heartbeatAgentTaskLease(
     !Number.isSafeInteger(input.extensionSeconds) || input.extensionSeconds < 15 || input.extensionSeconds > 300
   ) return { status: "invalid_request" };
 
+  try {
   const now = Math.floor(Date.now()/1000);
   const tokenHash = await sha256Hex(input.leaseToken);
   const row = await db.prepare(
@@ -161,4 +162,7 @@ export async function heartbeatAgentTaskLease(
     return { status: "rejected" };
   }
   return { status: "extended", expiresAtEpochSeconds: expiresAt };
+  } catch {
+    return { status: "rejected" };
+  }
 }
