@@ -4790,9 +4790,9 @@ describe("read-only task reconciliation evidence aggregation", () => {
 test("dispatchAgentTask converts unexpected clock, crypto, D1 read and batch failures into a conflict result", () => {
   const source = readFileSync(new URL("../src/lib/agents/dispatch-agent-task.server.ts", import.meta.url), "utf8");
   const start = source.indexOf("export async function dispatchAgentTask(");
-  const bodyStart = source.indexOf("  try {\\n  const existingDispatch =", start);
+  const bodyStart = source.indexOf("  try {\n  const existingDispatch =", start);
   const finalReturn = source.indexOf('return { status: "dispatched", dispatchId, expiresAtEpochSeconds: expiresAt };', bodyStart);
-  const outerCatch = source.indexOf("  } catch {\\n    return { status: \"conflict\" };\\n  }\\n}", finalReturn);
+  const outerCatch = source.indexOf("  } catch {\n    return { status: \"conflict\" };\n  }\n}", finalReturn);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(bodyStart).toBeGreaterThan(start);
   expect(finalReturn).toBeGreaterThan(bodyStart);
@@ -4806,9 +4806,9 @@ test("dispatchAgentTask converts unexpected clock, crypto, D1 read and batch fai
 
 test("agent claim, dispatch and heartbeat primitives fail closed on unexpected preparation and D1 failures", () => {
   const cases = [
-    ["../src/lib/agents/claim-agent-task.server.ts", "export async function claimAgentTask(", "  try {\\n  const now = Math.floor(Date.now() / 1000);", "return { status: \"conflict\" };"],
-    ["../src/lib/agents/dispatch-agent-task.server.ts", "export async function dispatchAgentTask(", "  try {\\n  const existingDispatch =", "return { status: \"conflict\" };"],
-    ["../src/lib/agents/heartbeat-agent-task-lease.server.ts", "export async function heartbeatAgentTaskLease(", "  try {\\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
+    ["../src/lib/agents/claim-agent-task.server.ts", "export async function claimAgentTask(", "  try {\n  const now = Math.floor(Date.now() / 1000);", "return { status: \"conflict\" };"],
+    ["../src/lib/agents/dispatch-agent-task.server.ts", "export async function dispatchAgentTask(", "  try {\n  const existingDispatch =", "return { status: \"conflict\" };"],
+    ["../src/lib/agents/heartbeat-agent-task-lease.server.ts", "export async function heartbeatAgentTaskLease(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
   ] as const;
   for (const [path, fn, boundary, fallback] of cases) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -4816,7 +4816,7 @@ test("agent claim, dispatch and heartbeat primitives fail closed on unexpected p
     const guarded = source.indexOf(boundary, start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(guarded).toBeGreaterThan(start);
-    const body = source.slice(guarded, source.indexOf("\\n}", guarded));
+    const body = source.slice(guarded, source.indexOf("\n}", guarded));
     expect(body).toContain("db.prepare(");
     expect(body).toContain("crypto.");
     expect(body).toContain(fallback);
