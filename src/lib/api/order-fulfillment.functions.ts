@@ -88,8 +88,8 @@ async function hasCommittedVaultFulfillment(input: {
 
 
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
   let user: Awaited<ReturnType<typeof currentUser>>;
   try { user = await currentUser(); } catch {
     return {ok:false as const,message:"تعذر التحقق من جلسة التاجر؛ لم يتم تحديث حالة الطلب."};
