@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: swenetr-verify-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: swenetr-verify-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
