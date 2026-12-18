@@ -385,7 +385,7 @@ if (!workerRpcSecurity.includes("commission-policy-v5-ordinary-250bp-shared-paye
     !workerRpcSecurity.includes("persistedLegacyPreviewRetry") ||
     !workerRpcSecurity.includes("historicalFinancialStateAfter !== historicalFinancialStateBefore") ||
     !workerRpcSecurity.includes("restoredLegacyGuardState") ||
-    !workerRpcSecurity.includes("legacyFixtureState.includes(\"fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10\")")) {
+    !workerRpcSecurity.includes("legacyFixtureState !== \"fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10\"")) {
   failures.push("The real Worker/D1 checkout integration must verify the persisted shared-payer 250bp snapshot, buyer/seller shares, and buyer payable total");
 }
 
