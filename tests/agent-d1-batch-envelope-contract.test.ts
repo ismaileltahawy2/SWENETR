@@ -60,7 +60,7 @@ describe("agent D1 batch-envelope confirmation contracts", () => {
       ["src/lib/agents/claim-agent-task.server.ts", "batch.length !== 4"],
       ["src/lib/agents/start-agent-task.server.ts", "batch.length !== 2"],
       ["src/lib/agents/commit-verified-agent-effect.server.ts", "results.length !== 3"],
-      ["src/lib/agents/complete-agent-task.server.ts", "batch.length !== 4"],
+      ["src/lib/agents/complete-agent-task.server.ts", "batch.length !== 5"],
       ["src/lib/agents/fail-agent-task.server.ts", "batch.length !== 4"],
     ];
     for (const [path, predicate] of expected) expect(source(path)).toContain(predicate);
