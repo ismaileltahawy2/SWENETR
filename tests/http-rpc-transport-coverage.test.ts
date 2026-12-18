@@ -124,6 +124,23 @@ test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () 
   expect(finalizer).toContain("} finally {\n    try {\n      await stopChild");
 });
 
+test("HTTP/RPC optional V3 Worker spawn failures are captured and reported before readiness polling exits", () => {
+  const firstSpawn = httpRpcHarness.indexOf('worker = spawn("bunx"');
+  const v3Spawn = httpRpcHarness.indexOf('worker = spawn("bunx"', firstSpawn + 1);
+  const v3ErrorReset = httpRpcHarness.lastIndexOf("workerSpawnError = null;", v3Spawn);
+  const v3SpawnError = httpRpcHarness.indexOf('worker.once("error"', v3Spawn);
+  const v3Poll = httpRpcHarness.indexOf("if (workerSpawnError || worker.exitCode !== null) break;", v3Spawn);
+  const v3Failure = httpRpcHarness.indexOf("Opt-in V3 local Worker did not become ready.", v3Spawn);
+  expect(firstSpawn).toBeGreaterThanOrEqual(0);
+  expect(v3Spawn).toBeGreaterThan(firstSpawn);
+  expect(v3ErrorReset).toBeGreaterThan(firstSpawn);
+  expect(v3ErrorReset).toBeLessThan(v3Spawn);
+  expect(v3SpawnError).toBeGreaterThan(v3Spawn);
+  expect(v3Poll).toBeGreaterThan(v3SpawnError);
+  expect(v3Failure).toBeGreaterThan(v3Poll);
+  expect(httpRpcHarness.slice(v3Failure, v3Failure + 300)).toContain("workerSpawnError.message");
+});
+
 test("HTTP/RPC JSON D1 scalar decoder rejects malformed, multi-row, multi-column, and null results", () => {
   const start = httpRpcHarness.indexOf("function runD1ScalarValue(");
   const end = httpRpcHarness.indexOf("\nfunction runD1ScalarState(", start);
