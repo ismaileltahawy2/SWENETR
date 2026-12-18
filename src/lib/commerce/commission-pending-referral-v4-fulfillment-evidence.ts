@@ -287,7 +287,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.evidence.snapshotDigest !== route.pathSnapshotSha256
       || await sha256Hex(route.pathSnapshotJson) !== route.pathSnapshotSha256
       || route.hops.length === 0
-      || route.evidence.evidenceIds.length === 0
+      || route.evidence.evidenceIds.length !== 5 + (2 * route.hops.length)
       || route.evidence.evidenceIds.some((id) => !clean(id))
       || new Set(route.evidence.evidenceIds).size !== route.evidence.evidenceIds.length
       || route.evidence.beneficiaryIds.length !== route.recipientIdsInJourneyOrder.length
