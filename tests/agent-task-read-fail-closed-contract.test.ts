@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, test } from "bun:test";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { readAgentTaskReviewInbox } from "../src/lib/agents/read-agent-task-review-inbox.server";
+import { readAgentTaskReconciliationReviewDetail } from "../src/lib/agents/read-agent-task-reconciliation-review-detail.server";
 
 function failingDatabase() {
   const statement = {
@@ -28,6 +29,17 @@ describe("agent task read services fail closed on unexpected storage errors", ()
         principalId: "user:test",
         tenantId: "tenant:test",
         canReadTaskResults: true,
+      },
+      "task:test",
+    )).toEqual({ status: "conflict" });
+  });
+
+  test("human review detail converts a D1 exception to conflict", async () => {
+    expect(await readAgentTaskReconciliationReviewDetail(
+      failingDatabase(),
+      {
+        authenticated: true,
+        userId: "user:test",
       },
       "task:test",
     )).toEqual({ status: "conflict" });
