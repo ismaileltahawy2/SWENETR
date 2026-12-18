@@ -8617,3 +8617,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - Guest route orders persist with `customer_user_id=NULL`; migration 0361 and the fulfillment API prevent fulfillment and commission allocation until the one-time verified phone/email ownership claim binds the order to a customer account. A failed/unavailable claim does not silently grant fulfillment.
 - The HTTP/RPC harness covers successful guest route order creation and reservation, the unclaimed fulfillment denial with no side effects, and cancellation/restoration. Live OTP delivery remains unavailable while the protected provider binding and HMAC pepper are absent.
 - This supersedes earlier dated notes that rejected guest stockout-route checkout. No tests were run during this source/documentation review.
+
+
+## 2026-12-18 — verification hold and stale queued workflow
+
+- Current branch workflow jobs remain guarded with `if: false`; current-head verification check-runs are skipped. No GitHub Actions run is executing a job at the last check.
+- A separate old run, `47900148105`, remains queued since 2026-12-07 on SHA `5dd89ee9ad4c0d4fa65debaf424990e7adad0588`. Its old `verify.yml` still contains enabled full-suite, D1, build, and HTTP/RPC steps. It has no job records yet, so it is not currently executing, but it must be cancelled before verification is re-enabled or the queue is considered clean.
+- The newer current-head run `50273589226` completed with conclusion `skipped`; that is not a test pass. No test, build, lint, typecheck, migration replay, Worker, or Android command was started during this review.
+- The GitHub connector available here is read-only for workflow runs. Browser cancellation was attempted but did not start because the TinyFish wallet balance was insufficient; manual cancellation in GitHub Actions or a funded browser session is required.
