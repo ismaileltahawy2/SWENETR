@@ -76,6 +76,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   if (!clean(input.orderId) || !clean(input.orderProductId) || !clean(input.merchantId)
     || (input.customerId !== null && !clean(input.customerId))
     || (input.canonicalProductId !== null && !clean(input.canonicalProductId))
+    || typeof input.horizontalEvidenceVerified !== "boolean"
     || !validRolePath(input.merchantPath, input.merchantId)) {
     throw new TypeError("V4 fulfillment evidence lacks a valid order-bound merchant ancestry state");
   }
@@ -251,7 +252,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
       || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
-      || !route.evidence.authoritativeComplete
+      || route.evidence.authoritativeComplete !== true
       || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")
       || route.evidence.snapshotDigest !== await sha256Hex(JSON.stringify({
         orderId: input.orderId,
@@ -308,7 +309,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
       || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
-      || !route.evidence.authoritativeComplete
+      || route.evidence.authoritativeComplete !== true
       || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")
       || route.evidence.snapshotDigest !== route.pathSnapshotSha256
       || await sha256Hex(route.pathSnapshotJson) !== route.pathSnapshotSha256
