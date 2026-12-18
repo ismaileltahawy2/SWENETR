@@ -35,6 +35,7 @@ export async function recoverExpiredAgentTask(
     ![input.taskId,input.leaseId,input.idempotencyKey].every(v => typeof v === "string" && v.trim().length > 0)
   ) return { status: "invalid_request" };
 
+  try {
   const now = Math.floor(Date.now()/1000);
   const row = await db.prepare(
     `SELECT t.status AS task_status,t.current_lease_id,l.expires_at_epoch_seconds AS lease_expires_at,
@@ -92,4 +93,7 @@ export async function recoverExpiredAgentTask(
   }
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: nextStatus, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
+  } catch {
+    return { status: "not_recoverable" };
+  }
 }
