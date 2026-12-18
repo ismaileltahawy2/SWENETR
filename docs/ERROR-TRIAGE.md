@@ -1,3 +1,11 @@
+## 2026-12-18 — HTTP/RPC fulfilled-route cancellation D1 readback decoder
+
+- Exact failing workflow: GitHub Actions run `50128303111`, job `154568536447`. All preceding UI/adaptation, lint, typecheck, complete Bun tests, local D1 migration/stockout contracts, FNF/FNF React/Quanta, production build, generated server-function transport and Cloudflare Worker build steps passed. The first failure was the post-fulfillment cancellation state assertion in `scripts/test-http-rpc-security.mjs`.
+- The cancellation RPC was correctly rejected. The diagnostic D1 result showed the order remained `fulfilled`, one immutable pending-vault row remained, receiver stock remained 4, one journey and one fulfilled journey state remained, and no cancellation order/journey events were added. The failure was the harness readback path: this compound scalar assertion used the legacy non-JSON Wrangler output reader, unlike the strict JSON scalar reader already used elsewhere in the harness.
+- Replaced that readback with `runD1ScalarValue(... AS state)`, which requires valid JSON, exactly one result row, and exactly one result column. Added a source-contract regression that prevents this assertion from reverting to raw `runWrangler`.
+- Code commit: `af38463fd6f6831fd8165d3a5aa9a9d3ecf79c14`. Regression contract commit: `e8e9c3000d2a689ff50f6aafff7a2b4106b3f473`.
+- Static review only. No test, D1 replay, Worker/HTTP-RPC, build, lint, typecheck, or Android verification was run after this correction. Do not infer a pass. Keep PR #238 Draft/open/unmerged until comprehensive source review is complete and the verification hold is explicitly lifted.
+
 ## 2026-12-14 — merchant route history transport coverage
 
 - Added the client-facing `listMyStockoutReferrals` endpoint to the transport verifier target list. Associated push workflows were skipped; no test execution.
