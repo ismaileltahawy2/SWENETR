@@ -153,6 +153,8 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(routeLoader).toContain("route.stockout_episode_id IS NOT NULL");
   expect(eligibilityLoader).toContain("routeHop.stockoutEpisodeId");
   expect(eligibilityLoader).toContain("route_episode.id=? AND route_episode.merchant_id=?");
+  expect(eligibilityLoader).toContain("JOIN stockout_referral_routes route ON route.id=hop.route_id");
+  expect(eligibilityLoader).toContain("row.stockout_episode_id!==row.route_stockout_episode_id");
   expect(eligibilityLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
   expect(eligibilityLoader).toContain("row.stockout_episode_id!==row.route_stockout_episode_id");
   const routeEpisodeGuard = readFileSync(new URL("../migrations/0391_bind_horizontal_eligibility_to_route_episode.sql", import.meta.url), "utf8");

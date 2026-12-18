@@ -143,7 +143,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
       ).bind(input.order.id,input.allocationId).all<{
         id:string;order_id:string;allocation_id:string;merchant_id:string;canonical_product_id:string;
         route_hop_id:string;policy_version:string;prior_fulfilled_sales:number;stock_at_decision:number;
-        stockout_episode_id:string;entitlement_count_before:number;entitlement_sequence:number|null;
+        stockout_episode_id:string|null;route_stockout_episode_id:string|null;entitlement_count_before:number;entitlement_sequence:number|null;
         eligible:number;reason:HorizontalReferralEligibilityReason;snapshot_json:string;idempotency_key:string;
         hop_index:number;route_stockout_episode_id:string|null;
       }>();
