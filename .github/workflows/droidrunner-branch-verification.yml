@@ -27,7 +27,6 @@ concurrency:
 
 jobs:
   verify-on-android:
-    if: false # Hold Android verification until source and fixture review is explicitly released.
     name: Verify selected branch on Android ARM64
     runs-on: [self-hosted, android, arm64]
     timeout-minutes: 60
