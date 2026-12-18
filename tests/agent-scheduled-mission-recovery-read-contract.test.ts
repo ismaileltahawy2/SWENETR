@@ -178,6 +178,32 @@ describe("scheduled mission recovery D1 read boundary", () => {
     )).rejects.toThrow("lease selection was not confirmed by D1");
   });
 
+  test("scheduled recovery rejects candidates with inconsistent task ownership", async () => {
+    await expect(runScheduledMissionRecovery(
+      selectionDatabase({
+        success: true,
+        results: [{
+          kind: "dispatch", task_id: "task:test", target_id: "dispatch:test",
+          tenant_id: "tenant:test", task_tenant_id: "tenant:other",
+        }],
+      }),
+    )).rejects.toThrow("inconsistent task ownership");
+  });
+
+  test("tenant recovery rejects dispatch candidates with inconsistent task ownership", async () => {
+    await expect(recoverExpiredMissionWork(
+      selectionDatabase({
+        success: true,
+        results: [{
+          task_id: "task:test", dispatch_id: "dispatch:test",
+          task_tenant_id: "tenant:other", mission_tenant_id: "tenant:test",
+        }],
+      }),
+      { authenticated: true, tenantId: "tenant:test", canRecoverTenantMissions: true },
+      { maxRecoveries: 10 },
+    )).rejects.toThrow("inconsistent task ownership");
+  });
+
   test("reports an empty pass only after D1 confirms an empty candidate set", async () => {
     await expect(runScheduledMissionRecovery(
       selectionDatabase({ success: true, results: [] }),
