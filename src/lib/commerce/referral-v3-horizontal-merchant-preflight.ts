@@ -55,6 +55,8 @@ export type ReferralV3HorizontalMerchantPreflightResult = {
   evidence: ReferralV3Evidence;
   journeyId: string | null;
   intentId: string | null;
+  intentRouteId: string | null;
+  intentTerminalHopId: string | null;
   resolutionPolicyVersion: string | null;
   startingRouteId: string | null;
   terminalHopId: string | null;
@@ -96,7 +98,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       evidenceIds: [queryEvidenceId], beneficiaryIds: [],
       snapshotDigest: null, authoritativeComplete: false,
     },
-    journeyId: null, intentId: null, resolutionPolicyVersion: null,
+    journeyId: null, intentId: null, intentRouteId: null, intentTerminalHopId: null,
+    resolutionPolicyVersion: null,
     startingRouteId: null, terminalHopId: null,
     pathSnapshotJson: null, pathSnapshotSha256: null,
     recipientIdsInJourneyOrder: [], hops: [],
@@ -257,6 +260,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         snapshotDigest: first.pathSnapshotSha256, authoritativeComplete: true,
       },
       journeyId: first.journeyId, intentId: first.intentId,
+      intentRouteId: first.intentRouteId, intentTerminalHopId: first.intentTerminalHopId,
       resolutionPolicyVersion: first.resolutionPolicyVersion,
       startingRouteId: first.startingRouteId, terminalHopId: first.terminalHopId,
       pathSnapshotJson: canonical, pathSnapshotSha256: first.pathSnapshotSha256,
