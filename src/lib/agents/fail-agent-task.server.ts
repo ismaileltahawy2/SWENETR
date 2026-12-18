@@ -97,6 +97,7 @@ export async function failAgentTask(
   }
   if (!evidenceVerified) return { status: "rejected" };
 
+  try {
   const now = Math.floor(Date.now()/1000);
   const tokenHash = await sha256Hex(input.leaseToken);
   const row = await db.prepare(
@@ -185,4 +186,7 @@ export async function failAgentTask(
   }
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "failed", missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
+  } catch {
+    return { status: "rejected" };
+  }
 }
