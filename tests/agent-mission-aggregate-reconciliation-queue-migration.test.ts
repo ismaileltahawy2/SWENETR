@@ -118,6 +118,10 @@ describe("durable mission aggregate reconciliation queue migration 0401", () => 
   test("scheduled recovery drains only confirmed reconciliations and retains failures", () => {
     expect(reconciler).toContain("result.status === \"updated\" || result.status === \"unchanged\"");
     expect(reconciler).toContain("DELETE FROM agent_mission_aggregate_reconciliation_queue");
+    expect(reconciler).toContain("AND request_revision=?");
+    expect(reconciler).toContain("SELECT request_revision FROM agent_mission_aggregate_reconciliation_queue");
+    expect(leaseRecovery).toContain("request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1");
+    expect(dispatchRecovery).toContain("request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1");
     expect(reconciler).toContain("attempts=attempts+1");
     expect(reconciler).toContain("last_error_code='aggregate_reconciliation_unconfirmed'");
     expect(scheduler).toContain("reconcilePendingAgentMissionAggregates(db");
