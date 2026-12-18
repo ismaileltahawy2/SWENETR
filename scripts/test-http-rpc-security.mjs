@@ -3130,7 +3130,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const fulfilledRouteCancellationState = runD1ScalarValue(
     "SELECT (SELECT status FROM orders WHERE id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_pending_vault v WHERE v.order_id='" + routedOrderId + "' AND v.state='policy_review')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions s WHERE s.order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id WHERE i.order_id='" + routedOrderId + "' AND s.status='fulfilled')||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id='" + routedOrderId + "' AND e.event_type='cancelled')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id='" + routedOrderId + "' AND je.to_status='cancelled')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents i WHERE i.order_id='" + routedOrderId + "') AS state;",
   );
-  if (!fulfilledRouteCancellationState.includes("fulfilled|1|4|1|1|0|0|1")) {
+  if (fulfilledRouteCancellationState !== "fulfilled|1|4|1|1|0|0|1") {
     throw new Error("Rejected post-fulfillment cancellation mutated the order, pending vault, inventory or route journey: " + fulfilledRouteCancellationState);
   }
   console.log("[http-rpc-security] post-fulfillment routed cancellation was rejected without changing commission, stock or journey evidence.");
