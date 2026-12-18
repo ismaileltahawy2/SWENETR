@@ -58,7 +58,7 @@ export async function recoverExpiredMissionWork(
        AND dispatch.status='issued' AND dispatch.expires_at_epoch_seconds<=?
      ORDER BY dispatch.expires_at_epoch_seconds,dispatch.dispatch_id
      LIMIT ?`,
-  ).bind(principal.tenantId,now,input.maxRecoveries).all<{task_id:string;dispatch_id:string}>();
+  ).bind(principal.tenantId,now,input.maxRecoveries).all<{task_id:string;dispatch_id:string;task_tenant_id:string;mission_tenant_id:string}>();
   if (dispatchRows.success !== true || !Array.isArray(dispatchRows.results)) {
     throw new Error("Tenant mission recovery dispatch selection was not confirmed by D1.");
   }
@@ -78,7 +78,7 @@ export async function recoverExpiredMissionWork(
        AND lease.expires_at_epoch_seconds<=?
      ORDER BY lease.expires_at_epoch_seconds,lease.lease_id
      LIMIT ?`,
-  ).bind(principal.tenantId,now,remaining).all<{task_id:string;lease_id:string;status:string}>():null;
+  ).bind(principal.tenantId,now,remaining).all<{task_id:string;lease_id:string;status:string;task_tenant_id:string;mission_tenant_id:string}>():null;
   if (leaseRows && (leaseRows.success !== true || !Array.isArray(leaseRows.results))) {
     throw new Error("Tenant mission recovery lease selection was not confirmed by D1.");
   }
