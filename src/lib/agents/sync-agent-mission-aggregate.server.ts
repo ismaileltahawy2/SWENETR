@@ -19,6 +19,8 @@ interface MissionRow {
 
 interface TaskRow {
   readonly task_id: string;
+  readonly mission_id: string;
+  readonly tenant_id: string;
   readonly task_key: string;
   readonly status: MissionTaskStatus;
   readonly not_before_epoch_seconds: number;
@@ -124,10 +126,14 @@ async function syncAgentMissionAggregateInternal(
   catch { return {status:"conflict"}; }
   const snapshot=JSON.stringify({
     missionId,tenantId,storedStatus:mission.status,aggregateStatus:nextStatus,
-    tasks:tasks.map(task=>({taskId:task.task_id,taskKey:task.task_key,status:task.status,
+    tasks:tasks.map(task=>({taskId:task.task_id,missionId:task.mission_id,tenantId:task.tenant_id,
+      taskKey:task.task_key,status:task.status,
       notBefore:task.not_before_epoch_seconds,deadline:task.deadline_epoch_seconds,
       dependsOn:dependencies.get(task.task_key)??[]})),
-    dependencies:dependencyRows.map(edge=>({taskId:edge.task_id,dependsOnTaskId:edge.depends_on_task_id,order:edge.dependency_order})),
+    dependencies:dependencyRows.map(edge=>({taskId:edge.task_id,dependsOnTaskId:edge.depends_on_task_id,
+      taskMissionId:edge.task_mission_id,taskTenantId:edge.task_tenant_id,
+      prerequisiteMissionId:edge.prerequisite_mission_id,prerequisiteTenantId:edge.prerequisite_tenant_id,
+      order:edge.dependency_order})),
   });
   const snapshotHash=await sha256Hex(snapshot);
   if(mission.status===nextStatus) {
@@ -146,6 +152,8 @@ async function syncAgentMissionAggregateInternal(
              SELECT 1 FROM json_each(?) expected
              LEFT JOIN agent_tasks actual ON actual.task_id=json_extract(expected.value,'$.taskId')
              WHERE actual.task_id IS NULL OR actual.mission_id<>?
+               OR actual.mission_id<>json_extract(expected.value,'$.missionId')
+               OR actual.tenant_id IS NOT json_extract(expected.value,'$.tenantId')
                OR actual.task_key<>json_extract(expected.value,'$.taskKey')
                OR actual.status<>json_extract(expected.value,'$.status')
                OR actual.not_before_epoch_seconds<>json_extract(expected.value,'$.notBefore')
@@ -157,8 +165,14 @@ async function syncAgentMissionAggregateInternal(
              LEFT JOIN agent_task_dependencies actual
                ON actual.mission_id=? AND actual.task_id=json_extract(expected.value,'$.taskId')
                AND actual.depends_on_task_id=json_extract(expected.value,'$.dependsOnTaskId')
+             LEFT JOIN agent_tasks actual_task ON actual_task.task_id=actual.task_id
+             LEFT JOIN agent_tasks actual_prerequisite ON actual_prerequisite.task_id=actual.depends_on_task_id
              WHERE actual.task_id IS NULL
                OR actual.dependency_order<>json_extract(expected.value,'$.order')
+               OR actual_task.mission_id IS NOT json_extract(expected.value,'$.taskMissionId')
+               OR actual_task.tenant_id IS NOT json_extract(expected.value,'$.taskTenantId')
+               OR actual_prerequisite.mission_id IS NOT json_extract(expected.value,'$.prerequisiteMissionId')
+               OR actual_prerequisite.tenant_id IS NOT json_extract(expected.value,'$.prerequisiteTenantId')
            )`,
       ).bind(nextStatus,now,missionId,tenantId,mission.status,
         missionId,JSON.stringify(tasks.map(task=>({taskId:task.task_id,taskKey:task.task_key,status:task.status,
