@@ -174,4 +174,41 @@ describe("no-approval authorization authority snapshot migration", () => {
     expect(source).toContain("row.grant_id");
     expect(source).toContain("row.policy_decision_id");
   });
+
+  test("revalidates the exact task, tenant, dispatch, lease, grant and policy scope on every authorization read", () => {
+    const queryStart = source.indexOf("SELECT e.effect_id");
+    const queryEnd = source.indexOf("LIMIT 1", queryStart);
+    expect(queryStart).toBeGreaterThanOrEqual(0);
+    expect(queryEnd).toBeGreaterThan(queryStart);
+    const query = source.slice(queryStart, queryEnd);
+    for (const predicate of [
+      "t.tenant_id=m.tenant_id",
+      "d.task_id=t.task_id",
+      "d.workload_id=e.workload_id",
+      "d.grant_id=e.grant_id",
+      "d.policy_decision_id=e.policy_decision_id",
+      "l.task_id=t.task_id",
+      "l.dispatch_id=d.dispatch_id",
+      "l.workload_id=e.workload_id",
+      "g.workload_id=e.workload_id",
+      "g.tenant_id=t.tenant_id",
+      "g.capability_id=t.required_capability_id",
+      "g.resource_type=e.resource_type",
+      "g.resource_id=e.resource_id",
+      "g.operation=e.operation",
+      "g.policy_version=e.policy_version",
+      "c.capability_id=t.required_capability_id",
+      "p.workload_id=e.workload_id",
+      "p.grant_id=e.grant_id",
+      "p.tenant_id=t.tenant_id",
+      "p.capability_id=t.required_capability_id",
+      "p.resource_type=e.resource_type",
+      "p.resource_id=e.resource_id",
+      "p.operation=e.operation",
+      "p.policy_version=e.policy_version",
+    ]) {
+      expect(query).toContain(predicate);
+    }
+  });
+
 });
