@@ -74,7 +74,8 @@ export async function prepareAgentEffect(
       !Number.isSafeInteger(input.expiresAtEpochSeconds)) {
     return { status: "invalid_request" };
   }
-  const payloadJson = canonicalMissionJson(input.payload);
+  try {
+    const payloadJson = canonicalMissionJson(input.payload);
   if (payloadJson === null || new TextEncoder().encode(payloadJson).byteLength > 65_536) {
     return { status: "rejected" };
   }
@@ -249,4 +250,7 @@ export async function prepareAgentEffect(
     return { status: "conflict" };
   }
   return { status, effectId, effectSha256, approvalRequired: row.approval_class !== "none" };
+  } catch {
+    return { status: "conflict" };
+  }
 }
