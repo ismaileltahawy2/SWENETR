@@ -148,7 +148,7 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(handler).toContain("unixepoch()+120");
   expect(handler).toContain("finally {");
   expect(handler).toContain("leaseClaim.meta?.changes ?? 0");
-  expect(handler).toContain("if (!previous || !Number.isSafeInteger(previous.count) || previous.count < 0)");
+  expect(handler).toContain("if (!previous || !Number.isSafeInteger(previous.count) || previous.count < 0 || previous.count >= 3)");
   expect(handler).toContain("const attemptNo = previous.count + 1;");
   expect(handler).toContain("Number.isSafeInteger(origin.fulfilled_sales)");
   expect(handler).toContain("Number.isSafeInteger(origin.open_order_count)");
