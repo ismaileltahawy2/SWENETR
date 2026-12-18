@@ -126,6 +126,8 @@ async function requestAgentMissionCancellationInternal(
   if (mission.requester_principal_type !== requester.principalType ||
       mission.requester_principal_id !== requester.principalId ||
       mission.tenant_id !== requester.tenantId) return { status: "not_authorized" };
+  const taskRows = reads[1].results as DbRow[];
+  if (taskRows.some(task => task.tenant_id !== requester.tenantId)) return { status: "conflict" };
   if (["succeeded","failed","cancelled","abstained"].includes(String(mission.status))) {
     return { status: "conflict" };
   }
