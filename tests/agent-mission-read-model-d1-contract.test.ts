@@ -165,6 +165,28 @@ describe("mission read models require confirmed D1 source rows", () => {
     )).toEqual({ status: "conflict" });
   });
 
+  test("mission progress fails closed when persisted task state is invalid", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
+      { success: true, results: [{
+        task_id: "task:test", task_key: "task:test", status: "corrupt_status",
+        not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
+      }] },
+      { success: true, results: [] },
+    ]);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+
   test("aggregate synchronization catches failures from both the write and acknowledgement-recovery read", () => {
     const source = readFileSync(
       join(import.meta.dir, "../src/lib/agents/sync-agent-mission-aggregate.server.ts"),
