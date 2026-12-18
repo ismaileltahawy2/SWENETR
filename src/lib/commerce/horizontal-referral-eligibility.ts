@@ -40,14 +40,15 @@ export type HorizontalReferralEligibilityInput = {
   stock: number;
   /** Persisted fulfilled sales by this merchant across the exact canonical product. */
   confirmedFulfilledSalesForExactProduct: number;
-  /** Whether an immutable, still-open stockout episode exists for this merchant/product. */
-  stockoutEpisodeActive: boolean;
+  /** Whether this route carries an immutable stockout episode snapshot. The binding remains authoritative
+   * after closure while historical orders using this route are settled. */
+  stockoutEpisodeBound: boolean;
   /**
-   * Qualifying horizontal referral entitlements already committed in the current
-   * stockout episode. It resets only when an explicit, verified merchant restock
-   * closes that episode; cancellation restoration does not reset it.
+   * Qualifying horizontal referral entitlements already committed in the exact episode
+   * captured by this route. The cursor is independent of route-attempt numbering and
+   * remains bound to the closed historical episode for later order settlement.
    */
-  postStockoutEntitlementsInCurrentEpisode: number;
+  postStockoutEntitlementsInRouteEpisode: number;
   productIdentityVerified: boolean;
   exactCanonicalProductMatch: boolean;
 };
@@ -90,12 +91,12 @@ export function evaluateHorizontalReferralEligibility(
     return { eligible: false, reason: "insufficient_sales" };
   }
   if (
-    !Number.isSafeInteger(input.postStockoutEntitlementsInCurrentEpisode)
-    || input.postStockoutEntitlementsInCurrentEpisode < 0
+    !Number.isSafeInteger(input.postStockoutEntitlementsInRouteEpisode)
+    || input.postStockoutEntitlementsInRouteEpisode < 0
   ) {
     return { eligible: false, reason: "entitlement_count_invalid" };
   }
-  if (typeof input.stockoutEpisodeActive !== "boolean") {
+  if (typeof input.stockoutEpisodeBound !== "boolean") {
     return { eligible: false, reason: "stockout_episode_missing" };
   }
   if (
@@ -105,8 +106,10 @@ export function evaluateHorizontalReferralEligibility(
     return { eligible: false, reason: "insufficient_sales" };
   }
 
-  if (!input.stockoutEpisodeActive) {
-    if (input.stock > 0 && input.postStockoutEntitlementsInCurrentEpisode === 0) {
+  // A route with no captured episode is treated as unbound legacy/in-stock evidence.
+  // Bound routes continue to use their original episode's allowance after that episode closes.
+  if (!input.stockoutEpisodeBound) {
+    if (input.stock > 0 && input.postStockoutEntitlementsInRouteEpisode === 0) {
       return { eligible: true, reason: "eligible_in_stock" };
     }
     return { eligible: false, reason: "stockout_episode_missing" };
@@ -115,7 +118,7 @@ export function evaluateHorizontalReferralEligibility(
   // Exhaustion remains in force until explicit restock closes this episode,
   // even if a cancelled order temporarily restores reserved stock.
   if (
-    input.postStockoutEntitlementsInCurrentEpisode
+    input.postStockoutEntitlementsInRouteEpisode
     >= MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS
   ) {
     return { eligible: false, reason: "post_stockout_allowance_exhausted" };

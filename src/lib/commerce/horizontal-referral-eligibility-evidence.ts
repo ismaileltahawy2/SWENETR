@@ -140,7 +140,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
       ).bind(input.order.id,input.allocationId).all<{
         id:string;order_id:string;allocation_id:string;merchant_id:string;canonical_product_id:string;
         route_hop_id:string;policy_version:string;prior_fulfilled_sales:number;stock_at_decision:number;
-        stockout_episode_id:string|null;entitlement_count_before:number;entitlement_sequence:number|null;
+        stockout_episode_id:string;entitlement_count_before:number;entitlement_sequence:number|null;
         eligible:number;reason:HorizontalReferralEligibilityReason;snapshot_json:string;idempotency_key:string;
         hop_index:number;
       }>();
@@ -261,7 +261,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
          WHERE inventory.owner_id=? AND inventory.canonical_product_id=? AND inventory.deleted_at IS NULL) AS stock_at_decision,
         route_episode.id AS route_episode_id,
-        CASE WHEN route_episode.status='open' THEN route_episode.id ELSE NULL END AS stockout_episode_id
+        route_episode.id AS stockout_episode_id
        FROM merchant_product_stockout_episodes route_episode
        WHERE route_episode.id=? AND route_episode.merchant_id=?
          AND route_episode.canonical_product_id=?`,
@@ -291,8 +291,8 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
       eligibility:{
         stock:state.stock_at_decision,
         confirmedFulfilledSalesForExactProduct:state.prior_fulfilled_sales,
-        stockoutEpisodeActive:stockoutEpisodeId!==null,
-        postStockoutEntitlementsInCurrentEpisode:entitlementCount?.count ?? 0,
+        stockoutEpisodeBound:stockoutEpisodeId!==null,
+        postStockoutEntitlementsInRouteEpisode:entitlementCount?.count ?? 0,
         productIdentityVerified:true,
         exactCanonicalProductMatch:true,
       },
