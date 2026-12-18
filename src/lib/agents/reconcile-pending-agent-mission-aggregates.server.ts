@@ -83,7 +83,7 @@ export async function reconcilePendingAgentMissionAggregates(
     try {
       await db.prepare(
         `UPDATE agent_mission_aggregate_reconciliation_queue
-         SET attempts=attempts+1,last_attempt_at_epoch_seconds=?,
+         SET attempts=MIN(attempts+1,2147483647),last_attempt_at_epoch_seconds=?,
              last_error_code='aggregate_reconciliation_unconfirmed'
          WHERE mission_id=? AND tenant_id=? AND request_revision=?`,
       ).bind(Math.floor(Date.now()/1000),row.mission_id,row.tenant_id,row.request_revision).run();
