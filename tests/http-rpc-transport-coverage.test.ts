@@ -227,6 +227,17 @@ test("HTTP/RPC fixture preflight reads exact D1 scalar values", () => {
   }
 });
 
+test("HTTP/RPC registration, login, and logout D1 assertions bind the exact issued session token", () => {
+  expect(httpRpcHarness).toContain("sqlText(decodeURIComponent(registrationToken))");
+  expect(httpRpcHarness).toContain("sqlText(decodeURIComponent(referredRegistrationToken))");
+  expect(httpRpcHarness).toContain("sqlText(decodeURIComponent(loginToken))");
+  expect(httpRpcHarness).toContain("parent_role_at_creation='merchant'");
+  expect(httpRpcHarness).toContain("child_role_at_creation='customer'");
+  expect(httpRpcHarness).toContain("ELSE 'account-session-mismatch' END AS state");
+  expect(httpRpcHarness).toContain("ELSE 'login-session-mismatch' END AS state");
+  expect(httpRpcHarness).toContain("END AS state FROM sessions WHERE id=\" + sqlText(decodeURIComponent(loginToken))");
+});
+
 test("HTTP/RPC authentication fixture states use exact D1 scalar comparisons", () => {
   for (const [name, value] of [
     ["expiredSessionPersistence", "rpc-session-expired|expired"],
