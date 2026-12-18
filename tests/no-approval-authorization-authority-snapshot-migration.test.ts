@@ -7,6 +7,10 @@ const migration = readFileSync(
   join(import.meta.dir, "../migrations/0400_persist_no_approval_authorization_authority_snapshots.sql"),
   "utf8",
 );
+const authoritySchemaMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0221_agent_effect_no_approval_authority_binding.sql"),
+  "utf8",
+);
 const source = readFileSync(
   join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"),
   "utf8",
@@ -60,7 +64,9 @@ function database() {
 }
 
 describe("no-approval authorization authority snapshot migration", () => {
-  test("backfills legacy authority snapshots after migration 0221 introduced the nullable foreign keys", () => {
+  test("backfills legacy authority snapshots when migration 0221's nullable foreign keys are present", () => {
+    expect(authoritySchemaMigration).toContain("ADD COLUMN grant_id TEXT REFERENCES agent_capability_grants(grant_id)");
+    expect(authoritySchemaMigration).toContain("ADD COLUMN policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)");
     expect(migration).not.toContain("ADD COLUMN grant_id");
     expect(migration).not.toContain("ADD COLUMN policy_decision_id");
     const db = database();
