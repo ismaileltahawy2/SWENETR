@@ -37,6 +37,24 @@ describe("horizontal stockout route attribution", () => {
     expect(deriveHorizontalRouteReferrers([hop()]).map((item) => item.merchantId)).toEqual(["merchant-a"]);
   });
 
+  test("rejects empty or whitespace-padded identity and manufacturing fields", () => {
+    for (const field of [
+      "originalProductId",
+      "originalMerchantId",
+      "receivingProductId",
+      "receivingMerchantId",
+      "canonicalProductId",
+      "manufacturingYear",
+    ]) {
+      expect(() => deriveHorizontalRouteReferrers([
+        hop({ [field]: " " + String(hop()[field as keyof ReturnType<typeof hop>]) }),
+      ])).toThrow(/incomplete, unordered/);
+      expect(() => deriveHorizontalRouteReferrers([
+        hop({ [field]: "" }),
+      ])).toThrow(/incomplete, unordered/);
+    }
+  });
+
   test("rejects disconnected handoffs and canonical/year drift", () => {
     expect(() => deriveHorizontalRouteReferrers([
       hop(),
