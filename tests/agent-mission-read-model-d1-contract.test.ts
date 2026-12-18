@@ -7,7 +7,7 @@ import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-
 
 type ReadResult = { success: boolean; results: unknown[] };
 
-function makeDatabase(reads: ReadResult[]) {
+function makeDatabase(reads: ReadResult[], throwBatch = false) {
   let index = 0;
   let batchCalls = 0;
   const statement = {
@@ -22,6 +22,7 @@ function makeDatabase(reads: ReadResult[]) {
     prepare() { return statement; },
     async batch(statements: unknown[]) {
       batchCalls += 1;
+      if (throwBatch) throw new Error("simulated D1 batch transport failure");
       if (statements.length === 3) {
         return statements.map(() => reads[index++] ?? { success: false, results: [] });
       }
@@ -90,6 +91,21 @@ describe("mission read models require confirmed D1 source rows", () => {
     );
     expect(result.status).toBe("ok");
     expect(fixture.batchCalls()).toBe(1);
+  });
+
+  test("mission progress converts a thrown D1 snapshot read into conflict", async () => {
+    const fixture = makeDatabase([], true);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
   });
 
   test("mission progress refuses an unconfirmed task read", async () => {
