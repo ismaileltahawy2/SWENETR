@@ -2278,7 +2278,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Registration did not issue a persistent session cookie: " + registrationCookie);
   }
   if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(registrationToken))) throw new Error("Registration returned a malformed session token.");
-  const registrationState = runD1ScalarValue("SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='");
+  const registrationState = runD1ScalarValue("SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id=" + sqlText(decodeURIComponent(registrationToken)) + ") THEN 'account-session-ok' ELSE 'account-session-mismatch' END AS state;");
   if (registrationState !== "account-session-ok") throw new Error("Registration cookie does not match the persisted account/session: " + registrationState);
   console.log("[http-rpc-security] registration created account+session atomically and issued the matching cookie.");
 
@@ -2324,7 +2324,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!referredRegistrationToken || !referredRegistrationCookie.includes("Max-Age=2592000")) {
     throw new Error("Referred registration did not issue a persistent session cookie: " + referredRegistrationCookie);
   }
-  const referredRegistrationState = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id='");
+  const referredRegistrationState = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-register-referred@example.invalid')||'|'||(SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id=" + sqlText(decodeURIComponent(referredRegistrationToken)) + ")||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users u ON u.id=e.child_user_id WHERE u.email='rpc-register-referred@example.invalid' AND e.parent_user_id='rpc-merchant-a' AND e.parent_role_at_creation='merchant' AND e.child_role_at_creation='customer') AS state;
   if (referredRegistrationState !== "1|1|1") {
     throw new Error("Referred registration did not atomically persist account/session and verified role-snapshotted ancestry: " + referredRegistrationState);
   }
@@ -2339,7 +2339,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const loginToken = loginCookie.match(/swenetr_session=([^;]+)/)?.[1];
   if (!loginToken || !loginCookie.includes("Max-Age=2592000")) throw new Error("Login did not issue a persistent session cookie: " + loginCookie);
   if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(loginToken))) throw new Error("Login returned a malformed session token.");
-  const loginState = runD1ScalarValue("SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='");
+  const loginState = runD1ScalarValue("SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id=" + sqlText(decodeURIComponent(loginToken)) + ") THEN 'login-session-ok' ELSE 'login-session-mismatch' END AS state;");
   if (loginState !== "login-session-ok") throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
 
@@ -2486,7 +2486,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!/Max-Age=0(?:;|$)/i.test(logoutCookie)) {
     throw new Error("Logout did not clear the session cookie with Max-Age=0: " + logoutCookie);
   }
-  const logoutPersistence = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=0 THEN 'session-revoked' ELSE 'session-still-active' END AS state FROM sessions WHERE id='");
+  const logoutPersistence = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=0 THEN 'session-revoked' ELSE 'session-still-active' END AS state FROM sessions WHERE id=" + sqlText(decodeURIComponent(loginToken)) + ";");
   if (logoutPersistence !== "session-revoked") {
     throw new Error("Logout did not revoke the persisted login session: " + logoutPersistence);
   }
