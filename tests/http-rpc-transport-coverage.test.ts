@@ -117,6 +117,8 @@ test("HTTP/RPC JSON D1 scalar decoder rejects malformed, multi-row, multi-column
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   expect(decoder).toContain("JSON.parse(output)");
+  expect(decoder).toContain("value.success !== true");
+  expect(decoder).toContain("D1 JSON scalar query result set did not report success.");
   expect(decoder).toContain("D1 JSON scalar query returned invalid JSON");
   expect(decoder).toContain("rows.length !== 1");
   expect(decoder).toContain("D1 JSON scalar query expected exactly one result row");
@@ -142,6 +144,8 @@ test("HTTP/RPC JSON D1 state decoder requires one result row and one string stat
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   expect(decoder).toContain("JSON.parse(output)");
+  expect(decoder).toContain("value.success !== true");
+  expect(decoder).toContain("D1 JSON state query result set did not report success.");
   expect(decoder).toContain("D1 JSON state query returned invalid JSON");
   expect(decoder).toContain("if (Array.isArray(value.results))");
   expect(decoder).toContain("rows.length !== 1");
