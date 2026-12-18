@@ -16,8 +16,8 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
     confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع"),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
