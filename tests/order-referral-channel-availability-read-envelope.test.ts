@@ -7,8 +7,78 @@ import {
   LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
 } from "../src/lib/commerce/horizontal-referral-eligibility";
 import { loadOrderReferralChannelAvailability } from "../src/lib/commerce/order-referral-channel-availability-loader";
+import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
 import { resolveHorizontalReferralEligibilityEvidence } from "../src/lib/commerce/horizontal-referral-eligibility-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+
+test("verified-absent route preflight explicitly returns null intent bindings", async () => {
+  const orderId = "verified-absent-route-order";
+  const db = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            all: async () => ({
+              success: true,
+              results: [{
+                orderId,
+                orderStatus: "accepted",
+                orderMerchantId: "merchant-executor",
+                orderProductId: "product-1",
+                orderCanonicalProductId: null,
+                routeIntentCount: 0,
+                journeyCount: 0,
+                fulfilledEvidenceCount: 0,
+                resolvedEventCount: 0,
+                orderPendingEventCount: 0,
+                journeyEventCount: 0,
+                resolvedEventId: null,
+                orderPendingEventId: null,
+                journeyId: null,
+                sessionOrderId: null,
+                sessionStatus: null,
+                resolutionPolicyVersion: null,
+                startingRouteId: null,
+                terminalHopId: null,
+                pathSnapshotJson: null,
+                pathSnapshotSha256: null,
+                intentId: null,
+                intentOrderId: null,
+                intentRouteId: null,
+                intentJourneyId: null,
+                intentTerminalHopId: null,
+                intentSnapshotSha256: null,
+                hopId: null,
+                hopIndex: null,
+                routeId: null,
+                persistedRouteId: null,
+                stockoutEpisodeId: null,
+                predecessorHopId: null,
+                originalProductId: null,
+                originalMerchantId: null,
+                originalMerchantRole: null,
+                receivingProductId: null,
+                receivingMerchantId: null,
+                receivingMerchantRole: null,
+                canonicalProductId: null,
+                manufacturingYear: null,
+                routeStatus: null,
+              }],
+            }),
+          };
+        },
+      };
+    },
+  };
+  const result = await loadReferralV3HorizontalMerchantPreflight(
+    db as never,
+    orderId,
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("verified_absent");
+  expect(result.intentRouteId).toBeNull();
+  expect(result.intentTerminalHopId).toBeNull();
+});
 
 test("route availability does not interpret a failed intent read as a confirmed route-free order", async () => {
   const db = {
