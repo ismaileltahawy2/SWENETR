@@ -328,7 +328,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       || !origin.open_stockout_episode_id || origin.open_stockout_episode_id.trim() !== origin.open_stockout_episode_id
       || origin.verification_status !== "verified"
       || !origin.manufacturing_year || origin.manufacturing_year.trim() !== origin.manufacturing_year
-      || !Number.isSafeInteger(origin.fulfilled_sales) || origin.fulfilled_sales < 3) {
+      || !Number.isSafeInteger(origin.fulfilled_sales) || origin.fulfilled_sales < 3
+      || !Number.isSafeInteger(origin.open_order_count) || origin.open_order_count < 0) {
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون مخزون التاجر للهوية نفسها نافدًا بالكامل، مع وجود دورة نفاد مفتوحة وهوية موثقة و3 مبيعات مكتملة على الأقل." };
     }
 
