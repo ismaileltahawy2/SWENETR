@@ -211,9 +211,9 @@ describe("mission read models require confirmed D1 source rows", () => {
     );
     expect(source).toContain("readResults=await db.batch([");
     expect(source).toContain("readResults.length!==3");
-    expect(source).toContain("const mission=readResults[0].results[0] as MissionRow | undefined;");
-    expect(source).toContain("const tasks=readResults[1].results as TaskRow[];");
-    expect(source).toContain("const dependencyRows=readResults[2].results");
+    expect(source).toContain("const mission=missionResult.results[0] as MissionRow | undefined;");
+    expect(source).toContain("const tasks=taskResult.results as TaskRow[];");
+    expect(source).toContain("const dependencyRows=dependencyResult.results");
   });
 
 
