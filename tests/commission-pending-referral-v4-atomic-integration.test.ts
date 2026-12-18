@@ -216,6 +216,40 @@ test("V4 rejects horizontal eligibility snapshots whose digest or order binding 
   await expect(buildPendingReferralV4FulfillmentEvidence(badOrderBinding as never)).rejects.toThrow();
 });
 
+test("V4 keeps verified horizontal evidence usable while both vertical paths remain unverified", async () => {
+  const base = await presentRouteInput();
+  const unverifiedPath = (subjectId: string) => ({
+    evidence: {
+      state: "unverified" as const,
+      orderId: base.orderId,
+      subjectId,
+      source: "referral_tree_edges.role_bound",
+      evidenceIds: [],
+      beneficiaryIds: [],
+      snapshotDigest: null,
+      authoritativeComplete: false,
+    },
+    beneficiaryIdsRootToLeaf: [],
+    edgeIdsRootToLeaf: [],
+    ruleVersions: [],
+    edgeFactsRootToLeaf: [],
+  });
+  const input = {
+    ...base,
+    customerId: "customer-1",
+    merchantPath: unverifiedPath(base.merchantId),
+    customerPath: unverifiedPath("customer-1"),
+  };
+  const result = await buildPendingReferralV4FulfillmentEvidence(input as never);
+  expect(result.orderEvidence.verticalMerchant.state).toBe("unverified");
+  expect(result.orderEvidence.verticalCustomer.state).toBe("unverified");
+  expect(result.orderEvidence.horizontalMerchant.state).toBe("verified_present");
+  expect(result.verticalMerchantRecipients).toEqual([]);
+  expect(result.verticalCustomerRecipients).toEqual([]);
+  expect(result.horizontalMerchantRecipients).toEqual([{ id: "merchant-prior" }]);
+  expect(fulfillment).not.toContain("if (!merchantEvidenceComplete || !customerEvidenceComplete)");
+});
+
 test("V4 preserves a verified route while holding an unverified horizontal eligibility pool", async () => {
   const input = await presentRouteInput(
     "stockout_route_order_intents.accepted_order_preflight",
