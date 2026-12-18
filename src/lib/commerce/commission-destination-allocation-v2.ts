@@ -115,10 +115,12 @@ function addVerticalPath(
 ): void {
   if (amountMinor === 0) return;
   const result = distributeRegistrationReferralPool(BigInt(amountMinor), recipients.map((recipient) => recipient.id), treeRuleVersion);
-  result.shares.forEach((share) => lines.push({
-    sourceComponent: "vertical", destination, recipientId: share.userId, disposition: "reward", reason: "eligible_beneficiary",
-    amountMinor: Number(share.amount), depthFromRoot: share.depthFromRoot,
-  }));
+  result.shares.forEach((share) => {
+    if (share.amount > 0n) lines.push({
+      sourceComponent: "vertical", destination, recipientId: share.userId, disposition: "reward", reason: "eligible_beneficiary",
+      amountMinor: Number(share.amount), depthFromRoot: share.depthFromRoot,
+    });
+  });
   if (result.undistributed > 0n) pushSurplus(lines, "vertical", Number(result.undistributed), "fractional_remainder");
 }
 
