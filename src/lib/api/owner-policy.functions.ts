@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 
@@ -16,6 +17,7 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
