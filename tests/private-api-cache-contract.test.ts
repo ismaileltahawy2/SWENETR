@@ -1,8 +1,14 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 const source = (path: string) => readFileSync(join(import.meta.dir, "..", path), "utf8");
+
+const apiDirectory = join(import.meta.dir, "../src/lib/api");
+const apiSources = readdirSync(apiDirectory)
+  .filter((name) => name.endsWith(".functions.ts"))
+  .sort()
+  .map((name) => ({ name, content: readFileSync(join(apiDirectory, name), "utf8") }));
 
 function handlerBlock(api: string, name: string): string {
   const start = api.indexOf("export const " + name);
@@ -68,6 +74,35 @@ describe("private server-function response cache boundary", () => {
     for (const [path, name] of endpoints) {
       const block = handlerBlock(source(path), name);
       expect(block).toMatch(/setPrivateNoStore\(\)|Cache-Control.{0,40}private, no-store/);
+    }
+  });
+
+  test("every identity- or authority-bound GET handler opts out of shared caching", () => {
+    const privateMarkers = [
+      "currentUser(",
+      "requireConfiguredOwner(",
+      "requireAuthenticatedAgentReviewer(",
+    ];
+    const handlers: Array<{ file: string; name: string; source: string }> = [];
+    for (const file of apiSources) {
+      const declarations = [
+        ...file.content.matchAll(
+          /^export const ([A-Za-z0-9_]+)\\s*=\\s*createServerFn\\(\\{\\s*method:\\s*["']GET["']\\s*\\}\\)/gm,
+        ),
+      ];
+      for (const declaration of declarations) {
+        const start = declaration.index ?? -1;
+        const next = file.content.indexOf("\\nexport const ", start + declaration[0].length);
+        const handler = file.content.slice(start, next < 0 ? file.content.length : next);
+        if (privateMarkers.some((marker) => handler.includes(marker))) {
+          handlers.push({ file: file.name, name: declaration[1], source: handler });
+        }
+      }
+    }
+
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const handler of handlers) {
+      expect(handler.source, handler.file + ":" + handler.name).toContain("setPrivateNoStore()");
     }
   });
 
