@@ -827,6 +827,7 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
     routeIntentCount: 1, journeyCount: 1, fulfilledEvidenceCount: 0,
     resolvedEventCount: 1, orderPendingEventCount: 1, journeyEventCount: 2,
     resolvedEventId: "preflight-resolved-event", orderPendingEventId: "preflight-order-pending-event",
+    orderPendingEventJourneyId: "preflight-journey",
     journeyId: "preflight-journey", sessionOrderId: "preflight-order",
     sessionStatus: "order_pending", resolutionPolicyVersion: "preflight-policy-v1",
     startingRouteId: "preflight-route", terminalHopId: "preflight-hop",
