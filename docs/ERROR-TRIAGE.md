@@ -1895,3 +1895,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Updated the contract count to 51. The test remains in the focused D1 test command; it has not been run.
 - Commit: `a6d2c1a69b0c9fd8be40e9d311e2355c0873a275`.
 - This is a source/test contract correction only. No Bun, D1, Worker/HTTP-RPC, build, lint, typecheck, backup/restore, or Android verification was executed. The verification hold remains active.
+
+
+## 2026-12-18 — focused D1 security-contract inventory completion
+
+- Added `tests/server-function-same-origin-contract.test.ts`, `tests/http-rpc-transport-coverage.test.ts`, and `tests/private-api-cache-contract.test.ts` to `scripts/test-d1-local.sh` and to `tests/d1-focused-runner-inventory.test.ts`. These cover same-origin ordering across all API POST handlers, built server/client RPC ID parity, and private GET cache headers.
+- Static source parsing confirmed the same-origin contract expects the exact current count of 51 POST endpoints; all 51 expose the shared guard before sensitive operations. The focused D1 command contains 58 paths; all 21 required regression paths are present, no duplicate test paths exist, and no trigger-presence loop contains duplicate trigger names.
+- Commits: `a6d2c1a69b0c9fd8be40e9d311e2355c0873a275` (same-origin count correction), `8fa1f0b7e25af98511473c83012d27631a339c77` (security contracts required in inventory), and `79c2179fa5c0a9ec3ec0b7871c635620f15d1466` (security contracts included in D1 command).
+- Source inspection only. No test, D1, Worker/HTTP-RPC, build, lint, typecheck, backup/restore, or Android verification was executed. The verification hold remains active.
