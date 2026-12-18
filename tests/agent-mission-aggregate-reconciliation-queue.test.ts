@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, test } from "bun:test";
 import { reconcilePendingAgentMissionAggregates } from "../src/lib/agents/reconcile-pending-agent-mission-aggregates.server";
 
-function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSync?: boolean } = {}) {
+function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSync?: boolean; aggregateNeedsUpdate?: boolean } = {}) {
   let pending = [{
     mission_id: "mission:test",
     tenant_id: "tenant:test",
@@ -10,6 +10,7 @@ function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSy
   }];
   let attempts = 0;
   let deletes = 0;
+  let batchCalls = 0;
   const db = {
     prepare(sql: string) {
       let bound: unknown[] = [];
@@ -41,7 +42,8 @@ function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSy
       return statement;
     },
     async batch() {
-      if (options.supersedeDuringSync && pending[0]) {
+      batchCalls += 1;
+      if (options.supersedeDuringSync && pending[0] && batchCalls === 1) {
         pending[0].request_revision += 1;
       }
       if (options.failAggregateRead) {
@@ -51,8 +53,14 @@ function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSy
           { success: true, results: [] },
         ];
       }
+      if (batchCalls > 1) {
+        return [
+          { success: true, meta: { changes: 1 } },
+          { success: true, meta: { changes: 1 } },
+        ];
+      }
       return [
-        { success: true, results: [{ mission_id: "mission:test", status: "planning" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: options.aggregateNeedsUpdate ? "ready" : "planning" }] },
         { success: true, results: [] },
         { success: true, results: [] },
       ];
@@ -67,6 +75,13 @@ function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSy
 describe("durable mission aggregate reconciliation worker", () => {
   test("deletes a queue entry only after the aggregate is confirmed current", async () => {
     const fixture = queueDatabase();
+    const result = await reconcilePendingAgentMissionAggregates(fixture.db,{maxItems:5});
+    expect(result).toEqual({examined:1,reconciled:1,conflicts:0,pending:0});
+    expect(fixture.state()).toEqual({pending:0,attempts:0,deletes:1});
+  });
+
+  test("deletes a queue entry after an aggregate update is transactionally confirmed", async () => {
+    const fixture = queueDatabase({aggregateNeedsUpdate:true});
     const result = await reconcilePendingAgentMissionAggregates(fixture.db,{maxItems:5});
     expect(result).toEqual({examined:1,reconciled:1,conflicts:0,pending:0});
     expect(fixture.state()).toEqual({pending:0,attempts:0,deletes:1});
