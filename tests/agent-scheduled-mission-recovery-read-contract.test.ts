@@ -123,6 +123,23 @@ describe("scheduled mission recovery D1 read boundary", () => {
     )).rejects.toThrow("inconsistent tenant ownership");
   });
 
+  test("mission scheduling rejects dependency endpoints owned by another tenant", async () => {
+    await expect(dispatchReadyMissionTasks(
+      missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [] },
+        { success: true, results: [{
+          task_key: "task:test", depends_on_task_key: "dependency:other",
+          task_mission_id: "mission:test", task_tenant_id: "tenant:test",
+          prerequisite_mission_id: "mission:other", prerequisite_tenant_id: "tenant:other",
+        }] },
+      ]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    )).rejects.toThrow("inconsistent tenant ownership");
+  });
+
   test("mission scheduling fails closed when task selection is unconfirmed", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
