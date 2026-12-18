@@ -409,6 +409,7 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(preflight).toContain("row.persistedRouteId !== row.routeId");
   expect(v4Evidence).toContain("decision.stockoutEpisodeId !== route.hops[index]?.stockoutEpisodeId");
   expect(v4Evidence).toContain("decision.canonicalProductId !== input.canonicalProductId");
+  expect(v4Evidence).toContain("lastHop.receivingProductId !== input.orderProductId");
   expect(routeLoader).toContain("horizontalReferralEvidenceVerified:horizontal.evidenceVerified");
   expect(routeLoader).toContain("horizontalReferralEvidenceVerified:noOrphans && horizontal.evidenceVerified");
   expect(fulfillment).toContain('const horizontalState = !channelAvailability.horizontalReferralEvidenceVerified');
