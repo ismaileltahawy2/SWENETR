@@ -1838,3 +1838,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - A separate old run, `47900148105`, remains queued since 2026-12-07 on SHA `5dd89ee9ad4c0d4fa65debaf424990e7adad0588`. Its old `verify.yml` still contains enabled full-suite, D1, build, and HTTP/RPC steps. It has no job records yet, so it is not currently executing, but it must be cancelled before verification is re-enabled or the queue is considered clean.
 - The newer current-head run `50273589226` completed with conclusion `skipped`; that is not a test pass. No test, build, lint, typecheck, migration replay, Worker, or Android command was started during this review.
 - The GitHub connector available here is read-only for workflow runs. Browser cancellation was attempted but did not start because the TinyFish wallet balance was insufficient; manual cancellation in GitHub Actions or a funded browser session is required.
+
+
+## 2026-12-18 — focused D1 stockout regression inventory completion
+
+- The source-only review found that three newly authored stockout regressions were not invoked by the focused Bun suite inside `scripts/test-d1-local.sh`: lifetime-listing creation-lease exclusion/expiry, lifetime candidate attempt-cap behavior, and pending horizontal eligibility remaining bound to a closed historical route episode.
+- Added all three test files to the focused D1 Bun command. Added source-contract assertions in `tests/stockout-route-creation-lease.test.ts` so the three entries remain required.
+- Commits: `ed06b5fa87d6906943d76d3ccf64b5dac084c2fd` (D1 focused test inventory) and `84b1ab1a9ce197f3ae1f39cee838e735aee3ad60` (inventory regression contract).
+- This closes a test-inventory omission only; it does not establish runtime correctness. No tests, D1 migration replay, Worker/HTTP-RPC run, build, lint, typecheck, or Android verification was executed. The verification hold remains active; skipped workflows are not passes.
