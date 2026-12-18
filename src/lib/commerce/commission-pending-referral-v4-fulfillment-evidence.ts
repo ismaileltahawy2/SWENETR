@@ -16,6 +16,7 @@ const clean = (value: unknown): value is string =>
 
 export type PendingReferralV4FulfillmentEvidenceInput = {
   orderId: string;
+  orderProductId: string;
   merchantId: string;
   customerId: string | null;
   merchantPath: ReferralV3RoleAncestryResult;
@@ -72,7 +73,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       && /^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "")
       && evidence.evidenceIds.length > 0;
   };
-  if (!clean(input.orderId) || !clean(input.merchantId)
+  if (!clean(input.orderId) || !clean(input.orderProductId) || !clean(input.merchantId)
     || (input.customerId !== null && !clean(input.customerId))
     || (input.canonicalProductId !== null && !clean(input.canonicalProductId))
     || !validRolePath(input.merchantPath, input.merchantId)) {
@@ -325,6 +326,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || firstHop.routeId !== route.startingRouteId
       || firstHop.predecessorHopId !== null
       || lastHop.hopId !== route.terminalHopId
+      || lastHop.receivingProductId !== input.orderProductId
       || lastHop.receivingMerchantId !== input.merchantId
       || lastHop.canonicalProductId !== input.canonicalProductId
       || route.hops.some((hop, index) => !clean(hop.hopId) || !clean(hop.journeyId)
