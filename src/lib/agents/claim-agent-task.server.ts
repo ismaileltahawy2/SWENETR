@@ -66,6 +66,7 @@ export async function claimAgentTask(
     input.leaseDurationSeconds > 300
   ) return { status: "invalid_request" };
 
+  try {
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare(
     `SELECT t.task_id,t.mission_id,t.current_dispatch_id,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,t.not_before_epoch_seconds AS task_not_before_epoch_seconds,t.status AS task_status,
@@ -189,4 +190,7 @@ export async function claimAgentTask(
     leaseGeneration: persistedLease.lease_generation,
     expiresAtEpochSeconds: expiresAt,
   };
+  } catch {
+    return { status: "conflict" };
+  }
 }
