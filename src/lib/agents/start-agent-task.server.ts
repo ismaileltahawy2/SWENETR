@@ -61,6 +61,7 @@ export async function startAgentTask(
     return { status: "invalid_request" };
   }
 
+  try {
   const now = Math.floor(Date.now() / 1000);
   const tokenHash = await sha256Hex(input.leaseToken);
   const row = await db.prepare(
@@ -156,4 +157,7 @@ export async function startAgentTask(
     return { status: "rejected" };
   }
   return { status: "started", executionStartedAtEpochSeconds: now };
+  } catch {
+    return { status: "rejected" };
+  }
 }
