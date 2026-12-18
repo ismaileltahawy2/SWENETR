@@ -115,8 +115,8 @@ export function evaluateHorizontalReferralEligibility(
     return { eligible: false, reason: "stockout_episode_missing" };
   }
 
-  // Exhaustion remains in force until explicit restock closes this episode,
-  // even if a cancelled order temporarily restores reserved stock.
+  // Exhaustion remains attached to this immutable route episode after restock closes it.
+  // Cancellation stock restoration also cannot reset the captured episode's cursor.
   if (
     input.postStockoutEntitlementsInRouteEpisode
     >= MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS

@@ -24,7 +24,7 @@ export type HorizontalReferralEligibilityDecision = {
   canonicalProductId: string;
   priorFulfilledSales: number;
   stockAtDecision: number;
-  stockoutEpisodeId: string | null;
+  stockoutEpisodeId: string;
   entitlementCountBefore: number;
   entitlementSequence: number | null;
   eligible: boolean;
@@ -242,10 +242,10 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
   let evidence: Array<{
     merchantId:string;
     eligibility:{
-      stock:number;confirmedFulfilledSalesForExactProduct:number;stockoutEpisodeActive:boolean;
-      postStockoutEntitlementsInCurrentEpisode:number;productIdentityVerified:boolean;exactCanonicalProductMatch:boolean;
+      stock:number;confirmedFulfilledSalesForExactProduct:number;stockoutEpisodeBound:boolean;
+      postStockoutEntitlementsInRouteEpisode:number;productIdentityVerified:boolean;exactCanonicalProductMatch:boolean;
     };
-    priorFulfilledSales:number;stockAtDecision:number;stockoutEpisodeId:string|null;entitlementCountBefore:number;
+    priorFulfilledSales:number;stockAtDecision:number;stockoutEpisodeId:string;entitlementCountBefore:number;
   }>;
   try {
     evidence=await Promise.all(input.referrers.map(async(referrer)=>{
@@ -267,39 +267,38 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
          AND route_episode.canonical_product_id=?`,
     ).bind(referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId,
       routeHop.stockoutEpisodeId,referrer.merchantId,canonicalProductId)
-      .first<{prior_fulfilled_sales:number;stock_at_decision:number;route_episode_id:string;stockout_episode_id:string|null}>();
+      .first<{prior_fulfilled_sales:number;stock_at_decision:number;route_episode_id:string;stockout_episode_id:string}>();
     if (!state || state.route_episode_id!==routeHop.stockoutEpisodeId) {
       throw new Error("horizontal eligibility episode does not match its immutable route");
     }
-    // A closed route episode no longer owns an active post-stockout allowance.
-    // Do not substitute a newer open episode for this older route: its decisions
-    // belong to the stock state at this evaluation point, not a later cycle.
+    // The immutable route episode owns this entitlement cursor even after closure.
+    // Never substitute a newer open episode when a pending order settles later.
     const stockoutEpisodeId=state.stockout_episode_id;
-    const entitlementCount=stockoutEpisodeId
-      ? await input.db.prepare(
-          "SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) + (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) AS count",
-        ).bind(stockoutEpisodeId,stockoutEpisodeId).first<{count:number}>()
-      : {count:0};
-    if (!state || !Number.isSafeInteger(state.prior_fulfilled_sales) || state.prior_fulfilled_sales < 0
-      || !Number.isSafeInteger(state.stock_at_decision) || state.stock_at_decision < 0
-      || !Number.isSafeInteger(entitlementCount?.count ?? 0)
-      || (entitlementCount?.count ?? 0) < 0 || (entitlementCount?.count ?? 0) > 3) {
-      throw new Error("horizontal eligibility source state is incomplete or outside safe bounds");
+    if (!Number.isSafeInteger(state.prior_fulfilled_sales) || state.prior_fulfilled_sales < 0
+      || !Number.isSafeInteger(state.stock_at_decision) || state.stock_at_decision < 0) {
+      throw new Error("horizontal eligibility route source state is incomplete or outside safe bounds");
+    }
+    const entitlementCount=await input.db.prepare(
+      "SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) + (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) AS count",
+    ).bind(stockoutEpisodeId,stockoutEpisodeId).first<{count:number}>();
+    if (!entitlementCount || !Number.isSafeInteger(entitlementCount.count)
+      || entitlementCount.count < 0 || entitlementCount.count > 3) {
+      throw new Error("horizontal eligibility episode cursor is incomplete or outside safe bounds");
     }
     return {
       merchantId:referrer.merchantId,
       eligibility:{
         stock:state.stock_at_decision,
         confirmedFulfilledSalesForExactProduct:state.prior_fulfilled_sales,
-        stockoutEpisodeBound:stockoutEpisodeId!==null,
-        postStockoutEntitlementsInRouteEpisode:entitlementCount?.count ?? 0,
+        stockoutEpisodeBound:true,
+        postStockoutEntitlementsInRouteEpisode:entitlementCount.count,
         productIdentityVerified:true,
         exactCanonicalProductMatch:true,
       },
       priorFulfilledSales:state.prior_fulfilled_sales,
       stockAtDecision:state.stock_at_decision,
       stockoutEpisodeId,
-      entitlementCountBefore:entitlementCount?.count ?? 0,
+      entitlementCountBefore:entitlementCount.count,
     };
     }));
   } catch {
