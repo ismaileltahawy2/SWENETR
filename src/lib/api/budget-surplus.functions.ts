@@ -300,8 +300,8 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) return { ok: false as const, code: "unauthenticated" as const, message: "سجّل الدخول لتقديم طلب تصحيح." };
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
@@ -388,8 +388,8 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
     confirmationPhrase: z.literal("اعتماد تصحيح فائض الميزانية"),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
