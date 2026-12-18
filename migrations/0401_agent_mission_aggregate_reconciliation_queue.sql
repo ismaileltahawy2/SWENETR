@@ -1,5 +1,5 @@
 -- Durable retry queue for mission aggregate reconciliation after task transitions.
--- Enqueue is part of the same D1 batch as the task/lease/dispatch terminal write.
+-- Enqueue is part of the same D1 batch as every aggregate-affecting task transition.
 CREATE TABLE agent_mission_aggregate_reconciliation_queue (
   mission_id TEXT PRIMARY KEY REFERENCES agent_missions(mission_id),
   tenant_id TEXT NOT NULL CHECK(length(trim(tenant_id))>0),
