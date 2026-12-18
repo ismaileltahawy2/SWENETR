@@ -62,6 +62,21 @@ describe("scheduled mission recovery D1 read boundary", () => {
     expect(source).toContain("new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size");
   });
 
+  test("recovery summaries expose aggregate reconciliation still pending after task recovery", () => {
+    const tenantRecovery = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/recover-expired-mission-work.server.ts"),
+      "utf8",
+    );
+    const scheduledRecovery = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"),
+      "utf8",
+    );
+    expect(tenantRecovery).toContain("aggregateSyncPending: number");
+    expect(scheduledRecovery).toContain("aggregateSyncPending: number");
+    expect(tenantRecovery).toContain('if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;');
+    expect(scheduledRecovery).toContain('if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;');
+  });
+
   test("fails closed when D1 does not confirm candidate selection", async () => {
     await expect(runScheduledMissionRecovery(
       selectionDatabase({ success: false, results: [] }),
