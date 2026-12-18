@@ -180,7 +180,7 @@ describe("no-approval authorization authority snapshot migration", () => {
     const queryEnd = source.indexOf("LIMIT 1", queryStart);
     expect(queryStart).toBeGreaterThanOrEqual(0);
     expect(queryEnd).toBeGreaterThan(queryStart);
-    const query = source.slice(queryStart, queryEnd);
+    const initialQuery = source.slice(queryStart, queryEnd);
     for (const predicate of [
       "t.tenant_id=m.tenant_id",
       "d.task_id=t.task_id",
@@ -191,26 +191,45 @@ describe("no-approval authorization authority snapshot migration", () => {
       "l.dispatch_id=d.dispatch_id",
       "l.workload_id=e.workload_id",
       "g.workload_id=e.workload_id",
+      "c.capability_id=t.required_capability_id",
+      "p.workload_id=e.workload_id",
+      "p.grant_id=e.grant_id",
+      "g.tenant_id AS grant_tenant_id",
+      "p.tenant_id AS policy_tenant_id",
+    ]) expect(initialQuery).toContain(predicate);
+    for (const comparison of [
+      "row.grant_tenant_id !== row.tenant_id",
+      "row.grant_resource_type !== row.resource_type",
+      "row.grant_resource_id !== row.resource_id",
+      "row.grant_operation !== row.operation",
+      "row.grant_policy_version !== row.policy_version",
+      "row.policy_tenant_id !== row.tenant_id",
+      "row.policy_resource_type !== row.resource_type",
+      "row.policy_resource_id !== row.resource_id",
+      "row.policy_operation !== row.operation",
+    ]) expect(source).toContain(comparison);
+    const raceStart = source.indexOf("const liveAfterRace = await db.prepare(");
+    const raceEnd = source.indexOf("LIMIT 1", raceStart);
+    expect(raceStart).toBeGreaterThan(queryEnd);
+    expect(raceEnd).toBeGreaterThan(raceStart);
+    const liveQuery = source.slice(raceStart, raceEnd);
+    for (const predicate of [
       "g.tenant_id=t.tenant_id",
-      "g.capability_id=t.required_capability_id",
       "g.resource_type=e.resource_type",
       "g.resource_id=e.resource_id",
       "g.operation=e.operation",
       "g.policy_version=e.policy_version",
-      "c.capability_id=t.required_capability_id",
-      "p.workload_id=e.workload_id",
-      "p.grant_id=e.grant_id",
       "p.tenant_id=t.tenant_id",
-      "p.capability_id=t.required_capability_id",
       "p.resource_type=e.resource_type",
       "p.resource_id=e.resource_id",
       "p.operation=e.operation",
       "p.policy_version=e.policy_version",
-    ]) {
-      expect(query).toContain(predicate);
-    }
+      "t.assigned_agent_id=?",
+      "l.lease_generation=?",
+      "NOT EXISTS (SELECT 1 FROM agent_approval_records approval",
+    ]) expect(liveQuery).toContain(predicate);
+    expect(source).toContain("liveAfterRace?.valid === 1");
   });
-
   test("service contains unexpected crypto, D1, and reconciliation failures as integrity errors", () => {
     const boundaryComment = source.indexOf("Any unexpected crypto, D1 read");
     const outerTry = source.indexOf("try {", boundaryComment);
