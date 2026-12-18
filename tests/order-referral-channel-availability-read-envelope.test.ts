@@ -42,6 +42,56 @@ test("route availability does not interpret a failed intent read as a confirmed 
   expect(result.transactionAvailable).toBe(false);
 });
 
+test("vertical ancestry failure does not downgrade independently verified horizontal absence", async () => {
+  const db = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            all: async () => ({ success: true, results: [] }),
+            first: async () => ({ session_count: 0, evidence_count: 0 }),
+          };
+        },
+      };
+    },
+  };
+  const orderId = "independent-channel-order";
+  const merchantPath = {
+    evidence: {
+      state: "unverified", orderId, subjectId: "merchant-executor",
+      source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
+      evidenceIds: ["merchant-read-unverified"], beneficiaryIds: [],
+      snapshotDigest: null, authoritativeComplete: false,
+    },
+    beneficiaryIdsRootToLeaf: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+  };
+  const customerPath = {
+    evidence: {
+      state: "verified_absent", orderId, subjectId: "customer-1",
+      source: "referral_tree_edges.role_bound.customer.accepted_preflight",
+      evidenceIds: ["customer-absence"], beneficiaryIds: [],
+      snapshotDigest: "a".repeat(64), authoritativeComplete: true,
+    },
+    beneficiaryIdsRootToLeaf: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+  };
+  const result = await loadOrderReferralChannelAvailability(
+    db as never,
+    {
+      id: orderId, product_id: "product-1", canonical_product_id: null,
+      customer_user_id: "customer-1", referral_distribution_policy_version: "referral-distribution-v2",
+    },
+    "merchant-executor",
+    "order_pending",
+    undefined,
+    { merchant: merchantPath, customer: customerPath } as never,
+  );
+  expect(result.routeValid).toBe(true);
+  expect(result.evidenceVerified).toBe(false);
+  expect(result.horizontalReferralEvidenceVerified).toBe(true);
+  expect(result.horizontalReferralEligibilitySnapshotSha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(result.horizontalReferralEligibilityDecisions).toEqual([]);
+});
+
 test("fulfilled horizontal eligibility does not accept an unconfirmed empty ledger read", async () => {
   const snapshot = JSON.stringify({
     policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
@@ -351,6 +401,8 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(routeLoader).toContain("hopResult.success !== true || !Array.isArray(hopResult.results)");
   expect(eligibilityLoader).toContain("rows.success !== true || !Array.isArray(rows.results)");
   expect(routeLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
+  expect(routeLoader).toContain("horizontalReferralEvidenceVerified:horizontal.evidenceVerified");
+  expect(routeLoader).toContain("horizontalReferralEvidenceVerified:noOrphans && horizontal.evidenceVerified");
   expect(routeLoader).not.toContain("route.stockout_episode_id IS NOT NULL");
   expect(routeLoader).toContain("route_stockout_episode_id:string|null");
   expect(eligibilityLoader).toContain("stockoutEpisodeId: string | null");
