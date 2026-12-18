@@ -1047,7 +1047,7 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
       || source.verification_status !== "verified"
       || source.canonical_product_id !== predecessor.canonical_product_id
       || source.manufacturing_year !== predecessor.manufacturing_year
-      || source.fulfilled_sales < 3) {
+      || !Number.isSafeInteger(source.fulfilled_sales) || source.fulfilled_sales < 3) {
       return { ok: false as const, message: "لا يملك التاجر المرحلة السابقة أو أن المنتج الوسيط لا يستوفي شروط نفاد المخزون والهوية والمبيعات." };
     }
 
@@ -1079,8 +1079,8 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
       || route.canonical_product_id !== predecessor.canonical_product_id
       || route.manufacturing_year !== predecessor.manufacturing_year
       || !["restock_notified","listing_hidden"].includes(route.route_status)
-      || route.receiving_stock < 1 || route.receiving_status !== "active"
-      || route.receiving_deleted_at !== null) {
+      || !Number.isSafeInteger(route.receiving_stock) || route.receiving_stock < 1
+      || route.receiving_status !== "active" || route.receiving_deleted_at !== null) {
       return { ok: false as const, message: "حافة الإحالة الجديدة لا تطابق ملكية التاجر الوسيط أو هوية المنتج أو حالة المخزون." };
     }
 
