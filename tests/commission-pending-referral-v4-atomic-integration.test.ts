@@ -382,7 +382,7 @@ test("V4 verified-absent route evidence cannot upgrade an incomplete preflight",
   const orderId = "incomplete-route-absence";
   const merchantId = "merchant-incomplete";
   const input = {
-    orderId, merchantId, customerId: null,
+    orderId, orderProductId: "product-fixture", merchantId, customerId: null,
     merchantPath: {
       evidence: {
         state: "verified_absent", orderId, subjectId: merchantId,
