@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const routeApi = readFileSync(new URL("../src/lib/api/route.functions.ts", import.meta.url), "utf8");
 const routeSequenceMigration = readFileSync(new URL("../migrations/0109_stockout_route_sequence_guard.sql", import.meta.url), "utf8");
 const httpRpcHarness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
+const d1LocalHarness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 test("stockout referral creation validates every route, notification, terminal-state and sentinel result", () => {
   expect(routeApi).toContain("const expectedChanges = finalAttempt ? [1,1,1,1,1,0] : [1,1,1,1,0]");
@@ -133,4 +134,14 @@ test("stockout route creation uses the contiguous per-origin sequence and never 
   expect(thirdAttempt).toBeGreaterThan(secondAttempt);
   expect(httpRpcHarness.slice(secondAttempt, thirdAttempt)).toContain("rpc-product-stockout-receiver-h");
   expect(httpRpcHarness.slice(thirdAttempt, thirdAttempt + 800)).toContain("rpc-product-stockout-receiver-i");
+});
+
+
+test("D1 smoke verifies full lifetime route sequence, notification, and no-reuse predicates", () => {
+  expect(d1LocalHarness).toContain("SELECTCOUNT(*)+1FROMstockout_referral_routesWHEREoriginal_product_id=NEW.original_product_id");
+  expect(d1LocalHarness).toContain("receiving_merchant_id=NEW.receiving_merchant_id");
+  expect(d1LocalHarness).toContain("previous_route.attempt_no=NEW.attempt_no-1");
+  expect(d1LocalHarness).toContain("previous_route.route_status='restock_notified'");
+  expect(d1LocalHarness).toContain("existing.original_product_id=NEW.original_product_id");
+  expect(d1LocalHarness).toContain("existing.attempt_no=NEW.attempt_no");
 });

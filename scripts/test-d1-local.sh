@@ -1321,6 +1321,29 @@ for SPEC in "trg_stockout_route_sequential_attempt|original_product_id" "trg_sto
   fi
 done
 
+# Require the full lifetime route-attempt and recipient-reuse predicates, not just trigger names.
+ROUTE_SEQUENCE_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_sequential_attempt';")"
+for REQUIRED_SQL in "SELECTCOUNT(*)+1FROMstockout_referral_routesWHEREoriginal_product_id=NEW.original_product_id" "receiving_merchant_id=NEW.receiving_merchant_id"; do
+  contains_sql_fragment "$ROUTE_SEQUENCE_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: lifetime route sequence guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+ROUTE_NOTIFICATION_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_next_attempt_requires_notification';")"
+for REQUIRED_SQL in "previous_route.attempt_no=NEW.attempt_no-1" "previous_route.route_status='restock_notified'"; do
+  contains_sql_fragment "$ROUTE_NOTIFICATION_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: lifetime route notification guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+ROUTE_REPLACEMENT_GUARD_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_reject_replacement';")"
+for REQUIRED_SQL in "existing.original_product_id=NEW.original_product_id" "existing.attempt_no=NEW.attempt_no"; do
+  contains_sql_fragment "$ROUTE_REPLACEMENT_GUARD_SQL" "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: append-only lifetime route guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # 0120 route/order evidence protections must survive the later journey-column extension.
 for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_intent_immutable trg_stockout_route_intent_no_delete trg_stockout_route_fulfilled_evidence_valid_insert trg_stockout_route_fulfilled_evidence_immutable trg_stockout_route_fulfilled_evidence_no_delete; do
   EVIDENCE_TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
