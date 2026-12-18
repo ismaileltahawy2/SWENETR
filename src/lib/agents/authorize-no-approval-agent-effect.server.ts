@@ -310,28 +310,28 @@ export async function authorizeNoApprovalAgentEffect(
           results.some(result => (result.meta?.changes ?? 0) !== 1)) {
         return { status: "conflict" };
       }
-  } catch {
-    const raced = await db.prepare(
-      `SELECT authorization.authorization_id,authorization.effect_id,
-          authorization.workload_id,authorization.agent_id,authorization.lease_id,
-          authorization.lease_generation,authorization.grant_id,authorization.policy_decision_id,
-          authorization.effect_sha256,authorization.payload_sha256,authorization.idempotency_key,effect.status
-       FROM agent_effect_no_approval_authorizations authorization
-       JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
-       WHERE authorization.effect_id=? OR authorization.idempotency_key=? LIMIT 1`,
-    ).bind(input.effectId,input.idempotencyKey).first<ExistingAuthorizationRow>();
-    if (raced && liveAuthority && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
-        raced.agent_id===principal.agentId && raced.lease_id===input.leaseId &&
-        raced.lease_generation===input.leaseGeneration && raced.grant_id===row.grant_id &&
-        raced.policy_decision_id===row.policy_decision_id && raced.effect_sha256===row.effect_sha256 &&
-        raced.payload_sha256===row.payload_sha256 && raced.idempotency_key===input.idempotencyKey &&
-        raced.status==="authorized") {
-      return { status: "already_authorized", effectId: row.effect_id, authorizationId: raced.authorization_id };
+    } catch {
+      const raced = await db.prepare(
+        `SELECT authorization.authorization_id,authorization.effect_id,
+            authorization.workload_id,authorization.agent_id,authorization.lease_id,
+            authorization.lease_generation,authorization.grant_id,authorization.policy_decision_id,
+            authorization.effect_sha256,authorization.payload_sha256,authorization.idempotency_key,effect.status
+         FROM agent_effect_no_approval_authorizations authorization
+         JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
+         WHERE authorization.effect_id=? OR authorization.idempotency_key=? LIMIT 1`,
+      ).bind(input.effectId,input.idempotencyKey).first<ExistingAuthorizationRow>();
+      if (raced && liveAuthority && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
+          raced.agent_id===principal.agentId && raced.lease_id===input.leaseId &&
+          raced.lease_generation===input.leaseGeneration && raced.grant_id===row.grant_id &&
+          raced.policy_decision_id===row.policy_decision_id && raced.effect_sha256===row.effect_sha256 &&
+          raced.payload_sha256===row.payload_sha256 && raced.idempotency_key===input.idempotencyKey &&
+          raced.status==="authorized") {
+        return { status: "already_authorized", effectId: row.effect_id, authorizationId: raced.authorization_id };
+      }
+      return { status: "conflict" };
     }
-    return { status: "conflict" };
-  }
 
-  return { status: "authorized", effectId: row.effect_id, authorizationId };
+    return { status: "authorized", effectId: row.effect_id, authorizationId };
   } catch {
     return { status: "integrity_error" };
   }
