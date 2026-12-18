@@ -37,6 +37,8 @@ type PreflightRow = {
   hopId: string | null;
   hopIndex: number | null;
   routeId: string | null;
+  persistedRouteId: string | null;
+  stockoutEpisodeId: string | null;
   predecessorHopId: string | null;
   originalProductId: string | null;
   originalMerchantId: string | null;
@@ -64,6 +66,7 @@ export type ReferralV3HorizontalMerchantPreflightResult = {
     journeyId: string;
     predecessorHopId: string | null;
     routeId: string;
+    stockoutEpisodeId: string | null;
   })[];
 };
 
@@ -126,6 +129,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         i.journey_id AS intentJourneyId, i.terminal_hop_id AS intentTerminalHopId,
         i.path_snapshot_sha256 AS intentSnapshotSha256,
         h.id AS hopId, h.hop_index AS hopIndex, h.route_id AS routeId,
+        route.id AS persistedRouteId, route.stockout_episode_id AS stockoutEpisodeId,
         h.predecessor_hop_id AS predecessorHopId,
         h.original_product_id AS originalProductId, h.original_merchant_id AS originalMerchantId,
         origin_user.role AS originalMerchantRole,
@@ -137,6 +141,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       LEFT JOIN stockout_route_chain_sessions s ON s.order_id=o.id
       LEFT JOIN stockout_route_order_intents i ON i.order_id=o.id
       LEFT JOIN stockout_route_chain_hops h ON h.journey_id=s.id
+      LEFT JOIN stockout_referral_routes route ON route.id=h.route_id
       LEFT JOIN users origin_user ON origin_user.id=h.original_merchant_id
       LEFT JOIN users receiver_user ON receiver_user.id=h.receiving_merchant_id
       WHERE o.id=? AND o.status='accepted' AND o.merchant_id=?
@@ -198,7 +203,9 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     const hops = rows.map((row) => {
       if (!clean(row.hopId) || !Number.isSafeInteger(row.hopIndex)
-        || !clean(row.routeId) || !clean(row.originalProductId)
+        || !clean(row.routeId) || row.persistedRouteId !== row.routeId
+        || (row.stockoutEpisodeId !== null && !clean(row.stockoutEpisodeId))
+        || !clean(row.originalProductId)
         || !clean(row.originalMerchantId) || row.originalMerchantRole !== "merchant"
         || !clean(row.receivingProductId) || !clean(row.receivingMerchantId)
         || row.receivingMerchantRole !== "merchant" || !clean(row.canonicalProductId)
@@ -208,6 +215,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       return {
         hopId: row.hopId, journeyId: first.journeyId!,
         predecessorHopId: row.predecessorHopId, routeId: row.routeId,
+        stockoutEpisodeId: row.stockoutEpisodeId,
         hopIndex: row.hopIndex!, originalProductId: row.originalProductId,
         originalMerchantId: row.originalMerchantId, receivingProductId: row.receivingProductId,
         receivingMerchantId: row.receivingMerchantId, canonicalProductId: row.canonicalProductId,
