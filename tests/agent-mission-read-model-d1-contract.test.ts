@@ -47,7 +47,22 @@ describe("mission read models require confirmed D1 source rows", () => {
   });
   test("aggregate synchronization refuses an incomplete write batch without an audit result", async () => {
     const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
+      { success: true, results: [{
+        task_id: "task:test", task_key: "task:test", status: "running",
+        not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
+      }] },
       { success: true, results: [] },
+    ]);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(2);
+  });
+
+  test("aggregate synchronization refuses an unconfirmed task read before any write", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", status: "running" }] },
+      { success: false, results: [] },
       { success: true, results: [] },
     ]);
     expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
@@ -55,21 +70,15 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(fixture.batchCalls()).toBe(1);
   });
 
-  test("aggregate synchronization refuses an unconfirmed task read before any write", async () => {
-    const fixture = makeDatabase([{ success: false, results: [] }]);
-    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
-      .toEqual({ status: "conflict" });
-    expect(fixture.batchCalls()).toBe(0);
-  });
-
   test("aggregate synchronization refuses an unconfirmed dependency read before any write", async () => {
     const fixture = makeDatabase([
+      { success: true, results: [{ mission_id: "mission:test", status: "running" }] },
       { success: true, results: [] },
       { success: false, results: [] },
     ]);
     expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
       .toEqual({ status: "conflict" });
-    expect(fixture.batchCalls()).toBe(0);
+    expect(fixture.batchCalls()).toBe(1);
   });
 
   test("mission progress reads mission, tasks and dependencies in one confirmed D1 batch", async () => {
