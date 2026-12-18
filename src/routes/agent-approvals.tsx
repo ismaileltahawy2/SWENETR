@@ -74,7 +74,9 @@ function HumanAgentApprovalsPage() {
     try {
       const result = await readMyAgentTaskReviewDetail({ data: { taskId } });
       if (result.status !== "available") {
-        setError("لم تعد تفاصيل هذه المهمة متاحة ضمن صلاحيات المراجعة الحالية.");
+        setError(result.status === "conflict"
+          ? "تعذر تحميل تفاصيل المهمة بسبب تعارض مؤقت في القراءة."
+          : "لم تعد تفاصيل هذه المهمة متاحة ضمن صلاحيات المراجعة الحالية.");
         return;
       }
       setTaskReviewDetail(result.detail);
