@@ -145,4 +145,15 @@ describe("mission read models require confirmed D1 source rows", () => {
       "mission:test",
     )).toEqual({ status: "conflict" });
   });
+
+  test("aggregate synchronization catches failures from both the write and acknowledgement-recovery read", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/sync-agent-mission-aggregate.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("async function syncAgentMissionAggregateInternal(");
+    expect(source).toContain("return await syncAgentMissionAggregateInternal(db,tenantId,missionId);");
+    expect(source).toContain('catch {\n    return {status:"conflict"};\n  }');
+  });
+
 });
