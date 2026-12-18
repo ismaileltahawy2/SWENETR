@@ -30,9 +30,9 @@ export interface AgentTaskReviewInboxItem {
 
 export type AgentTaskReviewInboxResult =
   | { readonly status: "available"; readonly items: readonly AgentTaskReviewInboxItem[] }
-  | { readonly status: "not_authorized" | "invalid_request" };
+  | { readonly status: "not_authorized" | "invalid_request" | "conflict" };
 
-export async function readAgentTaskReviewInbox(
+async function readAgentTaskReviewInboxInternal(
   db: D1Database,
   reviewer: AgentTaskReviewInboxReviewer,
   options: { readonly limit?: number; readonly nowEpochSeconds?: number } = {},
@@ -92,4 +92,18 @@ export async function readAgentTaskReviewInbox(
       age_seconds: Math.max(0, now - item.updated_at_epoch_seconds),
     })),
   };
+}
+
+
+/** Converts unexpected D1 and persisted-row processing failures into a closed result. */
+export async function readAgentTaskReviewInbox(
+  db: D1Database,
+  reviewer: AgentTaskReviewInboxReviewer,
+  options: { readonly limit?: number; readonly nowEpochSeconds?: number } = {},
+): Promise<AgentTaskReviewInboxResult> {
+  try {
+    return await readAgentTaskReviewInboxInternal(db, reviewer, options);
+  } catch {
+    return { status: "conflict" };
+  }
 }
