@@ -1,8 +1,8 @@
 -- Bind each referral route to the exact merchant/canonical stockout episode
 -- that authorized it. Historical rows are associated only when their creation
--- timestamp falls inside an episode's observed lifetime. A uniquely backfillable
--- open episode is used for legacy rows; ambiguous rows remain NULL and force
--- restock closure to fail closed instead of guessing which cycle owns the route.
+-- timestamp falls inside an episode's observed lifetime. Rows outside every
+-- observed lifetime remain NULL, even when one episode happens to be open now;
+-- settlement and restock must never infer a historical route's episode.
 ALTER TABLE stockout_referral_routes
   ADD COLUMN stockout_episode_id TEXT REFERENCES merchant_product_stockout_episodes(id);
 
@@ -16,18 +16,8 @@ SET stockout_episode_id=(
   FROM merchant_product_stockout_episodes episode
   WHERE episode.merchant_id=stockout_referral_routes.original_merchant_id
     AND episode.canonical_product_id=stockout_referral_routes.canonical_product_id
-    AND (
-      (
-        datetime(episode.opened_at)<=datetime(stockout_referral_routes.created_at)
-        AND (episode.closed_at IS NULL OR datetime(episode.closed_at)>=datetime(stockout_referral_routes.created_at))
-      )
-      OR (
-        episode.status='open'
-        AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes only_episode
-             WHERE only_episode.merchant_id=stockout_referral_routes.original_merchant_id
-               AND only_episode.canonical_product_id=stockout_referral_routes.canonical_product_id)=1
-      )
-    )
+    AND datetime(episode.opened_at)<=datetime(stockout_referral_routes.created_at)
+    AND (episode.closed_at IS NULL OR datetime(episode.closed_at)>=datetime(stockout_referral_routes.created_at))
 );
 
 CREATE TRIGGER trg_stockout_route_immutable
