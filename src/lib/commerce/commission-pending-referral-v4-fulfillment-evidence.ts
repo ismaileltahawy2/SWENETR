@@ -75,6 +75,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   };
   if (!clean(input.orderId) || !clean(input.orderProductId) || !clean(input.merchantId)
     || (input.customerId !== null && !clean(input.customerId))
+    || (input.customerId === null && input.customerPath !== null)
     || (input.canonicalProductId !== null && !clean(input.canonicalProductId))
     || typeof input.horizontalEvidenceVerified !== "boolean"
     || !validRolePath(input.merchantPath, input.merchantId)) {
