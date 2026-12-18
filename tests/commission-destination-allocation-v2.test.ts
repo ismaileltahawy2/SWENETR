@@ -167,6 +167,20 @@ test("excludes both transaction principals from Association rewards while preser
     .map(line => line.recipientId)).toEqual(["association-eligible"]);
 });
 
+test("rejects transaction-principal candidates when Association evidence is non-present", () => {
+  const unverified = base();
+  unverified.associationState = "unverified";
+  unverified.associationMerchantIds = [unverified.sellerMerchantId, unverified.customerId];
+  expect(() => buildCommissionDestinationPlanV2(unverified))
+    .toThrow("unverified Association evidence cannot carry beneficiary candidates");
+
+  const absent = base();
+  absent.associationState = "verified_absent";
+  absent.associationMerchantIds = [absent.sellerMerchantId, absent.customerId];
+  expect(() => buildCommissionDestinationPlanV2(absent))
+    .toThrow("verified-absent Association evidence cannot carry beneficiary candidates");
+});
+
 test("rejects verified-present Association evidence with no source candidates", () => {
   const input = base();
   input.associationMerchantIds = [];
