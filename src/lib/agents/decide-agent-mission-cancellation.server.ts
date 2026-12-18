@@ -52,7 +52,7 @@ const digest = async (value: string): Promise<string> => {
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 };
 
-export async function decideAgentMissionCancellation(
+async function decideAgentMissionCancellationInternal(
   db: D1Database,
   reviewer: VerifiedMissionCancellationReviewer,
   input: DecideAgentMissionCancellationInput,
@@ -217,3 +217,17 @@ export async function decideAgentMissionCancellation(
   }
   return {status:"decided",decisionId,decision:input.decision,requestId:input.requestId};
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function decideAgentMissionCancellation(
+  db: D1Database,
+  reviewer: VerifiedMissionCancellationReviewer,
+  input: DecideAgentMissionCancellationInput,
+): Promise<DecideAgentMissionCancellationResult> {
+  try {
+    return await decideAgentMissionCancellationInternal(db,reviewer,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+
