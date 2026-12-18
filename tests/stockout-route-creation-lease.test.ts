@@ -77,6 +77,7 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(handler).toContain("unixepoch()+120");
   expect(handler).toContain("finally {");
   expect(handler).toContain("leaseClaim.meta?.changes ?? 0");
+  expect(d1Harness).toContain('PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"');
   expect(d1Harness).toContain("ROUTE_CREATION_LEASE_SQL");
   expect(d1Harness).toContain("idx_stockout_referral_creation_leases_expiry");
 });

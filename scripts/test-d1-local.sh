@@ -1296,7 +1296,7 @@ for REQUIRED_SQL in "PRIMARY KEY(original_product_id)" "stockout_episode_idTEXTN
   }
 done
 # Lease ownership is per original listing, not per restock episode.
-ROUTE_LEASE_API="$(grep -F 'DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()' "$ROOT/src/lib/api/route.functions.ts" || true)"
+ROUTE_LEASE_API="$(grep -F 'DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()' "$PROJECT_ROOT/src/lib/api/route.functions.ts" || true)"
 printf '%s' "$ROUTE_LEASE_API" | grep -Fq 'original_product_id=? AND expires_at<=unixepoch()' || {
   echo "D1 smoke check failed: expired lease cleanup is not lifetime-listing scoped" >&2
   exit 1
