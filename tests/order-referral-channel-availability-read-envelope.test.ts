@@ -11,73 +11,109 @@ import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/r
 import { resolveHorizontalReferralEligibilityEvidence } from "../src/lib/commerce/horizontal-referral-eligibility-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
-test("verified-absent route preflight explicitly returns null intent bindings", async () => {
-  const orderId = "verified-absent-route-order";
-  const db = {
+const verifiedAbsentRouteRow = {
+  orderId: "verified-absent-route-order",
+  orderStatus: "accepted",
+  orderMerchantId: "merchant-executor",
+  orderProductId: "product-1",
+  orderCanonicalProductId: null,
+  routeIntentCount: 0,
+  journeyCount: 0,
+  fulfilledEvidenceCount: 0,
+  resolvedEventCount: 0,
+  orderPendingEventCount: 0,
+  journeyEventCount: 0,
+  resolvedEventId: null,
+  orderPendingEventId: null,
+  journeyId: null,
+  sessionOrderId: null,
+  sessionStatus: null,
+  resolutionPolicyVersion: null,
+  startingRouteId: null,
+  terminalHopId: null,
+  pathSnapshotJson: null,
+  pathSnapshotSha256: null,
+  intentId: null,
+  intentOrderId: null,
+  intentRouteId: null,
+  intentJourneyId: null,
+  intentTerminalHopId: null,
+  intentSnapshotSha256: null,
+  hopId: null,
+  hopIndex: null,
+  routeId: null,
+  persistedRouteId: null,
+  stockoutEpisodeId: null,
+  predecessorHopId: null,
+  originalProductId: null,
+  originalMerchantId: null,
+  originalMerchantRole: null,
+  receivingProductId: null,
+  receivingMerchantId: null,
+  receivingMerchantRole: null,
+  canonicalProductId: null,
+  manufacturingYear: null,
+  routeStatus: null,
+};
+
+function verifiedAbsentRouteDb(row: Record<string, unknown>) {
+  return {
     prepare() {
       return {
         bind() {
           return {
-            all: async () => ({
-              success: true,
-              results: [{
-                orderId,
-                orderStatus: "accepted",
-                orderMerchantId: "merchant-executor",
-                orderProductId: "product-1",
-                orderCanonicalProductId: null,
-                routeIntentCount: 0,
-                journeyCount: 0,
-                fulfilledEvidenceCount: 0,
-                resolvedEventCount: 0,
-                orderPendingEventCount: 0,
-                journeyEventCount: 0,
-                resolvedEventId: null,
-                orderPendingEventId: null,
-                journeyId: null,
-                sessionOrderId: null,
-                sessionStatus: null,
-                resolutionPolicyVersion: null,
-                startingRouteId: null,
-                terminalHopId: null,
-                pathSnapshotJson: null,
-                pathSnapshotSha256: null,
-                intentId: null,
-                intentOrderId: null,
-                intentRouteId: null,
-                intentJourneyId: null,
-                intentTerminalHopId: null,
-                intentSnapshotSha256: null,
-                hopId: null,
-                hopIndex: null,
-                routeId: null,
-                persistedRouteId: null,
-                stockoutEpisodeId: null,
-                predecessorHopId: null,
-                originalProductId: null,
-                originalMerchantId: null,
-                originalMerchantRole: null,
-                receivingProductId: null,
-                receivingMerchantId: null,
-                receivingMerchantRole: null,
-                canonicalProductId: null,
-                manufacturingYear: null,
-                routeStatus: null,
-              }],
-            }),
+            all: async () => ({ success: true, results: [row] }),
           };
         },
       };
     },
   };
+}
+
+test("verified-absent route preflight explicitly returns null intent bindings", async () => {
   const result = await loadReferralV3HorizontalMerchantPreflight(
-    db as never,
-    orderId,
+    verifiedAbsentRouteDb(verifiedAbsentRouteRow) as never,
+    "verified-absent-route-order",
     "merchant-executor",
   );
   expect(result.evidence.state).toBe("verified_absent");
+  expect(result.intentId).toBeNull();
   expect(result.intentRouteId).toBeNull();
   expect(result.intentTerminalHopId).toBeNull();
+  expect(result.terminalHopId).toBeNull();
+});
+
+test("verified-absent route preflight rejects every residual session, intent, event, or hop binding", async () => {
+  const fields = [
+    "sessionOrderId", "sessionStatus", "resolutionPolicyVersion", "startingRouteId",
+    "terminalHopId", "pathSnapshotJson", "pathSnapshotSha256",
+    "intentId", "intentOrderId", "intentRouteId", "intentJourneyId",
+    "intentTerminalHopId", "intentSnapshotSha256",
+    "resolvedEventId", "orderPendingEventId",
+    "hopId", "hopIndex", "routeId", "persistedRouteId", "stockoutEpisodeId",
+    "predecessorHopId", "originalProductId", "originalMerchantId", "originalMerchantRole",
+    "receivingProductId", "receivingMerchantId", "receivingMerchantRole",
+    "canonicalProductId", "manufacturingYear", "routeStatus",
+  ];
+  for (const field of fields) {
+    const result = await loadReferralV3HorizontalMerchantPreflight(
+      verifiedAbsentRouteDb({ ...verifiedAbsentRouteRow, [field]: "unexpected-material" }) as never,
+      "verified-absent-route-order",
+      "merchant-executor",
+    );
+    expect(result.evidence.state).toBe("unverified");
+  }
+});
+
+test("verified-absent route preflight rejects missing or malformed order product identity", async () => {
+  for (const orderProductId of [null, "", " product-1"]) {
+    const result = await loadReferralV3HorizontalMerchantPreflight(
+      verifiedAbsentRouteDb({ ...verifiedAbsentRouteRow, orderProductId }) as never,
+      "verified-absent-route-order",
+      "merchant-executor",
+    );
+    expect(result.evidence.state).toBe("unverified");
+  }
 });
 
 test("route availability does not interpret a failed intent read as a confirmed route-free order", async () => {
