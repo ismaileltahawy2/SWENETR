@@ -1,0 +1,108 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+const migration = readFileSync(
+  join(import.meta.dir, "../migrations/0400_persist_no_approval_authorization_authority_snapshots.sql"),
+  "utf8",
+);
+const source = readFileSync(
+  join(import.meta.dir, "../src/lib/agents/authorize-no-approval-agent-effect.server.ts"),
+  "utf8",
+);
+
+function database() {
+  const db = new Database(":memory:");
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE agent_capability_grants (grant_id TEXT PRIMARY KEY);
+    CREATE TABLE agent_policy_decisions (decision_id TEXT PRIMARY KEY);
+    CREATE TABLE agent_effect_intents (
+      effect_id TEXT PRIMARY KEY,
+      grant_id TEXT NOT NULL REFERENCES agent_capability_grants(grant_id),
+      policy_decision_id TEXT NOT NULL REFERENCES agent_policy_decisions(decision_id)
+    );
+    CREATE TABLE agent_effect_no_approval_authorizations (
+      authorization_id TEXT PRIMARY KEY,
+      effect_id TEXT NOT NULL UNIQUE REFERENCES agent_effect_intents(effect_id),
+      workload_id TEXT NOT NULL,
+      agent_id TEXT NOT NULL,
+      lease_id TEXT NOT NULL,
+      lease_generation INTEGER NOT NULL,
+      effect_sha256 TEXT NOT NULL,
+      payload_sha256 TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      created_at_epoch_seconds INTEGER NOT NULL
+    );
+    CREATE TRIGGER trg_agent_effect_no_approval_authorization_no_update
+    BEFORE UPDATE ON agent_effect_no_approval_authorizations
+    BEGIN
+      SELECT RAISE(ABORT,'no-approval authorization evidence is immutable');
+    END;
+    INSERT INTO agent_capability_grants VALUES ('grant-1'),('grant-2');
+    INSERT INTO agent_policy_decisions VALUES ('policy-1'),('policy-2');
+    INSERT INTO agent_effect_intents VALUES
+      ('effect-1','grant-1','policy-1'),
+      ('effect-2','grant-2','policy-2');
+    INSERT INTO agent_effect_no_approval_authorizations VALUES
+      ('authorization-1','effect-1','workload-1','agent-1','lease-1',1,
+       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+       'idempotency-1',1);
+  `);
+  return db;
+}
+
+describe("no-approval authorization authority snapshot migration", () => {
+  test("backfills immutable grant and policy snapshots for existing authorization evidence", () => {
+    const db = database();
+    try {
+      db.exec(migration);
+      expect(db.query(`
+        SELECT grant_id,policy_decision_id
+        FROM agent_effect_no_approval_authorizations
+        WHERE authorization_id='authorization-1'
+      `).get()).toEqual({grant_id:"grant-1",policy_decision_id:"policy-1"});
+      expect(() => db.query(`
+        UPDATE agent_effect_no_approval_authorizations
+        SET grant_id='grant-2'
+        WHERE authorization_id='authorization-1'
+      `).run()).toThrow();
+    } finally {
+      db.close();
+    }
+  });
+
+  test("rejects missing or mismatched authority snapshots on new authorization rows", () => {
+    const db = database();
+    try {
+      db.exec(migration);
+      const insert = db.query(`
+        INSERT INTO agent_effect_no_approval_authorizations
+        (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,
+         effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds,
+         grant_id,policy_decision_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+      `);
+      const base = [
+        "authorization-2","effect-2","workload-2","agent-2","lease-2",1,
+        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "idempotency-2",2,
+      ] as const;
+      expect(() => insert.run(...base,"grant-1","policy-2")).toThrow();
+      expect(() => insert.run(...base,null,"policy-2")).toThrow();
+      expect(() => insert.run(...base,"grant-2","policy-2")).not.toThrow();
+    } finally {
+      db.close();
+    }
+  });
+
+  test("service persists and verifies the same immutable authority snapshots", () => {
+    expect(source).toContain("authorization.grant_id,authorization.policy_decision_id");
+    expect(source).toContain("grant_id,policy_decision_id,effect_sha256");
+    expect(source).toContain("row.grant_id");
+    expect(source).toContain("row.policy_decision_id");
+  });
+});
