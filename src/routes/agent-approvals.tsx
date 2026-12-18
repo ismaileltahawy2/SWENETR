@@ -53,6 +53,9 @@ function HumanAgentApprovalsPage() {
     setNotifications(inbox.notifications);
     const nextTaskReviews = taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : [];
     setTaskReviews(nextTaskReviews);
+    if (taskReviewInbox.status === "conflict") {
+      setError("تعذر تحميل قائمة المهام المعزولة بسبب تعارض مؤقت في القراءة.");
+    }
     if (selectedTaskReviewId && !nextTaskReviews.some((item) => item.task_id === selectedTaskReviewId)) {
       setSelectedTaskReviewId(null);
       setTaskReviewDetail(null);
@@ -103,6 +106,9 @@ function HumanAgentApprovalsPage() {
           setItems(result.items);
           setNotifications(inbox.notifications);
           setTaskReviews(taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : []);
+          if (taskReviewInbox.status === "conflict") {
+            setError("تعذر تحميل قائمة المهام المعزولة بسبب تعارض مؤقت في القراءة.");
+          }
         }
       })
       .catch(() => {
