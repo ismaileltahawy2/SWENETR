@@ -87,14 +87,18 @@ test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () 
   expect(spawnStart).toBeGreaterThanOrEqual(0);
   expect(spawnError).toBeGreaterThan(spawnStart);
   expect(spawnPoll).toBeGreaterThan(spawnError);
-  const finalizer = httpRpcHarness.slice(httpRpcHarness.lastIndexOf("} finally {"));
-  const proxyClose = finalizer.indexOf("await closeServer(responseDropProxy)");
+  const proxyCloseMarker = "await closeServer(responseDropProxy)";
+  const proxyClosePosition = httpRpcHarness.lastIndexOf(proxyCloseMarker);
+  const outerFinally = httpRpcHarness.lastIndexOf("} finally {", proxyClosePosition);
+  const finalizer = httpRpcHarness.slice(outerFinally);
+  const proxyClose = finalizer.indexOf(proxyCloseMarker);
   const workerStop = finalizer.indexOf('await stopChild(worker, "Local HTTP/RPC Worker")');
   const persistCleanup = finalizer.indexOf("rmSync(persistDir");
+  expect(outerFinally).toBeGreaterThanOrEqual(0);
   expect(proxyClose).toBeGreaterThanOrEqual(0);
   expect(workerStop).toBeGreaterThan(proxyClose);
   expect(persistCleanup).toBeGreaterThan(workerStop);
-  expect(finalizer).toContain("try {\\n    await closeServer");
-  expect(finalizer).toContain("} finally {\\n    try {\\n      await stopChild");
+  expect(finalizer).toContain("try {\n    await closeServer");
+  expect(finalizer).toContain("} finally {\n    try {\n      await stopChild");
 });
 
