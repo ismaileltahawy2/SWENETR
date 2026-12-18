@@ -1697,6 +1697,14 @@ for TRIGGER in trg_pending_horizontal_eligibility_insert_guard trg_horizontal_re
   }
 done
 
+# SQLite REPLACE bypasses ordinary product UPDATE/DELETE guards. Verify the
+# specialized open-episode INSERT guard retains its exact listing/episode join.
+require_trigger_sql_fragments trg_products_reject_replace_open_stockout_origin \
+  "JOIN merchant_product_stockout_episodes episode" \
+  "episode.merchant_id=existing.owner_id" \
+  "episode.canonical_product_id=existing.canonical_product_id" \
+  "episode.status='open'" \
+  "WHERE existing.id=NEW.id"
 
 # 0394 reasserts both terminal-restock guards and
 # bind them to the terminal route's still-open episode. Unbound legacy routes
