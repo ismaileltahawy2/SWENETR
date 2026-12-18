@@ -65,9 +65,13 @@ export async function readAgentMissionProgress(
        mission.requester_principal_id !== reader.principalId)) {
     return { status: "not_authorized" };
   }
-  const taskRows = tasks.results;
+  const taskRows = tasks.results as {
+    task_id:string; task_key:string; status:MissionTaskStatus;
+    not_before_epoch_seconds:number; deadline_epoch_seconds:number|null;
+  }[];
+  const dependencyRows = dependencies.results as {task_key:string;depends_on_task_key:string}[];
   const dependencyMap = new Map<string,string[]>();
-  for (const edge of dependencies.results as {task_key:string;depends_on_task_key:string}[]) {
+  for (const edge of dependencyRows) {
     const list = dependencyMap.get(edge.task_key) ?? [];
     list.push(edge.depends_on_task_key);
     dependencyMap.set(edge.task_key,list);
