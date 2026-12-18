@@ -178,8 +178,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
           evidenceIds: [queryEvidenceId], beneficiaryIds: [],
           snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
         },
-        journeyId: null, intentId: null, resolutionPolicyVersion: null,
-        startingRouteId: null, terminalHopId: null,
+        journeyId: null, intentId: null, intentRouteId: null, intentTerminalHopId: null,
+        resolutionPolicyVersion: null, startingRouteId: null, terminalHopId: null,
         pathSnapshotJson: null, pathSnapshotSha256: null,
         recipientIdsInJourneyOrder: [], hops: [],
       };
