@@ -97,6 +97,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), currency: z.string().regex(/^[A-Z]{3}$/).default("EGP"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
   try {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
@@ -245,6 +246,7 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
   currency: z.string().regex(/^[A-Z]{3}$/),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
   try {
   const user = await currentUser();
   if (!user || user.role !== "merchant") {
@@ -306,6 +308,7 @@ export const updateMerchantProductPrice = createServerFn({ method: "POST" }).val
 
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
   try {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
@@ -365,6 +368,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   note: z.string().trim().min(5).max(500),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
   try {
   const actor = await currentUser();
   const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
@@ -489,6 +493,7 @@ export const importAndApproveAllIso4217Currencies = createServerFn({ method: "PO
   confirmationPhrase: z.literal("اعتماد جميع عملات ISO 4217"),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
   try {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
