@@ -36,21 +36,21 @@ export async function readAgentMissionProgress(
   let readResults: Array<{success:boolean; results?:unknown[]}>;
   try {
     readResults = await db.batch([
-    db.prepare(
-      `SELECT mission_id,tenant_id,requester_principal_type,requester_principal_id,status
-       FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1`,
-    ).bind(missionId,reader.tenantId),
-    db.prepare(
-      `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
-       FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
-    ).bind(missionId),
-    db.prepare(
-      `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
-       FROM agent_task_dependencies edge
-       JOIN agent_tasks task ON task.task_id=edge.task_id
-       JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
-       WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
-    ).bind(missionId),
+      db.prepare(
+        `SELECT mission_id,tenant_id,requester_principal_type,requester_principal_id,status
+         FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1`,
+      ).bind(missionId,reader.tenantId),
+      db.prepare(
+        `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
+         FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
+      ).bind(missionId),
+      db.prepare(
+        `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
+         FROM agent_task_dependencies edge
+         JOIN agent_tasks task ON task.task_id=edge.task_id
+         JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
+         WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
+      ).bind(missionId),
     ]);
   } catch {
     return { status: "conflict" };
