@@ -3049,6 +3049,7 @@ bun test \
   tests/agent-cancellation-finalization-d1-migration.test.ts \
   tests/agent-effect-attempt-insert-guard-depth.test.ts \
   tests/agent-no-approval-authorization-d1-guards.test.ts \
+  tests/no-approval-authorization-authority-snapshot-migration.test.ts \
   tests/snapshotless-order-partial-cancellation.sqlite.test.ts \
   tests/partial-cancellation-zero-sentinel-guard.test.ts \
   tests/commission-default-closed-launch-gate.sqlite.test.ts \
