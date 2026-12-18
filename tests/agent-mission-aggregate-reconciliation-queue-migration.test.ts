@@ -59,6 +59,10 @@ describe("durable mission aggregate reconciliation queue migration 0401", () => 
         (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
         VALUES ('mission-1','tenant-2','wrong_owner',11)
       `).run()).toThrow(/tenant does not own mission/);
+      expect(() => db.query(`
+        UPDATE agent_mission_aggregate_reconciliation_queue
+        SET tenant_id='tenant-2' WHERE mission_id='mission-1'
+      `).run()).toThrow(/tenant does not own mission/);
       expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     } finally {
       db.close();
