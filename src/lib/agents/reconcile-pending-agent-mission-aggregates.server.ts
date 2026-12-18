@@ -1,7 +1,7 @@
 /**
  * Bounded worker for durable mission aggregate reconciliation requests.
  *
- * Queue entries are written in the same D1 batch as expired task transitions.
+ * Queue entries are written in the same D1 batch as aggregate-affecting task transitions.
  * A request is removed only after the mission aggregate is confirmed updated
  * or already current. Failures remain durable and accrue a bounded audit count.
  */
