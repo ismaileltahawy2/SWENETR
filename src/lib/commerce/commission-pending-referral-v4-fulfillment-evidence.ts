@@ -336,6 +336,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || lastHop.hopId !== route.terminalHopId
       || lastHop.receivingProductId !== input.orderProductId
       || lastHop.receivingMerchantId !== input.merchantId
+      || lastHop.receivingProductId !== input.orderProductId
       || lastHop.canonicalProductId !== input.canonicalProductId
       || route.hops.some((hop, index) => !clean(hop.hopId) || !clean(hop.journeyId)
         || !clean(hop.routeId) || (hop.stockoutEpisodeId !== null && !clean(hop.stockoutEpisodeId))
