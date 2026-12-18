@@ -1913,3 +1913,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Static re-scan confirmed all 50 detected POST handlers retain Same-Origin checks and 49/50 now set private, no-store; the sole excluded getGreeting handler is a stateless example response. The cache-contract test now explicitly covers the 21 corrected handlers.
 - No tests, lint, typecheck, build, D1 migration/replay, Worker/HTTP-RPC, or Android verification were run. These changes are authored but unexecuted. GitHub verify jobs remain skipped under the review hold; the required CircleCI approval context remains pending.
 - PR #238 remains Draft/open/unmerged. No merge, deployment, production migration, publication, or financial activation is authorized.
+
+## Private API cache-contract scanner repair — 2026-12-18
+
+- Review of the cache-boundary contract found its dynamic GET scanner had doubled backslashes in its regular-expression literal and doubled backslashes in the handler-boundary string. The newly added POST scanner repeated the same escaping defect. Those patterns could fail to enumerate declarations or could slice a whole file instead of one handler.
+- Corrected the GET and POST declaration regexes to use actual regex whitespace/parenthesis escapes and corrected both handler boundary lookups to use a newline separator. The POST contract now scans every exported POST handler and allows only the explicitly stateless example endpoint getGreeting to omit the private response-cache helper.
+- Static evaluation using the corrected expressions found 50 POST handlers, with 49 of them setting private, no-store and only example.functions.ts:getGreeting excluded. A separate scan found 29 GET handlers using direct authenticated/owner/reviewer markers; all 29 set private, no-store. This was source parsing, not a test-suite execution.
+- Contract scanner correction commit: 4dc1b914aad647e90a3a0ebc55093ac36e5611a2. Previous cache source/test checkpoint: 03fa5df7e04bea2bb7d679dd1cd79c9d44b8b856; latest docs commit will supersede these exact-head references.
+- No Bun tests, lint, typecheck, build, D1 migration/replay, Worker/HTTP-RPC, or Android verification were run. PR #238 remains Draft/open/unmerged and verification remains held.
