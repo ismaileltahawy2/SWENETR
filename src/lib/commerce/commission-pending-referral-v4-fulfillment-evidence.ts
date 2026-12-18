@@ -314,13 +314,21 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     const expectedRecipientIds = routeReferrers.map((item) => item.merchantId);
     const firstHop = route.hops[0];
     const lastHop = route.hops[route.hops.length - 1];
-    const requiredRouteEvidenceIds = [
+    const expectedRouteEvidenceIds = [
       "stockout-route-preflight:" + input.orderId,
       route.journeyId,
       route.intentId,
+      route.evidence.evidenceIds[3],
+      route.evidence.evidenceIds[4],
       ...route.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
     ];
-    if (canonicalRouteSnapshot !== route.pathSnapshotJson
+    if (route.evidence.evidenceIds[0] !== "stockout-route-preflight:" + input.orderId
+      || route.evidence.evidenceIds[1] !== route.journeyId
+      || route.evidence.evidenceIds[2] !== route.intentId
+      || !clean(route.evidence.evidenceIds[3])
+      || !clean(route.evidence.evidenceIds[4])
+      || route.evidence.evidenceIds.some((id, index) => id !== expectedRouteEvidenceIds[index])
+      || canonicalRouteSnapshot !== route.pathSnapshotJson
       || await sha256Hex(canonicalRouteSnapshot) !== route.pathSnapshotSha256
       || !firstHop || !lastHop
       || firstHop.routeId !== route.startingRouteId
@@ -337,7 +345,7 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || expectedRecipientIds.some((id, index) => id !== route.recipientIdsInJourneyOrder[index])
       || expectedRecipientIds.length !== route.evidence.beneficiaryIds.length
       || expectedRecipientIds.some((id, index) => id !== route.evidence.beneficiaryIds[index])
-      || requiredRouteEvidenceIds.some((id) => !route.evidence.evidenceIds.includes(id))) {
+      || expectedRouteEvidenceIds.length !== route.evidence.evidenceIds.length) {
       throw new TypeError("V4 route hops, terminal recipient, and evidence identifiers do not match the canonical journey snapshot");
     }
     if (!input.horizontalEvidenceVerified) {
