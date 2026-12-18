@@ -1489,16 +1489,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         try {
           merchantPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted");
           customerPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,customerUserId,"customer","accepted");
-          const merchantEvidenceComplete = merchantPath.evidence.authoritativeComplete
-            && merchantPath.evidence.orderId === order.id
-            && merchantPath.evidence.subjectId === user.id
-            && !!merchantPath.evidence.snapshotDigest;
-          const customerEvidenceComplete = customerPath.evidence.authoritativeComplete
-            && customerPath.evidence.orderId === order.id
-            && customerPath.evidence.subjectId === customerUserId
-            && !!customerPath.evidence.snapshotDigest;
-          if (!merchantEvidenceComplete || !customerEvidenceComplete) {
-            return {ok:false as const,message:"تعذر إثبات اكتمال سلسلة الإحالة الرأسية أو غيابها بشكل موثوق؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
+          if (merchantPath.evidence.orderId !== order.id
+            || merchantPath.evidence.subjectId !== user.id
+            || customerPath.evidence.orderId !== order.id
+            || customerPath.evidence.subjectId !== customerUserId) {
+            return {ok:false as const,message:"تعذر ربط أدلة الإحالة الرأسية بهوية الطلب وأطرافه؛ أوقفنا الإتمام للمراجعة دون إنشاء قيود مالية."};
           }
           verticalAncestryEvidence = {
             merchant:merchantPath,
