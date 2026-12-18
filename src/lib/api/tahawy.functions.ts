@@ -135,8 +135,8 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     try {
     const actor = await currentUser();
     if (!actor) {
@@ -597,8 +597,8 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor = await currentUser();
     if (!actor) return { ok:false as const, message:"سجّل الدخول أولًا لطلب مراجعة اختيار تجميع الطحاوي." };
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
@@ -701,8 +701,8 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
