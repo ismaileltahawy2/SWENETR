@@ -835,6 +835,7 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
     intentRouteId: "preflight-route", intentJourneyId: "preflight-journey",
     intentTerminalHopId: "preflight-hop", intentSnapshotSha256: digest,
     hopId: "preflight-hop", hopIndex: 1, routeId: "preflight-route",
+    persistedRouteId: "preflight-route", stockoutEpisodeId: null,
     predecessorHopId: null, originalProductId: "product-origin",
     originalMerchantId: "merchant-origin", originalMerchantRole: "merchant",
     receivingProductId: "product-executor", receivingMerchantId: "merchant-executor",
