@@ -60,7 +60,7 @@ test("HTTP/RPC seed fixtures fail closed unless authenticated fulfillment and st
   expect(httpRpcHarness).toContain("stockoutOrderInsertCount !== 4");
   expect(httpRpcHarness).toContain("stockoutCustomerColumnCount !== stockoutOrderInsertCount");
   expect(httpRpcHarness).toContain("stockoutVerifiedCustomerValueCount !== 13");
-  expect(httpRpcHarness).toContain('stockoutFixtureSnapshotState.includes("13|13|13")');
+  expect(httpRpcHarness).toContain('if (stockoutFixtureSnapshotState !== "13|13|13")');
 });
 test("HTTP/RPC legacy Seroval errors and HTTP status classes fail closed", () => {
   expect(httpRpcHarness).toContain("function classifyLegacyServerFunctionEnvelope");
@@ -145,7 +145,7 @@ test("HTTP/RPC JSON D1 state decoder requires one result row and one string stat
 
 test("HTTP/RPC post-fulfillment cancellation state uses strict JSON D1 scalar decoding", () => {
   const start = httpRpcHarness.indexOf("const fulfilledRouteCancellationState =");
-  const end = httpRpcHarness.indexOf("\n  if (!fulfilledRouteCancellationState", start);
+  const end = httpRpcHarness.indexOf("\n  if (fulfilledRouteCancellationState !==", start);
   const stateRead = httpRpcHarness.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
