@@ -44,29 +44,44 @@ export type PendingReferralV4FulfillmentEvidence = {
 export async function buildPendingReferralV4FulfillmentEvidence(
   input: PendingReferralV4FulfillmentEvidenceInput,
 ): Promise<PendingReferralV4FulfillmentEvidence> {
+  const validRolePath = (
+    path: ReferralV3RoleAncestryResult,
+    subjectId: string,
+  ): boolean => {
+    const evidence = path.evidence;
+    if (evidence.orderId !== input.orderId || evidence.subjectId !== subjectId
+      || !Array.isArray(evidence.evidenceIds) || !Array.isArray(evidence.beneficiaryIds)
+      || !Array.isArray(path.beneficiaryIdsRootToLeaf)
+      || evidence.beneficiaryIds.length !== path.beneficiaryIdsRootToLeaf.length
+      || evidence.beneficiaryIds.some((id, index) => id !== path.beneficiaryIdsRootToLeaf[index])) {
+      return false;
+    }
+    if (evidence.state === "unverified") {
+      return evidence.authoritativeComplete === false && evidence.snapshotDigest === null
+        && evidence.beneficiaryIds.length === 0 && path.beneficiaryIdsRootToLeaf.length === 0;
+    }
+    return evidence.authoritativeComplete === true
+      && /^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "");
+  };
   if (!clean(input.orderId) || !clean(input.merchantId)
     || (input.customerId !== null && !clean(input.customerId))
-    || input.merchantPath.evidence.orderId !== input.orderId
-    || input.merchantPath.evidence.subjectId !== input.merchantId
-    || !input.merchantPath.evidence.authoritativeComplete
-    || !/^[0-9a-f]{64}$/.test(input.merchantPath.evidence.snapshotDigest ?? "")) {
-    throw new TypeError("V4 fulfillment evidence lacks a complete order-bound merchant ancestry");
+    || !validRolePath(input.merchantPath, input.merchantId)) {
+    throw new TypeError("V4 fulfillment evidence lacks a valid order-bound merchant ancestry state");
   }
 
   const guestPrincipalId = "guest-order:" + input.orderId;
   let customerEvidence: ReferralV3Evidence;
   if (input.customerId) {
     const path = input.customerPath;
-    if (!path || path.evidence.orderId !== input.orderId
-      || path.evidence.subjectId !== input.customerId
-      || !path.evidence.authoritativeComplete
-      || !/^[0-9a-f]{64}$/.test(path.evidence.snapshotDigest ?? "")) {
-      throw new TypeError("V4 fulfillment evidence lacks a complete order-bound customer ancestry");
+    if (!path || !validRolePath(path, input.customerId)) {
+      throw new TypeError("V4 fulfillment evidence lacks a valid order-bound customer ancestry state");
     }
-    customerEvidence = {
-      ...path.evidence,
-      source: "referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound",
-    };
+    customerEvidence = path.evidence.state === "unverified"
+      ? { ...path.evidence }
+      : {
+          ...path.evidence,
+          source: "referral_tree_edges.role_bound.customer.accepted_preflight_vault_bound",
+        };
   } else {
     const evidenceId = "guest-customer-absence:" + input.orderId;
     const canonical = JSON.stringify({
@@ -87,10 +102,12 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     };
   }
 
-  const merchantEvidence: ReferralV3Evidence = {
-    ...input.merchantPath.evidence,
-    source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
-  };
+  const merchantEvidence: ReferralV3Evidence = input.merchantPath.evidence.state === "unverified"
+    ? { ...input.merchantPath.evidence }
+    : {
+        ...input.merchantPath.evidence,
+        source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
+      };
 
   if (!input.horizontalEvidenceVerified) {
     if (input.eligibilitySnapshotJson !== null || input.eligibilitySnapshotSha256 !== ""
