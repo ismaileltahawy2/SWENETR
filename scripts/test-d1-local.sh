@@ -3037,6 +3037,7 @@ contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
+  tests/agent-approval-full-lifetime-guards.test.ts \
   tests/agent-cancellation-finalization-d1-migration.test.ts \
   tests/agent-effect-attempt-insert-guard-depth.test.ts \
   tests/agent-no-approval-authorization-d1-guards.test.ts \
