@@ -102,6 +102,23 @@ test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () 
   expect(finalizer).toContain("} finally {\n    try {\n      await stopChild");
 });
 
+test("HTTP/RPC JSON D1 scalar decoder rejects malformed, multi-row, multi-column, and null results", () => {
+  const start = httpRpcHarness.indexOf("function runD1ScalarValue(");
+  const end = httpRpcHarness.indexOf("\nfunction runD1ScalarState(", start);
+  const decoder = httpRpcHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(decoder).toContain("JSON.parse(output)");
+  expect(decoder).toContain("D1 JSON scalar query returned invalid JSON");
+  expect(decoder).toContain("rows.length !== 1");
+  expect(decoder).toContain("D1 JSON scalar query expected exactly one result row");
+  expect(decoder).toContain("columns.length !== 1");
+  expect(decoder).toContain("D1 JSON scalar query expected exactly one result column");
+  expect(decoder).toContain("value === null || value === undefined");
+  expect(decoder).toContain("D1 JSON scalar query returned a null scalar.");
+  expect(decoder).toContain("return String(value)");
+});
+
 test("HTTP/RPC post-fulfillment cancellation state uses strict JSON D1 scalar decoding", () => {
   const start = httpRpcHarness.indexOf("const fulfilledRouteCancellationState =");
   const end = httpRpcHarness.indexOf("\n  if (!fulfilledRouteCancellationState", start);
