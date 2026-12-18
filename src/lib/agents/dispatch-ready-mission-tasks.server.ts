@@ -134,7 +134,7 @@ export async function dispatchReadyMissionTasks(
   }
   const mission = missionResult.results[0] as {mission_id:string;status:string} | undefined;
   if (!mission) return { status: "not_found" };
-  if (!["planning","ready","running","needs_human_review","succeeded","failed","cancelled","abstained"].includes(mission.status)) {
+  if (!["queued","planning","ready","running","needs_human_review","succeeded","failed","cancelled","abstained"].includes(mission.status)) {
     return { status: "conflict", summary: emptyMissionDispatchSummary(input.missionId) };
   }
   const tasks = taskResult.results as MissionSchedulerTask[];
