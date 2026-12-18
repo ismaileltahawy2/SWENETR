@@ -75,6 +75,7 @@ export async function dispatchAgentTask(
     return { status: "invalid_request" };
   }
 
+  try {
   const existingDispatch = await db.prepare(
     `SELECT dispatch_id,task_id,workload_id,expires_at_epoch_seconds,status
      FROM agent_task_dispatches WHERE idempotency_key=? LIMIT 1`,
@@ -257,4 +258,7 @@ export async function dispatchAgentTask(
   }
 
   return { status: "dispatched", dispatchId, expiresAtEpochSeconds: expiresAt };
+  } catch {
+    return { status: "conflict" };
+  }
 }
