@@ -1049,6 +1049,9 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     stock_at_decision: 10,
     stockout_episode_id: "db-episode",
     route_stockout_episode_id: "db-episode",
+    route_episode_id: "db-episode",
+    route_episode_merchant_id: "db-origin",
+    route_episode_canonical_product_id: "db-canonical",
     entitlement_count_before: 0,
     entitlement_sequence: 1,
     eligible: 1,
@@ -1111,14 +1114,18 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     snapshot_json: JSON.stringify(unboundDecision),
     stockout_episode_id: null,
     route_stockout_episode_id: null,
+    route_episode_id: null,
+    route_episode_merchant_id: null,
+    route_episode_canonical_product_id: null,
     entitlement_sequence: null,
   };
   const unbound = await loadReferralV3HorizontalMerchantEvidence(
     makeDb(row, unboundAllocation, unboundEligibilityRow),
     "db-order", "db-allocation", "db-executor",
   );
-  expect(unbound.evidence.state).toBe("unverified");
-  expect(unbound.evidence.authoritativeComplete).toBe(false);
+  expect(unbound.evidence.state).toBe("verified_present");
+  expect(unbound.evidence.authoritativeComplete).toBe(true);
+  expect(unbound.recipientIdsInJourneyOrder).toEqual(["db-origin"]);
 
   const wrongRoleDb = makeDb({ ...row, originalMerchantRole: "customer" });
   const wrongRole = await loadReferralV3HorizontalMerchantEvidence(
