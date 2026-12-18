@@ -40,3 +40,26 @@ test("HTTP/RPC currency fixture enrichment rejects partial snapshots and malform
   expect(helper).toContain("Could not parse product/order fixture VALUES tuple");
 });
 
+test("HTTP/RPC seed fixtures fail closed unless authenticated fulfillment and stockout identities are complete", () => {
+  const authStart = httpRpcHarness.indexOf("function assertAuthenticatedFulfillmentOrderFixtures");
+  const authEnd = httpRpcHarness.indexOf("\\nfunction addApprovedCurrencySnapshotToProductInserts", authStart);
+  const authHelper = httpRpcHarness.slice(authStart, authEnd);
+  expect(authStart).toBeGreaterThanOrEqual(0);
+  expect(authEnd).toBeGreaterThan(authStart);
+  expect(authHelper).toContain("values.length !== columns.length");
+  expect(authHelper).toContain("customer_user_id");
+  expect(authHelper).toContain("rpc-customer-a");
+  expect(authHelper).toContain("Missing authenticated customer identity in fulfillment fixtures");
+  expect(authHelper).toContain("rpc-order-fulfill-failure");
+  expect(authHelper).toContain("rpc-order-legacy-restatement-usd");
+  const authPreflight = httpRpcHarness.indexOf("assertAuthenticatedFulfillmentOrderFixtures(readFileSync(seedSqlPath");
+  const seedExecution = httpRpcHarness.indexOf("--file\", seedSqlPath", authPreflight);
+  expect(authPreflight).toBeGreaterThanOrEqual(0);
+  expect(seedExecution).toBeGreaterThan(authPreflight);
+  expect(httpRpcHarness).toContain("function addVerifiedCustomerIdentityToOrderInserts");
+  expect(httpRpcHarness).toContain("stockoutOrderInsertCount !== 4");
+  expect(httpRpcHarness).toContain("stockoutCustomerColumnCount !== stockoutOrderInsertCount");
+  expect(httpRpcHarness).toContain("stockoutVerifiedCustomerValueCount !== 13");
+  expect(httpRpcHarness).toContain("stockoutFixtureSnapshotState.includes(\\\"13|13|13\\\")");
+});
+
