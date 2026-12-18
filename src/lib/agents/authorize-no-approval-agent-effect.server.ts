@@ -57,12 +57,21 @@ interface NoApprovalEffectRow {
   workload_expires_at: number;
   agent_status: string;
   grant_status: string;
+  grant_tenant_id: string;
+  grant_resource_type: string;
+  grant_resource_id: string;
+  grant_operation: string;
+  grant_policy_version: string;
   grant_not_before: number;
   grant_expires_at: number;
   capability_status: string;
   capability_approval_class: string;
   policy_decision: string;
   policy_decision_version: string;
+  policy_tenant_id: string;
+  policy_resource_type: string;
+  policy_resource_id: string;
+  policy_operation: string;
   policy_created_at: number;
   policy_expires_at: number | null;
   approval_count: number;
@@ -127,8 +136,13 @@ export async function authorizeNoApprovalAgentEffect(
           w.expires_at_epoch_seconds AS workload_expires_at,a.lifecycle_state AS agent_status,
           g.status AS grant_status,g.not_before_epoch_seconds AS grant_not_before,
           g.expires_at_epoch_seconds AS grant_expires_at,
+          g.tenant_id AS grant_tenant_id,g.resource_type AS grant_resource_type,
+          g.resource_id AS grant_resource_id,g.operation AS grant_operation,
+          g.policy_version AS grant_policy_version,
           c.status AS capability_status,c.approval_class AS capability_approval_class,
           p.decision AS policy_decision,p.policy_version AS policy_decision_version,
+          p.tenant_id AS policy_tenant_id,p.resource_type AS policy_resource_type,
+          p.resource_id AS policy_resource_id,p.operation AS policy_operation,
           p.created_at_epoch_seconds AS policy_created_at,
           p.expires_at_epoch_seconds AS policy_expires_at,
           (SELECT COUNT(*) FROM agent_approval_records approval
@@ -151,15 +165,10 @@ export async function authorizeNoApprovalAgentEffect(
          AND d.grant_id=e.grant_id AND d.policy_decision_id=e.policy_decision_id
          AND l.task_id=t.task_id AND l.dispatch_id=d.dispatch_id
          AND l.workload_id=e.workload_id
-         AND g.workload_id=e.workload_id AND g.tenant_id=t.tenant_id
-         AND g.capability_id=t.required_capability_id
-         AND g.resource_type=e.resource_type AND g.resource_id=e.resource_id
-         AND g.operation=e.operation AND g.policy_version=e.policy_version
+         AND g.workload_id=e.workload_id
          AND c.capability_id=t.required_capability_id
          AND p.workload_id=e.workload_id AND p.grant_id=e.grant_id
-         AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
-         AND p.resource_type=e.resource_type AND p.resource_id=e.resource_id
-         AND p.operation=e.operation AND p.policy_version=e.policy_version
+         AND p.capability_id=t.required_capability_id
        LIMIT 1`,
     ).bind(input.effectId,input.leaseId,principal.workloadId,input.leaseGeneration,
       principal.agentId,principal.agentId).first<NoApprovalEffectRow>();
@@ -168,7 +177,16 @@ export async function authorizeNoApprovalAgentEffect(
     if (row.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
     // A persisted policy-decision version drift is an integrity conflict, not a
     // generic lack of authority. Keep this distinction visible to the caller.
-    if (row.policy_decision_version !== row.policy_version) return { status: "conflict" };
+    if (row.policy_decision_version !== row.policy_version
+      || row.grant_tenant_id !== row.tenant_id
+      || row.grant_resource_type !== row.resource_type
+      || row.grant_resource_id !== row.resource_id
+      || row.grant_operation !== row.operation
+      || row.grant_policy_version !== row.policy_version
+      || row.policy_tenant_id !== row.tenant_id
+      || row.policy_resource_type !== row.resource_type
+      || row.policy_resource_id !== row.resource_id
+      || row.policy_operation !== row.operation) return { status: "conflict" };
     const liveAuthority = row.approval_class === "none" && row.approval_id === null &&
       row.approval_count === 0 && row.lease_released_at === null &&
       row.lease_expires_at > now && row.lease_expires_at >= row.expires_at_epoch_seconds &&
