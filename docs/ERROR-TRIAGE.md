@@ -1815,3 +1815,10 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 - Extended the local D1 smoke harness beyond trigger-name/presence checks. It now verifies the contiguous lifetime sequence formula, lifetime receiving-merchant non-reuse, previous-attempt notification prerequisite, and append-only duplicate-attempt identity predicates in the effective installed trigger bodies.
 - Added a source-contract regression requiring all six SQL fragments to remain in the D1 harness. This is authored source only; no SQLite/D1/Bun command was executed.
+
+
+## 2026-12-18 — 0396 D1 effective-body verification gap closed
+
+- Static audit found that the 0396 D1 section verified the seven replacement trigger names but did not actually assert their SQL bodies, despite the earlier execution note saying it did.
+- Added a reusable effective-trigger-body assertion and checked all 15 canonical integer payer fields, the shared-payer identity equalities, required-field presence, contiguous sequence linkage, and legacy TAHAWY-field absence. Added a focused source-contract regression for those predicates.
+- This strengthens the D1 verification harness only. It remains unexecuted; no SQLite/D1/Bun test was started.
