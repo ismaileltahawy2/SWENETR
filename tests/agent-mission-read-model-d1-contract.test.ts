@@ -93,6 +93,29 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(source).toContain(").bind(missionId,reader.tenantId)");
   });
 
+  test("mission progress rejects an unknown persisted mission status", async () => {
+    const fixture = makeDatabase([
+      { success: true, results: [{
+        mission_id: "mission:test", tenant_id: "tenant:test",
+        requester_principal_type: "user", requester_principal_id: "user:test",
+        status: "corrupt_status",
+      }] },
+      { success: true, results: [] },
+      { success: true, results: [] },
+    ]);
+    expect(await readAgentMissionProgress(
+      fixture.db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+
   test("mission progress reads mission, tasks and dependencies in one confirmed D1 batch", async () => {
     const fixture = makeDatabase([
       { success: true, results: [{ mission_id: "mission:test", tenant_id: "tenant:test", requester_principal_type: "user", requester_principal_id: "user:test", status: "running" }] },
