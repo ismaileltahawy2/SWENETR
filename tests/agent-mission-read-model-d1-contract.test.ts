@@ -216,4 +216,40 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(source).toContain("const dependencyRows=readResults[2].results");
   });
 
+
+  test("aggregate synchronization rejects a truncated D1 snapshot result array", async () => {
+    const statement = { bind() { return statement; } };
+    const db = {
+      prepare() { return statement; },
+      async batch() { return [{ success: true, results: [] }]; },
+    } as unknown as D1Database;
+    expect(await syncAgentMissionAggregate(db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+  });
+
+  test("mission progress rejects a truncated D1 snapshot result array", async () => {
+    const statement = { bind() { return statement; } };
+    const db = {
+      prepare() { return statement; },
+      async batch() {
+        return [{ success: true, results: [{
+          mission_id: "mission:test", tenant_id: "tenant:test",
+          requester_principal_type: "user", requester_principal_id: "user:test",
+          status: "running",
+        }] }];
+      },
+    } as unknown as D1Database;
+    expect(await readAgentMissionProgress(
+      db,
+      {
+        authenticated: true,
+        principalType: "user",
+        principalId: "user:test",
+        tenantId: "tenant:test",
+        canReadTenantMissions: true,
+      },
+      "mission:test",
+    )).toEqual({ status: "conflict" });
+  });
+
 });
