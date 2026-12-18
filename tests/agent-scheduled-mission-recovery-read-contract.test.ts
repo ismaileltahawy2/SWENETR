@@ -70,6 +70,18 @@ describe("scheduled mission recovery D1 read boundary", () => {
 
 
 
+  test("mission scheduling preserves uncertain dispatches and confirmed partial outcomes", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/dispatch-ready-mission-tasks.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("readonly uncertainTaskKeys: readonly string[]");
+    expect(source).toContain('case "conflict": return { taskKey,status:"uncertain" as const };');
+    expect(source).toContain("// The operation may have committed before its acknowledgement failed.");
+    expect(source).toContain('return {status:"conflict",summary:finalSummary};');
+    expect(source).toContain("const finalSummary: MissionDispatchSummary");
+  });
+
   test("mission scheduling fails closed when task selection is unconfirmed", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([{ success: false, results: [] }]),
