@@ -44,7 +44,7 @@ function persistedStatus(status: string): string {
   }
 }
 
-export async function syncAgentMissionAggregate(
+async function syncAgentMissionAggregateInternal(
   db: D1Database,
   tenantId: string,
   missionId: string,
@@ -162,6 +162,24 @@ export async function syncAgentMissionAggregate(
     return {status:"conflict"};
   }
   return {status:"updated",missionId,aggregateStatus:nextStatus,taskSnapshotSha256:snapshotHash};
+}
+
+
+/**
+ * Public fail-closed boundary. This includes the acknowledgement-recovery
+ * read in the internal write catch: if that read also fails, callers receive
+ * a conflict result rather than an unhandled D1/crypto/runtime exception.
+ */
+export async function syncAgentMissionAggregate(
+  db: D1Database,
+  tenantId: string,
+  missionId: string,
+): Promise<SyncAgentMissionAggregateResult> {
+  try {
+    return await syncAgentMissionAggregateInternal(db,tenantId,missionId);
+  } catch {
+    return {status:"conflict"};
+  }
 }
 
 /** Reconcile the parent mission after a task-level state transition. */
