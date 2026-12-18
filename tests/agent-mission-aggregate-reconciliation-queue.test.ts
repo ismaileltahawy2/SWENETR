@@ -20,9 +20,9 @@ function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSy
         },
         async first<T>() {
           if (sql.includes("SELECT request_revision")) {
-            return (pending[0] ? { request_revision: pending[0].request_revision } : null) as T;
+            return (pending[0] ? { request_revision: pending[0].request_revision } : null) as unknown as T;
           }
-          return { pending: pending.length } as T;
+          return { pending: pending.length } as unknown as T;
         },
         async run() {
           if (sql.startsWith("DELETE FROM agent_mission_aggregate_reconciliation_queue")) {
