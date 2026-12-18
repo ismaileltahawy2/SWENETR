@@ -50,7 +50,10 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   ): boolean => {
     const evidence = path.evidence;
     if (evidence.orderId !== input.orderId || evidence.subjectId !== subjectId
-      || !Array.isArray(evidence.evidenceIds) || !Array.isArray(evidence.beneficiaryIds)
+      || !Array.isArray(evidence.evidenceIds) || evidence.evidenceIds.some((id) => !clean(id))
+      || new Set(evidence.evidenceIds).size !== evidence.evidenceIds.length
+      || !Array.isArray(evidence.beneficiaryIds) || evidence.beneficiaryIds.some((id) => !clean(id))
+      || new Set(evidence.beneficiaryIds).size !== evidence.beneficiaryIds.length
       || !Array.isArray(path.beneficiaryIdsRootToLeaf)
       || evidence.beneficiaryIds.length !== path.beneficiaryIdsRootToLeaf.length
       || evidence.beneficiaryIds.some((id, index) => id !== path.beneficiaryIdsRootToLeaf[index])) {
@@ -60,8 +63,12 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       return evidence.authoritativeComplete === false && evidence.snapshotDigest === null
         && evidence.beneficiaryIds.length === 0 && path.beneficiaryIdsRootToLeaf.length === 0;
     }
+    if (evidence.state !== "verified_present" && evidence.state !== "verified_absent") return false;
+    if (evidence.state === "verified_present" && evidence.beneficiaryIds.length === 0) return false;
+    if (evidence.state === "verified_absent" && evidence.beneficiaryIds.length !== 0) return false;
     return evidence.authoritativeComplete === true
-      && /^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "");
+      && /^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "")
+      && evidence.evidenceIds.length > 0;
   };
   if (!clean(input.orderId) || !clean(input.merchantId)
     || (input.customerId !== null && !clean(input.customerId))
