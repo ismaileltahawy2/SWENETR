@@ -1990,3 +1990,8 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 - Extended the local D1 smoke phase to require both `grant_id` and `policy_decision_id` columns on `agent_effect_no_approval_authorizations` and to require the migration 0400 authority-snapshot insert guard in `sqlite_master`.
 - Smoke assertion commit: `86110a00dd325196fdd02df84c7161a61b72d419`. The shell script was edited and source-inspected only; no D1 command or test was executed.
+
+## Authorization snapshot foreign-key regression assertions — 2026-12-18
+
+- Strengthened the 0400 migration regression to assert both new foreign-key relationships via `PRAGMA foreign_key_list` and to require an empty `PRAGMA foreign_key_check` after backfilling existing evidence.
+- Regression assertion commit: `1d9d4ab3dd022c0e45ecf4b16a92cde3cb559bf8`. Not executed; source-only change.
