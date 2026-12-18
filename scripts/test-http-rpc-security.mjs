@@ -3234,7 +3234,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Journey-start replay or mismatched-key rejection changed durable state: " + multiHopStartReplayState);
   }
   const multiHopPathEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index)||'|'||COALESCE(SUM(CASE WHEN predecessor_hop_id IS NULL THEN 1 ELSE 0 END),0)||'|'||(SELECT route_id FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "' ORDER BY hop_index DESC LIMIT 1) FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "';"]);
+    "SELECT (SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "')||'|'||COALESCE(SUM(CASE WHEN predecessor_hop_id IS NULL THEN 1 ELSE 0 END),0)||'|'||(SELECT route_id FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "' ORDER BY hop_index DESC LIMIT 1) FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "';"]);
   if (!multiHopPathEvidence.includes("2|1|2|1|" + downstreamRouteId)) {
     throw new Error("Resolved route journey did not persist two contiguous A-to-B-to-C hops with the expected terminal route: " + multiHopPathEvidence);
   }
