@@ -81,8 +81,8 @@ async function sha256Hex(value: string): Promise<string> {
 
 function isBoundedJson(value: unknown, maxBytes=32768): boolean {
   try {
-    const encoded=JSON.stringify(value);
-    return typeof encoded==="string" && new TextEncoder().encode(encoded).byteLength<=maxBytes;
+      const encoded=JSON.stringify(value);
+      return typeof encoded==="string" && new TextEncoder().encode(encoded).byteLength<=maxBytes;
   } catch {
     return false;
   }
