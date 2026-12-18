@@ -295,6 +295,9 @@ type PersistedEligibilityDecision = {
   canonical_product_id: string; route_hop_id: string; policy_version: string;
   prior_fulfilled_sales: number; stock_at_decision: number; stockout_episode_id: string | null;
   route_stockout_episode_id: string | null;
+  route_episode_id: string | null;
+  route_episode_merchant_id: string | null;
+  route_episode_canonical_product_id: string | null;
   entitlement_count_before: number; entitlement_sequence: number | null; eligible: number;
   reason: string; snapshot_json: string; idempotency_key: string; hop_index: number;
 };
@@ -334,16 +337,17 @@ async function loadPersistedEligibility(
     || !Array.isArray(snapshot.decisions) || snapshot.decisions.length !== participants.length
     || (participants.length === 0 && snapshot.decisions.length !== 0)) return null;
   const result = await db.prepare(`
-    SELECT decision.*,hop.hop_index,route.stockout_episode_id AS route_stockout_episode_id
+    SELECT decision.*,hop.hop_index,route.stockout_episode_id AS route_stockout_episode_id,
+      route_episode.id AS route_episode_id,
+      route_episode.merchant_id AS route_episode_merchant_id,
+      route_episode.canonical_product_id AS route_episode_canonical_product_id
     FROM horizontal_referral_eligibility_decisions decision
     JOIN stockout_route_chain_hops hop ON hop.id=decision.route_hop_id
     JOIN stockout_referral_routes route ON route.id=hop.route_id
       AND route.original_merchant_id=decision.merchant_id
       AND route.canonical_product_id=decision.canonical_product_id
-    JOIN merchant_product_stockout_episodes route_episode
+    LEFT JOIN merchant_product_stockout_episodes route_episode
       ON route_episode.id=route.stockout_episode_id
-      AND route_episode.merchant_id=decision.merchant_id
-      AND route_episode.canonical_product_id=decision.canonical_product_id
     WHERE decision.order_id=? AND decision.allocation_id=? ORDER BY hop.hop_index ASC
   `).bind(orderId, allocationId).all<PersistedEligibilityDecision>();
   if (result.success !== true || !Array.isArray(result.results) || result.results.length !== participants.length) return null;
@@ -356,11 +360,15 @@ async function loadPersistedEligibility(
       || decision.idempotency_key !== `horizontal-referral-eligibility:${orderId}:${participant.merchantId}`
       || decision.merchant_id !== participant.merchantId || decision.hop_index !== participant.hopIndex
       || decision.route_hop_id !== participant.routeHopId || decision.canonical_product_id !== participant.canonicalProductId
-      || typeof decision.stockout_episode_id !== "string" || decision.stockout_episode_id.trim() !== decision.stockout_episode_id
-      || decision.stockout_episode_id.length === 0
-      || typeof decision.route_stockout_episode_id !== "string" || decision.route_stockout_episode_id.trim() !== decision.route_stockout_episode_id
-      || decision.route_stockout_episode_id.length === 0
       || decision.stockout_episode_id !== decision.route_stockout_episode_id
+      || (decision.route_stockout_episode_id !== null
+        && (typeof decision.route_stockout_episode_id !== "string"
+          || decision.route_stockout_episode_id.trim() !== decision.route_stockout_episode_id
+          || decision.route_stockout_episode_id.length === 0
+          || decision.route_episode_id !== decision.route_stockout_episode_id
+          || decision.route_episode_merchant_id !== decision.merchant_id
+          || decision.route_episode_canonical_product_id !== decision.canonical_product_id))
+      || (decision.route_stockout_episode_id === null && decision.route_episode_id !== null)
       || decision.snapshot_json !== JSON.stringify(snap) || snap.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
       || snap.merchantId !== decision.merchant_id || snap.hopIndex !== decision.hop_index
       || snap.routeHopId !== decision.route_hop_id || snap.canonicalProductId !== decision.canonical_product_id
