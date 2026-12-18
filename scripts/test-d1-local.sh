@@ -1277,6 +1277,10 @@ contains_sql_fragment "$ROUTE_TABLE_SQL" "UNIQUE (original_product_id, attempt_n
   echo "D1 smoke check failed: lifetime route-attempt uniqueness is missing" >&2
   exit 1
 }
+contains_sql_fragment "$ROUTE_TABLE_SQL" "CHECK (attempt_no BETWEEN 1 AND 3)" || {
+  echo "D1 smoke check failed: lifetime route-attempt cap 1–3 is missing" >&2
+  exit 1
+}
 if printf '%s' "$ROUTE_TABLE_SQL" | grep -Fq "UNIQUE (original_product_id, stockout_episode_id, attempt_no)"; then
   echo "D1 smoke check failed: route attempts must not reset by stockout episode" >&2
   exit 1
