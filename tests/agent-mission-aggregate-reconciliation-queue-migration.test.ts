@@ -1,0 +1,125 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+const migration = readFileSync(
+  join(import.meta.dir,"../migrations/0401_agent_mission_aggregate_reconciliation_queue.sql"),
+  "utf8",
+);
+const leaseRecovery = readFileSync(
+  join(import.meta.dir,"../src/lib/agents/recover-expired-agent-task.server.ts"),
+  "utf8",
+);
+const dispatchRecovery = readFileSync(
+  join(import.meta.dir,"../src/lib/agents/recover-expired-agent-dispatch.server.ts"),
+  "utf8",
+);
+const reconciler = readFileSync(
+  join(import.meta.dir,"../src/lib/agents/reconcile-pending-agent-mission-aggregates.server.ts"),
+  "utf8",
+);
+const scheduler = readFileSync(
+  join(import.meta.dir,"../src/lib/agents/run-scheduled-mission-recovery.server.ts"),
+  "utf8",
+);
+
+function database() {
+  const db = new Database(":memory:");
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE agent_missions (
+      mission_id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL
+    );
+    INSERT INTO agent_missions VALUES ('mission-1','tenant-1'),('mission-2','tenant-2');
+  `);
+  db.exec(migration);
+  return db;
+}
+
+describe("durable mission aggregate reconciliation queue migration 0401", () => {
+  test("creates a tenant-bound durable queue with bounded retry metadata", () => {
+    const db = database();
+    try {
+      db.query(`
+        INSERT INTO agent_mission_aggregate_reconciliation_queue
+        (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+        VALUES ('mission-1','tenant-1','expired_lease_recovery',10)
+      `).run();
+      expect(db.query(`
+        SELECT mission_id,tenant_id,reason_code,requested_at_epoch_seconds,attempts
+        FROM agent_mission_aggregate_reconciliation_queue
+      `).get()).toEqual({
+        mission_id:"mission-1",tenant_id:"tenant-1",
+        reason_code:"expired_lease_recovery",requested_at_epoch_seconds:10,attempts:0,
+      });
+      expect(() => db.query(`
+        INSERT INTO agent_mission_aggregate_reconciliation_queue
+        (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+        VALUES ('mission-1','tenant-2','wrong_owner',11)
+      `).run()).toThrow(/tenant does not own mission/);
+      expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test("preserves the earliest request time while allowing retry metadata updates", () => {
+    const db = database();
+    try {
+      db.query(`
+        INSERT INTO agent_mission_aggregate_reconciliation_queue
+        (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+        VALUES ('mission-1','tenant-1','first_reason',30)
+      `).run();
+      db.query(`
+        INSERT INTO agent_mission_aggregate_reconciliation_queue
+        (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+        VALUES ('mission-1','tenant-1','later_reason',40)
+        ON CONFLICT(mission_id) DO UPDATE SET
+          reason_code=excluded.reason_code,
+          requested_at_epoch_seconds=MIN(
+            agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+            excluded.requested_at_epoch_seconds
+          )
+      `).run();
+      expect(db.query(`
+        SELECT reason_code,requested_at_epoch_seconds
+        FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission-1'
+      `).get()).toEqual({reason_code:"later_reason",requested_at_epoch_seconds:30});
+      db.query(`
+        UPDATE agent_mission_aggregate_reconciliation_queue
+        SET attempts=attempts+1,last_attempt_at_epoch_seconds=50,
+            last_error_code='aggregate_reconciliation_unconfirmed'
+        WHERE mission_id='mission-1' AND tenant_id='tenant-1'
+      `).run();
+      expect(db.query(`
+        SELECT attempts,last_attempt_at_epoch_seconds,last_error_code
+        FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission-1'
+      `).get()).toEqual({
+        attempts:1,last_attempt_at_epoch_seconds:50,
+        last_error_code:"aggregate_reconciliation_unconfirmed",
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  test("recovery transitions enqueue reconciliation in the same D1 batch", () => {
+    for (const source of [leaseRecovery,dispatchRecovery]) {
+      expect(source).toContain("INSERT INTO agent_mission_aggregate_reconciliation_queue");
+      expect(source).toContain("SELECT ?,?,?,? WHERE changes()=1");
+      expect(source).toContain("batch.length!==4");
+    }
+  });
+
+  test("scheduled recovery drains only confirmed reconciliations and retains failures", () => {
+    expect(reconciler).toContain("result.status === \"updated\" || result.status === \"unchanged\"");
+    expect(reconciler).toContain("DELETE FROM agent_mission_aggregate_reconciliation_queue");
+    expect(reconciler).toContain("attempts=attempts+1");
+    expect(reconciler).toContain("last_error_code='aggregate_reconciliation_unconfirmed'");
+    expect(scheduler).toContain("reconcilePendingAgentMissionAggregates(db");
+    expect(scheduler).toContain("aggregateQueuePending");
+  });
+});
