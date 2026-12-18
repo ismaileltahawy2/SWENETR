@@ -364,7 +364,7 @@ test("fulfilled V3 evidence remains bound to its closed route episode after a la
   expect(result.evidence.beneficiaryIds).toEqual(["merchant-a"]);
 });
 
-test("fulfilled V3 evidence fails closed for an unbound legacy route episode", async () => {
+test("fulfilled V3 evidence preserves an in-stock legacy route without inventing an episode", async () => {
   const result = await loadReferralV3HorizontalMerchantEvidence(
     createEvidenceDb({
       routePresent: true,
@@ -375,9 +375,10 @@ test("fulfilled V3 evidence fails closed for an unbound legacy route episode", a
     "allocation-1",
     "merchant-executor",
   );
-  expect(result.evidence.state).toBe("unverified");
-  expect(result.evidence.authoritativeComplete).toBe(false);
-  expect(result.recipientIdsInJourneyOrder).toEqual([]);
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.evidence.authoritativeComplete).toBe(true);
+  expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
+  expect(result.evidence.beneficiaryIds).toEqual(["merchant-a"]);
 });
 
 test("fulfilled V3 evidence rejects a decision episode that differs from its exact route episode", async () => {
