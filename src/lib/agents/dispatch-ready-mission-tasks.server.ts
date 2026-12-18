@@ -102,8 +102,6 @@ export async function dispatchReadyMissionTasks(
          JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
          JOIN agent_missions mission ON mission.mission_id=edge.mission_id
          WHERE edge.mission_id=? AND mission.tenant_id=?
-           AND task.tenant_id=mission.tenant_id
-           AND prerequisite.tenant_id=mission.tenant_id
          ORDER BY task.task_key,edge.dependency_order`,
       ).bind(input.missionId,scheduler.tenantId),
     ]);
