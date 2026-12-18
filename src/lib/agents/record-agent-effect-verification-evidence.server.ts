@@ -96,7 +96,8 @@ export async function recordAgentEffectVerificationEvidence(
   expectedIssuer: string,
   expectedAudience: string,
 ): Promise<RecordAgentEffectVerificationResult> {
-  const principal=await verifyAgentVerifierBearerCredential(
+  try {
+    const principal=await verifyAgentVerifierBearerCredential(
     db,authorizationHeader,secrets,expectedIssuer,expectedAudience,
   );
   if(!principal) return {status:"unauthorized"};
@@ -249,4 +250,7 @@ export async function recordAgentEffectVerificationEvidence(
     verdict:evaluated.verdict,
     evidenceSha256,
   };
+  } catch {
+    return {status:"conflict"};
+  }
 }
