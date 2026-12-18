@@ -55,8 +55,11 @@ export async function readAgentMissionProgress(
   } catch {
     return { status: "conflict" };
   }
+  if (!Array.isArray(readResults) || readResults.length !== 3) {
+    return { status: "conflict" };
+  }
   const [missionResult,tasks,dependencies] = readResults;
-  if (!Array.isArray(missionResult.results) || missionResult.success !== true ||
+  if (missionResult.success !== true || !Array.isArray(missionResult.results) ||
       tasks.success !== true || !Array.isArray(tasks.results) ||
       dependencies.success !== true || !Array.isArray(dependencies.results)) {
     return { status: "conflict" };
