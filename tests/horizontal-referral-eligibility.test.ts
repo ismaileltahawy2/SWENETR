@@ -62,11 +62,11 @@ test("a stockout merchant receives only three post-stockout horizontal entitleme
   }).eligible).toBe(false);
 });
 
-test("restock reactivates eligibility when the caller supplies the new episode counter", () => {
+test("verified restock opens a new bound episode with a fresh horizontal entitlement cursor", () => {
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 1,
-    stockoutEpisodeBound: false,
+    stockoutEpisodeBound: true,
     postStockoutEntitlementsInRouteEpisode: 0,
   })).toEqual({ eligible: true, reason: "eligible_in_stock" });
   expect(evaluateHorizontalReferralEligibility({
