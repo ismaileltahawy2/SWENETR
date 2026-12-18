@@ -157,14 +157,23 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
     }
     if (close < 0) continue;
     const columns = source.slice(open + 1, close);
-    if (/currency_minor_unit_precision/i.test(columns) || /currency_definition_version_id/i.test(columns)) continue;
-    const columnNames = splitSqlList(columns).map((column) => column.replace(/["`]/g, "").trim().toLowerCase());
+    const columnNames = splitSqlList(columns).map((column) => column.replace(/[\"\x60]/g, "").trim().toLowerCase());
+    const precisionCount = columnNames.filter((name) => name === "currency_minor_unit_precision").length;
+    const definitionCount = columnNames.filter((name) => name === "currency_definition_version_id").length;
+    if (precisionCount !== definitionCount || precisionCount > 1 || definitionCount > 1) {
+      throw new Error("Product/order fixture currency snapshot columns must appear together exactly once.");
+    }
+    if (precisionCount === 1) {
+      pattern.lastIndex = close + 1;
+      continue;
+    }
     const currencyIndex = columnNames.indexOf("currency");
     if (currencyIndex < 0) continue;
     const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(close + 1));
     if (!valuesMatch) continue;
     const valuesStart = close + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
+    let tupleCount = 0;
     while (cursor < source.length) {
       while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
@@ -180,20 +189,28 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
         if (ch === "(") tupleDepth++;
         else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
       }
-      if (tupleEnd < 0) break;
+      if (tupleEnd < 0) throw new Error("Could not parse product/order fixture VALUES tuple.");
       const tupleValues = splitSqlList(source.slice(cursor + 1, tupleEnd));
+      if (tupleValues.length !== columnNames.length) {
+        throw new Error("Product/order fixture column/value count mismatch before currency snapshot injection.");
+      }
       const currencyValue = tupleValues[currencyIndex];
-      if (!currencyValue) throw new Error("Product test fixture is missing its currency value.");
+      const currencyCode = unquoteSqlLiteral(currencyValue);
+      if (typeof currencyCode !== "string" || !approvedCurrencySnapshots.has(currencyCode)) {
+        throw new Error("Product/order fixture currency is not present in the explicitly approved local registry: " + String(currencyCode));
+      }
       edits.push({
         at: tupleEnd,
         value: ",(SELECT d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active'),(SELECT c.definition_version_id FROM currency_definition_registry_current c WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active')",
       });
+      tupleCount++;
       cursor = tupleEnd + 1;
       let next = cursor;
       while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
+    if (tupleCount === 0) throw new Error("Product/order currency insert contains no VALUES tuples.");
     edits.push({ at: close, value: ",currency_minor_unit_precision,currency_definition_version_id" });
     pattern.lastIndex = close + 1;
   }
