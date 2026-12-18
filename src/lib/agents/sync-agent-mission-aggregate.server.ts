@@ -53,7 +53,7 @@ async function syncAgentMissionAggregateInternal(
       typeof missionId!=="string" || missionId.trim()==="") {
     return {status:"invalid_request"};
   }
-  let readResults;
+  let readResults: Awaited<ReturnType<D1Database["batch"]>>;
   try {
     readResults=await db.batch([
       db.prepare(
