@@ -55,6 +55,7 @@ type PreflightRow = {
 export type ReferralV3HorizontalMerchantPreflightResult = {
   evidence: ReferralV3Evidence;
   journeyId: string | null;
+  orderPendingEventJourneyId: string | null;
   intentId: string | null;
   intentRouteId: string | null;
   intentTerminalHopId: string | null;
@@ -99,7 +100,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       evidenceIds: [queryEvidenceId], beneficiaryIds: [],
       snapshotDigest: null, authoritativeComplete: false,
     },
-    journeyId: null, intentId: null, intentRouteId: null, intentTerminalHopId: null,
+    journeyId: null, orderPendingEventJourneyId: null,
+    intentId: null, intentRouteId: null, intentTerminalHopId: null,
     resolutionPolicyVersion: null,
     startingRouteId: null, terminalHopId: null,
     pathSnapshotJson: null, pathSnapshotSha256: null,
@@ -209,7 +211,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
           evidenceIds: [queryEvidenceId], beneficiaryIds: [],
           snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
         },
-        journeyId: null, intentId: null, intentRouteId: null, intentTerminalHopId: null,
+        journeyId: null, orderPendingEventJourneyId: null,
+    intentId: null, intentRouteId: null, intentTerminalHopId: null,
         resolutionPolicyVersion: null, startingRouteId: null, terminalHopId: null,
         pathSnapshotJson: null, pathSnapshotSha256: null,
         recipientIdsInJourneyOrder: [], hops: [],
@@ -296,7 +299,9 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         evidenceIds, beneficiaryIds: recipients.map((item) => item.merchantId),
         snapshotDigest: first.pathSnapshotSha256, authoritativeComplete: true,
       },
-      journeyId: first.journeyId, intentId: first.intentId,
+      journeyId: first.journeyId,
+      orderPendingEventJourneyId: first.orderPendingEventJourneyId,
+      intentId: first.intentId,
       intentRouteId: first.intentRouteId, intentTerminalHopId: first.intentTerminalHopId,
       resolutionPolicyVersion: first.resolutionPolicyVersion,
       startingRouteId: first.startingRouteId, terminalHopId: first.terminalHopId,
