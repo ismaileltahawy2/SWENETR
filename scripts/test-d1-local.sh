@@ -3038,12 +3038,14 @@ echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \
   tests/agent-approval-full-lifetime-guards.test.ts \
+  tests/d1-focused-runner-inventory.test.ts \
   tests/agent-cancellation-finalization-d1-migration.test.ts \
   tests/agent-effect-attempt-insert-guard-depth.test.ts \
   tests/agent-no-approval-authorization-d1-guards.test.ts \
   tests/snapshotless-order-partial-cancellation.sqlite.test.ts \
   tests/partial-cancellation-zero-sentinel-guard.test.ts \
   tests/commission-default-closed-launch-gate.sqlite.test.ts \
+  tests/commission-gate-activation-floor-projection.sqlite.test.ts \
   tests/buyer-paid-commission-order-snapshot-migration.test.ts \
   tests/commission-payer-tahawy-sqlite.test.ts \
   tests/commission-payer-tahawy-adjustment-gross-arithmetic.sqlite.test.ts \
@@ -3051,6 +3053,7 @@ bun test \
   tests/commission-destination-snapshot-migration.test.ts \
   tests/commission-allocation-destination-policy-snapshot.test.ts \
   tests/commission-pending-vault-contract.test.ts \
+  tests/referral-v4-tahawy-pending-persistence.sqlite.test.ts \
   tests/budget-surplus-correction-reconciliation-contract.test.ts \
   tests/budget-surplus-canonical-ledger-read.test.ts \
   tests/tahawy-compensation-api-boundary.test.ts \
@@ -3058,15 +3061,18 @@ bun test \
   tests/referral-settlement-read-envelope-contract.test.ts \
   tests/inventory-restock-fail-closed-contract.test.ts \
   tests/identity-and-product-d1-envelope-contract.test.ts \
+  tests/user-account-replace-guard.sqlite.test.ts \
   tests/public-platform-stats-read-envelope.test.ts \
   tests/notification-rpc-fail-closed-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
   tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
   tests/legacy-shared-payer-projection-cancellation.sqlite.test.ts \
   tests/partial-order-cancellation.test.ts \
+  tests/partial-cancellation-replace-guard.sqlite.test.ts \
   tests/customer-order-cancellation-boundary.test.ts \
   tests/customer-order-history-boundary.test.ts \
   tests/merchant-dashboard-attribution.test.ts \
+  tests/order-product-snapshot-replace-guard.sqlite.test.ts \
   tests/order-placement-idempotency.test.ts \
   tests/order-fulfillment-reconciliation-contract.test.ts \
   tests/stockout-route-d1-result-envelope-contract.test.ts \
