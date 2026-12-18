@@ -157,12 +157,19 @@ export function planCommissionTahawyEntitlements(input: {
   assertRecipients(evidence.verticalMerchant.state,evidence.verticalMerchant.recipients,"vertical merchant",true,excluded);
   assertRecipients(evidence.verticalCustomer.state,evidence.verticalCustomer.recipients,"vertical customer",true,excluded);
   assertRecipients(evidence.horizontalMerchant.state,evidence.horizontalMerchant.recipients,"horizontal merchant",false,excluded);
+  if (!["verified_present", "verified_absent", "unverified"].includes(evidence.associationState)) {
+    throw new TypeError("association evidence state is invalid");
+  }
+  if (!Array.isArray(evidence.associationMerchantIds)
+    || evidence.associationMerchantIds.some((id) => typeof id !== "string" || !id || id.trim() !== id)) {
+    throw new TypeError("association candidates must be non-empty trimmed merchant identities");
+  }
+  if (evidence.associationState !== "verified_present" && evidence.associationMerchantIds.length > 0) {
+    throw new TypeError("non-present association evidence cannot carry beneficiary candidates");
+  }
   const associationCandidates = evidence.associationState === "verified_present"
     ? [...new Set(evidence.associationMerchantIds)].sort()
     : [];
-  if (associationCandidates.some((id) => typeof id !== "string" || !id || id.trim() !== id)) {
-    throw new TypeError("association candidates must be unique verified merchant identities");
-  }
   if (evidence.associationState === "verified_present" && associationCandidates.length === 0) {
     throw new TypeError("verified association presence requires source candidates");
   }
