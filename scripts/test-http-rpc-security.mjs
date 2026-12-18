@@ -18,6 +18,7 @@ const baseUrl = "http://127.0.0.1:8803";
 const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
 const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
+let workerSpawnError = null;
 let responseDropProxy;
 let approvedCurrencySnapshots = new Map();
 
@@ -714,7 +715,8 @@ async function waitForChildExit(child, timeoutMs) {
 }
 
 async function stopChild(child, label) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  // A failed spawn has no PID to signal; do not wait on a process that never existed.
+  if (!child || child.pid == null || child.exitCode !== null || child.signalCode !== null) return;
   child.kill("SIGTERM");
   if (await waitForChildExit(child, 5000)) return;
   child.kill("SIGKILL");
@@ -1736,20 +1738,25 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  worker.once("error", (error) => {
+    workerSpawnError = error;
+  });
   const logStream = [];
   worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
   worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
   const startedAt = Date.now();
   let ready = false;
   while (Date.now() - startedAt < 45000) {
-    if (worker.exitCode !== null) break;
+    if (workerSpawnError || worker.exitCode !== null) break;
     try {
       const response = await fetch(baseUrl + "/", { signal: AbortSignal.timeout(2000) });
       if (response.status === 200) { ready = true; break; }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+  if (!ready) throw new Error("Local Worker did not become ready."
+    + (workerSpawnError ? " Spawn error: " + workerSpawnError.message : "")
+    + " Logs: " + logStream.join("").slice(-12000));
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !isSuccessfulServerFunctionResult(stockoutSale)) {
@@ -6809,8 +6816,11 @@ INSERT INTO orders (
 } finally {
   try {
     await closeServer(responseDropProxy);
-    await stopChild(worker, "Local HTTP/RPC Worker");
   } finally {
-    rmSync(persistDir, { recursive: true, force: true });
+    try {
+      await stopChild(worker, "Local HTTP/RPC Worker");
+    } finally {
+      rmSync(persistDir, { recursive: true, force: true });
+    }
   }
 }
