@@ -65,8 +65,8 @@ async function guardLegacyReferralSettlementPolicy(db: ReturnType<typeof require
 export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -685,8 +685,8 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
 export const materializeOwnerReferralEntitlements = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
-  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -781,8 +781,8 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
 export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     const actor = await currentUser();
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
@@ -915,8 +915,8 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
 export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
-  setPrivateNoStore();
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
