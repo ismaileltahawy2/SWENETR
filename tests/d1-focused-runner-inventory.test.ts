@@ -12,7 +12,7 @@ if (commandStart < 0) {
 
 const focusedTestPaths = new Set<string>();
 for (let index = commandStart + 1; index < runnerLines.length && runnerLines[index].trim(); index += 1) {
-  const path = runnerLines[index].trim().replace(/\\$/, "");
+  const path = runnerLines[index].replace(/\\$/, "").trim();
   if (path) focusedTestPaths.add(path);
 }
 
@@ -51,7 +51,7 @@ test("D1 harness trigger-presence loops do not repeat guard names", () => {
     for (let cursor = index + 1; cursor < runnerLines.length; cursor += 1) {
       const row = runnerLines[cursor].trim();
       const terminal = row.endsWith("; do");
-      const name = row.replace(/; do$/, "").replace(/\\$/, "");
+      const name = row.replace(/; do$/, "").replace(/\\$/, "").trim();
       if (name.startsWith("trg_")) {
         if (names.has(name)) duplicates.push(name);
         names.add(name);
