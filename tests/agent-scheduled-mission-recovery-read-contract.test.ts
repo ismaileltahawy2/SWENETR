@@ -58,9 +58,10 @@ describe("scheduled mission recovery D1 read boundary", () => {
       join(import.meta.dir, "../src/lib/agents/run-scheduled-mission-recovery.server.ts"),
       "utf8",
     );
-    expect(source).toContain("SELECT kind,task_id,target_id,tenant_id FROM (");
+    expect(source).toContain("SELECT kind,task_id,target_id,tenant_id,task_tenant_id FROM (");
     expect(source).toContain("JOIN agent_missions mission ON mission.mission_id=task.mission_id");
-    expect(source).toContain("WHERE task.tenant_id=mission.tenant_id AND task.status='dispatched'");
+    expect(source).toContain("task.tenant_id AS task_tenant_id");
+    expect(source).toContain("candidate.task_tenant_id!==candidate.tenant_id");
     expect(source).toContain("new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size");
   });
 
@@ -74,7 +75,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
       "utf8",
     );
     expect(tenantRecovery).toContain("aggregateSyncPending: number");
-    expect(tenantRecovery).toContain("task.tenant_id=mission.tenant_id");
+    expect(tenantRecovery).toContain("row.task_tenant_id!==row.mission_tenant_id");
     expect(scheduledRecovery).toContain("aggregateSyncPending: number");
     expect(tenantRecovery).toContain('if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;');
     expect(scheduledRecovery).toContain('if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;');
@@ -101,8 +102,8 @@ describe("scheduled mission recovery D1 read boundary", () => {
     expect(source).toContain("readResults = await db.batch([");
     expect(source).toContain("task.mission_id=? AND mission.tenant_id=?");
     expect(source).toContain("edge.mission_id=? AND mission.tenant_id=?");
-    expect(source).toContain("task.tenant_id=mission.tenant_id");
-    expect(source).toContain("prerequisite.tenant_id=mission.tenant_id");
+    expect(source).toContain("task.tenant_id!==scheduler.tenantId");
+    expect(source).toContain("prerequisite_tenant_id!==scheduler.tenantId");
   });
 
   test("mission scheduling fails closed when task selection is unconfirmed", async () => {
