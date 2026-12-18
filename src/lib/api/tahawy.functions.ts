@@ -136,6 +136,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     try {
     const actor = await currentUser();
     if (!actor) {
@@ -597,6 +598,7 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     const actor = await currentUser();
     if (!actor) return { ok:false as const, message:"سجّل الدخول أولًا لطلب مراجعة اختيار تجميع الطحاوي." };
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
@@ -700,6 +702,7 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
