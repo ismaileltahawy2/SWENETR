@@ -556,8 +556,9 @@ test("verified absence of a horizontal route retains its accepted-order prefligh
   const evidenceValidator = readFileSync(new URL("../src/lib/commerce/referral-v3-order-evidence.ts", import.meta.url), "utf8");
   expect(evidenceValidator).toContain('"stockout_route_order_intents.accepted_order_preflight"');
   expect(evidenceValidator).toContain('item.state === "verified_absent"');
-  expect(evidence).toContain('source: "stockout_route_order_intents.accepted_order_preflight"');
-  expect(evidence).toContain('source: "stockout_route_order_intents.accepted_order_preflight",\n      evidenceIds: route.evidence.evidenceIds');
+  expect(evidence).toContain('route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"');
+  expect(evidence).toContain('source: "horizontal_referral_eligibility.accepted_order_preflight"');
+  expect(evidence).toContain('evidenceIds: [...route.evidence.evidenceIds, "horizontal-eligibility-preflight:" + input.orderId]');
 });
 
 test("V4 currency writer and planner cannot persist zero-value reward rows", () => {
