@@ -1763,3 +1763,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added or corrected source contracts, a SQLite candidate-query regression, horizontal eligibility regressions for closed historical episodes, and D1 SQL-body checks. These changes are **authored only and have not been executed**.
 - GitHub Actions had zero in-progress runs at the last direct check. Older source runs `50259575943` and `50259570137` ended `cancelled`; D1 run `50261977790` ended `skipped`. Neither state represents a passing test.
 - No Bun, SQLite, D1 migration replay, HTTP/RPC Worker, build, lint, typecheck, Android, or CircleCI test was run during this review. The verification workflows remain held. CircleCI's required `ci/circleci: build-and-test/verify` context remains an approval gate; PR #238 must remain Draft and unmerged until the owner authorizes execution and all required verification passes.
+
+
+
+## 2026-12-18 — 0395/0396 migration consistency review
+
+- Corrected migration 0395's header: it reasserts route-eligibility and terminal-hide triggers after 0394's in-place trigger refresh; 0394 does not rebuild the route ledger.
+- Compared 0396's seven dropped/recreated bounded TAHAWY payer guards with the original 0353 definitions. The split preserves the exact-payer identity guard, required-field guard, three canonical-integer guards, sequence-continuity guard and legacy-absence guard.
+- The separate 0353 cross-field payer conservation trigger and 0342 exact 1.25% gross-arithmetic trigger are retained; 0396 does not drop or replace them. Other 0353 parent identity, quantity/sequence, snapshotless state, commission-required and commission-math guards remain installed. The D1 smoke harness asserts all seven 0396 SQL-body predicates, the retained conservation/gross-arithmetic guards, and the related append-only indexes.
+- This was static migration/source comparison only. No Bun/SQLite migration, D1, HTTP/RPC, build, lint, typecheck or Android check was executed. All workflow jobs remain held; skipped jobs are not passes.

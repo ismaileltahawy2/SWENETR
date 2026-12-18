@@ -1,6 +1,6 @@
--- Reassert stockout route invariants after the 0394 route-ledger rebuild.
--- This is forward-only: it repairs route eligibility and the paused terminal-hide
--- lifecycle without rewriting historical route, order, or episode evidence.
+-- Reassert stockout route invariants after migration 0394's in-place trigger refresh.
+-- No route-ledger table rebuild occurs. This forward-only migration repairs route
+-- eligibility and paused terminal-hide lifecycle without rewriting historical evidence.
 
 DROP TRIGGER IF EXISTS trg_stockout_route_receiver_merchant_guard;
 CREATE TRIGGER trg_stockout_route_receiver_merchant_guard

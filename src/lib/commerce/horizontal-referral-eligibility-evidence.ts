@@ -145,7 +145,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         route_hop_id:string;policy_version:string;prior_fulfilled_sales:number;stock_at_decision:number;
         stockout_episode_id:string|null;route_stockout_episode_id:string|null;entitlement_count_before:number;entitlement_sequence:number|null;
         eligible:number;reason:HorizontalReferralEligibilityReason;snapshot_json:string;idempotency_key:string;
-        hop_index:number;route_stockout_episode_id:string|null;
+        hop_index:number;
       }>();
       if (rows.success !== true || !Array.isArray(rows.results)) {
         throw new Error("horizontal eligibility decision read was not confirmed");
@@ -157,6 +157,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         const snapshotDecision=parsed.decisions[index];
         const referrer=input.referrers[index];
         if (row.merchant_id!==referrer.merchantId || row.hop_index!==referrer.hopIndex
+          || row.stockout_episode_id===null || row.route_stockout_episode_id===null
           || row.stockout_episode_id!==row.route_stockout_episode_id
           || row.route_hop_id!==snapshotDecision.routeHopId
           || row.snapshot_json!==JSON.stringify(snapshotDecision)
