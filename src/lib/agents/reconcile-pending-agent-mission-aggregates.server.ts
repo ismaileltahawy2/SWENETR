@@ -23,6 +23,7 @@ export interface ReconcilePendingMissionAggregatesSummary {
 interface PendingAggregateRow {
   readonly mission_id: string;
   readonly tenant_id: string;
+  readonly request_revision: number;
 }
 
 export async function reconcilePendingAgentMissionAggregates(
@@ -38,7 +39,7 @@ export async function reconcilePendingAgentMissionAggregates(
 
   const summary = { examined: 0, reconciled: 0, conflicts: 0, pending: 0 };
   const rowsResult = await db.prepare(
-    `SELECT mission_id,tenant_id
+    `SELECT mission_id,tenant_id,request_revision
      FROM agent_mission_aggregate_reconciliation_queue
      WHERE (? IS NULL OR tenant_id=?)
      ORDER BY requested_at_epoch_seconds,mission_id
@@ -57,10 +58,16 @@ export async function reconcilePendingAgentMissionAggregates(
       if (result.status === "updated" || result.status === "unchanged") {
         const deleted = await db.prepare(
           `DELETE FROM agent_mission_aggregate_reconciliation_queue
-           WHERE mission_id=? AND tenant_id=?`,
-        ).bind(row.mission_id,row.tenant_id).run();
-        if (deleted.success === true) {
+           WHERE mission_id=? AND tenant_id=? AND request_revision=?`,
+        ).bind(row.mission_id,row.tenant_id,row.request_revision).run();
+        if (deleted.success === true && (deleted.meta?.changes ?? 0) === 1) {
           outcome = "reconciled";
+        } else if (deleted.success === true && (deleted.meta?.changes ?? 0) === 0) {
+          const newerRequest = await db.prepare(
+            `SELECT request_revision FROM agent_mission_aggregate_reconciliation_queue
+             WHERE mission_id=? AND tenant_id=? LIMIT 1`,
+          ).bind(row.mission_id,row.tenant_id).first<{request_revision:number}>();
+          if (!newerRequest) outcome = "reconciled";
         }
       }
     } catch {
@@ -78,8 +85,8 @@ export async function reconcilePendingAgentMissionAggregates(
         `UPDATE agent_mission_aggregate_reconciliation_queue
          SET attempts=attempts+1,last_attempt_at_epoch_seconds=?,
              last_error_code='aggregate_reconciliation_unconfirmed'
-         WHERE mission_id=? AND tenant_id=?`,
-      ).bind(Math.floor(Date.now()/1000),row.mission_id,row.tenant_id).run();
+         WHERE mission_id=? AND tenant_id=? AND request_revision=?`,
+      ).bind(Math.floor(Date.now()/1000),row.mission_id,row.tenant_id,row.request_revision).run();
     } catch {
       // Keep the original queue row; failure to record an attempt cannot erase it.
     }
