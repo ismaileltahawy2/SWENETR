@@ -201,7 +201,7 @@ function addApprovedCurrencySnapshotToProductInserts(sql) {
       }
       edits.push({
         at: tupleEnd,
-        value: ",(SELECT d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active'),(SELECT c.definition_version_id FROM currency_definition_registry_current c WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active')",
+        value: ",(SELECT d.minor_unit_precision FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active' AND d.approval_status='approved'),(SELECT c.definition_version_id FROM currency_definition_registry_current c JOIN currency_definition_versions d ON d.id=c.definition_version_id WHERE c.currency_code=" + currencyValue + " AND c.registry_status='active' AND d.approval_status='approved')",
       });
       tupleCount++;
       cursor = tupleEnd + 1;
