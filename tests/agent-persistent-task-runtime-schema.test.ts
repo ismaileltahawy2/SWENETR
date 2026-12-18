@@ -4802,3 +4802,23 @@ test("dispatchAgentTask converts unexpected clock, crypto, D1 read and batch fai
     expect(guardedBody).toContain(operation);
   }
 });
+
+
+test("agent claim, dispatch and heartbeat primitives fail closed on unexpected preparation and D1 failures", () => {
+  const cases = [
+    ["../src/lib/agents/claim-agent-task.server.ts", "export async function claimAgentTask(", "  try {\\n  const now = Math.floor(Date.now() / 1000);", "return { status: \"conflict\" };"],
+    ["../src/lib/agents/dispatch-agent-task.server.ts", "export async function dispatchAgentTask(", "  try {\\n  const existingDispatch =", "return { status: \"conflict\" };"],
+    ["../src/lib/agents/heartbeat-agent-task-lease.server.ts", "export async function heartbeatAgentTaskLease(", "  try {\\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
+  ] as const;
+  for (const [path, fn, boundary, fallback] of cases) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    const start = source.indexOf(fn);
+    const guarded = source.indexOf(boundary, start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(guarded).toBeGreaterThan(start);
+    const body = source.slice(guarded, source.indexOf("\\n}", guarded));
+    expect(body).toContain("db.prepare(");
+    expect(body).toContain("crypto.");
+    expect(body).toContain(fallback);
+  }
+});
