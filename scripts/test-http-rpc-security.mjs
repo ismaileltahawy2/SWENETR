@@ -668,6 +668,9 @@ function runD1ScalarValue(command, databaseConfigPath = configPath) {
     }
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value.results)) {
+      if (value.success !== true) {
+        throw new Error("D1 JSON scalar query result set did not report success.");
+      }
       rows.push(...value.results);
       return;
     }
@@ -703,6 +706,9 @@ function runD1ScalarState(command) {
     }
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value.results)) {
+      if (value.success !== true) {
+        throw new Error("D1 JSON scalar query result set did not report success.");
+      }
       rows.push(...value.results);
       return;
     }
