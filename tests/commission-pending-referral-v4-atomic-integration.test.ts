@@ -20,7 +20,7 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
   const merchantId = "merchant-executor";
   const pathSnapshotJson = JSON.stringify({ policyVersion: "route-policy-v1", hops: [{ hopIndex: 1, routeId: "route-1" }] });
   const pathSnapshotSha256 = overridePathDigest ?? await digest(pathSnapshotJson);
-  const evidenceIds = ["preflight-query", "journey-1", "intent-1", "resolved-event-1", "order-pending-event-1", "hop-1", "route-1"];
+  const evidenceIds = ["stockout-route-preflight:" + orderId, "journey-1", "intent-1", "resolved-event-1", "order-pending-event-1", "hop-1", "route-1"];
   const eligibilityDecisionSnapshot = {
     policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     merchantId: "merchant-prior",
