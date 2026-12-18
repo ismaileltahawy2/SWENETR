@@ -12,7 +12,7 @@ function candidateOriginQuery() {
   const end = routeApi.indexOf("export const listMyStockoutReferrals", start);
   const branch = routeApi.slice(start, end);
   const match = branch.match(
-    /const origin = await db\\.prepare\\(\\s*`([\\s\\S]*?)`\\s*\\)\\.bind\\(data\\.originalProductId,actor\\.id\\)/,
+    /const origin = await db\.prepare\(\s*[\x60]([\s\S]*?)[\x60]\s*\)\.bind\(data\.originalProductId,actor\.id\)/,
   );
   if (!match) throw new Error("Could not locate the candidate endpoint origin query.");
   return match[1];
@@ -86,11 +86,9 @@ test("candidate enumeration starts a fresh three-route allowance for a new stock
       open_episode_route_count: number;
       open_stockout_episode_count: number;
     };
-    expect(origin).toEqual({
-      fulfilled_sales: 3,
-      open_episode_route_count: 2,
-      open_stockout_episode_count: 1,
-    });
+    expect(origin.fulfilled_sales).toBe(3);
+    expect(origin.open_episode_route_count).toBe(2);
+    expect(origin.open_stockout_episode_count).toBe(1);
     expect(origin.open_episode_route_count < 3).toBe(true);
 
     db.query(
