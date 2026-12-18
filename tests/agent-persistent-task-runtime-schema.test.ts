@@ -3396,6 +3396,8 @@ describe("HR3 persisted-snapshot resolution service", () => {
     const result=await resolveAgentTaskReviewFromSnapshot(makeD1Adapter(db),reviewer,input);
     expect(result.status).toBe("resolved");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:review'").get()).toEqual({status:"failed"});
+    expect(db.query("SELECT mission_id,tenant_id,reason_code,request_revision FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission:test'").get())
+      .toMatchObject({mission_id:"mission:test",tenant_id:"tenant:test",reason_code:"task_review_resolution",request_revision:1});
     expect(db.query("SELECT status,resolution_code FROM agent_task_reconciliation_cases WHERE case_id=?").get(snapshot.caseId))
       .toEqual({status:"resolved",resolution_code:"failed"});
     expect(db.query("SELECT reconciliation_case_id,reconciliation_evidence_version,reviewer_grant_id FROM agent_task_review_resolutions WHERE task_id='task:review'").get())
