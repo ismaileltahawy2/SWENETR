@@ -91,6 +91,18 @@ export async function commitVerifiedAgentEffect(
   principal: VerifiedAgentVerifier,
   input: CommitVerifiedAgentEffectInput,
 ): Promise<CommitVerifiedAgentEffectResult> {
+  try {
+    return await commitVerifiedAgentEffectInternal(db, principal, input);
+  } catch {
+    return { status: "conflict" };
+  }
+}
+
+async function commitVerifiedAgentEffectInternal(
+  db: D1Database,
+  principal: VerifiedAgentVerifier,
+  input: CommitVerifiedAgentEffectInput,
+): Promise<CommitVerifiedAgentEffectResult> {
   if (!validPrincipal(principal)) return { status: "unauthorized" };
   if (!input ||
       typeof input.verificationId !== "string" || !input.verificationId.trim() ||
