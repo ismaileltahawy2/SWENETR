@@ -502,6 +502,8 @@ test("V4 fulfillment rejects unverified or mismatched route preflight before com
   expect(fulfillment).toContain('routePreflightEvidence.state === "verified_present"');
   expect(fulfillment).toContain('routePreflightEvidence.state === "verified_absent"');
   expect(fulfillment).toContain("referralV3RoutePreflight.pathSnapshotJson === routeIntent.path_snapshot_json");
+  expect(fulfillment).toContain("referralV3RoutePreflight.intentRouteId === routeIntent.route_id");
+  expect(fulfillment).toContain("referralV3RoutePreflight.intentTerminalHopId === routeIntent.terminal_hop_id");
   expect(fulfillment).toContain("finalRouteHop?.routeId === routeIntent.route_id");
   expect(fulfillment).toContain("if (!routePreflightMatchesIntent)");
 });
