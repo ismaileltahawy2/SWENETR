@@ -20,3 +20,18 @@ test("built transport verification covers every server function exercised by HTT
   expect(new Set(verified).size).toBe(verified.length);
   expect(exercised.filter((name) => !verified.includes(name))).toEqual([]);
 });
+test("HTTP/RPC currency fixture enrichment rejects partial snapshots and malformed VALUES tuples", () => {
+  const start = httpRpcHarness.indexOf("function addApprovedCurrencySnapshotToProductInserts");
+  const end = httpRpcHarness.indexOf("\\nfunction addVerifiedCustomerIdentityToOrderInserts", start);
+  const helper = httpRpcHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(helper).toContain("precisionCount !== definitionCount");
+  expect(helper).toContain("precisionCount > 1 || definitionCount > 1");
+  expect(helper).toContain("currency snapshot columns must appear together exactly once");
+  expect(helper).toContain("tupleValues.length !== columnNames.length");
+  expect(helper).toContain("column/value count mismatch before currency snapshot injection");
+  expect(helper).toContain("!/^[A-Z]{3}$/.test(currencyCode)");
+  expect(helper).toContain("tupleCount === 0");
+});
+
