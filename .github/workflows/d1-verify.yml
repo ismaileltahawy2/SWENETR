@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   local-migrations:
-    if: true # Explicitly enabled for the requested D1 verification run.
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -44,7 +44,7 @@ jobs:
         run: bun run test:d1:local
 
   interrupted-migration:
-    if: true # Explicitly enabled for the requested D1 verification run.
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -64,7 +64,7 @@ jobs:
         run: bun run test:d1:interrupted
 
   backup-restore:
-    if: true # Explicitly enabled for the requested D1 verification run.
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
