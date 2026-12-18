@@ -255,10 +255,17 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")
       || route.evidence.snapshotDigest !== await sha256Hex(JSON.stringify({
         orderId: input.orderId,
+        orderStatus: "accepted",
+        orderMerchantId: input.merchantId,
+        orderProductId: input.orderProductId,
+        canonicalProductId: input.canonicalProductId,
         executingMerchantId: input.merchantId,
         routeIntentCount: 0,
         journeyCount: 0,
         fulfilledEvidenceCount: 0,
+        resolvedEventCount: 0,
+        orderPendingEventCount: 0,
+        journeyEventCount: 0,
         queryEvidenceId: "stockout-route-preflight:" + input.orderId,
       }))
       || input.fulfilledEvidenceId !== null || input.fulfilledEventId !== null
