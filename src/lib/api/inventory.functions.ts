@@ -12,8 +12,8 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor=await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من جلسة التاجر؛ لم يتم تعديل المخزون."};
