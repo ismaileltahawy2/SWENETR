@@ -33,7 +33,9 @@ function database() {
       effect_sha256 TEXT NOT NULL,
       payload_sha256 TEXT NOT NULL,
       idempotency_key TEXT NOT NULL UNIQUE,
-      created_at_epoch_seconds INTEGER NOT NULL
+      created_at_epoch_seconds INTEGER NOT NULL,
+      grant_id TEXT REFERENCES agent_capability_grants(grant_id),
+      policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)
     );
     CREATE TRIGGER trg_agent_effect_no_approval_authorization_no_update
     BEFORE UPDATE ON agent_effect_no_approval_authorizations
@@ -58,16 +60,18 @@ function database() {
 }
 
 describe("no-approval authorization authority snapshot migration", () => {
-  test("adds the missing authority columns and backfills the original migration 0218 schema", () => {
-    expect(migration).toContain("ADD COLUMN grant_id TEXT REFERENCES agent_capability_grants(grant_id)");
-    expect(migration).toContain("ADD COLUMN policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)");
+  test("backfills legacy authority snapshots after migration 0221 introduced the nullable foreign keys", () => {
+    expect(migration).not.toContain("ADD COLUMN grant_id");
+    expect(migration).not.toContain("ADD COLUMN policy_decision_id");
     const db = database();
     try {
       const originalColumns = db.query(
         "PRAGMA table_info(agent_effect_no_approval_authorizations)",
       ).all() as Array<{ name: string }>;
-      expect(originalColumns.some(column => column.name === "grant_id")).toBe(false);
-      expect(originalColumns.some(column => column.name === "policy_decision_id")).toBe(false);
+      expect(originalColumns.some(column => column.name === "grant_id")).toBe(true);
+      expect(originalColumns.some(column => column.name === "policy_decision_id")).toBe(true);
+      expect(db.query("SELECT grant_id,policy_decision_id FROM agent_effect_no_approval_authorizations WHERE authorization_id='authorization-1'").get())
+        .toEqual({grant_id:null,policy_decision_id:null});
       db.exec(migration);
       expect(db.query(`
         SELECT grant_id,policy_decision_id
