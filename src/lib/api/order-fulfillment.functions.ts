@@ -1037,8 +1037,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     ? verticalEvidence.customer as never
                     : null,
                   routePreflight:fulfillment.referralV3RoutePreflight as never,
-                  horizontalEvidenceVerified:availability.horizontalReferralEvidenceVerified
-                    ?? typeof availability.horizontalReferralEligibilitySnapshotSha256 === "string",
+                  horizontalEvidenceVerified:typeof availability.horizontalReferralEvidenceVerified === "boolean"
+                    ? availability.horizontalReferralEvidenceVerified
+                    : typeof availability.horizontalReferralEligibilitySnapshotSha256 === "string",
                   eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
                   eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
                     ...decision,
