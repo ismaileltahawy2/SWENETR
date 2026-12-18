@@ -62,3 +62,17 @@ test("HTTP/RPC seed fixtures fail closed unless authenticated fulfillment and st
   expect(httpRpcHarness).toContain("stockoutVerifiedCustomerValueCount !== 13");
   expect(httpRpcHarness).toContain('stockoutFixtureSnapshotState.includes("13|13|13")');
 });
+test("HTTP/RPC legacy Seroval errors and HTTP status classes fail closed", () => {
+  expect(httpRpcHarness).toContain("function classifyLegacyServerFunctionEnvelope");
+  expect(httpRpcHarness).toContain("hasTransportError && transportError !== undefined");
+  expect(httpRpcHarness).toContain("const hasTransportError = errorIndex >= 0");
+  expect(httpRpcHarness).toContain("if (resultIndex >= 0 || errorIndex >= 0)");
+  expect(httpRpcHarness).toContain("for (const legacyError of [null, false, 0])");
+  expect(httpRpcHarness).toContain("classifyLegacyServerFunctionEnvelope(false, undefined, true, undefined)");
+  expect(httpRpcHarness).toContain("Number.isInteger(status) && status >= 200 && status < 300");
+  expect(httpRpcHarness).toContain("Number.isInteger(status) && status >= 200 && status < 500");
+  expect(httpRpcHarness).toContain("response: { status: 0 }");
+  expect(httpRpcHarness).toContain("response: { status: 302 }");
+  expect(httpRpcHarness).toContain("response: { status: 500 }");
+});
+
