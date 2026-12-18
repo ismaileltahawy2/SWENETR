@@ -76,6 +76,19 @@ test("HTTP/RPC legacy Seroval errors and HTTP status classes fail closed", () =>
   expect(httpRpcHarness).toContain("response: { status: 500 }");
 });
 
+test("HTTP/RPC D1 helper refuses remote, preview, or unconfigured execution", () => {
+  const start = httpRpcHarness.indexOf("function runWrangler(args)");
+  const end = httpRpcHarness.indexOf("\nfunction runD1ScalarValue", start);
+  const helper = httpRpcHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(helper).toContain('normalizedArgs.includes("--local")');
+  expect(helper).toContain('normalizedArgs.includes("--remote")');
+  expect(helper).toContain('normalizedArgs.includes("--preview")');
+  expect(helper).toContain('normalizedArgs.indexOf("--config")');
+  expect(helper).toContain("Refusing HTTP/RPC D1 execution without an explicit local-only config");
+});
+
 test("HTTP/RPC pure preflights execute inside the temporary-resource cleanup scope", () => {
   const preflight = httpRpcHarness.indexOf("await assertSerovalReferenceDecoding();");
   const mainTry = httpRpcHarness.indexOf("try {\n  // Run pure preflights inside the resource-cleanup scope");
