@@ -217,6 +217,19 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongDigest as never)).rejects.toThrow();
 
   const route = (valid as any).routePreflight;
+  await expect(buildPendingReferralV4FulfillmentEvidence({
+    ...valid,
+    horizontalEvidenceVerified: 1,
+  } as never)).rejects.toThrow();
+  const wrongCompletenessFlag = {
+    ...valid,
+    routePreflight: {
+      ...route,
+      evidence: { ...route.evidence, authoritativeComplete: 1 },
+    },
+  };
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongCompletenessFlag as never)).rejects.toThrow();
+
   const wrongRecipientOrder = {
     ...valid,
     routePreflight: { ...route, recipientIdsInJourneyOrder: [] },
