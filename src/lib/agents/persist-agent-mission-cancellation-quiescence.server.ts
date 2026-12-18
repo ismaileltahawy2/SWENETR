@@ -26,7 +26,7 @@ export type PersistAgentMissionCancellationQuiescenceResult =
 const identifier=(v:unknown):v is string =>
   typeof v==="string"&&/^[A-Za-z0-9][A-Za-z0-9:._/-]{0,127}$/.test(v);
 
-export async function persistAgentMissionCancellationQuiescence(
+async function persistAgentMissionCancellationQuiescenceInternal(
   db:D1Database,
   writer:VerifiedCancellationQuiescenceWriter,
   input:PersistAgentMissionCancellationQuiescenceInput,
@@ -118,3 +118,17 @@ export async function persistAgentMissionCancellationQuiescence(
   return {status:"persisted",caseId,snapshotId,evidenceVersion:persisted.current_evidence_version,
     snapshotSha256:persisted.snapshot_sha256};
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function persistAgentMissionCancellationQuiescence(
+  db:D1Database,
+  writer:VerifiedCancellationQuiescenceWriter,
+  input:PersistAgentMissionCancellationQuiescenceInput,
+): Promise<PersistAgentMissionCancellationQuiescenceResult> {
+  try {
+    return await persistAgentMissionCancellationQuiescenceInternal(db,writer,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+
