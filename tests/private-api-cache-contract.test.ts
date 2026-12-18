@@ -87,12 +87,12 @@ describe("private server-function response cache boundary", () => {
     for (const file of apiSources) {
       const declarations = [
         ...file.content.matchAll(
-          /^export const ([A-Za-z0-9_]+)\\s*=\\s*createServerFn\\(\\{\\s*method:\\s*["']GET["']\\s*\\}\\)/gm,
+          /^export const ([A-Za-z0-9_]+)\s*=\s*createServerFn\(\{\s*method:\s*["']GET["']\s*\}\)/gm,
         ),
       ];
       for (const declaration of declarations) {
         const start = declaration.index ?? -1;
-        const next = file.content.indexOf("\\nexport const ", start + declaration[0].length);
+        const next = file.content.indexOf("\nexport const ", start + declaration[0].length);
         const handler = file.content.slice(start, next < 0 ? file.content.length : next);
         if (privateMarkers.some((marker) => handler.includes(marker))) {
           handlers.push({ file: file.name, name: declaration[1], source: handler });
@@ -160,12 +160,12 @@ describe("private server-function response cache boundary", () => {
     for (const file of apiSources) {
       const declarations = [
         ...file.content.matchAll(
-          /^export const ([A-Za-z0-9_]+)\\s*=\\s*createServerFn\\(\\{\\s*method:\\s*[\"']POST[\"']\\s*\\}\\)/gm,
+          /^export const ([A-Za-z0-9_]+)\s*=\s*createServerFn\(\{\s*method:\s*[\"']POST[\"']\s*\}\)/gm,
         ),
       ];
       for (const declaration of declarations) {
         const start = declaration.index ?? -1;
-        const next = file.content.indexOf("\\nexport const ", start + declaration[0].length);
+        const next = file.content.indexOf("\nexport const ", start + declaration[0].length);
         const handler = file.content.slice(start, next < 0 ? file.content.length : next);
         if (!handler.includes("setPrivateNoStore()")
           && !(file.name === "example.functions.ts" && declaration[1] === "getGreeting")) {
