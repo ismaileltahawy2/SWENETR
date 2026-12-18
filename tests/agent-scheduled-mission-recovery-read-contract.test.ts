@@ -12,7 +12,7 @@ function selectionDatabase(result: { success: boolean; results: unknown[] }): D1
   const statement = {
     bind() { return statement; },
     async all<T>() { return result as { success: boolean; results: T[] }; },
-    async first<T>() { return { pending: 0 } as T; },
+    async first<T>() { return { pending: 0 } as unknown as T; },
   };
   return { prepare() { return statement; } } as unknown as D1Database;
 }
