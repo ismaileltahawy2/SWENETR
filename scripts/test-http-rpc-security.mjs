@@ -629,6 +629,14 @@ function readMigrationTrigger(migrationPath, triggerName) {
 
 function runWrangler(args) {
   const normalizedArgs = [...args];
+  const configIndex = normalizedArgs.indexOf("--config");
+  if (!normalizedArgs.includes("--local")
+    || normalizedArgs.includes("--remote")
+    || normalizedArgs.includes("--preview")
+    || configIndex < 0
+    || typeof normalizedArgs[configIndex + 1] !== "string") {
+    throw new Error("Refusing HTTP/RPC D1 execution without an explicit local-only config; remote and preview modes are forbidden.");
+  }
   const commandIndex = normalizedArgs.indexOf("--command");
   if (commandIndex >= 0 && typeof normalizedArgs[commandIndex + 1] === "string") {
     normalizedArgs[commandIndex + 1] = addApprovedCurrencySnapshotToProductInserts(addExactPayerSnapshotToCurrentOrderInserts(normalizedArgs[commandIndex + 1]));
