@@ -109,7 +109,9 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.recipientIdsInJourneyOrder.length !== 0
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
-      || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight") {
+      || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
+      || !route.evidence.authoritativeComplete
+      || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")) {
       throw new TypeError("V4 verified-absent route evidence contains unexpected route material");
     }
     horizontalEvidence = {
@@ -124,12 +126,21 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     };
   } else {
     if (!input.fulfilledEvidenceId || !input.fulfilledEventId
-      || !route.journeyId || !route.intentId || !route.pathSnapshotSha256
+      || !route.journeyId || !route.intentId || !route.pathSnapshotJson || !route.pathSnapshotSha256
+      || !/^[0-9a-f]{64}$/.test(route.pathSnapshotSha256)
       || !/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
+      || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
+      || !route.evidence.authoritativeComplete
+      || !/^[0-9a-f]{64}$/.test(route.evidence.snapshotDigest ?? "")
+      || route.evidence.snapshotDigest !== route.pathSnapshotSha256
+      || await sha256Hex(route.pathSnapshotJson) !== route.pathSnapshotSha256
       || route.hops.length === 0
-      || input.eligibilityDecisions.length !== route.hops.length) {
+      || input.eligibilityDecisions.length !== route.hops.length
+      || route.evidence.beneficiaryIds.length !== route.recipientIdsInJourneyOrder.length
+      || route.evidence.beneficiaryIds.some((id,index) => id !== route.recipientIdsInJourneyOrder[index])
+      || new Set(route.recipientIdsInJourneyOrder).size !== route.recipientIdsInJourneyOrder.length) {
       throw new TypeError("V4 horizontal route proof is not complete for the pending-vault fulfillment batch");
     }
     const eligible = input.eligibilityDecisions
