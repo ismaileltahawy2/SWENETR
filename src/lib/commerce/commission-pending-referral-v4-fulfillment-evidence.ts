@@ -107,6 +107,10 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.terminalHopId !== null || route.pathSnapshotJson !== null
       || route.pathSnapshotSha256 !== null || route.hops.length !== 0
       || route.recipientIdsInJourneyOrder.length !== 0
+      || route.evidence.beneficiaryIds.length !== 0
+      || route.evidence.evidenceIds.length === 0
+      || route.evidence.evidenceIds.some((id) => !clean(id))
+      || new Set(route.evidence.evidenceIds).size !== route.evidence.evidenceIds.length
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
       || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
