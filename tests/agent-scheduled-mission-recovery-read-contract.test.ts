@@ -98,6 +98,8 @@ describe("scheduled mission recovery D1 read boundary", () => {
     expect(source).toContain("readResults = await db.batch([");
     expect(source).toContain("task.mission_id=? AND mission.tenant_id=?");
     expect(source).toContain("edge.mission_id=? AND mission.tenant_id=?");
+    expect(source).toContain("task.tenant_id=mission.tenant_id");
+    expect(source).toContain("prerequisite.tenant_id=mission.tenant_id");
   });
 
   test("mission scheduling fails closed when task selection is unconfirmed", async () => {
