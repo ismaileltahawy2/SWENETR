@@ -3,6 +3,8 @@ import type { ReferralV3RoleAncestryResult } from "./referral-v3-role-ancestry-l
 import type { ReferralV3HorizontalMerchantPreflightResult } from "./referral-v3-horizontal-merchant-preflight";
 import type { HorizontalReferralEligibilityDecision } from "./horizontal-referral-eligibility-evidence";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "./horizontal-referral-eligibility";
+import { deriveHorizontalRouteReferrers } from "./stockout-route-referral-attribution";
+import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snapshot";
 
 const sha256Hex = async (value: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -273,7 +275,9 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     }
   } else {
     if (!clean(input.fulfilledEvidenceId) || !clean(input.fulfilledEventId)
-      || !route.journeyId || !route.intentId || !route.pathSnapshotJson || !route.pathSnapshotSha256
+      || !clean(route.journeyId) || !clean(route.intentId)
+      || !clean(route.resolutionPolicyVersion) || !clean(route.startingRouteId)
+      || !clean(route.terminalHopId) || !route.pathSnapshotJson || !route.pathSnapshotSha256
       || !/^[0-9a-f]{64}$/.test(route.pathSnapshotSha256)
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
@@ -290,6 +294,48 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.evidence.beneficiaryIds.some((id,index) => id !== route.recipientIdsInJourneyOrder[index])
       || new Set(route.recipientIdsInJourneyOrder).size !== route.recipientIdsInJourneyOrder.length) {
       throw new TypeError("V4 horizontal route proof is not complete for the pending-vault fulfillment batch");
+    }
+    const canonicalRouteSnapshot = buildStockoutRouteJourneySnapshot(
+      route.resolutionPolicyVersion!,
+      route.hops.map((hop) => ({
+        hopIndex: hop.hopIndex,
+        routeId: hop.routeId,
+        originalProductId: hop.originalProductId,
+        originalMerchantId: hop.originalMerchantId,
+        receivingProductId: hop.receivingProductId,
+        receivingMerchantId: hop.receivingMerchantId,
+        canonicalProductId: hop.canonicalProductId,
+        manufacturingYear: hop.manufacturingYear,
+        routeStatus: hop.routeStatus,
+      })),
+    );
+    const routeReferrers = deriveHorizontalRouteReferrers(route.hops);
+    const expectedRecipientIds = routeReferrers.map((item) => item.merchantId);
+    const firstHop = route.hops[0];
+    const lastHop = route.hops[route.hops.length - 1];
+    const requiredRouteEvidenceIds = [
+      "stockout-route-preflight:" + input.orderId,
+      route.journeyId,
+      route.intentId,
+      ...route.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
+    ];
+    if (canonicalRouteSnapshot !== route.pathSnapshotJson
+      || await sha256Hex(canonicalRouteSnapshot) !== route.pathSnapshotSha256
+      || !firstHop || !lastHop
+      || firstHop.routeId !== route.startingRouteId
+      || firstHop.predecessorHopId !== null
+      || lastHop.hopId !== route.terminalHopId
+      || lastHop.receivingMerchantId !== input.merchantId
+      || lastHop.canonicalProductId !== input.canonicalProductId
+      || route.hops.some((hop, index) => !clean(hop.hopId) || !clean(hop.journeyId)
+        || !clean(hop.routeId) || hop.journeyId !== route.journeyId
+        || hop.predecessorHopId !== (index === 0 ? null : route.hops[index - 1]?.hopId))
+      || expectedRecipientIds.length !== route.recipientIdsInJourneyOrder.length
+      || expectedRecipientIds.some((id, index) => id !== route.recipientIdsInJourneyOrder[index])
+      || expectedRecipientIds.length !== route.evidence.beneficiaryIds.length
+      || expectedRecipientIds.some((id, index) => id !== route.evidence.beneficiaryIds[index])
+      || requiredRouteEvidenceIds.some((id) => !route.evidence.evidenceIds.includes(id))) {
+      throw new TypeError("V4 route hops, terminal recipient, and evidence identifiers do not match the canonical journey snapshot");
     }
     if (!input.horizontalEvidenceVerified) {
       const evidenceIds = [
