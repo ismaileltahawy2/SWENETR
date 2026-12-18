@@ -214,6 +214,22 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
   };
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongRecipientOrder as never)).rejects.toThrow();
 
+  const wrongEvidenceOrder = {
+    ...valid,
+    routePreflight: {
+      ...route,
+      evidence: {
+        ...route.evidence,
+        evidenceIds: [
+          ...route.evidence.evidenceIds.slice(0, 5),
+          "forged-hop-id",
+          ...route.evidence.evidenceIds.slice(6),
+        ],
+      },
+    },
+  };
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongEvidenceOrder as never)).rejects.toThrow();
+
   const wrongHopSnapshot = {
     ...valid,
     routePreflight: {
