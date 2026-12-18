@@ -4340,7 +4340,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const afterInjectedSettlementFailure = runD1ScalarValue(referralMaterializationStateQuery);
   if (afterInjectedSettlementFailure !== beforeInjectedSettlementFailure
-    || !afterInjectedSettlementFailure.includes("fulfilled|0|0|0|0|0|0||10:reserved|4")) {
+    || afterInjectedSettlementFailure !== "fulfilled|0|0|0|0|0|0||10:reserved|4") {
     throw new Error("Failed referral settlement left partial header, reclassification, destination, reserve or accrual changes: before=" + beforeInjectedSettlementFailure + " after=" + afterInjectedSettlementFailure);
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -4357,7 +4357,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + concurrentMaterializations.map((result) => result.body.slice(0, 1200)).join(" | "));
   }
   const materializedReferralState = runD1ScalarValue(referralMaterializationStateQuery);
-  if (!materializedReferralState.includes("fulfilled|1|2|0|0|1|10|no_referral_attribution|10:reserved|4")) {
+  if (materializedReferralState !== "fulfilled|1|2|0|0|1|10|no_referral_attribution|10:reserved|4") {
     throw new Error("Held referral entitlement materialization did not conserve the full pool or preserve the reserve: " + materializedReferralState);
   }
   const repeatedMaterialization = await postServerFunction(referralMaterializeId,
@@ -4406,7 +4406,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("V2 lost-ack replay did not recover the exact committed held vertical entitlement: " + positiveTreeMaterialization.body.slice(0, 1200));
   }
   const positiveTreeState = runD1ScalarValue("SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;");
-  if (!positiveTreeState.includes("committed|1|rpc-merchant-b:rpc-settlement-positive-customer:0:10:held|0|-|10:reserved|referral-channel-v2-full-share-to-sole-verified-path")) {
+  if (positiveTreeState !== "committed|1|rpc-merchant-b:rpc-settlement-positive-customer:0:10:held|0|-|10:reserved|referral-channel-v2-full-share-to-sole-verified-path") {
     throw new Error("Verified vertical referral entitlement, transaction-channel surplus or reserve preservation diverged: " + positiveTreeState);
   }
   let referralChannelRuleMutationRejected = false;
@@ -4979,11 +4979,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Association fractional-remainder fulfillment failed: HTTP " + associationRemainder.response.status + " " + associationRemainder.body.slice(0, 1000));
   }
   const associationRemainderState = runD1ScalarValue("SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT idempotency_key FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-remainder';");
-  if (!associationRemainderState.includes("fulfilled|1|0|1|1|fractional_minor_unit_remainder|budget-surplus:")) {
+  if (!/^fulfilled\\|1\\|0\\|1\\|1\\|fractional_minor_unit_remainder\\|budget-surplus:[^|]+\\|0\\|2$/.test(associationRemainderState)) {
     throw new Error("Association fractional-minor-unit remainder was not conserved exactly once with its stable Budget Surplus idempotency key: " + associationRemainderState);
-  }
-  if (!associationRemainderState.includes("|0|2")) {
-    throw new Error("Association remainder accounting diverged from the separate TAHAWY entitlement ledger: " + associationRemainderState);
   }
   const repeatedAssociationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (repeatedAssociationRemainder.response.status >= 500 || !isRejectedServerFunctionResult(repeatedAssociationRemainder)) {
@@ -5002,7 +4999,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Association no-eligible fulfillment failed: HTTP " + noEligibleAssociation.response.status + " " + noEligibleAssociation.body.slice(0, 1000));
   }
   const noEligibleAssociationState = runD1ScalarValue("SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';");
-  if (!noEligibleAssociationState.includes("fulfilled|1|0|1|1|no_eligible_merchants|0")) {
+  if (noEligibleAssociationState !== "fulfilled|1|0|1|1|no_eligible_merchants|0") {
     throw new Error("Association pool without eligible merchants was not transferred to Budget Surplus exactly once: " + noEligibleAssociationState);
   }
   const repeatedNoEligibleAssociation = await postServerFunction(id, { orderId: "rpc-order-association-no-eligible", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
