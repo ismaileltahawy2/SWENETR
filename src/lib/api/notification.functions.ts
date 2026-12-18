@@ -27,8 +27,8 @@ export const listMyNotifications = createServerFn({ method: "GET" }).handler(asy
 export const markMyNotificationRead = createServerFn({ method: "POST" })
   .validator(z.object({ notificationId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor=await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من جلسة المستخدم؛ لم يتم تحديث الإشعار."};
