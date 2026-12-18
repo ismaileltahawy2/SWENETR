@@ -1752,12 +1752,32 @@ done
 # including after that episode closes while a previously-created order is pending.
 for TRIGGER in trg_pending_horizontal_eligibility_insert_guard trg_horizontal_referral_eligibility_decision_insert_guard; do
   BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  for REQUIRED_SQL in "JOIN merchant_product_stockout_episodes route_episode" "ON route_episode.id=route.stockout_episode_id" "NEW.stockout_episode_id IS (SELECT route_episode.id"; do
+  for REQUIRED_SQL in "JOIN merchant_product_stockout_episodes route_episode" "ON route_episode.id=route.stockout_episode_id"; do
     contains_sql_fragment "$BODY" "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: horizontal route snapshot guard $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
     }
   done
+  if [[ "$TRIGGER" == "trg_pending_horizontal_eligibility_insert_guard" ]]; then
+    SNAPSHOT_EPISODE_SQL="NEW.stockout_episode_id IS (SELECT route_episode.id"
+  else
+    # The decision guard preserves legacy NULL-episode routes via LEFT JOIN,
+    # validates any non-NULL episode against the route, then snapshots the
+    # immutable route.stockout_episode_id directly.
+    SNAPSHOT_EPISODE_SQL="NEW.stockout_episode_id IS (SELECT route.stockout_episode_id"
+    contains_sql_fragment "$BODY" "LEFT JOIN merchant_product_stockout_episodes route_episode" || {
+      echo "D1 smoke check failed: legacy-safe horizontal decision guard lost its nullable episode join" >&2
+      exit 1
+    }
+    contains_sql_fragment "$BODY" "route_episode.id=route.stockout_episode_id" || {
+      echo "D1 smoke check failed: horizontal decision guard no longer validates the route episode reference" >&2
+      exit 1
+    }
+  fi
+  contains_sql_fragment "$BODY" "$SNAPSHOT_EPISODE_SQL" || {
+    echo "D1 smoke check failed: horizontal route snapshot guard $TRIGGER is missing $SNAPSHOT_EPISODE_SQL" >&2
+    exit 1
+  }
   if printf '%s' "$BODY" | grep -Fq "route_episode.status='open'"; then
     echo "D1 smoke check failed: historical horizontal route evidence must not require an open episode" >&2
     exit 1
