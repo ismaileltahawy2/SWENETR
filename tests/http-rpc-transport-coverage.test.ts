@@ -119,6 +119,20 @@ test("HTTP/RPC JSON D1 scalar decoder rejects malformed, multi-row, multi-column
   expect(decoder).toContain("return String(value)");
 });
 
+test("HTTP/RPC JSON D1 state decoder requires one unambiguous string state", () => {
+  const start = httpRpcHarness.indexOf("function runD1ScalarState(");
+  const end = httpRpcHarness.indexOf("\nasync function waitForChildExit", start);
+  const decoder = httpRpcHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(decoder).toContain("JSON.parse(output)");
+  expect(decoder).toContain("D1 JSON state query returned invalid JSON");
+  expect(decoder).toContain('typeof value.state === "string"');
+  expect(decoder).toContain("rows.length !== 1");
+  expect(decoder).toContain("D1 JSON state query expected exactly one scalar row");
+  expect(decoder).toContain("return rows[0]");
+});
+
 test("HTTP/RPC post-fulfillment cancellation state uses strict JSON D1 scalar decoding", () => {
   const start = httpRpcHarness.indexOf("const fulfilledRouteCancellationState =");
   const end = httpRpcHarness.indexOf("\n  if (!fulfilledRouteCancellationState", start);
