@@ -1180,7 +1180,7 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({count:1});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "succeeded" });
     expect(db.query("SELECT mission_id,tenant_id,reason_code,request_revision FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission:test'").get())
-      .toMatchObject({mission_id:"mission:test",tenant_id:"tenant:test",reason_code:"task_completion",request_revision:1});
+      .toMatchObject({mission_id:"mission:test",tenant_id:"tenant:test",reason_code:"task_completion",request_revision:2});
     expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toMatchObject({ terminal_reason: "task_succeeded" });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test'").get()).toEqual({ count: 3 });
     expect(db.query("SELECT output_schema_version,result_sha256,result_json FROM agent_task_results WHERE task_id='task:test'").get()).toMatchObject({ output_schema_version: "v1", result_json: '{"read":true,"recordId":"record:1"}' });
@@ -1299,7 +1299,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(failed.status).toBe("failed");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "failed" });
     expect(db.query("SELECT mission_id,tenant_id,reason_code,request_revision FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission:test'").get())
-      .toMatchObject({mission_id:"mission:test",tenant_id:"tenant:test",reason_code:"task_failure",request_revision:1});
+      .toMatchObject({mission_id:"mission:test",tenant_id:"tenant:test",reason_code:"task_failure",request_revision:2});
     expect(db.query("SELECT terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toEqual({ terminal_reason: "task_failed_reconciled" });
   });
 
