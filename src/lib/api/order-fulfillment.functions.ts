@@ -1031,6 +1031,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   throw new Error("current order identity is not bound to its immutable fulfillment customer snapshot");
                 const rebuiltEvidence=await buildPendingReferralV4FulfillmentEvidence({
                   orderId:order.id,
+                  orderProductId:order.product_id,
                   merchantId:user.id,
                   customerId:originalCustomerId,
                   merchantPath:verticalEvidence.merchant as never,
@@ -1664,6 +1665,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           try {
             referralV4Evidence = await buildPendingReferralV4FulfillmentEvidence({
               orderId:order.id,
+              orderProductId:order.product_id,
               merchantId:user.id,
               customerId:customerUserId,
               merchantPath:merchantPath!,
