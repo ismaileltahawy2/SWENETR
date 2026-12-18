@@ -789,7 +789,7 @@ test("0390 binds route identity, journeys, order intents, and terminal transitio
 });
 
 
-test("0394 restores terminal restock guards with exact open-episode and legacy bindings", () => {
+test("0394 reasserts terminal restock guards with exact open-episode and legacy bindings", () => {
   const db = createDatabase();
   try {
     for (const name of [
@@ -811,7 +811,7 @@ test("0394 restores terminal restock guards with exact open-episode and legacy b
 });
 
 
-test("0394 restores all external guards that reference the rebuilt route table", () => {
+test("0394 reasserts external guards with immutable route episode references", () => {
   const db = createDatabase();
   try {
     const trigger = (name:string) => {
@@ -828,6 +828,8 @@ test("0394 restores all external guards that reference the rebuilt route table",
     ]) {
       expect(trigger(name)).toContain("JOIN stockout_referral_routes route");
       expect(trigger(name)).toContain("route_episode.id=route.stockout_episode_id");
+      expect(trigger(name)).not.toContain("CASE WHEN route_episode.status='open'");
+      expect(trigger(name)).not.toContain("route_episode.status='open'");
     }
   } finally {
     db.close();

@@ -162,19 +162,27 @@ test("stockout candidate enumeration is merchant-and-IP rate limited before expe
 });
 
 
-test("stockout candidate enumeration scopes the three-attempt cap to the current open episode", () => {
+test("stockout route attempts are counted once per original listing across restock episodes", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
-  const start = api.indexOf("export const listStockoutReferralCandidates");
-  const end = api.indexOf("export const listMyStockoutReferrals", start);
-  const branch = api.slice(start, end);
+  const createStart = api.indexOf("export const createStockoutReferral");
+  const createEnd = api.indexOf("export const startStockoutRouteJourney", createStart);
+  const createBranch = api.slice(createStart, createEnd);
+  const previousStart = createBranch.indexOf("const previous = await db.prepare(");
+  const previousEnd = createBranch.indexOf("const attemptNo", previousStart);
+  const previousQuery = createBranch.slice(previousStart, previousEnd);
 
-  expect(branch).toContain("AS open_episode_route_count");
-  expect(branch).toContain("r.stockout_episode_id=(");
-  expect(branch).toContain("episode.merchant_id=p.owner_id");
-  expect(branch).toContain("episode.canonical_product_id=p.canonical_product_id");
-  expect(branch).toContain("episode.status='open'");
-  expect(branch).toContain("origin.open_episode_route_count >= 3");
-  expect(branch).not.toContain("WHERE r.original_product_id=p.id) AS route_count");
+  const candidateStart = api.indexOf("export const listStockoutReferralCandidates");
+  const candidateEnd = api.indexOf("export const listMyStockoutReferrals", candidateStart);
+  const candidateBranch = api.slice(candidateStart, candidateEnd);
+
+  expect(previousQuery).toContain("WHERE original_product_id=?");
+  expect(previousQuery).toContain(".bind(origin.id)");
+  expect(previousQuery).not.toContain("stockout_episode_id");
+  expect(candidateBranch).toContain("WHERE r.original_product_id=p.id) AS route_count");
+  expect(candidateBranch).toContain("origin.route_count >= 3");
+  expect(candidateBranch).not.toContain("open_episode_route_count");
+  expect(createBranch).toContain("origin.open_stockout_episode_id");
+  expect(createBranch).toContain("stockout_episode_id");
 });
 
 test("merchant restock reconciles idempotent replay before applying its IP throttle", () => {

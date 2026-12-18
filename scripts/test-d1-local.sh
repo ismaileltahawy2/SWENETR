@@ -1276,14 +1276,14 @@ for TRIGGER in trg_stockout_origin_listing_lock_while_episode_open trg_stockout_
   done
 done
 
-# 0394 resets referral attempts only for the same origin listing in a new episode.
+# Route attempts are lifetime-per-original-listing; episode IDs are immutable provenance only.
 ROUTE_TABLE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_routes';")"
-contains_sql_fragment "$ROUTE_TABLE_SQL" "UNIQUE (original_product_id, stockout_episode_id, attempt_no)" || {
-  echo "D1 smoke check failed: route uniqueness is not scoped to the exact stockout episode" >&2
+contains_sql_fragment "$ROUTE_TABLE_SQL" "UNIQUE (original_product_id, attempt_no)" || {
+  echo "D1 smoke check failed: lifetime route-attempt uniqueness is missing" >&2
   exit 1
 }
-if printf '%s' "$ROUTE_TABLE_SQL" | grep -Fq "UNIQUE (original_product_id, attempt_no)"; then
-  echo "D1 smoke check failed: obsolete lifetime attempt uniqueness remains active" >&2
+if printf '%s' "$ROUTE_TABLE_SQL" | grep -Fq "UNIQUE (original_product_id, stockout_episode_id, attempt_no)"; then
+  echo "D1 smoke check failed: route attempts must not reset by stockout episode" >&2
   exit 1
 fi
 
@@ -1301,14 +1301,18 @@ printf '%s' "$ROUTE_CREATION_LEASE_INDEX" | grep -Fq "idx_stockout_referral_crea
   exit 1
 }
 
-for SPEC in "trg_stockout_route_sequential_attempt|stockout_episode_id=NEW.stockout_episode_id" "trg_stockout_route_next_attempt_requires_notification|previous_route.stockout_episode_id=NEW.stockout_episode_id" "trg_stockout_route_reject_replacement|existing.stockout_episode_id=NEW.stockout_episode_id"; do
+for SPEC in "trg_stockout_route_sequential_attempt|original_product_id" "trg_stockout_route_next_attempt_requires_notification|previous_route.original_product_id" "trg_stockout_route_reject_replacement|existing.original_product_id"; do
   TRIGGER="${SPEC%%|*}"
   REQUIRED="${SPEC#*|}"
   BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   contains_sql_fragment "$BODY" "$REQUIRED" || {
-    echo "D1 smoke check failed: episode-scoped attempt guard $TRIGGER is missing $REQUIRED" >&2
+    echo "D1 smoke check failed: lifetime-per-listing attempt guard $TRIGGER is missing $REQUIRED" >&2
     exit 1
   }
+  if printf '%s' "$BODY" | grep -Fq "stockout_episode_id"; then
+    echo "D1 smoke check failed: route attempt guard $TRIGGER must not reset by episode" >&2
+    exit 1
+  fi
 done
 
 # 0120 route/order evidence protections must survive the later journey-column extension.
@@ -1667,7 +1671,7 @@ for TRIGGER in trg_pending_horizontal_eligibility_insert_guard trg_horizontal_re
 done
 
 
-# The 0394 route-table rebuild must restore both terminal-restock guards and
+# 0394 reasserts both terminal-restock guards and
 # bind them to the terminal route's still-open episode. Unbound legacy routes
 # conservatively match any open episode for the same merchant/canonical product.
 for TRIGGER in trg_stockout_terminal_origin_restock_reject trg_stockout_terminal_new_listing_restock_guard; do
@@ -1681,7 +1685,7 @@ for TRIGGER in trg_stockout_terminal_origin_restock_reject trg_stockout_terminal
 done
 
 
-# The route-table rebuild must restore every external guard that references it.
+# 0394 reasserts every external guard that binds evidence to the route episode snapshot.
 for SPEC in "trg_products_reject_replacement|stockout_referral_routes terminal" "trg_pending_horizontal_eligibility_insert_guard|JOIN stockout_referral_routes route" "trg_horizontal_referral_eligibility_decision_insert_guard|JOIN stockout_referral_routes route"; do
   TRIGGER="${SPEC%%|*}"
   REQUIRED_SQL="${SPEC#*|}"
@@ -1692,8 +1696,7 @@ for SPEC in "trg_products_reject_replacement|stockout_referral_routes terminal" 
   }
 done
 
-# 0395 reasserts the stockout route eligibility and terminal-hide invariants
-# after the episode-scoped route-ledger rebuild. Verify the final D1 trigger
+# 0395 reasserts stockout route eligibility and terminal-hide lifecycle invariants. Verify the final D1 trigger
 # bodies, not only their names, so Bun SQLite cannot mask D1 migration drift.
 for TRIGGER in \
   trg_stockout_route_receiver_merchant_guard \
@@ -2920,7 +2923,7 @@ contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
   exit 1
 }
 
-# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility, plus 0361 database-level verified-claim fulfillment guards, 0362 origin-listing immutability during an open stockout referral episode, 0390 exact route-to-episode binding and restock lifecycle, 0392 exact-episode origin locks, and 0393 terminal-hide authorization scoped to the exact open episode with unbound legacy routes remaining fail-closed, 0394 episode-scoped attempt uniqueness/sequence/replacement guards, 0397 open-episode restoration, 0398 canonical-identity fulfilled-sales eligibility, and active currency-version checks across route discovery, creation, and journey traversal.
+# Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility, plus 0361 database-level verified-claim fulfillment guards, 0362 origin-listing immutability during an open stockout referral episode, 0390 exact route-to-episode binding and restock lifecycle, 0392 exact-episode origin locks, and 0393 terminal-hide authorization scoped to the exact open episode with unbound legacy routes remaining fail-closed, 0394 episode provenance guards plus lifetime-per-listing route-attempt guards, 0397 open-episode restoration, 0398 canonical-identity fulfilled-sales eligibility, and active currency-version checks across route discovery, creation, and journey traversal.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
   tests/agent-approval-d1-migration-depth.test.ts \

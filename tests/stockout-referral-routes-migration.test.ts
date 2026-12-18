@@ -3315,12 +3315,12 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
     expect(thirdEpisode).toMatchObject({status:"open",episode_number:3});
     insertRoute(db,{
       id:"replacement-route-episode-3",originalProductId:"replacement-product",
-      receivingProductId:"receiver-product",receivingMerchantId:"merchant-b",
-      attemptNo:1,idempotencyKey:"replacement-route-episode-3-key",
+      receivingProductId:"receiver-product-b",receivingMerchantId:"merchant-c",
+      attemptNo:2,idempotencyKey:"replacement-route-episode-3-key",
     });
     expect(db.query(
       "SELECT attempt_no,stockout_episode_id FROM stockout_referral_routes WHERE id='replacement-route-episode-3'",
-    ).get()).toEqual({attempt_no:1,stockout_episode_id:thirdEpisode.id});
+    ).get()).toEqual({attempt_no:2,stockout_episode_id:thirdEpisode.id});
 
     expect(db.query("SELECT status FROM products WHERE id='origin-product'").get())
       .toEqual({status:"paused"});
@@ -3330,29 +3330,32 @@ test("a replacement listing starts a fresh referral attempt sequence after the t
 });
 
 
-test("0394 scopes immutable referral attempt identity to the exact listing episode", () => {
+test("0394 preserves lifetime route attempts while retaining immutable episode provenance", () => {
   const db = createDatabase();
   try {
     const table = db.query(
       "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_routes'",
     ).get() as {sql:string};
-    expect(table.sql).toContain("UNIQUE (original_product_id, stockout_episode_id, attempt_no)");
-    expect(table.sql).not.toContain("UNIQUE (original_product_id, attempt_no)");
+    expect(table.sql).toContain("UNIQUE (original_product_id, attempt_no)");
+    expect(table.sql).not.toContain("UNIQUE (original_product_id, stockout_episode_id, attempt_no)");
 
     const sequence = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_sequential_attempt'",
     ).get() as {sql:string};
-    expect(sequence.sql).toContain("stockout_episode_id=NEW.stockout_episode_id");
+    expect(sequence.sql).toContain("original_product_id");
+    expect(sequence.sql).not.toContain("stockout_episode_id");
 
     const notification = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_next_attempt_requires_notification'",
     ).get() as {sql:string};
-    expect(notification.sql).toContain("previous_route.stockout_episode_id=NEW.stockout_episode_id");
+    expect(notification.sql).toContain("previous_route.original_product_id");
+    expect(notification.sql).not.toContain("stockout_episode_id");
 
     const replacement = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_reject_replacement'",
     ).get() as {sql:string};
-    expect(replacement.sql).toContain("existing.stockout_episode_id=NEW.stockout_episode_id");
+    expect(replacement.sql).toContain("existing.original_product_id");
+    expect(replacement.sql).not.toContain("stockout_episode_id");
   } finally {
     db.close();
   }

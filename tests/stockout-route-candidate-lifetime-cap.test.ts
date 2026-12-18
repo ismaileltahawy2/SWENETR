@@ -47,7 +47,8 @@ function createDatabase() {
     );
     CREATE TABLE stockout_referral_routes (
       id TEXT PRIMARY KEY, original_product_id TEXT NOT NULL,
-      stockout_episode_id TEXT NOT NULL, receiving_merchant_id TEXT NOT NULL
+      stockout_episode_id TEXT NOT NULL, receiving_merchant_id TEXT NOT NULL,
+      attempt_no INTEGER NOT NULL, UNIQUE(original_product_id,attempt_no)
     );
     CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
     INSERT INTO currency_definition_registry_current VALUES ('EGP','active','egp-v1');
@@ -68,37 +69,34 @@ function createDatabase() {
       ('merchant-a','fulfilled','canonical-1'),
       ('merchant-a','fulfilled','canonical-1');
     INSERT INTO stockout_referral_routes
-      (id,original_product_id,stockout_episode_id,receiving_merchant_id) VALUES
-      ('old-1','origin','episode-old','merchant-b'),
-      ('old-2','origin','episode-old','merchant-c'),
-      ('old-3','origin','episode-old','merchant-d'),
-      ('current-1','origin','episode-current','merchant-e'),
-      ('current-2','origin','episode-current','merchant-f');
+      (id,original_product_id,stockout_episode_id,receiving_merchant_id,attempt_no) VALUES
+      ('old-1','origin','episode-old','merchant-b',1),
+      ('old-2','origin','episode-old','merchant-c',2);
   `);
   return db;
 }
 
-test("candidate enumeration starts a fresh three-route allowance for a new stockout episode", () => {
+test("candidate enumeration keeps lifetime attempts after the listing enters a later episode", () => {
   const db = createDatabase();
   try {
     const origin = db.query(candidateOriginQuery()).get("origin", "merchant-a") as {
       fulfilled_sales: number;
-      open_episode_route_count: number;
+      route_count: number;
       open_stockout_episode_count: number;
     };
     expect(origin.fulfilled_sales).toBe(3);
-    expect(origin.open_episode_route_count).toBe(2);
+    expect(origin.route_count).toBe(2);
     expect(origin.open_stockout_episode_count).toBe(1);
-    expect(origin.open_episode_route_count < 3).toBe(true);
+    expect(origin.route_count < 3).toBe(true);
 
     db.query(
-      "INSERT INTO stockout_referral_routes (id,original_product_id,stockout_episode_id,receiving_merchant_id) VALUES ('current-3','origin','episode-current','merchant-g')",
+      "INSERT INTO stockout_referral_routes (id,original_product_id,stockout_episode_id,receiving_merchant_id,attempt_no) VALUES ('current-3','origin','episode-current','merchant-g',3)",
     ).run();
     const terminal = db.query(candidateOriginQuery()).get("origin", "merchant-a") as {
-      open_episode_route_count: number;
+      route_count: number;
     };
-    expect(terminal.open_episode_route_count).toBe(3);
-    expect(terminal.open_episode_route_count >= 3).toBe(true);
+    expect(terminal.route_count).toBe(3);
+    expect(terminal.route_count >= 3).toBe(true);
   } finally {
     db.close();
   }
