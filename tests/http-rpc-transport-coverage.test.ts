@@ -102,6 +102,17 @@ test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () 
   expect(finalizer).toContain("} finally {\n    try {\n      await stopChild");
 });
 
+test("HTTP/RPC post-fulfillment cancellation state uses strict JSON D1 scalar decoding", () => {
+  const start = httpRpcHarness.indexOf("const fulfilledRouteCancellationState =");
+  const end = httpRpcHarness.indexOf("\n  if (!fulfilledRouteCancellationState", start);
+  const stateRead = httpRpcHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(stateRead).toContain("runD1ScalarValue(");
+  expect(stateRead).toContain("AS state;");
+  expect(stateRead).not.toContain("runWrangler(");
+});
+
 test("HTTP/RPC stockout identity enrichment rejects malformed order fixture rows", () => {
   const start = httpRpcHarness.indexOf("function addVerifiedCustomerIdentityToOrderInserts");
   const end = httpRpcHarness.indexOf("const CURRENT_FULFILLMENT_FIXTURE_IDS", start);
