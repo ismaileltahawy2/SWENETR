@@ -41,7 +41,8 @@ function createEvidenceDb(options: {
           if (options.failQuery) throw new Error("simulated D1 read failure");
           if (options.failEnvelope) return { success: false, results: [] };
           if (sql.includes("SELECT horizontal_referral_rule_version")) {
-            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : options.routeEpisodeId ?? null;
+            const routeEpisodeId = options.routeEpisodeId !== undefined ? options.routeEpisodeId : options.routePresent ? "episode-default" : null;
+            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : routeEpisodeId;
             const stockAtDecision = options.stockAtDecision ?? 1;
             const entitlementCountBefore = options.entitlementCountBefore ?? 0;
             const priorFulfilledSales = options.insufficientSales ? 2 : 3;
@@ -79,7 +80,8 @@ function createEvidenceDb(options: {
           }
           if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
             if (!options.routePresent || options.omitEligibilityDecision) return { success: true, results: [] };
-            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : options.routeEpisodeId ?? null;
+            const routeEpisodeId = options.routeEpisodeId !== undefined ? options.routeEpisodeId : options.routePresent ? "episode-default" : null;
+            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : routeEpisodeId;
             const stockAtDecision = options.stockAtDecision ?? 1;
             const entitlementCountBefore = options.entitlementCountBefore ?? 0;
             const priorFulfilledSales = options.insufficientSales ? 2 : 3;
@@ -114,7 +116,7 @@ function createEvidenceDb(options: {
               prior_fulfilled_sales: priorFulfilledSales,
               stock_at_decision: stockAtDecision,
               stockout_episode_id: episodeId,
-              route_stockout_episode_id: options.routeEpisodeId ?? null,
+              route_stockout_episode_id: routeEpisodeId,
               entitlement_count_before: entitlementCountBefore,
               entitlement_sequence: eligible && episodeId !== null ? entitlementCountBefore + 1 : null,
               eligible: eligible ? 1 : 0,
@@ -357,6 +359,22 @@ test("fulfilled V3 evidence remains bound to its closed route episode after a la
   expect(result.evidence.state).toBe("verified_present");
   expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
   expect(result.evidence.beneficiaryIds).toEqual(["merchant-a"]);
+});
+
+test("fulfilled V3 evidence fails closed for an unbound legacy route episode", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({
+      routePresent: true,
+      routeEpisodeId: null,
+      stockAtDecision: 1,
+    }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.evidence.authoritativeComplete).toBe(false);
+  expect(result.recipientIdsInJourneyOrder).toEqual([]);
 });
 
 test("fulfilled V3 evidence rejects a decision episode that differs from its exact route episode", async () => {
