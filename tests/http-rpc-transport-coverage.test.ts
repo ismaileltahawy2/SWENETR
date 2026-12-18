@@ -83,9 +83,10 @@ test("HTTP/RPC D1 helper refuses remote, preview, or unconfigured execution", ()
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   expect(helper).toContain('normalizedArgs.includes("--local")');
-  expect(helper).toContain('normalizedArgs.includes("--remote")');
-  expect(helper).toContain('normalizedArgs.includes("--preview")');
+  expect(helper).toContain('arg.startsWith("--remote")');
+  expect(helper).toContain('arg.startsWith("--preview")');
   expect(helper).toContain('normalizedArgs.indexOf("--config")');
+  expect(helper).toContain('normalizedArgs[configIndex + 1].trim().length === 0');
   expect(helper).toContain("Refusing HTTP/RPC D1 execution without an explicit local-only config");
 });
 
