@@ -341,7 +341,7 @@ function markRouteNotified(db: Database, routeId: string) {
   ).run(routeId);
 }
 
-test("0390 binds an unambiguous legacy route to its exact stockout episode", () => {
+test("0390 binds only timestamp-proven legacy routes and leaves outside-window rows unbound", () => {
   const db = createDatabase(389, true);
   try {
     const openedAt = "2026-12-13 11:00:00";
@@ -365,16 +365,16 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
     // can exist. Keep the fixture consistent with the live sequence guard.
     markRouteNotified(db, "exact-legacy-route");
 
-    // A legacy route outside the episode's observed time window may only use
-    // the fallback when exactly one episode exists for this merchant/product.
+    // A route created before the episode opened remains unbound. A single
+    // currently open episode is not proof that it authorized this historical route.
     db.query(`
       INSERT INTO stockout_referral_routes
         (id,original_product_id,original_merchant_id,receiving_product_id,
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
          attempt_no,idempotency_key,created_at)
-      VALUES ('unique-open-fallback-route','origin-product','merchant-a','receiver-product-b',
-        'merchant-c','canonical-1','2025',3,1,0,2,'unique-open-fallback-route-key','2026-12-13 10:00:00')
+      VALUES ('outside-episode-window-route','origin-product','merchant-a','receiver-product-b',
+        'merchant-c','canonical-1','2025',3,1,0,2,'outside-episode-window-route-key','2026-12-13 10:00:00')
     `).run();
 
     const migration = readFileSync(
@@ -387,8 +387,8 @@ test("0390 binds an unambiguous legacy route to its exact stockout episode", () 
       "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='exact-legacy-route'",
     ).get()).toEqual({stockout_episode_id:"episode-exact-backfill"});
     expect(db.query(
-      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='unique-open-fallback-route'",
-    ).get()).toEqual({stockout_episode_id:"episode-exact-backfill"});
+      "SELECT stockout_episode_id FROM stockout_referral_routes WHERE id='outside-episode-window-route'",
+    ).get()).toEqual({stockout_episode_id:null});
 
     expect(() => db.query(
       "UPDATE stockout_referral_routes SET stockout_episode_id=NULL WHERE id='exact-legacy-route'",
