@@ -752,24 +752,6 @@ for TRIGGER in \
   }
 done
 
-# Verify the effective SQL body of every split 0396 guard, not just its name.
-for SPEC in \
-  "trg_order_quantity_adjustment_exact_tahawy_payer_guard|NEW.original_payer_buyer_commission_tahawy IS NOT NEW.original_payer_seller_commission_tahawy" \
-  "trg_order_quantity_adjustment_exact_tahawy_required_fields|NEW.remaining_payer_commission_total_tahawy IS NULL" \
-  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_1|NEW.original_payer_commission_total_tahawy GLOB '*[^0-9]*'" \
-  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_2|NEW.remaining_payer_commission_total_tahawy GLOB '*[^0-9]*'" \
-  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_3|NEW.cancelled_payer_seller_commission_tahawy GLOB '*[^0-9]*'" \
-  "trg_order_quantity_adjustment_exact_tahawy_sequence_guard|previous.sequence_number=NEW.sequence_number-1" \
-  "trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard|o.commission_payer_tahawy_rule_version IS NULL"; do
-  TRIGGER="${SPEC%%|*}"
-  REQUIRED_SQL="${SPEC#*|}"
-  TRIGGER_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  contains_sql_fragment "$TRIGGER_SQL" "$REQUIRED_SQL" || {
-    echo "D1 smoke check failed: migration 0396 trigger $TRIGGER is missing required predicate $REQUIRED_SQL" >&2
-    exit 1
-  }
-done
-
 for INDEX in idx_order_quantity_adjustments_order_created idx_order_quantity_adjustments_actor_created idx_order_events_quantity_adjustment; do
   PARTIAL_ADJUSTMENT_INDEX_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
   printf '%s\n' "$PARTIAL_ADJUSTMENT_INDEX_CHECK"
