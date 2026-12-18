@@ -34,6 +34,7 @@ describe("scheduled mission recovery candidate selection", () => {
       leasesExpired: 0,
       tasksQuarantinedForReview: 0,
       conflicts: 0,
+      aggregateSyncPending: 0,
       tenantsExamined: 0,
     });
   });
