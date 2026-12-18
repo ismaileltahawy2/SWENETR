@@ -4790,9 +4790,9 @@ describe("read-only task reconciliation evidence aggregation", () => {
 test("dispatchAgentTask converts unexpected clock, crypto, D1 read and batch failures into a conflict result", () => {
   const source = readFileSync(new URL("../src/lib/agents/dispatch-agent-task.server.ts", import.meta.url), "utf8");
   const start = source.indexOf("export async function dispatchAgentTask(");
-  const bodyStart = source.indexOf("  try {", start);
+  const bodyStart = source.indexOf("  try {\\n  const existingDispatch =", start);
   const finalReturn = source.indexOf('return { status: "dispatched", dispatchId, expiresAtEpochSeconds: expiresAt };', bodyStart);
-  const outerCatch = source.indexOf("} catch {\\n    return { status: \"conflict\" };\\n  }", finalReturn);
+  const outerCatch = source.indexOf("  } catch {\\n    return { status: \"conflict\" };\\n  }\\n}", finalReturn);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(bodyStart).toBeGreaterThan(start);
   expect(finalReturn).toBeGreaterThan(bodyStart);
