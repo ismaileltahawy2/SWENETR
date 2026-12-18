@@ -472,6 +472,8 @@ test("V4 fulfillment evidence binds guest absence, role ancestry, route IDs and 
   expect(evidence).toContain("routeHopId !== route.hops[index]?.hopId");
   expect(evidence).toContain("route.intentId !== null");
   expect(evidence).toContain('route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"');
+  expect(evidence).toContain("lastHop.receivingProductId !== input.orderProductId");
+  expect(fulfillment.match(/orderProductId:order.product_id/g) ?? []).toHaveLength(2);
 });
 
 test("fulfilled-order replay recomputes V4 evidence and plan digests and reconciles all normalized rows", () => {
