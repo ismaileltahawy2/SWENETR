@@ -3060,6 +3060,8 @@ contains_sql_fragment "$GUEST_CLAIM_SOURCE" "'guest_claim_guard'" || {
 # Covers 0316/0329 snapshotless zero-sentinel state, 0332 closed-gate basis immutability, 0339 split activation checks, 0341 destination tie rank, 0342 exact TAHAWY cancellation gross, 0343/0344 exact TAHAWY activation gross/version enforcement, 0347/0348 guest claim exhaustion, 0349 non-allocating payer projections, 0350 challenge expiry, 0351 legacy partial-cancellation projection compatibility, and 0352 pending-vault non-allocating remainder rebuild, 0353 partial-cancellation projection bounds, and 0354 guest-claim supersession, 0355 distinct delivery-failure state, 0356 opaque request tokens, 0357 delivery-confirmation state guard (runtime provider contract remains hard-disabled), and 0358 legacy-token verification compatibility, plus 0361 database-level verified-claim fulfillment guards, 0362 origin-listing immutability during an open stockout referral episode, 0390 exact route-to-episode binding and restock lifecycle, 0392 exact-episode origin locks, and 0393 terminal-hide authorization scoped to the exact open episode with unbound legacy routes remaining fail-closed, 0394 episode provenance guards plus lifetime-per-listing route-attempt guards, 0397 open-episode restoration, 0398 canonical-identity fulfilled-sales eligibility, and active currency-version checks across route discovery, creation, and journey traversal.
 echo "Running focused D1-depth migration regression tests..."
 bun test \
+  tests/agent-mission-read-model-d1-contract.test.ts \
+  tests/agent-scheduled-mission-recovery-read-contract.test.ts \
   tests/agent-approval-d1-migration-depth.test.ts \
   tests/agent-approval-full-lifetime-guards.test.ts \
   tests/d1-focused-runner-inventory.test.ts \
