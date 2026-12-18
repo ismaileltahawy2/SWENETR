@@ -14,7 +14,7 @@ async function digest(value: string): Promise<string> {
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function presentRouteInput(routeSource = "stockout_route_order_intents.accepted_order_preflight", overridePathDigest?: string) {
+async function presentRouteInput(routeSource = "stockout_route_order_intents.accepted_order_preflight", overridePathDigest?: string, horizontalEvidenceVerified = true) {
   const orderId = "present-route-order";
   const merchantId = "merchant-executor";
   const pathSnapshotJson = JSON.stringify({ policyVersion: "route-policy-v1", hops: [{ hopIndex: 1, routeId: "route-1" }] });
@@ -49,11 +49,12 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
       pathSnapshotJson, pathSnapshotSha256, hops: [hop],
       recipientIdsInJourneyOrder: ["merchant-prior"],
     } as never,
-    eligibilitySnapshotSha256: "b".repeat(64),
-    eligibilityDecisions: [{
+    horizontalEvidenceVerified,
+    eligibilitySnapshotSha256: horizontalEvidenceVerified ? "b".repeat(64) : "",
+    eligibilityDecisions: (horizontalEvidenceVerified ? [{
       id: "eligibility-1", merchantId: "merchant-prior", routeHopId: "hop-1",
       hopIndex: 1, eligible: true, reason: "eligible_in_stock", snapshotJson: "{}",
-    }] as never,
+    }] : []) as never,
     fulfilledEvidenceId: "fulfilled-evidence-1",
     fulfilledEventId: "fulfilled-event-1",
   };
@@ -114,6 +115,7 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
       startingRouteId: null, terminalHopId: null, pathSnapshotJson: null,
       pathSnapshotSha256: null, hops: [], recipientIdsInJourneyOrder: [],
     } as never,
+    horizontalEvidenceVerified: true,
     eligibilitySnapshotSha256: snapshotDigest,
     eligibilityDecisions: [],
     fulfilledEvidenceId: null,
@@ -156,6 +158,18 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongDigest as never)).rejects.toThrow();
 });
 
+test("V4 preserves a verified route while holding an unverified horizontal eligibility pool", async () => {
+  const input = await presentRouteInput(
+    "stockout_route_order_intents.accepted_order_preflight",
+    undefined,
+    false,
+  );
+  const result = await buildPendingReferralV4FulfillmentEvidence(input as never);
+  expect(result.orderEvidence.horizontalMerchant.state).toBe("unverified");
+  expect(result.orderEvidence.horizontalMerchant.authoritativeComplete).toBe(false);
+  expect(result.horizontalMerchantRecipients).toEqual([]);
+});
+
 test("V4 verified-absent route evidence cannot upgrade an incomplete preflight", async () => {
   const orderId = "incomplete-route-absence";
   const merchantId = "merchant-incomplete";
@@ -182,6 +196,7 @@ test("V4 verified-absent route evidence cannot upgrade an incomplete preflight",
       startingRouteId: null, terminalHopId: null, pathSnapshotJson: null,
       pathSnapshotSha256: null, hops: [], recipientIdsInJourneyOrder: [],
     },
+    horizontalEvidenceVerified: true,
     eligibilitySnapshotSha256: "c".repeat(64), eligibilityDecisions: [],
     fulfilledEvidenceId: null, fulfilledEventId: null,
   };
