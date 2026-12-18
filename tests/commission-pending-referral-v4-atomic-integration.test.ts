@@ -9,6 +9,56 @@ const evidence = readFileSync(new URL("../src/lib/commerce/commission-pending-re
 const writer = readFileSync(new URL("../src/lib/commerce/commission-pending-referral-v4-writer.ts", import.meta.url), "utf8");
 const planner = readFileSync(new URL("../src/lib/commerce/referral-v4-settlement-plan.ts", import.meta.url), "utf8");
 
+async function digest(value: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function presentRouteInput(routeSource = "stockout_route_order_intents.accepted_order_preflight", overridePathDigest?: string) {
+  const orderId = "present-route-order";
+  const merchantId = "merchant-executor";
+  const pathSnapshotJson = JSON.stringify({ policyVersion: "route-policy-v1", hops: [{ hopIndex: 1, routeId: "route-1" }] });
+  const pathSnapshotSha256 = overridePathDigest ?? await digest(pathSnapshotJson);
+  const evidenceIds = ["preflight-query", "journey-1", "intent-1", "resolved-event-1", "order-pending-event-1", "hop-1", "route-1"];
+  const hop = {
+    hopId: "hop-1", journeyId: "journey-1", predecessorHopId: null, routeId: "route-1",
+    hopIndex: 1, originalProductId: "product-origin", originalMerchantId: "merchant-prior",
+    receivingProductId: "product-executor", receivingMerchantId: merchantId,
+    canonicalProductId: "canonical-1", manufacturingYear: "2025", routeStatus: "restock_notified" as const,
+  };
+  return {
+    orderId, merchantId, customerId: null,
+    merchantPath: {
+      evidence: {
+        state: "verified_absent", orderId, subjectId: merchantId,
+        source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
+        evidenceIds: ["merchant-path-absence"], beneficiaryIds: [],
+        snapshotDigest: "a".repeat(64), authoritativeComplete: true,
+      },
+      beneficiaryIdsRootToLeaf: [],
+    } as never,
+    customerPath: null,
+    routePreflight: {
+      evidence: {
+        state: "verified_present", orderId, subjectId: merchantId, source: routeSource,
+        evidenceIds, beneficiaryIds: ["merchant-prior"],
+        snapshotDigest: pathSnapshotSha256, authoritativeComplete: true,
+      },
+      journeyId: "journey-1", intentId: "intent-1", resolutionPolicyVersion: "route-policy-v1",
+      startingRouteId: "route-1", terminalHopId: "hop-1",
+      pathSnapshotJson, pathSnapshotSha256, hops: [hop],
+      recipientIdsInJourneyOrder: ["merchant-prior"],
+    } as never,
+    eligibilitySnapshotSha256: "b".repeat(64),
+    eligibilityDecisions: [{
+      id: "eligibility-1", merchantId: "merchant-prior", routeHopId: "hop-1",
+      hopIndex: 1, eligible: true, reason: "eligible_in_stock", snapshotJson: "{}",
+    }] as never,
+    fulfilledEvidenceId: "fulfilled-evidence-1",
+    fulfilledEventId: "fulfilled-event-1",
+  };
+}
+
 test("V4 evidence is included in the immutable vault payload before its digest is computed", () => {
   expect(fulfillment).toContain("referralV4OrderEvidence:referralV4Evidence?.orderEvidence ?? null");
   expect(fulfillment).toContain("const payloadSha256=await digestHex(payloadJson)");
@@ -80,6 +130,54 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
   expect(plan.poolTransfers).toEqual([]);
   expect(plan.lines.map(line => [line.mechanism, line.disposition, line.dispositionReason, line.amountMinor]))
     .toEqual([["vertical", "budget_surplus", "verified_absent", 200], ["horizontal", "budget_surplus", "verified_absent", 100]]);
+});
+
+test("V4 present-route evidence requires authoritative accepted-order provenance and a recomputed path digest", async () => {
+  const valid = await presentRouteInput();
+  const result = await buildPendingReferralV4FulfillmentEvidence(valid as never);
+  expect(result.orderEvidence.horizontalMerchant.state).toBe("verified_present");
+  expect(result.horizontalMerchantRecipients).toEqual([{ id: "merchant-prior" }]);
+
+  const wrongSource = await presentRouteInput("stockout_route_chain_sessions.order_bound_fulfillment_evidence");
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongSource as never)).rejects.toThrow();
+
+  const wrongDigest = await presentRouteInput(
+    "stockout_route_order_intents.accepted_order_preflight",
+    "c".repeat(64),
+  );
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongDigest as never)).rejects.toThrow();
+});
+
+test("V4 verified-absent route evidence cannot upgrade an incomplete preflight", async () => {
+  const orderId = "incomplete-route-absence";
+  const merchantId = "merchant-incomplete";
+  const input = {
+    orderId, merchantId, customerId: null,
+    merchantPath: {
+      evidence: {
+        state: "verified_absent", orderId, subjectId: merchantId,
+        source: "referral_tree_edges.role_bound.merchant.accepted_preflight_vault_bound",
+        evidenceIds: ["merchant-absence"], beneficiaryIds: [],
+        snapshotDigest: "a".repeat(64), authoritativeComplete: true,
+      },
+      beneficiaryIdsRootToLeaf: [],
+    },
+    customerPath: null,
+    routePreflight: {
+      evidence: {
+        state: "verified_absent", orderId, subjectId: merchantId,
+        source: "stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds: ["route-absence"], beneficiaryIds: [],
+        snapshotDigest: "b".repeat(64), authoritativeComplete: false,
+      },
+      journeyId: null, intentId: null, resolutionPolicyVersion: null,
+      startingRouteId: null, terminalHopId: null, pathSnapshotJson: null,
+      pathSnapshotSha256: null, hops: [], recipientIdsInJourneyOrder: [],
+    },
+    eligibilitySnapshotSha256: "c".repeat(64), eligibilityDecisions: [],
+    fulfilledEvidenceId: null, fulfilledEventId: null,
+  };
+  await expect(buildPendingReferralV4FulfillmentEvidence(input as never)).rejects.toThrow();
 });
 
 test("fulfilled guest replay preserves the original null customer identity after a verified later claim", () => {
