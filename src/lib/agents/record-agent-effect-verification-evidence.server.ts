@@ -97,57 +97,57 @@ export async function recordAgentEffectVerificationEvidence(
   expectedAudience: string,
 ): Promise<RecordAgentEffectVerificationResult> {
   try {
-    const principal=await verifyAgentVerifierBearerCredential(
-    db,authorizationHeader,secrets,expectedIssuer,expectedAudience,
-  );
-  if(!principal) return {status:"unauthorized"};
-  if(
-    adapter.sourceSystem!==principal.sourceSystem ||
-    adapter.implementationSha256!==principal.implementationSha256 ||
-    !/^[0-9a-f]{64}$/.test(adapter.implementationSha256)
-  ) return {status:"adapter_mismatch"};
+      const principal=await verifyAgentVerifierBearerCredential(
+      db,authorizationHeader,secrets,expectedIssuer,expectedAudience,
+    );
+    if(!principal) return {status:"unauthorized"};
+    if(
+      adapter.sourceSystem!==principal.sourceSystem ||
+      adapter.implementationSha256!==principal.implementationSha256 ||
+      !/^[0-9a-f]{64}$/.test(adapter.implementationSha256)
+    ) return {status:"adapter_mismatch"};
 
-  const row=await db.prepare(
-    `SELECT effect.effect_id,effect.task_id,effect.effect_type,effect.resource_type,
-        effect.resource_id,effect.operation,effect.payload_json,effect.payload_sha256,
-        effect.effect_sha256,effect.status,attempt.attempt_id,attempt.status AS attempt_status,
-        attempt.started_at_epoch_seconds,attempt.effect_sha256 AS attempt_effect_sha256,
-        attempt.payload_sha256 AS attempt_payload_sha256
-     FROM agent_effect_execution_attempts attempt
-     JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
-     WHERE attempt.attempt_id=? AND effect.effect_id=? LIMIT 1`,
-  ).bind(principal.attemptId,principal.effectId).first<EffectForVerification>();
-  if(!row) return {status:"effect_not_found"};
-  if(
-    row.attempt_status!=="started" && row.attempt_status!=="outcome_unknown" ||
-    row.status!=="executing" && row.status!=="outcome_unknown" ||
-    row.attempt_effect_sha256!==principal.effectSha256 ||
-    row.attempt_payload_sha256!==principal.payloadSha256 ||
-    row.effect_sha256!==principal.effectSha256 ||
-    row.payload_sha256!==principal.payloadSha256
-  ) return {status:"conflict"};
+    const row=await db.prepare(
+      `SELECT effect.effect_id,effect.task_id,effect.effect_type,effect.resource_type,
+          effect.resource_id,effect.operation,effect.payload_json,effect.payload_sha256,
+          effect.effect_sha256,effect.status,attempt.attempt_id,attempt.status AS attempt_status,
+          attempt.started_at_epoch_seconds,attempt.effect_sha256 AS attempt_effect_sha256,
+          attempt.payload_sha256 AS attempt_payload_sha256
+       FROM agent_effect_execution_attempts attempt
+       JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+       WHERE attempt.attempt_id=? AND effect.effect_id=? LIMIT 1`,
+    ).bind(principal.attemptId,principal.effectId).first<EffectForVerification>();
+    if(!row) return {status:"effect_not_found"};
+    if(
+      row.attempt_status!=="started" && row.attempt_status!=="outcome_unknown" ||
+      row.status!=="executing" && row.status!=="outcome_unknown" ||
+      row.attempt_effect_sha256!==principal.effectSha256 ||
+      row.attempt_payload_sha256!==principal.payloadSha256 ||
+      row.effect_sha256!==principal.effectSha256 ||
+      row.payload_sha256!==principal.payloadSha256
+    ) return {status:"conflict"};
 
-  let payload: unknown;
-  try { payload=JSON.parse(row.payload_json); }
-  catch { return {status:"integrity_error"}; }
-  if(await sha256Hex(row.payload_json)!==row.payload_sha256) {
-    return {status:"integrity_error"};
-  }
+    let payload: unknown;
+    try { payload=JSON.parse(row.payload_json); }
+    catch { return {status:"integrity_error"}; }
+    if(await sha256Hex(row.payload_json)!==row.payload_sha256) {
+      return {status:"integrity_error"};
+    }
 
-  let observation: Awaited<ReturnType<AgentVerifierReadOnlyAdapter["readOnlyLookup"]>>;
-  try {
-    observation=await adapter.readOnlyLookup({
-      attemptId:row.attempt_id,
-      effectId:row.effect_id,
-      effectSha256:row.effect_sha256,
-      payloadSha256:row.payload_sha256,
-      resourceType:row.resource_type,
-      resourceId:row.resource_id,
-      operation:row.operation,
-      effectType:row.effect_type,
-      payload,
-      externalIdempotencyKey:row.attempt_id,
-    });
+    let observation: Awaited<ReturnType<AgentVerifierReadOnlyAdapter["readOnlyLookup"]>>;
+    try {
+      observation=await adapter.readOnlyLookup({
+        attemptId:row.attempt_id,
+        effectId:row.effect_id,
+        effectSha256:row.effect_sha256,
+        payloadSha256:row.payload_sha256,
+        resourceType:row.resource_type,
+        resourceId:row.resource_id,
+        operation:row.operation,
+        effectType:row.effect_type,
+        payload,
+        externalIdempotencyKey:row.attempt_id,
+      });
   } catch {
     return {status:"invalid_observation"};
   }
