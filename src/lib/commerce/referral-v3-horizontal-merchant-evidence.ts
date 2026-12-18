@@ -361,6 +361,8 @@ async function loadPersistedEligibility(
       || decision.merchant_id !== participant.merchantId || decision.hop_index !== participant.hopIndex
       || decision.route_hop_id !== participant.routeHopId || decision.canonical_product_id !== participant.canonicalProductId
       || decision.stockout_episode_id !== decision.route_stockout_episode_id
+      // Legacy routes without an immutable episode remain unbound; never infer a later episode.
+      || decision.route_stockout_episode_id === null
       || (decision.route_stockout_episode_id !== null
         && (typeof decision.route_stockout_episode_id !== "string"
           || decision.route_stockout_episode_id.trim() !== decision.route_stockout_episode_id
