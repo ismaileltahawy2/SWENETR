@@ -8,6 +8,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { recoverExpiredAgentDispatch } from "./recover-expired-agent-dispatch.server";
 import { recoverExpiredAgentTask } from "./recover-expired-agent-task.server";
+import { reconcilePendingAgentMissionAggregates } from "./reconcile-pending-agent-mission-aggregates.server";
 
 export interface ScheduledMissionRecoverySummary {
   examined: number;
@@ -17,6 +18,10 @@ export interface ScheduledMissionRecoverySummary {
   conflicts: number;
   /** Tasks whose terminal transition succeeded but parent aggregate reconciliation remains pending. */
   aggregateSyncPending: number;
+  aggregateQueueExamined: number;
+  aggregateQueueReconciled: number;
+  aggregateQueueConflicts: number;
+  aggregateQueuePending: number;
   tenantsExamined: number;
 }
 
@@ -77,6 +82,7 @@ export async function runScheduledMissionRecovery(
   const summary: ScheduledMissionRecoverySummary = {
     examined:(candidates.results??[]).length,
     dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,aggregateSyncPending:0,
+    aggregateQueueExamined:0,aggregateQueueReconciled:0,aggregateQueueConflicts:0,aggregateQueuePending:0,
     tenantsExamined:new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size,
   };
 
@@ -107,5 +113,12 @@ export async function runScheduledMissionRecovery(
       if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;
     } else summary.conflicts+=1;
   }
+  const aggregateQueue = await reconcilePendingAgentMissionAggregates(db,{
+    maxItems:maxRecoveries,
+  });
+  summary.aggregateQueueExamined=aggregateQueue.examined;
+  summary.aggregateQueueReconciled=aggregateQueue.reconciled;
+  summary.aggregateQueueConflicts=aggregateQueue.conflicts;
+  summary.aggregateQueuePending=aggregateQueue.pending;
   return summary;
 }
