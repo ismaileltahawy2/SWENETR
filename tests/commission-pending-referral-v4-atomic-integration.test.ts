@@ -402,6 +402,12 @@ test("V4 preserves a verified route while holding an unverified horizontal eligi
 test("V4 verified-absent route evidence cannot upgrade an incomplete preflight", async () => {
   const orderId = "incomplete-route-absence";
   const merchantId = "merchant-incomplete";
+  const eligibilitySnapshotJson = JSON.stringify({
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    canonicalProductId: null,
+    executingMerchantId: merchantId,
+    decisions: [],
+  });
   const input = {
     orderId, orderProductId: "product-fixture", merchantId, customerId: null,
     merchantPath: {
@@ -427,7 +433,10 @@ test("V4 verified-absent route evidence cannot upgrade an incomplete preflight",
       pathSnapshotSha256: null, hops: [], recipientIdsInJourneyOrder: [],
     },
     horizontalEvidenceVerified: true,
-    eligibilitySnapshotSha256: "c".repeat(64), eligibilityDecisions: [],
+    canonicalProductId: null,
+    eligibilitySnapshotJson,
+    eligibilitySnapshotSha256: await digest(eligibilitySnapshotJson),
+    eligibilityDecisions: [],
     fulfilledEvidenceId: null, fulfilledEventId: null,
   };
   await expect(buildPendingReferralV4FulfillmentEvidence(input as never)).rejects.toThrow();
