@@ -1607,22 +1607,22 @@ END;
   assertAuthenticatedFulfillmentOrderFixtures(readFileSync(seedSqlPath, "utf8"));
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
   const partialCancellationFixtureState = runD1ScalarValue("SELECT COUNT(*)||'|'||SUM(CASE WHEN o.customer_user_id='rpc-customer-a' AND o.quantity=3 AND o.unit_price_minor=1000 AND o.total_minor=3000 AND o.commission_snapshot_required=1 AND o.commission_total_minor=75 AND o.buyer_commission_minor=37 AND o.seller_commission_minor=37 AND o.commission_payer_tahawy_rule_version='commission-payer-v3-equal-125bp-tahawy' AND o.commission_total_tahawy IS NOT NULL AND o.commission_payer_tahawy_snapshot_sha256 IS NOT NULL THEN 1 ELSE 0 END)||'|'||SUM(CASE WHEN p.stock=2 THEN 1 ELSE 0 END) FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id IN ('rpc-order-partial-customer','rpc-order-partial-concurrent','rpc-order-partial-failure');");
-  if (!partialCancellationFixtureState !== "3|3|3") {
+  if (partialCancellationFixtureState !== "3|3|3") {
     throw new Error("Partial-cancellation Worker fixtures must have authenticated customer ownership, exact current minor/TAHAWY snapshots, and the expected reserved stock before Worker startup: "
       + partialCancellationFixtureState);
   }
 
   const restoredLegacyGuardState = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=8 THEN 'all-eight-commission-and-customer-claim-guards-present' ELSE 'missing-commission-or-customer-claim-guard' END FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot','trg_orders_fulfillment_requires_buyer_commission_snapshot','trg_orders_unclaimed_guest_fulfillment_insert_guard','trg_orders_unclaimed_guest_fulfillment_guard','trg_commission_pending_vault_requires_claimed_customer','trg_commission_allocations_requires_claimed_customer');");
-  if (!restoredLegacyGuardState !== "all-eight-commission-and-customer-claim-guards-present") {
+  if (restoredLegacyGuardState !== "all-eight-commission-and-customer-claim-guards-present") {
     throw new Error("HTTP/RPC seed did not preserve all commission/snapshot/customer-claim guards before Worker startup: " + restoredLegacyGuardState);
   }
   const legacyFixtureState = runD1ScalarValue("SELECT o.status||'|'||a.commission_rate_rule_version||'|'||a.rule_version||'|'||a.commission_minor FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-legacy-restatement';");
-  if (!legacyFixtureState !== "fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10") {
+  if (legacyFixtureState !== "fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10") {
     throw new Error("Historical v1 fixture is not a valid fulfilled 1% source allocation: " + legacyFixtureState);
   }
 
   const status = runD1ScalarValue("SELECT CASE WHEN COUNT(*)=18 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;");
-  if (!status !== "expected-order-fixtures") {
+  if (status !== "expected-order-fixtures") {
     throw new Error("Local Worker fixtures did not seed the expected eighteen orders: " + status);
   }
 
@@ -1717,7 +1717,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   writeFileSync(stockoutSalesSeedPath, stockoutSalesSeed);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
   const stockoutFixtureSnapshotState = runD1ScalarValue("SELECT COUNT(*)||'|'||SUM(CASE WHEN customer_user_id='rpc-customer-a' THEN 1 ELSE 0 END)||'|'||SUM(CASE WHEN commission_snapshot_required=1 AND commission_policy_version='commission-policy-v5-ordinary-250bp-shared-payers' AND commission_rate_rule_version='commission-rate-v2-250bp' AND commission_rate_basis_points=250 AND commission_payer_rule_version='commission-payer-v2-shared-125bp' AND commission_payer='shared' AND commission_split_rule_version='commission-split-v2-50-20-20-10' AND commission_total_minor=25 AND buyer_commission_minor=12 AND seller_commission_minor=12 AND buyer_payable_total_minor=1012 AND seller_net_minor=988 THEN 1 ELSE 0 END) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3','rpc-stockout-sale-b-1','rpc-stockout-sale-b-2','rpc-stockout-sale-c-1','rpc-stockout-sale-c-2','rpc-stockout-sale-d-1','rpc-stockout-sale-d-2','rpc-stockout-sale-d-3','rpc-stockout-sale-f-1','rpc-stockout-sale-f-2','rpc-stockout-sale-f-3');");
-  if (!stockoutFixtureSnapshotState !== "13|13|13") {
+  if (stockoutFixtureSnapshotState !== "13|13|13") {
     throw new Error("Stockout fulfillment fixtures must retain all 13 verified customer identities and complete current shared-payer/destination snapshots before Worker startup: " + stockoutFixtureSnapshotState);
   }
 
@@ -1777,14 +1777,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     }
   }
   const stockoutSaleEvidence = runD1ScalarValue("SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' THEN 1 ELSE 0 END),0)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' AND canonical_product_id='rpc-canonical-stockout' AND merchant_id='rpc-merchant-a' THEN 1 ELSE 0 END),0) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3');");
-  if (!stockoutSaleEvidence !== "3|3|3") throw new Error("Stockout eligibility fixtures did not produce three Worker-fulfilled sales for the exact canonical identity: " + stockoutSaleEvidence);
+  if (stockoutSaleEvidence !== "3|3|3") throw new Error("Stockout eligibility fixtures did not produce three Worker-fulfilled sales for the exact canonical identity: " + stockoutSaleEvidence);
   // The three historical orders are seeded directly, so Worker fulfillment does not reserve/decrement
   // this separate history listing. Drive its inventory through the real positive-to-zero transition
   // so the database trigger opens the merchant/canonical-identity stockout episode used by routing.
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
     "--command", "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-history' AND stock=3;"]);
   const stockoutEpisodeEvidence = runD1ScalarValue("SELECT (SELECT COALESCE(SUM(stock),0) FROM products WHERE owner_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout' AND deleted_at IS NULL)||'|'||(SELECT COUNT(*) FROM merchant_product_stockout_episodes WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout' AND status='open');");
-  if (!stockoutEpisodeEvidence !== "0|1") {
+  if (stockoutEpisodeEvidence !== "0|1") {
     throw new Error("Stockout history fixture did not open exactly one episode after the real inventory transition: " + stockoutEpisodeEvidence);
   }
   for (const stockoutSaleId of ["rpc-stockout-sale-b-1", "rpc-stockout-sale-b-2"]) {
