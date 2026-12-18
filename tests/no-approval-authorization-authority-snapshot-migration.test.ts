@@ -33,7 +33,9 @@ function database() {
       effect_sha256 TEXT NOT NULL,
       payload_sha256 TEXT NOT NULL,
       idempotency_key TEXT NOT NULL UNIQUE,
-      created_at_epoch_seconds INTEGER NOT NULL
+      created_at_epoch_seconds INTEGER NOT NULL,
+      grant_id TEXT REFERENCES agent_capability_grants(grant_id),
+      policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)
     );
     CREATE TRIGGER trg_agent_effect_no_approval_authorization_no_update
     BEFORE UPDATE ON agent_effect_no_approval_authorizations
@@ -45,7 +47,10 @@ function database() {
     INSERT INTO agent_effect_intents VALUES
       ('effect-1','grant-1','policy-1'),
       ('effect-2','grant-2','policy-2');
-    INSERT INTO agent_effect_no_approval_authorizations VALUES
+    INSERT INTO agent_effect_no_approval_authorizations (
+      authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,
+      effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds
+    ) VALUES
       ('authorization-1','effect-1','workload-1','agent-1','lease-1',1,
        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
@@ -55,7 +60,9 @@ function database() {
 }
 
 describe("no-approval authorization authority snapshot migration", () => {
-  test("backfills immutable grant and policy snapshots for existing authorization evidence", () => {
+  test("backfills immutable grant and policy snapshots without re-adding columns from migration 0221", () => {
+    expect(migration).not.toContain("ADD COLUMN grant_id");
+    expect(migration).not.toContain("ADD COLUMN policy_decision_id");
     const db = database();
     try {
       db.exec(migration);
