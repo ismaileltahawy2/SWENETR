@@ -329,9 +329,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون مخزون التاجر للهوية نفسها نافدًا بالكامل، مع وجود دورة نفاد مفتوحة وهوية موثقة و3 مبيعات مكتملة على الأقل." };
     }
 
-    // Serialize route creation per origin listing and exact open episode. The
-    // lease is acquired before receiver/attempt preflight so concurrent requests
-    // cannot both consume successive attempt numbers. Expiry recovers crashed workers.
+    // Serialize route creation across the lifetime of the origin listing. The
+    // episode is captured as request provenance, not a separate lease namespace,
+    // so a later restock cannot permit a concurrent second attempt. Expiry recovers crashed workers.
     const leaseToken = uuid();
     try {
       await db.prepare(
