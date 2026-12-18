@@ -51,8 +51,8 @@ export async function readAgentMissionProgress(
           task.mission_id AS task_mission_id,task.tenant_id AS task_tenant_id,
           prerequisite.mission_id AS prerequisite_mission_id,prerequisite.tenant_id AS prerequisite_tenant_id
          FROM agent_task_dependencies edge
-         JOIN agent_tasks task ON task.task_id=edge.task_id
-         JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
+         LEFT JOIN agent_tasks task ON task.task_id=edge.task_id
+         LEFT JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
          JOIN agent_missions mission ON mission.mission_id=edge.mission_id
          WHERE edge.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key,edge.dependency_order`,
       ).bind(missionId,reader.tenantId),
@@ -84,8 +84,8 @@ export async function readAgentMissionProgress(
     not_before_epoch_seconds:number; deadline_epoch_seconds:number|null;
   }[];
   const dependencyRows = dependencies.results as {
-    task_key:string;depends_on_task_key:string;task_mission_id:string;task_tenant_id:string;
-    prerequisite_mission_id:string;prerequisite_tenant_id:string;
+    task_key:string|null;depends_on_task_key:string|null;task_mission_id:string|null;task_tenant_id:string|null;
+    prerequisite_mission_id:string|null;prerequisite_tenant_id:string|null;
   }[];
   if (taskRows.some(task => task.mission_id !== missionId || task.tenant_id !== reader.tenantId) ||
       dependencyRows.some(edge =>
