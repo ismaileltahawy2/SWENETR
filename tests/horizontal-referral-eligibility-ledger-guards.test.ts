@@ -15,6 +15,17 @@ test("local D1 smoke requires both sides of the 0386 horizontal eligibility curs
   expect(d1LocalHarness).toContain("trg_horizontal_referral_eligibility_decision_insert_guard");
 });
 
+test("D1 smoke verifies horizontal decisions keep the immutable closed route episode", () => {
+  const start = d1LocalHarness.indexOf("# Fulfillment and horizontal entitlement evidence remain bound");
+  const end = d1LocalHarness.indexOf("# 0395 reasserts stockout route eligibility", start);
+  const block = d1LocalHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(block).toContain("ON route_episode.id=route.stockout_episode_id");
+  expect(block).toContain("NEW.stockout_episode_id IS (SELECT route_episode.id");
+  expect(block).toContain('grep -Fq "route_episode.status=\'open\'"');
+});
+
 function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");

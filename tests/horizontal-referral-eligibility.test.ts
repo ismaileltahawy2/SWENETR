@@ -122,7 +122,7 @@ test("zero stock without a persisted stockout episode fails closed", () => {
   })).toEqual({ eligible: false, reason: "stockout_episode_missing" });
 });
 
-test("a closed episode must not carry a stale entitlement counter", () => {
+test("an unbound route cannot carry a stale per-episode entitlement counter", () => {
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 5,

@@ -1696,6 +1696,22 @@ for SPEC in "trg_products_reject_replacement|stockout_referral_routes terminal" 
   }
 done
 
+# Fulfillment and horizontal entitlement evidence remain bound to the immutable route episode,
+# including after that episode closes while a previously-created order is pending.
+for TRIGGER in trg_pending_horizontal_eligibility_insert_guard trg_horizontal_referral_eligibility_decision_insert_guard; do
+  BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  for REQUIRED_SQL in "JOIN merchant_product_stockout_episodes route_episode" "ON route_episode.id=route.stockout_episode_id" "NEW.stockout_episode_id IS (SELECT route_episode.id"; do
+    contains_sql_fragment "$BODY" "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: horizontal route snapshot guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+  if printf '%s' "$BODY" | grep -Fq "route_episode.status='open'"; then
+    echo "D1 smoke check failed: historical horizontal route evidence must not require an open episode" >&2
+    exit 1
+  fi
+done
+
 # 0395 reasserts stockout route eligibility and terminal-hide lifecycle invariants. Verify the final D1 trigger
 # bodies, not only their names, so Bun SQLite cannot mask D1 migration drift.
 for TRIGGER in \
