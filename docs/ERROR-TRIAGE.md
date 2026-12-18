@@ -1979,3 +1979,9 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added `tests/no-approval-authorization-authority-snapshot-migration.test.ts` covering backfill, immutable evidence, rejection of missing/mismatched snapshots, and service-query/source alignment. The existing 0334 guard suite remains unchanged.
 - Migration commit: `3f736a7d817a42ac3f1628925c0118d8e66cbe8e`; regression-test commit: `a058efa4c5371354ab9a16512f69c80c3907dbfe`.
 - No tests, lint, typecheck, build, D1 replay, Worker/HTTP-RPC, or Android verification were run. This is a source/migration correction awaiting full verification.
+
+## Focused D1 runner coverage for authorization snapshot migration — 2026-12-18
+
+- Added the new 0400 authorization snapshot migration regression to `scripts/test-d1-local.sh` and to `tests/d1-focused-runner-inventory.test.ts`, so the new migration test cannot silently remain outside the focused D1 regression command.
+- Runner inclusion commit: `d21472cb75b6443dea73e9c9dd06828973e87a56`; inventory-contract commit: `bbee8b11ce3607c921e94feb1ecfca443455484f`.
+- No tests were run; runner membership was checked by source inspection only.
