@@ -59,6 +59,8 @@ describe("scheduled mission recovery D1 read boundary", () => {
       "utf8",
     );
     expect(source).toContain("SELECT kind,task_id,target_id,tenant_id FROM (");
+    expect(source).toContain("JOIN agent_missions mission ON mission.mission_id=task.mission_id");
+    expect(source).toContain("WHERE task.tenant_id=mission.tenant_id AND task.status='dispatched'");
     expect(source).toContain("new Set((candidates.results??[]).map(candidate=>candidate.tenant_id)).size");
   });
 
@@ -72,6 +74,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
       "utf8",
     );
     expect(tenantRecovery).toContain("aggregateSyncPending: number");
+    expect(tenantRecovery).toContain("task.tenant_id=mission.tenant_id");
     expect(scheduledRecovery).toContain("aggregateSyncPending: number");
     expect(tenantRecovery).toContain('if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;');
     expect(scheduledRecovery).toContain('if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;');
