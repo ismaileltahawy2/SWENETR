@@ -85,9 +85,9 @@ describe("durable mission aggregate reconciliation queue migration 0401", () => 
           )
       `).run();
       expect(db.query(`
-        SELECT reason_code,requested_at_epoch_seconds
+        SELECT reason_code,requested_at_epoch_seconds,request_revision
         FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission-1'
-      `).get()).toEqual({reason_code:"later_reason",requested_at_epoch_seconds:30});
+      `).get()).toEqual({reason_code:"later_reason",requested_at_epoch_seconds:30,request_revision:2});
       db.query(`
         UPDATE agent_mission_aggregate_reconciliation_queue
         SET attempts=attempts+1,last_attempt_at_epoch_seconds=50,
