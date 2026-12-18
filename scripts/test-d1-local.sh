@@ -3078,10 +3078,12 @@ bun test \
   tests/customer-order-history-boundary.test.ts \
   tests/merchant-dashboard-attribution.test.ts \
   tests/order-product-snapshot-replace-guard.sqlite.test.ts \
+  tests/product-global-replace-guard.sqlite.test.ts \
   tests/order-placement-idempotency.test.ts \
   tests/order-fulfillment-reconciliation-contract.test.ts \
   tests/stockout-route-d1-result-envelope-contract.test.ts \
   tests/stockout-origin-listing-lock.test.ts \
+  tests/stockout-origin-listing-terminal-lock.test.ts \
   tests/merchant-product-stockout-episodes-migration.test.ts \
   tests/stockout-referral-routes-migration.test.ts \
   tests/stockout-route-currency-registry-guards.test.ts \
