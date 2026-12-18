@@ -126,7 +126,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
   test("mission scheduling rejects persisted tasks owned by a different tenant", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
-        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
         { success: true, results: [{
           task_id: "task:test", mission_id: "mission:test", tenant_id: "tenant:other",
           task_key: "task:test", assigned_agent_id: "agent:test", status: "queued",
@@ -143,7 +143,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
   test("mission scheduling rejects orphaned dependency endpoints", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
-        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
         { success: true, results: [] },
         { success: true, results: [{
           task_key: null, depends_on_task_key: null,
@@ -169,7 +169,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
   test("mission scheduling rejects dependency endpoints owned by another tenant", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
-        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
         { success: true, results: [] },
         { success: true, results: [{
           task_key: "task:test", depends_on_task_key: "dependency:other",
@@ -186,7 +186,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
   test("mission scheduling fails closed when task selection is unconfirmed", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
-        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
         { success: false, results: [] },
         { success: true, results: [] },
       ]),
@@ -199,7 +199,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
   test("mission scheduling fails closed when dependency selection is unconfirmed", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
-        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
         { success: true, results: [] },
         { success: false, results: [] },
       ]),
@@ -330,7 +330,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
   test("mission scheduling rejects a truncated atomic D1 snapshot", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
-        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
         { success: true, results: [] },
       ]),
       scheduler,
