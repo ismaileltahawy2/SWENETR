@@ -320,6 +320,13 @@ describe("mission read models require confirmed D1 source rows", () => {
       join(import.meta.dir, "../src/lib/agents/sync-agent-mission-aggregate.server.ts"),
       "utf8",
     );
+    expect(source).toContain("readonly mission_id: string;");
+    expect(source).toContain("readonly tenant_id: string;");
+    expect(source).toContain("actual.tenant_id IS NOT json_extract(expected.value,'$.tenantId')");
+    expect(source).toContain("actual_task.tenant_id IS NOT json_extract(expected.value,'$.taskTenantId')");
+    expect(source).toContain("actual_prerequisite.tenant_id IS NOT json_extract(expected.value,'$.prerequisiteTenantId')");
+    expect(source).toContain("tenantId:task.tenant_id");
+    expect(source).toContain("taskTenantId:edge.task_tenant_id");
     expect(source).toContain("readResults=await db.batch([");
     expect(source).toContain("WHERE task.mission_id=? AND mission.tenant_id=?");
     expect(source).toContain("WHERE edge.mission_id=? AND mission.tenant_id=?");
