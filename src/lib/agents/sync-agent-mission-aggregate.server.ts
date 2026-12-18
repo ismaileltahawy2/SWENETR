@@ -63,7 +63,7 @@ async function syncAgentMissionAggregateInternal(
         `SELECT task.task_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds
          FROM agent_tasks task
          JOIN agent_missions mission ON mission.mission_id=task.mission_id
-         WHERE task.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key`,
+         WHERE task.mission_id=? AND mission.tenant_id=? AND task.tenant_id=mission.tenant_id ORDER BY task.task_key`,
       ).bind(missionId,tenantId),
       db.prepare(
         `SELECT task.task_id,task.task_key,prerequisite.task_id AS depends_on_task_id,
@@ -73,6 +73,8 @@ async function syncAgentMissionAggregateInternal(
          JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
          JOIN agent_missions mission ON mission.mission_id=edge.mission_id
          WHERE edge.mission_id=? AND mission.tenant_id=?
+           AND task.tenant_id=mission.tenant_id
+           AND prerequisite.tenant_id=mission.tenant_id
          ORDER BY task.task_key,edge.dependency_order`,
       ).bind(missionId,tenantId),
     ]);
