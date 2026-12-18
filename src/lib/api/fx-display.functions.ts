@@ -35,8 +35,8 @@ export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).
 export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
   .validator(z.object({ displayCurrency: z.string().length(3).nullable() }))
   .handler(async ({ data }) => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor=await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من جلسة العميل؛ لم يتم تغيير تفضيل العملة."};
@@ -89,8 +89,8 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   orderId: z.string().trim().min(1).max(120),
   rateSnapshotId: z.string().trim().min(1).max(120),
 })).handler(async () => {
-    requireSameOriginRequest();
     setPrivateNoStore();
+    requireSameOriginRequest();
   return {
     ok: false as const,
     message: "تحويلات أسعار الصرف للتقارير المالية متوقفة؛ أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط.",
