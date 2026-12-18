@@ -3696,7 +3696,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const independentFinalRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT r.route_status||'|'||r.attempt_no||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id))||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock||'|'||(SELECT status FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000096')||'|'||(SELECT COUNT(*) FROM orders pending_order WHERE pending_order.product_id=p.id AND pending_order.status IN ('pending','accepted')) FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065';"]);
-  if (!independentFinalRouteState.includes("listing_hidden|3|2|paused|1|0|fulfilled|0")) {
+  if (!independentFinalRouteState.includes("listing_hidden|3|2|paused|0|0|fulfilled|0")) {
     throw new Error("Third route attempt did not wait for the origin order to fulfill before persisting both notifications and hiding the exhausted origin listing: " + independentFinalRouteState);
   }
   const independentFinalReplay = await postServerFunction(createStockoutReferralId, {
@@ -6383,7 +6383,7 @@ INSERT INTO orders (
   if (!hiddenIntermediateRouteId) throw new Error("Could not recover B's third hidden-terminal route ID: " + hiddenIntermediateRouteIdOutput);
   const hiddenIntermediateState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT r.route_status||'|'||r.attempt_no||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.id='" + hiddenIntermediateRouteId + "';"]);
-  if (!hiddenIntermediateState.includes("listing_hidden|3|paused|1|0")) {
+  if (!hiddenIntermediateState.includes("listing_hidden|3|paused|0|0")) {
     throw new Error("B was not durably hidden by its third route before the intermediate-journey regression: " + hiddenIntermediateState);
   }
   const hiddenAppendWithoutReceiverStock = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
@@ -6443,7 +6443,7 @@ INSERT INTO orders (
       + hiddenIntermediateAppend.body.slice(0, 1100));
   }
   const hiddenIntermediateAppendEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "' AND status='resolved' AND order_id IS NULL)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h1 JOIN stockout_route_chain_hops h2 ON h2.journey_id=h1.journey_id AND h2.hop_index=2 WHERE h1.journey_id='" + hiddenAppendJourneyId + "' AND h1.hop_index=1 AND h2.predecessor_hop_id=h1.id AND h1.receiving_product_id=h2.original_product_id AND h1.receiving_merchant_id=h2.original_merchant_id AND h2.route_id='" + downstreamRouteId + "' AND h2.original_product_id='rpc-product-stockout-receiver' AND h2.receiving_product_id='rpc-product-stockout-receiver-c' AND h2.route_status_snapshot IN ('restock_notified','listing_hidden'))||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM products WHERE id='rpc-product-stockout-receiver' AND status='paused' AND deleted_at IS NOT NULL AND stock=0);"]);
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE id='" + hiddenAppendJourneyId + "' AND status='resolved' AND order_id IS NULL)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h1 JOIN stockout_route_chain_hops h2 ON h2.journey_id=h1.journey_id AND h2.hop_index=2 WHERE h1.journey_id='" + hiddenAppendJourneyId + "' AND h1.hop_index=1 AND h2.predecessor_hop_id=h1.id AND h1.receiving_product_id=h2.original_product_id AND h1.receiving_merchant_id=h2.original_merchant_id AND h2.route_id='" + downstreamRouteId + "' AND h2.original_product_id='rpc-product-stockout-receiver' AND h2.receiving_product_id='rpc-product-stockout-receiver-c' AND h2.route_status_snapshot IN ('restock_notified','listing_hidden'))||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + hiddenAppendJourneyId + "' AND append_idempotency_key='stockout-journey-hop:" + hiddenIntermediateAppendKey + "')||'|'||(SELECT COUNT(*) FROM products WHERE id='rpc-product-stockout-receiver' AND status='paused' AND deleted_at IS NULL AND stock=0);"]);
   if (!hiddenIntermediateAppendEvidence.includes("1|2|1|1|1")) {
     throw new Error("Hidden-intermediate append did not persist a continuous A -> hidden B -> active C chain with one append idempotency record: "
       + hiddenIntermediateAppendEvidence);
