@@ -4,7 +4,7 @@
 -- backfills legacy authorization rows and reasserts their immutable authority binding.
 
 -- The authorization evidence is immutable. Temporarily retire that guard only
--- while backfilling the two newly introduced immutable snapshot columns.
+-- while backfilling these immutable snapshot columns.
 DROP TRIGGER IF EXISTS trg_agent_effect_no_approval_authorization_no_update;
 
 UPDATE agent_effect_no_approval_authorizations
