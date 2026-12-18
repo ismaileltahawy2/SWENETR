@@ -4841,3 +4841,23 @@ test("task completion and failure convert unexpected hashing, D1 and aggregate e
     expect(body).toContain(fallback);
   }
 });
+
+
+test("task start and expired-task recovery primitives fail closed on unexpected D1 and crypto failures", () => {
+  const cases = [
+    ["../src/lib/agents/recover-expired-agent-task.server.ts", "export async function recoverExpiredAgentTask(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"not_recoverable\" };"],
+    ["../src/lib/agents/recover-expired-agent-dispatch.server.ts", "export async function recoverExpiredAgentDispatch(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"not_recoverable\" };"],
+    ["../src/lib/agents/start-agent-task.server.ts", "export async function startAgentTask(", "  try {\n  const now = Math.floor(Date.now() / 1000);", "return { status: \"rejected\" };"],
+  ] as const;
+  for (const [path, fn, boundary, fallback] of cases) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    const start = source.indexOf(fn);
+    const guarded = source.indexOf(boundary, start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(guarded).toBeGreaterThan(start);
+    const body = source.slice(guarded, source.indexOf("\n}", guarded));
+    expect(body).toContain("db.prepare(");
+    expect(body).toContain("crypto.");
+    expect(body).toContain(fallback);
+  }
+});
