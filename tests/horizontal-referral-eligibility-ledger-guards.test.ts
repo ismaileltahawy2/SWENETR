@@ -26,6 +26,34 @@ test("D1 smoke verifies horizontal decisions keep the immutable closed route epi
   expect(block).toContain('grep -Fq "route_episode.status=\'open\'"');
 });
 
+test("0391 and 0394 preserve in-stock eligibility for legacy routes without inventing an episode", () => {
+  const files = [
+    "0391_bind_horizontal_eligibility_to_route_episode.sql",
+    "0394_reassert_stockout_route_episode_guards.sql",
+  ];
+  for (const file of files) {
+    const sql = readFileSync(join(migrationDirectory, file), "utf8");
+    const permanentStart = sql.indexOf("CREATE TRIGGER trg_horizontal_referral_eligibility_decision_insert_guard");
+    const permanentEnd = sql.indexOf("\\nEND;", permanentStart);
+    const pendingStart = sql.indexOf("CREATE TRIGGER trg_pending_horizontal_eligibility_insert_guard");
+    const pendingEnd = sql.indexOf("\\nEND;", pendingStart);
+    const permanent = sql.slice(permanentStart, permanentEnd + 5);
+    const pending = sql.slice(pendingStart, pendingEnd + 5);
+    expect(permanentStart).toBeGreaterThanOrEqual(0);
+    expect(permanentEnd).toBeGreaterThan(permanentStart);
+    expect(pendingStart).toBeGreaterThanOrEqual(0);
+    expect(pendingEnd).toBeGreaterThan(pendingStart);
+    expect(permanent).toContain("LEFT JOIN merchant_product_stockout_episodes route_episode");
+    expect(permanent).toContain("route.stockout_episode_id IS NULL AND route_episode.id IS NULL");
+    expect(permanent).toContain("NEW.stockout_episode_id IS NULL");
+    expect(permanent).toContain("SELECT route.stockout_episode_id");
+    expect(permanent).not.toContain("JOIN merchant_product_stockout_episodes route_episode");
+    // Pending V4 decisions require the immutable route episode; only the
+    // permanent legacy/in-stock reader accepts a null episode binding.
+    expect(pending).toContain("JOIN merchant_product_stockout_episodes route_episode");
+  }
+});
+
 function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
