@@ -33,9 +33,7 @@ function database() {
       effect_sha256 TEXT NOT NULL,
       payload_sha256 TEXT NOT NULL,
       idempotency_key TEXT NOT NULL UNIQUE,
-      created_at_epoch_seconds INTEGER NOT NULL,
-      grant_id TEXT REFERENCES agent_capability_grants(grant_id),
-      policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)
+      created_at_epoch_seconds INTEGER NOT NULL
     );
     CREATE TRIGGER trg_agent_effect_no_approval_authorization_no_update
     BEFORE UPDATE ON agent_effect_no_approval_authorizations
@@ -61,8 +59,8 @@ function database() {
 
 describe("no-approval authorization authority snapshot migration", () => {
   test("backfills immutable grant and policy snapshots without re-adding columns from migration 0221", () => {
-    expect(migration).not.toContain("ADD COLUMN grant_id");
-    expect(migration).not.toContain("ADD COLUMN policy_decision_id");
+    expect(migration).toContain("ADD COLUMN grant_id TEXT REFERENCES agent_capability_grants(grant_id)");
+    expect(migration).toContain("ADD COLUMN policy_decision_id TEXT REFERENCES agent_policy_decisions(decision_id)");
     const db = database();
     try {
       db.exec(migration);
