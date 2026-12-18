@@ -33,7 +33,7 @@ function mismatchedTenantDatabase() {
         result_json: "{}",
         result_sha256: "not-checked-before-tenant-validation",
         created_at_epoch_seconds: 1,
-      } as T;
+      } as unknown as T;
     },
   };
   return { prepare() { return statement; } } as unknown as D1Database;
