@@ -301,7 +301,7 @@ test("legacy fulfillment keeps an unbound historical route on route-presence sem
               return { success: true, results: [] as T[] };
             },
             async first<T>() {
-              if (sql.includes("SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions")) {
+              if (sql.includes("FROM stockout_route_chain_sessions") && sql.includes("session_count")) {
                 return { session_count: 1, evidence_count: 1 } as T;
               }
               if (sql.includes("SELECT horizontal_referral_rule_version")) {
