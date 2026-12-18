@@ -73,8 +73,8 @@ async function syncAgentMissionAggregateInternal(
            task.mission_id AS task_mission_id,task.tenant_id AS task_tenant_id,
            prerequisite.mission_id AS prerequisite_mission_id,prerequisite.tenant_id AS prerequisite_tenant_id
          FROM agent_task_dependencies edge
-         JOIN agent_tasks task ON task.task_id=edge.task_id
-         JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
+         LEFT JOIN agent_tasks task ON task.task_id=edge.task_id
+         LEFT JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
          JOIN agent_missions mission ON mission.mission_id=edge.mission_id
          WHERE edge.mission_id=? AND mission.tenant_id=?
          ORDER BY task.task_key,edge.dependency_order`,
@@ -94,10 +94,10 @@ async function syncAgentMissionAggregateInternal(
   if(!mission) return {status:"not_found"};
   const tasks=taskResult.results as TaskRow[];
   const dependencyRows=dependencyResult.results as {
-    task_id:string;task_key:string;depends_on_task_id:string;
-    depends_on_task_key:string;dependency_order:number;
-    task_mission_id:string;task_tenant_id:string;
-    prerequisite_mission_id:string;prerequisite_tenant_id:string;
+    task_id:string|null;task_key:string|null;depends_on_task_id:string;
+    depends_on_task_key:string|null;dependency_order:number;
+    task_mission_id:string|null;task_tenant_id:string|null;
+    prerequisite_mission_id:string|null;prerequisite_tenant_id:string|null;
   }[];
   if(tasks.some(task=>task.mission_id!==missionId || task.tenant_id!==tenantId) ||
      dependencyRows.some(edge=>
