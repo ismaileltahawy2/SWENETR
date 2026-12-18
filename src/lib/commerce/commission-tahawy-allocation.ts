@@ -58,6 +58,9 @@ function assertRecipients(
   vertical: boolean,
   excludedIds: ReadonlySet<string>,
 ): void {
+  if (!["verified_present", "verified_absent", "unverified"].includes(state)) {
+    throw new TypeError(label + " evidence state is invalid");
+  }
   const ids = recipients.map((recipient) => recipient.id);
   if (new Set(ids).size !== ids.length
     || ids.some((id) => typeof id !== "string" || !id || id.trim() !== id || excludedIds.has(id))) {
