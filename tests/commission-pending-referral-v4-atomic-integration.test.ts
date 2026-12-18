@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildPendingReferralV4FulfillmentEvidence } from "../src/lib/commerce/commission-pending-referral-v4-fulfillment-evidence";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../src/lib/commerce/horizontal-referral-eligibility";
 import { validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV4SettlementPlan } from "../src/lib/commerce/referral-v4-settlement-plan";
 
@@ -20,6 +21,26 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
   const pathSnapshotJson = JSON.stringify({ policyVersion: "route-policy-v1", hops: [{ hopIndex: 1, routeId: "route-1" }] });
   const pathSnapshotSha256 = overridePathDigest ?? await digest(pathSnapshotJson);
   const evidenceIds = ["preflight-query", "journey-1", "intent-1", "resolved-event-1", "order-pending-event-1", "hop-1", "route-1"];
+  const eligibilityDecisionSnapshot = {
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    merchantId: "merchant-prior",
+    hopIndex: 1,
+    routeHopId: "hop-1",
+    canonicalProductId: "canonical-1",
+    priorFulfilledSales: 3,
+    stockAtDecision: 1,
+    stockoutEpisodeId: "episode-1",
+    entitlementCountBefore: 0,
+    entitlementSequence: 1,
+    eligible: true,
+    reason: "eligible_in_stock" as const,
+  };
+  const eligibilitySnapshotJson = horizontalEvidenceVerified ? JSON.stringify({
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    canonicalProductId: "canonical-1",
+    executingMerchantId: merchantId,
+    decisions: [eligibilityDecisionSnapshot],
+  }) : null;
   const hop = {
     hopId: "hop-1", journeyId: "journey-1", predecessorHopId: null, routeId: "route-1",
     hopIndex: 1, originalProductId: "product-origin", originalMerchantId: "merchant-prior",
@@ -50,10 +71,12 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
       recipientIdsInJourneyOrder: ["merchant-prior"],
     } as never,
     horizontalEvidenceVerified,
-    eligibilitySnapshotSha256: horizontalEvidenceVerified ? "b".repeat(64) : "",
+    canonicalProductId: "canonical-1",
+    eligibilitySnapshotJson,
+    eligibilitySnapshotSha256: eligibilitySnapshotJson ? await digest(eligibilitySnapshotJson) : "",
     eligibilityDecisions: (horizontalEvidenceVerified ? [{
-      id: "eligibility-1", merchantId: "merchant-prior", routeHopId: "hop-1",
-      hopIndex: 1, eligible: true, reason: "eligible_in_stock", snapshotJson: "{}",
+      id: "eligibility-1", ...eligibilityDecisionSnapshot,
+      snapshotJson: JSON.stringify(eligibilityDecisionSnapshot),
     }] : []) as never,
     fulfilledEvidenceId: "fulfilled-evidence-1",
     fulfilledEventId: "fulfilled-event-1",
@@ -90,6 +113,13 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
     fulfilledEvidenceCount: 0,
     queryEvidenceId: "stockout-route-preflight:" + orderId,
   }));
+  const eligibilitySnapshotJson = JSON.stringify({
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    canonicalProductId: null,
+    executingMerchantId: merchantId,
+    decisions: [],
+  });
+  const eligibilitySnapshotSha256 = await digest(eligibilitySnapshotJson);
   const result = await buildPendingReferralV4FulfillmentEvidence({
     orderId,
     merchantId,
@@ -116,7 +146,9 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
       pathSnapshotSha256: null, hops: [], recipientIdsInJourneyOrder: [],
     } as never,
     horizontalEvidenceVerified: true,
-    eligibilitySnapshotSha256: snapshotDigest,
+    canonicalProductId: null,
+    eligibilitySnapshotJson,
+    eligibilitySnapshotSha256,
     eligibilityDecisions: [],
     fulfilledEvidenceId: null,
     fulfilledEventId: null,
@@ -127,6 +159,9 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
   expect(result.orderEvidence.verticalCustomer.state).toBe("verified_absent");
   expect(result.orderEvidence.verticalCustomer.beneficiaryIds).toEqual([]);
   expect(result.verticalCustomerRecipients).toEqual([]);
+  expect(result.orderEvidence.horizontalMerchant.snapshotDigest).toBe(eligibilitySnapshotSha256);
+  expect(result.orderEvidence.horizontalMerchant.snapshotDigest).not.toBe(routeAbsenceDigest);
+  expect(result.orderEvidence.horizontalMerchant.evidenceIds).toContain("horizontal-eligibility-preflight:" + orderId);
   const plan = buildReferralV4SettlementPlan({
     orderEvidence: result.orderEvidence,
     treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
@@ -156,6 +191,29 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
     "c".repeat(64),
   );
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongDigest as never)).rejects.toThrow();
+});
+
+test("V4 rejects horizontal eligibility snapshots whose digest or order binding is inconsistent", async () => {
+  const valid = await presentRouteInput();
+  const badDigest = { ...valid, eligibilitySnapshotSha256: "f".repeat(64) };
+  await expect(buildPendingReferralV4FulfillmentEvidence(badDigest as never)).rejects.toThrow();
+  const badOrderBinding = {
+    ...valid,
+    eligibilitySnapshotJson: JSON.stringify({
+      policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      canonicalProductId: "different-canonical-product",
+      executingMerchantId: valid.merchantId,
+      decisions: [{
+        policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+        merchantId: "merchant-prior", hopIndex: 1, routeHopId: "hop-1",
+        canonicalProductId: "different-canonical-product", priorFulfilledSales: 3,
+        stockAtDecision: 1, stockoutEpisodeId: "episode-1", entitlementCountBefore: 0,
+        entitlementSequence: 1, eligible: true, reason: "eligible_in_stock",
+      }],
+    }),
+  };
+  badOrderBinding.eligibilitySnapshotSha256 = await digest(badOrderBinding.eligibilitySnapshotJson);
+  await expect(buildPendingReferralV4FulfillmentEvidence(badOrderBinding as never)).rejects.toThrow();
 });
 
 test("V4 preserves a verified route while holding an unverified horizontal eligibility pool", async () => {
