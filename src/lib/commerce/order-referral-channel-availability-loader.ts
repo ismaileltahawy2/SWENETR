@@ -157,13 +157,12 @@ export async function loadOrderReferralChannelAvailability(
       AND route.original_product_id=hop.original_product_id
       AND route.original_merchant_id=hop.original_merchant_id
       AND route.canonical_product_id=hop.canonical_product_id
-      AND route.stockout_episode_id IS NOT NULL
     WHERE hop.journey_id=? ORDER BY hop.hop_index`)
     .bind(intent.session_id).all<{
       id:string;journey_id:string;hop_index:number;route_id:string;predecessor_hop_id:string|null;
       original_product_id:string;original_merchant_id:string;receiving_product_id:string;
       receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
-      route_status_snapshot:"restock_notified"|"listing_hidden";route_stockout_episode_id:string;
+      route_status_snapshot:"restock_notified"|"listing_hidden";route_stockout_episode_id:string|null;
     }>();
   if (hopResult.success !== true || !Array.isArray(hopResult.results)) {
     return {
@@ -199,7 +198,7 @@ export async function loadOrderReferralChannelAvailability(
     };
   }
   try {
-    const journeyHops: Array<StockoutJourneyHopAttributionInput & { routeId: string; stockoutEpisodeId:string }> = rows.map(hop=>({
+    const journeyHops: Array<StockoutJourneyHopAttributionInput & { routeId: string; stockoutEpisodeId:string|null }> = rows.map(hop=>({
       hopIndex:hop.hop_index,routeId:hop.route_id,stockoutEpisodeId:hop.route_stockout_episode_id,originalProductId:hop.original_product_id,
       originalMerchantId:hop.original_merchant_id,receivingProductId:hop.receiving_product_id,
       receivingMerchantId:hop.receiving_merchant_id,canonicalProductId:hop.canonical_product_id,

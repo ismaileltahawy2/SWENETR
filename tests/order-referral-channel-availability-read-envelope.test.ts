@@ -2,9 +2,13 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { digestHex } from "../src/lib/server/request-security.server";
 import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../src/lib/commerce/referral-channel-allocation";
-import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../src/lib/commerce/horizontal-referral-eligibility";
+import {
+  HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+  LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+} from "../src/lib/commerce/horizontal-referral-eligibility";
 import { loadOrderReferralChannelAvailability } from "../src/lib/commerce/order-referral-channel-availability-loader";
 import { resolveHorizontalReferralEligibilityEvidence } from "../src/lib/commerce/horizontal-referral-eligibility-evidence";
+import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
 test("route availability does not interpret a failed intent read as a confirmed route-free order", async () => {
   const db = {
@@ -227,6 +231,118 @@ test("current horizontal eligibility refuses an unbound legacy route decision in
   expect(result.horizontalReferralEligibilityDecisions).toEqual([]);
 });
 
+test("legacy fulfillment keeps an unbound historical route on route-presence semantics", async () => {
+  const hop = {
+    hopIndex: 1,
+    routeId: "legacy-route",
+    originalProductId: "product-origin",
+    originalMerchantId: "merchant-referrer",
+    receivingProductId: "product-executor",
+    receivingMerchantId: "merchant-executor",
+    canonicalProductId: "canonical-a",
+    manufacturingYear: "2025",
+    routeStatus: "restock_notified" as const,
+  };
+  const pathSnapshotJson = buildStockoutRouteJourneySnapshot("route-policy-v1", [hop]);
+  const pathSnapshotSha256 = await digestHex(pathSnapshotJson);
+  const intent = {
+    intent_id: "intent-legacy",
+    intent_route_id: "legacy-route",
+    order_id: "order-legacy",
+    journey_id: "journey-legacy",
+    intent_terminal_hop_id: "hop-legacy",
+    intent_snapshot_sha256: pathSnapshotSha256,
+    intent_canonical_product_id: "canonical-a",
+    intent_receiving_product_id: "product-executor",
+    intent_receiving_merchant_id: "merchant-executor",
+    session_status: "fulfilled",
+    session_id: "journey-legacy",
+    starting_route_id: "legacy-route",
+    resolution_policy_version: "route-policy-v1",
+    session_order_id: "order-legacy",
+    session_terminal_hop_id: "hop-legacy",
+    path_snapshot_json: pathSnapshotJson,
+    path_snapshot_sha256: pathSnapshotSha256,
+    fulfilled_event_count: 1,
+    evidence_route_id: "legacy-route",
+    evidence_route_intent_id: "intent-legacy",
+    evidence_allocation_id: "allocation-legacy",
+    evidence_journey_id: "journey-legacy",
+    evidence_terminal_hop_id: "hop-legacy",
+    evidence_snapshot_sha256: pathSnapshotSha256,
+  };
+  const legacyHop = {
+    id: "hop-legacy",
+    journey_id: "journey-legacy",
+    hop_index: 1,
+    route_id: "legacy-route",
+    predecessor_hop_id: null,
+    original_product_id: "product-origin",
+    original_merchant_id: "merchant-referrer",
+    receiving_product_id: "product-executor",
+    receiving_merchant_id: "merchant-executor",
+    canonical_product_id: "canonical-a",
+    manufacturing_year: "2025",
+    route_status_snapshot: "restock_notified" as const,
+    route_stockout_episode_id: null,
+  };
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(..._values: unknown[]) {
+          return {
+            async all<T>() {
+              if (sql.includes("FROM stockout_route_order_intents i")) {
+                return { success: true, results: [intent] as T[] };
+              }
+              if (sql.includes("FROM stockout_route_chain_hops hop")) {
+                return { success: true, results: [legacyHop] as T[] };
+              }
+              return { success: true, results: [] as T[] };
+            },
+            async first<T>() {
+              if (sql.includes("SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions")) {
+                return { session_count: 1, evidence_count: 1 } as T;
+              }
+              if (sql.includes("SELECT horizontal_referral_rule_version")) {
+                return {
+                  horizontal_referral_rule_version: LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+                  horizontal_referral_eligibility_snapshot: null,
+                  horizontal_referral_eligibility_snapshot_sha256: null,
+                } as T;
+              }
+              if (sql.includes("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions")) {
+                return { count: 0 } as T;
+              }
+              return null;
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const result = await loadOrderReferralChannelAvailability(
+    db as never,
+    {
+      id: "order-legacy",
+      product_id: "product-executor",
+      canonical_product_id: "canonical-a",
+      customer_user_id: null,
+      referral_distribution_policy_version: REFERRAL_DISTRIBUTION_POLICY_V1,
+    },
+    "merchant-executor",
+    "fulfilled",
+    "allocation-legacy",
+  );
+
+  expect(result.routeValid).toBe(true);
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.transactionAvailable).toBe(true);
+  expect(result.horizontalReferralRuleVersion).toBe(LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION);
+  expect(result.horizontalReferralEligibilityDecisions).toEqual([]);
+});
+
 test("the route availability and horizontal eligibility loaders explicitly require successful D1 result envelopes", () => {
   const routeLoader = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
   const eligibilityLoader = readFileSync(new URL("../src/lib/commerce/horizontal-referral-eligibility-evidence.ts", import.meta.url), "utf8");
@@ -235,7 +351,10 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(routeLoader).toContain("hopResult.success !== true || !Array.isArray(hopResult.results)");
   expect(eligibilityLoader).toContain("rows.success !== true || !Array.isArray(rows.results)");
   expect(routeLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
-  expect(routeLoader).toContain("route.stockout_episode_id IS NOT NULL");
+  expect(routeLoader).not.toContain("route.stockout_episode_id IS NOT NULL");
+  expect(routeLoader).toContain("route_stockout_episode_id:string|null");
+  expect(eligibilityLoader).toContain("stockoutEpisodeId: string | null");
+  expect(eligibilityLoader).toContain('typeof routeHop.stockoutEpisodeId!=="string"');
   expect(eligibilityLoader).toContain("routeHop.stockoutEpisodeId");
   expect(eligibilityLoader).toContain("route_episode.id=? AND route_episode.merchant_id=?");
   expect(eligibilityLoader).toContain("JOIN stockout_referral_routes route ON route.id=hop.route_id");

@@ -56,7 +56,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
   executingMerchantId: string;
   expectedJourneyStatus: "order_pending" | "fulfilled";
   allocationId?: string;
-  journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string; stockoutEpisodeId: string }>;
+  journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string; stockoutEpisodeId: string | null }>;
   referrers: ReturnType<typeof deriveHorizontalRouteReferrers>;
 }): Promise<{
   transactionAvailable: boolean;
