@@ -1698,6 +1698,8 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 ## Horizontal eligibility — closed route episode boundary — 2026-12-14
 
+**WITHDRAWN / SUPERSEDED — 2026-12-18.** The conclusion below incorrectly cleared the horizontal entitlement cursor when a route's episode closed. Owner clarification in Issue #242 (2026-12-12 09:35 UTC) explicitly requires a pending order created from episode 1 to remain bound to episode 1 through fulfillment/settlement after episode 1 closes, even if episode 2 is open. The bullets below document the intermediate mistaken interpretation only; they are not current policy. See the corrected 2026-12-18 entry at the end of this file.
+
 - Reviewed the route-owned horizontal eligibility cursor across the evidence resolver, pending-vault writer, permanent decision writer, and migrations 0386/0391. The active entitlement cursor is taken only from the exact episode captured by the route while that episode remains open. A closed route episode is evaluated against current in-stock status with no episode cursor; the resolver does not borrow a newer open episode for the same merchant/product. This matches the approved reset-on-verified-restock model and preserves cycle boundaries.
 - Added two regression cases to the existing `tests/horizontal-referral-eligibility.test.ts`: a closed route whose merchant has exhausted stock must fail closed rather than borrow a later episode; a closed route with replenished stock is evaluated as in-stock and remains unbound to another episode. Added an explanatory source comment to `horizontal-referral-eligibility-evidence.ts`.
 - Source/test commits: `324c55e14f00b1b7b0b31d098b3c3137f9d7e7fb` (resolver boundary comment), `e1a5a238c1be4affceeb465642708311fd93bec4` (new regression cases), `4fb5965437fe36ee2989b2ea97d56e35a003c280` (test imports), `63c94411a7d8017796df35eab8dc79433534d5a7` (typed mock boundary).
@@ -1733,6 +1735,8 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 
 ## 2026-12-14 — HTTP/RPC and stockout migration failure reconciliation
+
+**PARTIALLY WITHDRAWN — 2026-12-18.** The fixture notification-order correction and stale error-message reconciliation remain historical work. The route-table rebuild, episode-scoped attempt sequence/receiver guards, and API reset-by-episode described below were based on the withdrawn assumption later closed by Issue #242. Do not treat those bullets as authorization or current behavior: attempts remain lifetime-per-listing, and current migration 0394 only reasserts guards in place.
 
 - Inspected the exact source-workflow log for commit `071672adc2510c6be5b7a229374dff03fa8e1be3` (run `49338834938`): 2,540 passed and 4 failed. The four failures were: 0390's legacy fixture inserted attempt 2 before durably notifying attempt 1; two stale error-message expectations in the 0362/0363 origin-listing guards; and the 0372 replacement guard blocking attempt 1 in a later episode.
 - Corrected the 0390 fixture to call the durable notification helper for the predecessor route before inserting attempt 2. Aligned 0393's denial message with the existing stable listing-lock contract.
@@ -1772,3 +1776,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Compared 0396's seven dropped/recreated bounded TAHAWY payer guards with the original 0353 definitions. The split preserves the exact-payer identity guard, required-field guard, three canonical-integer guards, sequence-continuity guard and legacy-absence guard.
 - The separate 0353 cross-field payer conservation trigger and 0342 exact 1.25% gross-arithmetic trigger are retained; 0396 does not drop or replace them. Other 0353 parent identity, quantity/sequence, snapshotless state, commission-required and commission-math guards remain installed. The D1 smoke harness asserts all seven 0396 SQL-body predicates, the retained conservation/gross-arithmetic guards, and the related append-only indexes.
 - This was static migration/source comparison only. No Bun/SQLite migration, D1, HTTP/RPC, build, lint, typecheck or Android check was executed. All workflow jobs remain held; skipped jobs are not passes.
+
+
+
+## 2026-12-18 — repeated migration-prefix inventory
+
+- Static inventory of the 113 numbered migration files found four repeated numeric prefixes: 0218, 0390, 0391, and 0392. File names are distinct.
+- The paired 0390 files create different trigger sets (terminal listing lifecycle vs. route/episode binding); the paired 0391 files create different trigger sets (horizontal eligibility binding vs. explicit episode-open timestamp); the paired 0392 files create different trigger sets (commission ledger source projection vs. exact-episode listing locks). No trigger-name collision exists within those three pairs.
+- The 0218 pair intentionally redefines one trigger: `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` drops and recreates `trg_agent_effect_attempt_context_guard` after the base 0218 file installs the earlier form. This is an explicit late retirement/simplification migration, not an accidental duplicate definition.
+- Static inspection only; no migration was executed. The actual ordered migration replay remains part of the held D1 verification gate.
