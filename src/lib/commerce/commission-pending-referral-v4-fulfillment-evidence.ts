@@ -114,7 +114,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     } catch {
       throw new TypeError("V4 horizontal eligibility snapshot is not valid JSON");
     }
-    if (parsedSnapshot.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+    if (!parsedSnapshot || typeof parsedSnapshot !== "object" || Array.isArray(parsedSnapshot)
+      || parsedSnapshot.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
       || parsedSnapshot.canonicalProductId !== input.canonicalProductId
       || parsedSnapshot.executingMerchantId !== input.merchantId
       || !Array.isArray(parsedSnapshot.decisions)
