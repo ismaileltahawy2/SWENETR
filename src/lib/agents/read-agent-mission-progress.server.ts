@@ -88,13 +88,18 @@ export async function readAgentMissionProgress(
     list.push(edge.depends_on_task_key);
     dependencyMap.set(edge.task_key,list);
   }
-  const now = Math.floor(Date.now()/1000);
-  const progress = deriveMissionProgress(taskRows.map(task => ({
-    taskKey:task.task_key,
-    status:task.status,
-    dependsOn:dependencyMap.get(task.task_key) ?? [],
-    notBeforeEpochSeconds:task.not_before_epoch_seconds,
-    ...(task.deadline_epoch_seconds !== null ? { deadlineEpochSeconds:task.deadline_epoch_seconds } : {}),
-  })),now);
+  let progress: MissionProgress;
+  try {
+    const now = Math.floor(Date.now()/1000);
+    progress = deriveMissionProgress(taskRows.map(task => ({
+      taskKey:task.task_key,
+      status:task.status,
+      dependsOn:dependencyMap.get(task.task_key) ?? [],
+      notBeforeEpochSeconds:task.not_before_epoch_seconds,
+      ...(task.deadline_epoch_seconds !== null ? { deadlineEpochSeconds:task.deadline_epoch_seconds } : {}),
+    })),now);
+  } catch {
+    return { status: "conflict" };
+  }
   return { status: "ok", missionId, storedStatus: mission.status, progress };
 }
