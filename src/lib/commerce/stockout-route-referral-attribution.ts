@@ -23,6 +23,9 @@ export type HorizontalRouteReferrer = {
   role: "horizontal_route_referrer";
 };
 
+const clean = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.trim() === value;
+
 export function deriveHorizontalRouteReferrers(
   orderedHops: readonly StockoutJourneyHopAttributionInput[],
 ): HorizontalRouteReferrer[] {
@@ -40,12 +43,12 @@ export function deriveHorizontalRouteReferrers(
     if (
       !Number.isSafeInteger(hop.hopIndex)
       || hop.hopIndex !== index + 1
-      || !hop.originalProductId.trim()
-      || !hop.originalMerchantId.trim()
-      || !hop.receivingProductId.trim()
-      || !hop.receivingMerchantId.trim()
-      || !hop.canonicalProductId.trim()
-      || !hop.manufacturingYear.trim()
+      || !clean(hop.originalProductId)
+      || !clean(hop.originalMerchantId)
+      || !clean(hop.receivingProductId)
+      || !clean(hop.receivingMerchantId)
+      || !clean(hop.canonicalProductId)
+      || !clean(hop.manufacturingYear)
       || !["restock_notified", "listing_hidden"].includes(hop.routeStatus)
     ) {
       throw new TypeError("journey hop is incomplete, unordered, or has an unsupported route state");
