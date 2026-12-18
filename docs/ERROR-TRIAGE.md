@@ -2008,3 +2008,11 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 - Updated the focused D1 smoke comments and terminal PASS summary to explicitly include migration 0400's grant/policy snapshot columns and exact-effect insert guard. This is reporting/coverage-label alignment only; no command was run.
 - Script update commit: `c9a56d093ac88072312870fcc28f139ffda267c2`.
+
+## No-approval authorization live-scope revalidation — 2026-12-18
+
+- Static review found that the no-approval authorization service's joined read proved the effect/task/mission and workload/agent relationships, but did not independently constrain the dispatch, lease, grant, capability, and policy rows to the same exact task/tenant/resource/operation tuple on every authorization and idempotent-replay read.
+- Tightened the service query to require the exact dispatch→task/workload/grant/policy links, lease→task/dispatch/workload links, grant→workload/tenant/capability/resource/operation/version links, and policy→workload/grant/tenant/capability/resource/operation/version links. Existing database insert guards remain authoritative; the read now independently revalidates the same scope before returning authorization.
+- Added a regression contract to tests/no-approval-authorization-authority-snapshot-migration.test.ts requiring each relationship predicate to remain in the service query.
+- Code commit: 8d58315fed8d6067d315c7b9ed83ad2c98fc681c; contract commit: 40ad076d3808828c1d685f8ca58888d68eec476b.
+- Both changed files were fetched again at exact contract commit; all required source predicates and test assertions were confirmed present. Static inspection only: no Bun test, migration replay, D1, Worker, HTTP/RPC, lint, typecheck, build, or Android verification was run. Exact-head CircleCI contexts remain pending; this is not a passing verification result.
