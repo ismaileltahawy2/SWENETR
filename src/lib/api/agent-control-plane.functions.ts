@@ -1417,9 +1417,9 @@ const provisionVerifierCredentialInput = z.object({
 export const provisionAgentVerifierCredential = createServerFn({ method: "POST" })
   .validator(provisionVerifierCredentialInput)
   .handler(async ({ data }) => {
+    setPrivateNoStore();
     requireSameOriginRequest();
     // The one-time bearer must never be retained by browser, proxy or edge caches.
-    setPrivateNoStore();
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
