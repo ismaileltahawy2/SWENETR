@@ -8540,3 +8540,13 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - Removed that nondeterministic scenario and restored the existing sequential HTTP/RPC attempt-2/attempt-3 flow. Replaced its static contract with deterministic assertions for migration 0109's contiguous per-origin sequence and receiving-merchant non-reuse guards, the API's matching attempt calculation and limit of three, and the Worker harness's sequential second/third route evidence.
 - Commits: `d302674978a2227729c0c89eb4d6adf4a711a959` (restore deterministic Worker harness) and `6e6d5c516dcd87c5956f35001a1987ee467801e5` (deterministic source contract).
 - No test was run. Do not interpret the discarded concurrent experiment as current coverage; current route coverage is the sequential Worker RPC flow plus deterministic source contract.
+
+
+## 2026-12-18 — stockout candidate episode boundary and verification hold
+
+- Static review found that `createStockoutReferral` correctly counts attempts for the exact open stockout episode, but `listStockoutReferralCandidates` counted every historical route for the origin listing. After a completed earlier episode, three lifetime routes could therefore hide all candidate choices in a new open episode even when that episode had used fewer than three attempts.
+- Corrected candidate enumeration to count only routes bound to the currently open episode for the same merchant and canonical product. The independent no-repeat receiving-merchant rule remains unchanged.
+- Added a source contract and a SQLite regression that extracts the actual origin query, verifies that three routes in a closed episode do not consume the new episode's allowance, and verifies that the current episode reaches the cap at its third route. The test is authored but not executed.
+- Reconciled verification holds: the source workflow job and all three jobs in `d1-verify.yml` are explicitly held; the other dedicated D1, interrupted-migration, backup/restore, focused commission, and DroidRunner jobs are also held. CircleCI's required `verify` context is an approval gate, not an executing test job.
+- GitHub currently reports zero Actions runs in progress. Legacy source runs `50259575943` and `50259570137` are cancelled; the D1 run `50261977790` is skipped. Cancelled/skipped runs are not passes.
+- No Bun, SQLite, D1, Worker, HTTP/RPC, build, lint, typecheck, Android, or CircleCI test execution was started for this review. Exact-head runtime verification remains pending after the comprehensive static review and explicit release authorization.

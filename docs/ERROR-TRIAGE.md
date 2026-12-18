@@ -1751,3 +1751,13 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 
 - Follow-up strengthening: the D1 harness now reads the installed SQL body for each of the seven 0396 triggers and requires its specific payer identity, required-field, canonical-integer, sequence-continuity, or legacy-absence predicate. The regression contract also locks those seven SQL fragments into the harness. Commits: `76916082f19be644b660ac6861b5c05bebfb6ca0` (effective SQL checks) and `59d29e3956fec31fe90f1056359fcc24334ff5f5` (contract assertions). Static review only; runtime verification remains held.
+
+
+## 2026-12-18 — stockout candidate episode boundary and verification hold
+
+- Static review found that `createStockoutReferral` correctly counts attempts for the exact open stockout episode, but `listStockoutReferralCandidates` counted every historical route for the origin listing. After a completed earlier episode, three lifetime routes could therefore hide all candidate choices in a new open episode even when that episode had used fewer than three attempts.
+- Corrected candidate enumeration to count only routes bound to the currently open episode for the same merchant and canonical product. The independent no-repeat receiving-merchant rule remains unchanged.
+- Added a source contract and a SQLite regression that extracts the actual origin query, verifies that three routes in a closed episode do not consume the new episode's allowance, and verifies that the current episode reaches the cap at its third route. The test is authored but not executed.
+- Reconciled verification holds: the source workflow job and all three jobs in `d1-verify.yml` are explicitly held; the other dedicated D1, interrupted-migration, backup/restore, focused commission, and DroidRunner jobs are also held. CircleCI's required `verify` context is an approval gate, not an executing test job.
+- GitHub currently reports zero Actions runs in progress. Legacy source runs `50259575943` and `50259570137` are cancelled; the D1 run `50261977790` is skipped. Cancelled/skipped runs are not passes.
+- No Bun, SQLite, D1, Worker, HTTP/RPC, build, lint, typecheck, Android, or CircleCI test execution was started for this review. Exact-head runtime verification remains pending after the comprehensive static review and explicit release authorization.
