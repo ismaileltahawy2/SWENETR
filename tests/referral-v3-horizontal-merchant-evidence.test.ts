@@ -25,6 +25,7 @@ function createEvidenceDb(options: {
   omitEligibilityDecision?: boolean;
   wrongEligibilityProduct?: boolean;
   routeEpisodeId?: string | null;
+  decisionEpisodeId?: string | null;
   stockAtDecision?: number;
   entitlementCountBefore?: number;
 } = {}): ReferralV3HorizontalMerchantDb {
@@ -40,7 +41,7 @@ function createEvidenceDb(options: {
           if (options.failQuery) throw new Error("simulated D1 read failure");
           if (options.failEnvelope) return { success: false, results: [] };
           if (sql.includes("SELECT horizontal_referral_rule_version")) {
-            const episodeId = options.routeEpisodeId ?? null;
+            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : options.routeEpisodeId ?? null;
             const stockAtDecision = options.stockAtDecision ?? 1;
             const entitlementCountBefore = options.entitlementCountBefore ?? 0;
             const priorFulfilledSales = options.insufficientSales ? 2 : 3;
@@ -113,7 +114,7 @@ function createEvidenceDb(options: {
               prior_fulfilled_sales: priorFulfilledSales,
               stock_at_decision: stockAtDecision,
               stockout_episode_id: episodeId,
-              route_stockout_episode_id: episodeId,
+              route_stockout_episode_id: options.routeEpisodeId ?? null,
               entitlement_count_before: entitlementCountBefore,
               entitlement_sequence: eligible && episodeId !== null ? entitlementCountBefore + 1 : null,
               eligible: eligible ? 1 : 0,
@@ -356,6 +357,24 @@ test("fulfilled V3 evidence remains bound to its closed route episode after a la
   expect(result.evidence.state).toBe("verified_present");
   expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
   expect(result.evidence.beneficiaryIds).toEqual(["merchant-a"]);
+});
+
+test("fulfilled V3 evidence rejects a decision episode that differs from its exact route episode", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({
+      routePresent: true,
+      routeEpisodeId: "episode-route",
+      decisionEpisodeId: "episode-substituted",
+      stockAtDecision: 0,
+      entitlementCountBefore: 1,
+    }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.recipientIdsInJourneyOrder).toEqual([]);
+  expect(result.evidence.beneficiaryIds).toEqual([]);
 });
 
 test("failed D1 result envelopes cannot verify an absent horizontal route", async () => {
