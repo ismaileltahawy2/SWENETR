@@ -22,7 +22,7 @@ test("built transport verification covers every server function exercised by HTT
 });
 test("HTTP/RPC currency fixture enrichment rejects partial snapshots and malformed VALUES tuples", () => {
   const start = httpRpcHarness.indexOf("function addApprovedCurrencySnapshotToProductInserts");
-  const end = httpRpcHarness.indexOf("\\nfunction addVerifiedCustomerIdentityToOrderInserts", start);
+  const end = httpRpcHarness.indexOf("\nfunction addVerifiedCustomerIdentityToOrderInserts", start);
   const helper = httpRpcHarness.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
