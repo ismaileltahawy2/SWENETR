@@ -481,6 +481,11 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(preflight).toContain("route.id AS persistedRouteId");
   expect(preflight).toContain("intentRouteId: first.intentRouteId");
   expect(preflight).toContain("intentTerminalHopId: first.intentTerminalHopId");
+  expect(preflight).toContain("resolvedEventCount: 0");
+  expect(preflight).toContain("orderPendingEventCount: 0");
+  expect(preflight).toContain("journeyEventCount: 0");
+  expect(v4Evidence).toContain("orderProductId: input.orderProductId");
+  expect(v4Evidence).toContain("resolvedEventCount: 0");
   expect(preflight).toContain("row.persistedRouteId !== row.routeId");
   expect(v4Evidence).toContain("decision.stockoutEpisodeId !== route.hops[index]?.stockoutEpisodeId");
   expect(v4Evidence).toContain("decision.canonicalProductId !== input.canonicalProductId");
