@@ -377,7 +377,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const previous = await db.prepare(
       "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=?",
     ).bind(origin.id).first<{count:number}>();
-    const attemptNo = (previous?.count ?? 0) + 1;
+    if (!previous || !Number.isSafeInteger(previous.count) || previous.count < 0) {
+      return {ok:false as const,message:"تعذر التحقق من سجل محاولات الإحالة لهذا الإعلان؛ أوقفنا العملية دون إنشاء إحالة."};
+    }
+    const attemptNo = previous.count + 1;
     if (attemptNo < 1 || attemptNo > 3) {
       return { ok: false as const, message: "تم بلوغ الحد الأقصى وهو 3 إحالات لهذا المنتج." };
     }
