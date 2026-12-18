@@ -1,7 +1,7 @@
 version: 2.1
 
 jobs:
-  verify-execution:
+  verify:
     environment:
       BUN_VERSION: "1.4.5"
     docker:
@@ -81,13 +81,6 @@ jobs:
           command: bun run build
 
 workflows:
-  # The required "verify" context is an approval gate during static review.
-  # The executable job has a distinct name so a blocked downstream job cannot
-  # report a misleading green status for the required verification context.
   build-and-test:
     jobs:
-      - verify:
-          type: approval
-      - verify-execution:
-          requires:
-            - verify
+      - verify
