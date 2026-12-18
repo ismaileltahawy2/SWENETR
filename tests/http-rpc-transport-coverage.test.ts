@@ -127,7 +127,7 @@ test("HTTP/RPC financial D1 snapshots reject partial substring matches", () => {
   expect(httpRpcHarness).toContain('noEligibleAssociationState !== "fulfilled|1|0|1|1|no_eligible_merchants|0"');
 });
 
-test("HTTP/RPC JSON D1 state decoder requires one unambiguous string state", () => {
+test("HTTP/RPC JSON D1 state decoder requires one result row and one string state column", () => {
   const start = httpRpcHarness.indexOf("function runD1ScalarState(");
   const end = httpRpcHarness.indexOf("\nasync function waitForChildExit", start);
   const decoder = httpRpcHarness.slice(start, end);
@@ -135,10 +135,12 @@ test("HTTP/RPC JSON D1 state decoder requires one unambiguous string state", () 
   expect(end).toBeGreaterThan(start);
   expect(decoder).toContain("JSON.parse(output)");
   expect(decoder).toContain("D1 JSON state query returned invalid JSON");
-  expect(decoder).toContain('typeof value.state === "string"');
+  expect(decoder).toContain("if (Array.isArray(value.results))");
   expect(decoder).toContain("rows.length !== 1");
-  expect(decoder).toContain("D1 JSON state query expected exactly one scalar row");
-  expect(decoder).toContain("return rows[0]");
+  expect(decoder).toContain("D1 JSON state query expected exactly one result row");
+  expect(decoder).toContain("columns.length !== 1 || columns[0] !== \"state\"");
+  expect(decoder).toContain('typeof rows[0].state !== "string"');
+  expect(decoder).toContain("return rows[0].state");
 });
 
 test("HTTP/RPC post-fulfillment cancellation state uses strict JSON D1 scalar decoding", () => {
