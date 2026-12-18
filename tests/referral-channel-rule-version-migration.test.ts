@@ -1072,13 +1072,13 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     canonicalProductId: "db-canonical", manufacturingYear: "2025",
     routeStatus: "restock_notified" as const,
   };
-  const makeDb = (mainRow = row) => ({
+  const makeDb = (mainRow = row, allocation = allocationRow, decision = eligibilityRow) => ({
     prepare(sql: string) {
       return {
         bind() { return this; },
         async all<T>() {
-          if (sql.includes("FROM commission_allocations")) return { success: true, results: [allocationRow as T] };
-          if (sql.includes("horizontal_referral_eligibility_decisions")) return { success: true, results: [eligibilityRow as T] };
+          if (sql.includes("FROM commission_allocations")) return { success: true, results: [allocation as T] };
+          if (sql.includes("horizontal_referral_eligibility_decisions")) return { success: true, results: [decision as T] };
           return { success: true, results: [mainRow as T] };
         },
       };
@@ -1093,6 +1093,32 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   expect(result.evidence.beneficiaryIds).not.toContain("db-executor");
   expect(result.evidence.evidenceIds).toContain("db-fulfilled-event");
   expect(result.journeyId).toBe("db-journey");
+
+  const unboundDecision = { ...eligibilityDecision, stockoutEpisodeId: null, entitlementSequence: null };
+  const unboundSnapshot = JSON.stringify({
+    policyVersion: HORIZONTAL_RULE,
+    canonicalProductId: "db-canonical",
+    executingMerchantId: "db-executor",
+    decisions: [unboundDecision],
+  });
+  const unboundAllocation = {
+    ...allocationRow,
+    horizontal_referral_eligibility_snapshot: unboundSnapshot,
+    horizontal_referral_eligibility_snapshot_sha256: await sha256ForTest(unboundSnapshot),
+  };
+  const unboundEligibilityRow = {
+    ...eligibilityRow,
+    snapshot_json: JSON.stringify(unboundDecision),
+    stockout_episode_id: null,
+    route_stockout_episode_id: null,
+    entitlement_sequence: null,
+  };
+  const unbound = await loadReferralV3HorizontalMerchantEvidence(
+    makeDb(row, unboundAllocation, unboundEligibilityRow),
+    "db-order", "db-allocation", "db-executor",
+  );
+  expect(unbound.evidence.state).toBe("unverified");
+  expect(unbound.evidence.authoritativeComplete).toBe(false);
 
   const wrongRoleDb = makeDb({ ...row, originalMerchantRole: "customer" });
   const wrongRole = await loadReferralV3HorizontalMerchantEvidence(
