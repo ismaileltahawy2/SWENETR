@@ -372,7 +372,10 @@ export async function buildPendingReferralV4FulfillmentEvidence(
         || input.eligibilityDecisions.some((decision, index) =>
           decision.routeHopId !== route.hops[index]?.hopId
           || decision.hopIndex !== route.hops[index]?.hopIndex
-          || decision.merchantId !== route.hops[index]?.originalMerchantId)) {
+          || decision.merchantId !== route.hops[index]?.originalMerchantId
+          || decision.canonicalProductId !== input.canonicalProductId
+          || !clean(decision.stockoutEpisodeId)
+          || decision.stockoutEpisodeId !== route.hops[index]?.stockoutEpisodeId)) {
         throw new TypeError("V4 horizontal eligibility rows do not match the immutable ordered route hops");
       }
       const evidenceIds = [
