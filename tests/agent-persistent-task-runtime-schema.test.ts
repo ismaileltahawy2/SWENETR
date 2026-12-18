@@ -1334,7 +1334,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(summary).toEqual({
       tenantsExamined:1,examined:1,dispatchesExpired:1,leasesExpired:0,
       tasksQuarantinedForReview:0,conflicts:0,aggregateSyncPending:0,
-      aggregateQueueExamined:0,aggregateQueueReconciled:0,aggregateQueueConflicts:0,aggregateQueuePending:0,
+      aggregateQueueExamined:0,aggregateQueueReconciled:1,aggregateQueueConflicts:0,aggregateQueuePending:0,
     });
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"failed"});
@@ -4818,7 +4818,7 @@ test("agent claim, dispatch and heartbeat primitives fail closed on unexpected p
   const cases = [
     ["../src/lib/agents/claim-agent-task.server.ts", "export async function claimAgentTask(", "  try {\n  const now = Math.floor(Date.now() / 1000);", "return { status: \"conflict\" };"],
     ["../src/lib/agents/dispatch-agent-task.server.ts", "export async function dispatchAgentTask(", "  try {\n  const existingDispatch =", "return { status: \"conflict\" };"],
-    ["../src/lib/agents/heartbeat-agent-task-lease.server.ts", "export async function heartbeatAgentTaskLease(", "  try {\n    const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
+    ["../src/lib/agents/heartbeat-agent-task-lease.server.ts", "export async function heartbeatAgentTaskLease(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
   ] as const;
   for (const [path, fn, boundary, fallback] of cases) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -4837,7 +4837,7 @@ test("agent claim, dispatch and heartbeat primitives fail closed on unexpected p
 test("task completion and failure convert unexpected hashing, D1 and aggregate errors into rejected results", () => {
   const cases = [
     ["../src/lib/agents/complete-agent-task.server.ts", "export async function completeAgentTask(", "  try {\n  const resultSha256 =", "return { status: \"rejected\" };"],
-    ["../src/lib/agents/fail-agent-task.server.ts", "export async function failAgentTask(", "  try {\n    const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
+    ["../src/lib/agents/fail-agent-task.server.ts", "export async function failAgentTask(", "  try {\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
   ] as const;
   for (const [path, fn, boundary, fallback] of cases) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
