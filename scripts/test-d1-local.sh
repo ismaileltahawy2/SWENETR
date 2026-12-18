@@ -2611,6 +2611,32 @@ for TRIGGER in \
   }
 done
 
+# Verify the seven bounded 0396 replacement guards by their effective SQL bodies.
+for SPEC in \
+  "trg_order_quantity_adjustment_exact_tahawy_payer_guard|o.commission_payer_tahawy_rule_version IS NOT NULL|NEW.payer_rule_version IS NOT o.commission_payer_tahawy_rule_version|NEW.original_payer_commission_total_tahawy IS NOT o.commission_total_tahawy|NEW.original_payer_buyer_commission_tahawy IS NOT NEW.original_payer_seller_commission_tahawy" \
+  "trg_order_quantity_adjustment_exact_tahawy_required_fields|NEW.payer_rule_version IS NULL|NEW.original_payer_commission_total_tahawy IS NULL|NEW.remaining_payer_commission_total_tahawy IS NULL|NEW.cancelled_payer_commission_total_tahawy IS NULL" \
+  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_1|NEW.original_payer_commission_total_tahawy GLOB '*[^0-9]*'|NEW.original_payer_buyer_commission_tahawy GLOB '*[^0-9]*'|NEW.previous_remaining_payer_commission_total_tahawy GLOB '*[^0-9]*'" \
+  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_2|NEW.previous_remaining_payer_seller_commission_tahawy GLOB '*[^0-9]*'|NEW.remaining_payer_commission_total_tahawy GLOB '*[^0-9]*'|NEW.adjustment_cancelled_payer_commission_total_tahawy GLOB '*[^0-9]*'" \
+  "trg_order_quantity_adjustment_exact_tahawy_canonical_group_3|NEW.adjustment_cancelled_payer_buyer_commission_tahawy GLOB '*[^0-9]*'|NEW.cancelled_payer_commission_total_tahawy GLOB '*[^0-9]*'|NEW.cancelled_payer_seller_commission_tahawy GLOB '*[^0-9]*'" \
+  "trg_order_quantity_adjustment_exact_tahawy_sequence_guard|NEW.sequence_number=1|previous.sequence_number=NEW.sequence_number-1|previous.remaining_payer_commission_total_tahawy IS NEW.previous_remaining_payer_commission_total_tahawy" \
+  "trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard|o.commission_payer_tahawy_rule_version IS NULL|NEW.payer_rule_version IS NOT NULL|NEW.cancelled_payer_seller_commission_tahawy IS NOT NULL"; do
+  TRIGGER="${SPEC%%|*}"
+  REMAINING="${SPEC#*|}"
+  BODY="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  while [[ -n "$REMAINING" ]]; do
+    REQUIRED_SQL="${REMAINING%%|*}"
+    if [[ "$REMAINING" == *'|'* ]]; then
+      REMAINING="${REMAINING#*|}"
+    else
+      REMAINING=""
+    fi
+    contains_sql_fragment "$BODY" "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: migration 0396 trigger $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
 ORDERS_EXACT_PAYER_INSERT_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_orders_require_exact_tahawy_payer_snapshot';")"
 for REQUIRED_SQL in \
   'commission-payer-v3-equal-125bp-tahawy' \

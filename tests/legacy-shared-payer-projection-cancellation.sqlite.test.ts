@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+const d1LocalHarness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 const migration = readFileSync(
   new URL("../migrations/0351_preserve_legacy_shared_payer_projection_cancellation.sql", import.meta.url),
@@ -691,4 +692,22 @@ test("0351 reconciles sequential current floor/floor cancellations without alloc
   } finally {
     db.close();
   }
+});
+
+
+test("D1 smoke checks the seven bounded 0396 TAHAWY cancellation guard bodies", () => {
+  for (const fragment of [
+    "trg_order_quantity_adjustment_exact_tahawy_payer_guard",
+    "trg_order_quantity_adjustment_exact_tahawy_required_fields",
+    "trg_order_quantity_adjustment_exact_tahawy_canonical_group_1",
+    "trg_order_quantity_adjustment_exact_tahawy_canonical_group_2",
+    "trg_order_quantity_adjustment_exact_tahawy_canonical_group_3",
+    "trg_order_quantity_adjustment_exact_tahawy_sequence_guard",
+    "trg_order_quantity_adjustment_exact_tahawy_legacy_absence_guard",
+  ]) {
+    expect(d1LocalHarness).toContain(fragment);
+  }
+  expect(d1LocalHarness).toContain("previous.sequence_number=NEW.sequence_number-1");
+  expect(d1LocalHarness).toContain("o.commission_payer_tahawy_rule_version IS NULL");
+  expect(d1LocalHarness).toContain("NEW.original_payer_commission_total_tahawy GLOB '*[^0-9]*'");
 });
