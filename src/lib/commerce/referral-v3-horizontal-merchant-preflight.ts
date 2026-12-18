@@ -168,8 +168,19 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         || first.hopId !== null || first.resolvedEventCount !== 0
         || first.orderPendingEventCount !== 0 || first.journeyEventCount !== 0) return unverified();
       const canonical = JSON.stringify({
-        orderId, executingMerchantId, routeIntentCount: 0, journeyCount: 0,
-        fulfilledEvidenceCount: 0, queryEvidenceId,
+        orderId,
+        orderStatus: "accepted",
+        orderMerchantId: executingMerchantId,
+        orderProductId: first.orderProductId,
+        canonicalProductId: first.orderCanonicalProductId,
+        executingMerchantId,
+        routeIntentCount: 0,
+        journeyCount: 0,
+        fulfilledEvidenceCount: 0,
+        resolvedEventCount: 0,
+        orderPendingEventCount: 0,
+        journeyEventCount: 0,
+        queryEvidenceId,
       });
       return {
         evidence: {
