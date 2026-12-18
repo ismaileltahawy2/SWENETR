@@ -6,6 +6,44 @@ const migration = readFileSync(new URL("../migrations/0399_stockout_referral_cre
 const routeApi = readFileSync(new URL("../src/lib/api/route.functions.ts", import.meta.url), "utf8");
 const d1Harness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
+function routeInsertSql() {
+  const handlerStart = routeApi.indexOf("export const createStockoutReferral");
+  const statementsStart = routeApi.indexOf("const statements = [", handlerStart);
+  const sqlStart = routeApi.indexOf("`INSERT INTO stockout_referral_routes", statementsStart);
+  const sqlEnd = routeApi.indexOf("`,\n        ).bind(", sqlStart);
+  if (handlerStart < 0 || statementsStart < 0 || sqlStart < 0 || sqlEnd < 0) {
+    throw new Error("Could not locate the route insert statement in the createStockoutReferral handler.");
+  }
+  return routeApi.slice(sqlStart + 1, sqlEnd);
+}
+
+function createRouteInsertDatabase() {
+  const db = createLeaseDatabase();
+  db.exec(`
+    ALTER TABLE products ADD COLUMN owner_id TEXT;
+    ALTER TABLE products ADD COLUMN currency TEXT;
+    ALTER TABLE products ADD COLUMN currency_definition_version_id TEXT;
+    UPDATE products SET owner_id='merchant-a',currency='EGP',currency_definition_version_id='egp-v1'
+      WHERE id='origin';
+    INSERT INTO products (id,owner_id,currency,currency_definition_version_id)
+      VALUES ('receiver','merchant-b','EGP','egp-v1');
+    CREATE TABLE currency_definition_registry_current (
+      currency_code TEXT NOT NULL,registry_status TEXT NOT NULL,definition_version_id TEXT NOT NULL
+    );
+    INSERT INTO currency_definition_registry_current
+      VALUES ('EGP','active','egp-v1');
+    CREATE TABLE stockout_referral_routes (
+      id TEXT PRIMARY KEY,original_product_id TEXT NOT NULL,original_merchant_id TEXT NOT NULL,
+      receiving_product_id TEXT NOT NULL,receiving_merchant_id TEXT NOT NULL,
+      canonical_product_id TEXT NOT NULL,manufacturing_year TEXT NOT NULL,
+      confirmed_fulfilled_sales INTEGER NOT NULL,identity_verified INTEGER NOT NULL,
+      original_stock_at_route INTEGER NOT NULL,attempt_no INTEGER NOT NULL,
+      idempotency_key TEXT NOT NULL,stockout_episode_id TEXT NOT NULL
+    );
+  `);
+  return db;
+}
+
 function createLeaseDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
@@ -57,6 +95,38 @@ test("expired route-creation lease can be reclaimed across episodes and stale cl
   db.close();
 });
 
+test("route INSERT rejects expired and superseded lease owners at the database write boundary", () => {
+  const db = createRouteInsertDatabase();
+  try {
+    const statement = db.prepare(routeInsertSql());
+    const run = (routeId: string, leaseToken: string) => statement.run(
+      routeId,"origin","merchant-a","receiver","merchant-b","canonical-a","2025",3,
+      1,"route-key-"+routeId,"episode","origin","merchant-a","receiver","merchant-b",
+      "origin","episode",leaseToken,
+    );
+
+    db.prepare(
+      "INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()-1)",
+    ).run("origin","episode","expired-owner");
+    expect(run("expired-route","expired-owner").changes).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_referral_routes").get())
+      .toEqual({count:0});
+
+    db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()")
+      .run("origin");
+    db.prepare(
+      "INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)",
+    ).run("origin","episode","current-owner");
+
+    expect(run("stale-route","expired-owner").changes).toBe(0);
+    expect(run("current-route","current-owner").changes).toBe(1);
+    expect(db.query("SELECT id,attempt_no FROM stockout_referral_routes").get())
+      .toEqual({id:"current-route",attempt_no:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("HTTP route creation claims its listing lease before receiver/attempt preflight and releases only its token", () => {
   expect(migration).toContain("PRIMARY KEY (original_product_id)");
   expect(migration).not.toContain("PRIMARY KEY (original_product_id, stockout_episode_id)");
@@ -78,6 +148,17 @@ test("HTTP route creation claims its listing lease before receiver/attempt prefl
   expect(handler).toContain("unixepoch()+120");
   expect(handler).toContain("finally {");
   expect(handler).toContain("leaseClaim.meta?.changes ?? 0");
+  const routeInsertStart = handler.indexOf("INSERT INTO stockout_referral_routes");
+  const routeInsertEnd = handler.indexOf('db.prepare(\n          "INSERT INTO user_notifications', routeInsertStart);
+  const routeInsert = handler.slice(routeInsertStart, routeInsertEnd);
+  expect(routeInsert).toContain("FROM stockout_referral_creation_leases lease");
+  expect(routeInsert).toContain("lease.original_product_id=?");
+  expect(routeInsert).toContain("lease.stockout_episode_id=?");
+  expect(routeInsert).toContain("lease.lease_token=?");
+  expect(routeInsert).toContain("lease.expires_at>unixepoch()");
+  expect(routeInsert).toContain("creationLease.originalProductId");
+  expect(routeInsert).toContain("creationLease.stockoutEpisodeId");
+  expect(routeInsert).toContain("creationLease.leaseToken");
   expect(d1Harness).toContain('PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"');
   expect(d1Harness).toContain("ROUTE_CREATION_LEASE_SQL");
   expect(d1Harness).toContain("tests/stockout-route-creation-lease.test.ts");
