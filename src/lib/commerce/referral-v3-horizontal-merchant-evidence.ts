@@ -340,6 +340,10 @@ async function loadPersistedEligibility(
     JOIN stockout_referral_routes route ON route.id=hop.route_id
       AND route.original_merchant_id=decision.merchant_id
       AND route.canonical_product_id=decision.canonical_product_id
+    JOIN merchant_product_stockout_episodes route_episode
+      ON route_episode.id=route.stockout_episode_id
+      AND route_episode.merchant_id=decision.merchant_id
+      AND route_episode.canonical_product_id=decision.canonical_product_id
     WHERE decision.order_id=? AND decision.allocation_id=? ORDER BY hop.hop_index ASC
   `).bind(orderId, allocationId).all<PersistedEligibilityDecision>();
   if (result.success !== true || !Array.isArray(result.results) || result.results.length !== participants.length) return null;
