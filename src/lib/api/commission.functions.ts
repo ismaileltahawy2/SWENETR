@@ -193,6 +193,7 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
   allocationId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
   try {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
