@@ -16,7 +16,7 @@ export interface VerifiedTaskResultReader {
 
 export type ReadAgentTaskResult =
   | { readonly status: "ok"; readonly taskId: string; readonly outputSchemaVersion: string; readonly result: unknown; readonly resultSha256: string; readonly createdAtEpochSeconds: number }
-  | { readonly status: "not_found" | "not_authorized" | "integrity_error" | "invalid_request" };
+  | { readonly status: "not_found" | "not_authorized" | "integrity_error" | "invalid_request" | "conflict" };
 
 interface TaskResultRow {
   readonly task_id: string;
@@ -34,7 +34,7 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
 }
 
-export async function readAgentTaskResult(
+async function readAgentTaskResultInternal(
   db: D1Database,
   reader: VerifiedTaskResultReader,
   taskId: string,
@@ -68,4 +68,18 @@ export async function readAgentTaskResult(
     status: "ok", taskId: row.task_id, outputSchemaVersion: row.output_schema_version,
     result, resultSha256: row.result_sha256, createdAtEpochSeconds: row.created_at_epoch_seconds,
   };
+}
+
+
+/** Converts unexpected D1, cryptographic and decoding failures into a closed result. */
+export async function readAgentTaskResult(
+  db: D1Database,
+  reader: VerifiedTaskResultReader,
+  taskId: string,
+): Promise<ReadAgentTaskResult> {
+  try {
+    return await readAgentTaskResultInternal(db, reader, taskId);
+  } catch {
+    return { status: "conflict" };
+  }
 }
