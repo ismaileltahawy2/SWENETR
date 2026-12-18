@@ -47,6 +47,7 @@ async function presentRouteInput(routeSource = "stockout_route_order_intents.acc
     hopIndex: 1, originalProductId: "product-origin", originalMerchantId: "merchant-prior",
     receivingProductId: "product-executor", receivingMerchantId: merchantId,
     canonicalProductId: "canonical-1", manufacturingYear: "2025", routeStatus: "restock_notified" as const,
+    stockoutEpisodeId: "episode-1",
   };
   return {
     orderId, merchantId, customerId: null,
@@ -211,6 +212,18 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
     },
   };
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongHopSnapshot as never)).rejects.toThrow();
+
+  const wrongEpisodeBinding = {
+    ...valid,
+    routePreflight: {
+      ...route,
+      hops: route.hops.map((hop: Record<string, unknown>) => ({
+        ...hop,
+        stockoutEpisodeId: "different-episode",
+      })),
+    },
+  };
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongEpisodeBinding as never)).rejects.toThrow();
 });
 
 test("V4 validates a completed route with no eligible horizontal beneficiaries as verified absence", async () => {
