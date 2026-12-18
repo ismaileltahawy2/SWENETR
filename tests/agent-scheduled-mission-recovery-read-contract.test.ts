@@ -123,6 +123,32 @@ describe("scheduled mission recovery D1 read boundary", () => {
     )).rejects.toThrow("inconsistent tenant ownership");
   });
 
+  test("mission scheduling rejects orphaned dependency endpoints", async () => {
+    await expect(dispatchReadyMissionTasks(
+      missionSchedulerDatabase([
+        { success: true, results: [{ mission_id: "mission:test", status: "queued" }] },
+        { success: true, results: [] },
+        { success: true, results: [{
+          task_key: null, depends_on_task_key: null,
+          task_mission_id: null, task_tenant_id: null,
+          prerequisite_mission_id: null, prerequisite_tenant_id: null,
+        }] },
+      ]),
+      scheduler,
+      dispatchInput,
+      async () => null,
+    )).rejects.toThrow("inconsistent tenant ownership");
+  });
+
+  test("mission scheduler preserves orphaned dependency endpoints for validation", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/dispatch-ready-mission-tasks.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("LEFT JOIN agent_tasks task ON task.task_id=edge.task_id");
+    expect(source).toContain("LEFT JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id");
+  });
+
   test("mission scheduling rejects dependency endpoints owned by another tenant", async () => {
     await expect(dispatchReadyMissionTasks(
       missionSchedulerDatabase([
