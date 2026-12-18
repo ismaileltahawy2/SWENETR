@@ -103,7 +103,7 @@ function createDatabase() {
     CREATE TABLE stockout_referral_routes (
       id TEXT PRIMARY KEY, original_product_id TEXT, original_merchant_id TEXT,
       receiving_product_id TEXT, receiving_merchant_id TEXT, canonical_product_id TEXT,
-      manufacturing_year TEXT, route_status TEXT
+      manufacturing_year TEXT, route_status TEXT, stockout_episode_id TEXT
     );
     CREATE TABLE commission_component_accruals (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
@@ -494,6 +494,14 @@ test("V3 fulfillment settlement rewards only the verified prior merchant in a st
       INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
       VALUES ('order-a','accepted','merchant-a','customer-a','product-executor','canonical-product')
     `).run();
+    sqlite.query("INSERT INTO merchant_product_stockout_episodes(id,merchant_id,canonical_product_id,episode_number,status,opening_reason) VALUES ('episode-b','merchant-b','canonical-product',1,'open','stock_depletion')").run();
+    sqlite.query(`
+      INSERT INTO stockout_referral_routes(
+        id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
+        canonical_product_id,manufacturing_year,route_status,stockout_episode_id
+      ) VALUES ('route-1','product-origin','merchant-b','product-executor','merchant-a',
+        'canonical-product','2025','listing_hidden','episode-b')
+    `).run();
 
     const hop = {
       hopIndex: 1,
@@ -516,9 +524,9 @@ test("V3 fulfillment settlement rewards only the verified prior merchant in a st
       canonicalProductId: "canonical-product",
       priorFulfilledSales: 3,
       stockAtDecision: 1,
-      stockoutEpisodeId: null,
+      stockoutEpisodeId: "episode-b",
       entitlementCountBefore: 0,
-      entitlementSequence: null,
+      entitlementSequence: 1,
       eligible: true,
       reason: "eligible_in_stock",
     };
@@ -589,7 +597,7 @@ test("V3 fulfillment settlement rewards only the verified prior merchant in a st
         policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
         entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
       ) VALUES ('eligibility-1','order-a','allocation-a','merchant-b','canonical-product','hop-1',
-        ?,3,1,NULL,0,NULL,1,'eligible_in_stock',?,'horizontal-referral-eligibility:order-a:merchant-b')
+        ?,3,1,'episode-b',0,1,1,'eligible_in_stock',?,'horizontal-referral-eligibility:order-a:merchant-b')
     `).run(HORIZONTAL_RULE, JSON.stringify(decision));
 
     sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
@@ -939,10 +947,10 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     sqlite.query(`
       INSERT INTO stockout_referral_routes(
         id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
-        canonical_product_id,manufacturing_year,route_status
+        canonical_product_id,manufacturing_year,route_status,stockout_episode_id
       ) VALUES
-        ('route-1','product-origin','merchant-b','product-middle','merchant-c','canonical-product','2025','listing_hidden'),
-        ('route-2','product-middle','merchant-c','product-executor','merchant-a','canonical-product','2025','listing_hidden')
+        ('route-1','product-origin','merchant-b','product-middle','merchant-c','canonical-product','2025','listing_hidden','episode-b'),
+        ('route-2','product-middle','merchant-c','product-executor','merchant-a','canonical-product','2025','listing_hidden','episode-c')
     `).run();
 
     const hops = [
@@ -970,8 +978,8 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       },
       {
         merchantId: "merchant-c", hopIndex: 2, routeHopId: "hop-2",
-        priorFulfilledSales: 3, stockAtDecision: 1, stockoutEpisodeId: null,
-        entitlementCountBefore: 0, entitlementSequence: null,
+        priorFulfilledSales: 3, stockAtDecision: 1, stockoutEpisodeId: "episode-c",
+        entitlementCountBefore: 0, entitlementSequence: 1,
         eligible: true, reason: "eligible_in_stock",
       },
     ].map((participant) => ({
