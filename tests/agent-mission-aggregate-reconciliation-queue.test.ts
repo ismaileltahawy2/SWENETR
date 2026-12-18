@@ -17,7 +17,7 @@ function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSy
       const statement = {
         bind(...values: unknown[]) { bound = values; return statement; },
         async all<T>() {
-          return { success: true, results: pending as unknown as T[] };
+          return { success: true, results: pending.map(row => ({ ...row })) as unknown as T[] };
         },
         async first<T>() {
           if (sql.includes("SELECT request_revision")) {
