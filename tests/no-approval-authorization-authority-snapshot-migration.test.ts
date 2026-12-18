@@ -211,4 +211,25 @@ describe("no-approval authorization authority snapshot migration", () => {
     }
   });
 
+  test("service contains unexpected crypto, D1, and reconciliation failures as integrity errors", () => {
+    const boundaryComment = source.indexOf("Any unexpected crypto, D1 read");
+    const outerTry = source.indexOf("try {", boundaryComment);
+    const outerCatch = source.lastIndexOf('return { status: "integrity_error" };');
+    expect(boundaryComment).toBeGreaterThanOrEqual(0);
+    expect(outerTry).toBeGreaterThan(boundaryComment);
+    expect(outerCatch).toBeGreaterThan(outerTry);
+    for (const operation of [
+      "const tokenHash = await sha256Hex(input.leaseToken)",
+      "const payloadHash = await sha256Hex(row.payload_json)",
+      "crypto.randomUUID()",
+      "await db.batch([",
+      "const raced = await db.prepare(",
+    ]) {
+      const operationPosition = source.indexOf(operation);
+      expect(operationPosition).toBeGreaterThan(outerTry);
+      expect(operationPosition).toBeLessThan(outerCatch);
+    }
+    expect(source.slice(outerCatch)).toContain('return { status: "integrity_error" };');
+  });
+
 });
