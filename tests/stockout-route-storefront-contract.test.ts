@@ -161,6 +161,22 @@ test("stockout candidate enumeration is merchant-and-IP rate limited before expe
   expect(originRead).toBeGreaterThan(limiter);
 });
 
+
+test("stockout candidate enumeration scopes the three-attempt cap to the current open episode", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/route.functions.ts"), "utf8");
+  const start = api.indexOf("export const listStockoutReferralCandidates");
+  const end = api.indexOf("export const listMyStockoutReferrals", start);
+  const branch = api.slice(start, end);
+
+  expect(branch).toContain("AS open_episode_route_count");
+  expect(branch).toContain("r.stockout_episode_id=(");
+  expect(branch).toContain("episode.merchant_id=p.owner_id");
+  expect(branch).toContain("episode.canonical_product_id=p.canonical_product_id");
+  expect(branch).toContain("episode.status='open'");
+  expect(branch).toContain("origin.open_episode_route_count >= 3");
+  expect(branch).not.toContain("WHERE r.original_product_id=p.id) AS route_count");
+});
+
 test("merchant restock reconciles idempotent replay before applying its IP throttle", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/inventory.functions.ts"), "utf8");
   const replay = api.indexOf("if (existing)");
