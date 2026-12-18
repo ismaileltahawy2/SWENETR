@@ -247,6 +247,20 @@ test("V4 keeps verified horizontal evidence usable while both vertical paths rem
   expect(result.verticalMerchantRecipients).toEqual([]);
   expect(result.verticalCustomerRecipients).toEqual([]);
   expect(result.horizontalMerchantRecipients).toEqual([{ id: "merchant-prior" }]);
+  const plan = buildReferralV4SettlementPlan({
+    orderEvidence: result.orderEvidence,
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+    verticalMerchantRecipients: result.verticalMerchantRecipients,
+    verticalCustomerRecipients: result.verticalCustomerRecipients,
+    horizontalMerchantRecipients: result.horizontalMerchantRecipients,
+    verticalPoolMinor: 200,
+    horizontalPoolMinor: 100,
+  });
+  expect(plan.lines.map((line) => [line.mechanism, line.disposition, line.dispositionReason, line.recipientId, line.amountMinor]))
+    .toEqual([
+      ["vertical", "held", "evidence_unverified", null, 200],
+      ["horizontal", "reward", "eligible_beneficiary", "merchant-prior", 100],
+    ]);
   expect(fulfillment).not.toContain("if (!merchantEvidenceComplete || !customerEvidenceComplete)");
 });
 
