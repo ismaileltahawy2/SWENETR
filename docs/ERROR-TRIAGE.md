@@ -1785,3 +1785,12 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - The paired 0390 files create different trigger sets (terminal listing lifecycle vs. route/episode binding); the paired 0391 files create different trigger sets (horizontal eligibility binding vs. explicit episode-open timestamp); the paired 0392 files create different trigger sets (commission ledger source projection vs. exact-episode listing locks). No trigger-name collision exists within those three pairs.
 - The 0218 pair intentionally redefines one trigger: `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` drops and recreates `trg_agent_effect_attempt_context_guard` after the base 0218 file installs the earlier form. This is an explicit late retirement/simplification migration, not an accidental duplicate definition.
 - Static inspection only; no migration was executed. The actual ordered migration replay remains part of the held D1 verification gate.
+
+
+
+## 2026-12-18 — pending-vault cursor across closed route episodes
+
+- Added `tests/pending-horizontal-eligibility-closed-episode.test.ts`. It extracts and executes the actual `trg_pending_horizontal_eligibility_insert_guard` from migration 0394 against a SQLite fixture with episode 1 closed and episode 2 open.
+- The fixture exercises both ledgers: episode 1 already has a permanent entitlement and a pending entitlement; a later pending order created from the episode-1 route receives sequence 3 after episode 1 closes. A separate episode-2 route starts at sequence 1 without inheriting episode 1's cursor.
+- Negative controls reject a decision that substitutes episode 2 for an episode-1 route and reject importing episode 1's consumed count into episode 2. The test also asserts that the pending guards in 0391 and 0394 bind to `route.stockout_episode_id` and do not require the historical episode to remain open.
+- The test is authored only and has not been executed. It does not enable or dispatch a test workflow. The global verification hold remains unchanged.

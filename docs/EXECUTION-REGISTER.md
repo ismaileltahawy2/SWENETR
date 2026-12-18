@@ -8572,3 +8572,12 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - The paired 0390, 0391, and 0392 migrations install different trigger sets and have no same-trigger create/drop collision within each pair.
 - The 0218 pair intentionally redefines `trg_agent_effect_attempt_context_guard`: the `0218_z_retire_oversized_agent_effect_attempt_context_guard.sql` file drops the earlier 0218 form and installs its bounded replacement. This is an explicit late retirement migration.
 - Static inspection only. No migration replay was started; ordered D1 migration verification remains held.
+
+
+
+## 2026-12-18 — pending-vault cursor across closed route episodes
+
+- Added `tests/pending-horizontal-eligibility-closed-episode.test.ts`. It extracts and executes the actual `trg_pending_horizontal_eligibility_insert_guard` from migration 0394 against a SQLite fixture with episode 1 closed and episode 2 open.
+- The fixture exercises both ledgers: episode 1 already has a permanent entitlement and a pending entitlement; a later pending order created from the episode-1 route receives sequence 3 after episode 1 closes. A separate episode-2 route starts at sequence 1 without inheriting episode 1's cursor.
+- Negative controls reject a decision that substitutes episode 2 for an episode-1 route and reject importing episode 1's consumed count into episode 2. The test also asserts that the pending guards in 0391 and 0394 bind to `route.stockout_episode_id` and do not require the historical episode to remain open.
+- The test is authored only and has not been executed. It does not enable or dispatch a test workflow. The global verification hold remains unchanged.
