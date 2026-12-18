@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireDb, requireSameOriginRequest } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 const uuid = () => crypto.randomUUID();
