@@ -3065,6 +3065,7 @@ bun test \
   tests/agent-mission-read-model-d1-contract.test.ts \
   tests/agent-scheduled-mission-recovery-read-contract.test.ts \
   tests/agent-mission-aggregate-reconciliation-queue-migration.test.ts \
+  tests/agent-mission-aggregate-reconciliation-queue.test.ts \
   tests/agent-task-read-fail-closed-contract.test.ts \
   tests/agent-approval-d1-migration-depth.test.ts \
   tests/agent-approval-full-lifetime-guards.test.ts \
