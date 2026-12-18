@@ -58,7 +58,7 @@ const sha256=async(value:string):Promise<string>=>{
 };
 const asRows=(value:unknown):Row[]=>Array.isArray(value)?value as Row[]:[];
 
-export async function readAgentMissionCancellationQuiescence(
+async function readAgentMissionCancellationQuiescenceInternal(
   db:D1Database,
   reader:VerifiedCancellationQuiescenceReader,
   input:ReadAgentMissionCancellationQuiescenceInput,
@@ -252,3 +252,17 @@ export async function readAgentMissionCancellationQuiescence(
   return {status:"available",classification,snapshot,snapshotSha256,
     observedAtEpochSeconds:Math.floor(Date.now()/1000),eligibleTaskIds,blockedReasons};
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function readAgentMissionCancellationQuiescence(
+  db:D1Database,
+  reader:VerifiedCancellationQuiescenceReader,
+  input:ReadAgentMissionCancellationQuiescenceInput,
+): Promise<ReadAgentMissionCancellationQuiescenceResult> {
+  try {
+    return await readAgentMissionCancellationQuiescenceInternal(db,reader,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+
