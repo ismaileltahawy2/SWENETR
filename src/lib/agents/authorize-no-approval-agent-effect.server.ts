@@ -385,7 +385,7 @@ export async function authorizeNoApprovalAgentEffect(
          LIMIT 1`,
       ).bind(input.effectId,principal.workloadId,input.leaseId,row.grant_id,row.policy_decision_id,
         row.effect_sha256,row.payload_sha256,now,principal.agentId,input.leaseGeneration,tokenHash,
-        now,now,principal.agentId,now,now,now,now);
+        now,now,principal.agentId,now,now,now,now,now);
       if (raced && liveAfterRace?.valid === 1 && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
           raced.agent_id===principal.agentId && raced.lease_id===input.leaseId &&
           raced.lease_generation===input.leaseGeneration && raced.grant_id===row.grant_id &&
