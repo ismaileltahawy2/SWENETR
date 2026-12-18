@@ -144,6 +144,19 @@ export async function authorizeNoApprovalAgentEffect(
      WHERE e.effect_id=? AND e.lease_id=? AND e.workload_id=?
        AND l.lease_generation=? AND w.agent_id=? AND t.assigned_agent_id=?
        AND t.tenant_id=m.tenant_id
+       AND d.task_id=t.task_id AND d.workload_id=e.workload_id
+       AND d.grant_id=e.grant_id AND d.policy_decision_id=e.policy_decision_id
+       AND l.task_id=t.task_id AND l.dispatch_id=d.dispatch_id
+       AND l.workload_id=e.workload_id
+       AND g.workload_id=e.workload_id AND g.tenant_id=t.tenant_id
+       AND g.capability_id=t.required_capability_id
+       AND g.resource_type=e.resource_type AND g.resource_id=e.resource_id
+       AND g.operation=e.operation AND g.policy_version=e.policy_version
+       AND c.capability_id=t.required_capability_id
+       AND p.workload_id=e.workload_id AND p.grant_id=e.grant_id
+       AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
+       AND p.resource_type=e.resource_type AND p.resource_id=e.resource_id
+       AND p.operation=e.operation AND p.policy_version=e.policy_version
      LIMIT 1`,
   ).bind(input.effectId,input.leaseId,principal.workloadId,input.leaseGeneration,
     principal.agentId,principal.agentId).first<NoApprovalEffectRow>();
