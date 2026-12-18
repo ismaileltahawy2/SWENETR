@@ -1985,3 +1985,8 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - Added the new 0400 authorization snapshot migration regression to `scripts/test-d1-local.sh` and to `tests/d1-focused-runner-inventory.test.ts`, so the new migration test cannot silently remain outside the focused D1 regression command.
 - Runner inclusion commit: `d21472cb75b6443dea73e9c9dd06828973e87a56`; inventory-contract commit: `bbee8b11ce3607c921e94feb1ecfca443455484f`.
 - No tests were run; runner membership was checked by source inspection only.
+
+## D1 smoke assertions for no-approval authority snapshot schema — 2026-12-18
+
+- Extended the local D1 smoke phase to require both `grant_id` and `policy_decision_id` columns on `agent_effect_no_approval_authorizations` and to require the migration 0400 authority-snapshot insert guard in `sqlite_master`.
+- Smoke assertion commit: `86110a00dd325196fdd02df84c7161a61b72d419`. The shell script was edited and source-inspected only; no D1 command or test was executed.
