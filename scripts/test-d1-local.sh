@@ -3073,6 +3073,9 @@ bun test \
   tests/merchant-product-stockout-episodes-migration.test.ts \
   tests/stockout-referral-routes-migration.test.ts \
   tests/stockout-route-currency-registry-guards.test.ts \
+  tests/stockout-route-creation-lease.test.ts \
+  tests/stockout-route-candidate-lifetime-cap.test.ts \
+  tests/pending-horizontal-eligibility-closed-episode.test.ts \
   tests/stockout-terminal-hide-episode-scope.test.ts
 
 echo "PASS: D1 bounded execution guards, exact snapshotless cancellation states, 50/10/20/20 destination weights, exact TAHAWY order/cancellation/activation arithmetic, non-allocating partial-cancellation projections, guest-claim supersession, delivery-failure, opaque request-token, and database-level verified-claim fulfillment guards, and stockout episode/restock lifecycle, route-to-episode binding, active currency-version checks, origin-listing locks, exact-episode terminal-hide isolation, migration 0395 route-eligibility/terminal-hide guards, migration 0397 open-episode restoration, migration 0398 canonical-identity fulfilled-sales eligibility, and all seven bounded migration 0396 partial-cancellation TAHAWY payer guards are installed."
