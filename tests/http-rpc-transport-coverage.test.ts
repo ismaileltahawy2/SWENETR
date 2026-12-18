@@ -180,6 +180,6 @@ test("HTTP/RPC fixture preflight reads exact D1 scalar values", () => {
     ["stockoutEpisodeEvidence", "0|1"],
   ]) {
     expect(httpRpcHarness).toContain("const " + name + " = runD1ScalarValue(");
-    expect(httpRpcHarness).toContain(name + " !== " + JSON.stringify(value));
+    expect(httpRpcHarness).toContain("if (" + name + " !== " + JSON.stringify(value) + ")");
   }
 });
