@@ -1995,3 +1995,8 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 
 - Strengthened the 0400 migration regression to assert both new foreign-key relationships via `PRAGMA foreign_key_list` and to require an empty `PRAGMA foreign_key_check` after backfilling existing evidence.
 - Regression assertion commit: `1d9d4ab3dd022c0e45ecf4b16a92cde3cb559bf8`. Not executed; source-only change.
+
+## D1 smoke summary alignment — 2026-12-18
+
+- Updated the focused D1 smoke comments and terminal PASS summary to explicitly include migration 0400's grant/policy snapshot columns and exact-effect insert guard. This is reporting/coverage-label alignment only; no command was run.
+- Script update commit: `c9a56d093ac88072312870fcc28f139ffda267c2`.
