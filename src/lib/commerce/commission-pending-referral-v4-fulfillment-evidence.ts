@@ -245,8 +245,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   let horizontalEvidence: ReferralV3Evidence;
   if (route.evidence.state === "unverified") {
     if (input.horizontalEvidenceVerified
-      || route.journeyId !== null || route.intentId !== null
-      || route.intentRouteId !== null || route.intentTerminalHopId !== null
+      || route.journeyId !== null || route.orderPendingEventJourneyId !== null
+      || route.intentId !== null || route.intentRouteId !== null || route.intentTerminalHopId !== null
       || route.resolutionPolicyVersion !== null || route.startingRouteId !== null
       || route.terminalHopId !== null || route.pathSnapshotJson !== null
       || route.pathSnapshotSha256 !== null || route.hops.length !== 0
@@ -274,8 +274,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       authoritativeComplete: false,
     };
   } else if (route.evidence.state === "verified_absent") {
-    if (route.journeyId !== null || route.intentId !== null
-      || route.intentRouteId !== null || route.intentTerminalHopId !== null
+    if (route.journeyId !== null || route.orderPendingEventJourneyId !== null
+      || route.intentId !== null || route.intentRouteId !== null || route.intentTerminalHopId !== null
       || route.resolutionPolicyVersion !== null || route.startingRouteId !== null
       || route.terminalHopId !== null || route.pathSnapshotJson !== null
       || route.pathSnapshotSha256 !== null || route.hops.length !== 0
@@ -336,8 +336,8 @@ export async function buildPendingReferralV4FulfillmentEvidence(
     }
   } else if (route.evidence.state === "verified_present") {
     if (!clean(input.fulfilledEvidenceId) || !clean(input.fulfilledEventId)
-      || !clean(route.journeyId) || !clean(route.intentId)
-      || !clean(route.intentRouteId) || !clean(route.intentTerminalHopId)
+      || !clean(route.journeyId) || route.orderPendingEventJourneyId !== route.journeyId
+      || !clean(route.intentId) || !clean(route.intentRouteId) || !clean(route.intentTerminalHopId)
       || !clean(route.resolutionPolicyVersion) || !clean(route.startingRouteId)
       || !clean(route.terminalHopId) || !route.pathSnapshotJson || !route.pathSnapshotSha256
       || !/^[0-9a-f]{64}$/.test(route.pathSnapshotSha256)
