@@ -167,37 +167,35 @@ describe("mission read models require confirmed D1 source rows", () => {
 
 
   test("aggregate synchronization returns conflict when its write and recovery read both throw", async () => {
-    let firstCalls = 0;
-    let allCalls = 0;
+    let batchCalls = 0;
     const statement = {
       bind() { return statement; },
       async first<T>() {
-        firstCalls += 1;
-        if (firstCalls === 1) return { mission_id: "mission:test", status: "ready" } as T;
         throw new Error("simulated acknowledgement recovery read failure");
-      },
-      async all<T>() {
-        allCalls += 1;
-        if (allCalls === 1) {
-          return { success: true, results: [{
-            task_id: "task:test", task_key: "task:test", status: "running",
-            not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
-          }] } as { success: boolean; results: T[] };
-        }
-        return { success: true, results: [] } as { success: boolean; results: T[] };
       },
     };
     const db = {
       prepare() { return statement; },
-      async batch() { throw new Error("simulated D1 write acknowledgement failure"); },
+      async batch(statements: unknown[]) {
+        batchCalls += 1;
+        if (statements.length === 3) {
+          return [
+            { success: true, results: [{ mission_id: "mission:test", status: "ready" }] },
+            { success: true, results: [{
+              task_id: "task:test", task_key: "task:test", status: "running",
+              not_before_epoch_seconds: 0, deadline_epoch_seconds: null,
+            }] },
+            { success: true, results: [] },
+          ];
+        }
+        throw new Error("simulated D1 write acknowledgement failure");
+      },
     } as unknown as D1Database;
 
     expect(await syncAgentMissionAggregate(db, "tenant:test", "mission:test"))
       .toEqual({ status: "conflict" });
-    expect(firstCalls).toBe(2);
-    expect(allCalls).toBe(2);
+    expect(batchCalls).toBe(2);
   });
-
 
   test("aggregate synchronization converts a thrown snapshot batch into conflict", async () => {
     const fixture = makeDatabase([], true);
