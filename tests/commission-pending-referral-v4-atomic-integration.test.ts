@@ -191,6 +191,25 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
     "c".repeat(64),
   );
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongDigest as never)).rejects.toThrow();
+
+  const route = (valid as any).routePreflight;
+  const wrongRecipientOrder = {
+    ...valid,
+    routePreflight: { ...route, recipientIdsInJourneyOrder: [] },
+  };
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongRecipientOrder as never)).rejects.toThrow();
+
+  const wrongHopSnapshot = {
+    ...valid,
+    routePreflight: {
+      ...route,
+      hops: route.hops.map((hop: Record<string, unknown>) => ({
+        ...hop,
+        originalMerchantId: "forged-merchant",
+      })),
+    },
+  };
+  await expect(buildPendingReferralV4FulfillmentEvidence(wrongHopSnapshot as never)).rejects.toThrow();
 });
 
 test("V4 validates a completed route with no eligible horizontal beneficiaries as verified absence", async () => {
