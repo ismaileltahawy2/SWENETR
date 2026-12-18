@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { digestHex } from "../src/lib/server/request-security.server";
-import { REFERRAL_DISTRIBUTION_POLICY_V1 } from "../src/lib/commerce/referral-channel-allocation";
+import { REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../src/lib/commerce/referral-channel-allocation";
 import {
   HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
   LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
@@ -78,7 +78,7 @@ test("vertical ancestry failure does not downgrade independently verified horizo
     db as never,
     {
       id: orderId, product_id: "product-1", canonical_product_id: null,
-      customer_user_id: "customer-1", referral_distribution_policy_version: "referral-distribution-v2",
+      customer_user_id: "customer-1", referral_distribution_policy_version: REFERRAL_DISTRIBUTION_POLICY_V2,
     },
     "merchant-executor",
     "order_pending",
