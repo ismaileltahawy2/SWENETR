@@ -74,15 +74,12 @@ export async function reconcilePendingAgentMissionAggregates(
 
     summary.conflicts += 1;
     try {
-      const recorded = await db.prepare(
+      await db.prepare(
         `UPDATE agent_mission_aggregate_reconciliation_queue
          SET attempts=attempts+1,last_attempt_at_epoch_seconds=?,
              last_error_code='aggregate_reconciliation_unconfirmed'
          WHERE mission_id=? AND tenant_id=?`,
       ).bind(Math.floor(Date.now()/1000),row.mission_id,row.tenant_id).run();
-      if (recorded.success !== true) {
-        // The original queue row is still the durable retry signal.
-      }
     } catch {
       // Keep the original queue row; failure to record an attempt cannot erase it.
     }
