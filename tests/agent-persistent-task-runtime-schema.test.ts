@@ -1072,6 +1072,8 @@ describe("persistent agent task runtime migration 0186", () => {
     if (dispatched.status !== "dispatched") return;
     expect(db.query("SELECT status,current_dispatch_id FROM agent_tasks WHERE task_id='task:test'").get())
       .toEqual({ status: "dispatched", current_dispatch_id: dispatched.dispatchId });
+    expect(db.query("SELECT mission_id,tenant_id,reason_code,request_revision FROM agent_mission_aggregate_reconciliation_queue WHERE mission_id='mission:test'").get())
+      .toEqual({mission_id:"mission:test",tenant_id:"tenant:test",reason_code:"task_dispatch",request_revision:1});
     expect(db.query("SELECT status,workload_id FROM agent_task_dispatches WHERE dispatch_id=?").get(dispatched.dispatchId))
       .toEqual({ status: "issued", workload_id: "workload:test" });
     const replay = await dispatchAgentTask(makeD1Adapter(db),principal,{
