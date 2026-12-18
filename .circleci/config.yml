@@ -82,5 +82,8 @@ jobs:
 
 workflows:
   build-and-test:
+    # Hold CircleCI as well as GitHub Actions until the complete source and
+    # fixture review is explicitly released. A skipped workflow is not a pass.
+    when: false
     jobs:
       - verify
