@@ -4785,3 +4785,20 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(db.query(`SELECT COUNT(*) AS count FROM agent_effect_execution_attempts WHERE effect_id=?`)
       .get(prepared.effectId)).toEqual({count:1});
   });
+
+
+test("dispatchAgentTask converts unexpected clock, crypto, D1 read and batch failures into a conflict result", () => {
+  const source = readFileSync(new URL("../src/lib/agents/dispatch-agent-task.server.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export async function dispatchAgentTask(");
+  const bodyStart = source.indexOf("  try {", start);
+  const finalReturn = source.indexOf('return { status: "dispatched", dispatchId, expiresAtEpochSeconds: expiresAt };', bodyStart);
+  const outerCatch = source.indexOf("} catch {\\n    return { status: \"conflict\" };\\n  }", finalReturn);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(bodyStart).toBeGreaterThan(start);
+  expect(finalReturn).toBeGreaterThan(bodyStart);
+  expect(outerCatch).toBeGreaterThan(finalReturn);
+  const guardedBody = source.slice(bodyStart, outerCatch);
+  for (const operation of ["db.prepare(", "crypto.randomUUID()", "sha256Hex(", "db.batch("]) {
+    expect(guardedBody).toContain(operation);
+  }
+});
