@@ -2,7 +2,10 @@ import type { ReferralV3OrderEvidence, ReferralV3Evidence } from "./referral-v3-
 import type { ReferralV3RoleAncestryResult } from "./referral-v3-role-ancestry-loader";
 import type { ReferralV3HorizontalMerchantPreflightResult } from "./referral-v3-horizontal-merchant-preflight";
 import type { HorizontalReferralEligibilityDecision } from "./horizontal-referral-eligibility-evidence";
-import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "./horizontal-referral-eligibility";
+import {
+  HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+  type HorizontalReferralEligibilityReason,
+} from "./horizontal-referral-eligibility";
 import { deriveHorizontalRouteReferrers } from "./stockout-route-referral-attribution";
 import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snapshot";
 
@@ -13,6 +16,18 @@ const sha256Hex = async (value: string): Promise<string> => {
 
 const clean = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.trim() === value;
+
+const horizontalEligibilityReasons = new Set<HorizontalReferralEligibilityReason>([
+  "eligible_in_stock",
+  "eligible_within_post_stockout_allowance",
+  "insufficient_sales",
+  "product_identity_unverified",
+  "product_identity_mismatch",
+  "stock_invalid",
+  "entitlement_count_invalid",
+  "stockout_episode_missing",
+  "post_stockout_allowance_exhausted",
+]);
 
 export type PendingReferralV4FulfillmentEvidenceInput = {
   orderId: string;
@@ -153,6 +168,25 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       throw new TypeError("V4 horizontal eligibility snapshot is not bound to the order, merchant, and decision set");
     }
     const snapshotDecisions = input.eligibilityDecisions.map((decision) => {
+      const reasonIsEligible = decision.reason === "eligible_in_stock"
+        || decision.reason === "eligible_within_post_stockout_allowance";
+      if (!clean(decision.id) || !clean(decision.merchantId) || !clean(decision.routeHopId)
+        || !clean(decision.canonicalProductId) || !clean(decision.stockoutEpisodeId)
+        || !clean(decision.snapshotJson)
+        || !Number.isSafeInteger(decision.hopIndex) || decision.hopIndex < 1
+        || !Number.isSafeInteger(decision.priorFulfilledSales) || decision.priorFulfilledSales < 0
+        || !Number.isSafeInteger(decision.stockAtDecision) || decision.stockAtDecision < 0
+        || !Number.isSafeInteger(decision.entitlementCountBefore) || decision.entitlementCountBefore < 0
+        || typeof decision.eligible !== "boolean"
+        || !horizontalEligibilityReasons.has(decision.reason)
+        || (decision.eligible !== reasonIsEligible)
+        || (decision.eligible
+          ? decision.entitlementSequence !== decision.entitlementCountBefore + 1
+          : decision.entitlementSequence !== null)
+        || (decision.entitlementSequence !== null
+          && (!Number.isSafeInteger(decision.entitlementSequence) || decision.entitlementSequence < 1))) {
+        throw new TypeError("V4 horizontal eligibility decision contains invalid typed or policy-bound fields");
+      }
       let snapshotDecision: unknown;
       try {
         snapshotDecision = JSON.parse(decision.snapshotJson);
