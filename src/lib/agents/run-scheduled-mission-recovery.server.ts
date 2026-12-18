@@ -46,7 +46,7 @@ export async function runScheduledMissionRecovery(
        FROM agent_task_dispatches dispatch
        JOIN agent_tasks task ON task.task_id=dispatch.task_id
        JOIN agent_missions mission ON mission.mission_id=task.mission_id
-       WHERE task.tenant_id=mission.tenant_id AND task.status='dispatched'
+       WHERE task.status='dispatched'
          AND task.current_dispatch_id=dispatch.dispatch_id
          AND dispatch.status='issued'
          AND dispatch.expires_at_epoch_seconds<=?
@@ -58,7 +58,7 @@ export async function runScheduledMissionRecovery(
        FROM agent_task_leases lease
        JOIN agent_tasks task ON task.task_id=lease.task_id
        JOIN agent_missions mission ON mission.mission_id=task.mission_id
-       WHERE task.tenant_id=mission.tenant_id AND task.status IN ('claimed','running')
+       WHERE task.status IN ('claimed','running')
          AND task.current_lease_id=lease.lease_id
          AND lease.released_at_epoch_seconds IS NULL
          AND lease.expires_at_epoch_seconds<=?
