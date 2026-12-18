@@ -62,7 +62,9 @@ describe("read-only quarantined task review UI contract", () => {
   });
 
   test("surfaces temporary inbox and detail read conflicts instead of silently treating them as empty", () => {
+    expect(routeSource).toContain('taskReviewInbox.status !== "available"');
     expect(routeSource).toContain('taskReviewInbox.status === "conflict"');
+    expect(routeSource).toContain('taskReviewInbox.status === "not_authorized"');
     expect(routeSource).toContain('result.status === "conflict"');
     expect(inboxServiceSource).toContain('return { status: "conflict" };');
     expect(detailServiceSource).toContain('return { status: "conflict" };');
