@@ -18,6 +18,7 @@ export type PendingReferralV4FulfillmentEvidenceInput = {
   merchantPath: ReferralV3RoleAncestryResult;
   customerPath: ReferralV3RoleAncestryResult | null;
   routePreflight: ReferralV3HorizontalMerchantPreflightResult;
+  horizontalEvidenceVerified: boolean;
   eligibilitySnapshotSha256: string;
   eligibilityDecisions: readonly (HorizontalReferralEligibilityDecision & { id: string })[];
   fulfilledEvidenceId: string | null;
@@ -91,12 +92,15 @@ export async function buildPendingReferralV4FulfillmentEvidence(
   const route = input.routePreflight;
   let horizontalEvidence: ReferralV3Evidence;
   if (route.evidence.state === "unverified") {
+    if (input.horizontalEvidenceVerified) {
+      throw new TypeError("V4 horizontal evidence cannot be verified when the route preflight is unverified");
+    }
     horizontalEvidence = {
       state: "unverified",
       orderId: input.orderId,
       subjectId: input.merchantId,
       source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
-      evidenceIds: route.evidence.evidenceIds,
+      evidenceIds: [...route.evidence.evidenceIds, "route-preflight-unverified:" + input.orderId],
       beneficiaryIds: [],
       snapshotDigest: null,
       authoritativeComplete: false,
@@ -107,9 +111,6 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.terminalHopId !== null || route.pathSnapshotJson !== null
       || route.pathSnapshotSha256 !== null || route.hops.length !== 0
       || route.recipientIdsInJourneyOrder.length !== 0
-      || !/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
-      || input.eligibilityDecisions.length !== 0
-      || input.fulfilledEvidenceId !== null || input.fulfilledEventId !== null
       || route.evidence.beneficiaryIds.length !== 0
       || route.evidence.evidenceIds.length !== 1
       || route.evidence.evidenceIds[0] !== "stockout-route-preflight:" + input.orderId
@@ -126,24 +127,44 @@ export async function buildPendingReferralV4FulfillmentEvidence(
         journeyCount: 0,
         fulfilledEvidenceCount: 0,
         queryEvidenceId: "stockout-route-preflight:" + input.orderId,
-      }))) {
+      }))
+      || input.fulfilledEvidenceId !== null || input.fulfilledEventId !== null
+      || input.eligibilityDecisions.length !== 0) {
       throw new TypeError("V4 verified-absent route evidence contains unexpected route material");
     }
-    horizontalEvidence = {
-      state: "verified_absent",
-      orderId: input.orderId,
-      subjectId: input.merchantId,
-      source: "stockout_route_order_intents.accepted_order_preflight",
-      evidenceIds: route.evidence.evidenceIds,
-      beneficiaryIds: [],
-      snapshotDigest: route.evidence.snapshotDigest,
-      authoritativeComplete: true,
-    };
+    if (input.horizontalEvidenceVerified) {
+      if (!/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)) {
+        throw new TypeError("V4 verified-absent horizontal eligibility lacks its canonical snapshot");
+      }
+      horizontalEvidence = {
+        state: "verified_absent",
+        orderId: input.orderId,
+        subjectId: input.merchantId,
+        source: "stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds: route.evidence.evidenceIds,
+        beneficiaryIds: [],
+        snapshotDigest: route.evidence.snapshotDigest,
+        authoritativeComplete: true,
+      };
+    } else {
+      if (input.eligibilitySnapshotSha256 !== "") {
+        throw new TypeError("Unverified V4 horizontal evidence cannot carry a verified eligibility digest");
+      }
+      horizontalEvidence = {
+        state: "unverified",
+        orderId: input.orderId,
+        subjectId: input.merchantId,
+        source: "horizontal_referral_eligibility.accepted_order_preflight",
+        evidenceIds: [...route.evidence.evidenceIds, "horizontal-eligibility-unverified:" + input.orderId],
+        beneficiaryIds: [],
+        snapshotDigest: null,
+        authoritativeComplete: false,
+      };
+    }
   } else {
-    if (!input.fulfilledEvidenceId || !input.fulfilledEventId
+    if (!clean(input.fulfilledEvidenceId) || !clean(input.fulfilledEventId)
       || !route.journeyId || !route.intentId || !route.pathSnapshotJson || !route.pathSnapshotSha256
       || !/^[0-9a-f]{64}$/.test(route.pathSnapshotSha256)
-      || !/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
       || route.evidence.orderId !== input.orderId
       || route.evidence.subjectId !== input.merchantId
       || route.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
@@ -152,62 +173,93 @@ export async function buildPendingReferralV4FulfillmentEvidence(
       || route.evidence.snapshotDigest !== route.pathSnapshotSha256
       || await sha256Hex(route.pathSnapshotJson) !== route.pathSnapshotSha256
       || route.hops.length === 0
-      || input.eligibilityDecisions.length !== route.hops.length
+      || route.evidence.evidenceIds.length === 0
+      || route.evidence.evidenceIds.some((id) => !clean(id))
+      || new Set(route.evidence.evidenceIds).size !== route.evidence.evidenceIds.length
       || route.evidence.beneficiaryIds.length !== route.recipientIdsInJourneyOrder.length
       || route.evidence.beneficiaryIds.some((id,index) => id !== route.recipientIdsInJourneyOrder[index])
       || new Set(route.recipientIdsInJourneyOrder).size !== route.recipientIdsInJourneyOrder.length) {
       throw new TypeError("V4 horizontal route proof is not complete for the pending-vault fulfillment batch");
     }
-    const eligible = input.eligibilityDecisions
-      .filter((decision) => decision.eligible)
-      .map((decision) => decision.merchantId);
-    const routeParticipants = new Set(route.evidence.beneficiaryIds);
-    if (eligible.some((id) => !routeParticipants.has(id))
-      || new Set(eligible).size !== eligible.length
-      || input.eligibilityDecisions.some((decision, index) =>
-        decision.routeHopId !== route.hops[index]?.hopId
-        || decision.hopIndex !== route.hops[index]?.hopIndex
-        || decision.merchantId !== route.hops[index]?.originalMerchantId)) {
-      throw new TypeError("V4 horizontal eligibility rows do not match the immutable ordered route hops");
+    if (!input.horizontalEvidenceVerified) {
+      if (input.eligibilitySnapshotSha256 !== "" || input.eligibilityDecisions.length !== 0) {
+        throw new TypeError("Unverified V4 horizontal evidence cannot carry partial eligibility decisions");
+      }
+      const evidenceIds = [
+        ...route.evidence.evidenceIds,
+        input.fulfilledEvidenceId,
+        input.fulfilledEventId,
+        "horizontal-eligibility-unverified:" + input.orderId,
+      ];
+      if (evidenceIds.some((id) => !clean(id)) || new Set(evidenceIds).size !== evidenceIds.length) {
+        throw new TypeError("Unverified V4 horizontal evidence identifiers must be unique");
+      }
+      horizontalEvidence = {
+        state: "unverified",
+        orderId: input.orderId,
+        subjectId: input.merchantId,
+        source: "horizontal_referral_eligibility.accepted_order_preflight",
+        evidenceIds,
+        beneficiaryIds: [],
+        snapshotDigest: null,
+        authoritativeComplete: false,
+      };
+    } else {
+      if (!/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
+        || input.eligibilityDecisions.length !== route.hops.length) {
+        throw new TypeError("V4 horizontal eligibility snapshot is incomplete for the immutable route");
+      }
+      const eligible = input.eligibilityDecisions
+        .filter((decision) => decision.eligible)
+        .map((decision) => decision.merchantId);
+      const routeParticipants = new Set(route.evidence.beneficiaryIds);
+      if (eligible.some((id) => !routeParticipants.has(id))
+        || new Set(eligible).size !== eligible.length
+        || input.eligibilityDecisions.some((decision, index) =>
+          decision.routeHopId !== route.hops[index]?.hopId
+          || decision.hopIndex !== route.hops[index]?.hopIndex
+          || decision.merchantId !== route.hops[index]?.originalMerchantId)) {
+        throw new TypeError("V4 horizontal eligibility rows do not match the immutable ordered route hops");
+      }
+      const evidenceIds = [
+        ...route.evidence.evidenceIds,
+        input.fulfilledEvidenceId,
+        input.fulfilledEventId,
+        ...input.eligibilityDecisions.map((decision) => decision.id),
+      ];
+      if (evidenceIds.some((id) => !clean(id)) || new Set(evidenceIds).size !== evidenceIds.length) {
+        throw new TypeError("V4 horizontal evidence identifiers must be unique and complete");
+      }
+      const snapshotDigest = await sha256Hex(JSON.stringify({
+        orderId: input.orderId,
+        journeyId: route.journeyId,
+        intentId: route.intentId,
+        pathSnapshotSha256: route.pathSnapshotSha256,
+        fulfilledEvidenceId: input.fulfilledEvidenceId,
+        fulfilledEventId: input.fulfilledEventId,
+        eligibilitySnapshotSha256: input.eligibilitySnapshotSha256,
+        eligibilityDecisions: input.eligibilityDecisions.map((decision) => ({
+          id: decision.id,
+          merchantId: decision.merchantId,
+          routeHopId: decision.routeHopId,
+          hopIndex: decision.hopIndex,
+          eligible: decision.eligible,
+          reason: decision.reason,
+          snapshotJson: decision.snapshotJson,
+        })),
+        eligibleBeneficiaryIds: eligible,
+      }));
+      horizontalEvidence = {
+        state: eligible.length > 0 ? "verified_present" : "verified_absent",
+        orderId: input.orderId,
+        subjectId: input.merchantId,
+        source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+        evidenceIds,
+        beneficiaryIds: eligible,
+        snapshotDigest,
+        authoritativeComplete: true,
+      };
     }
-    const evidenceIds = [
-      ...route.evidence.evidenceIds,
-      input.fulfilledEvidenceId,
-      input.fulfilledEventId,
-      ...input.eligibilityDecisions.map((decision) => decision.id),
-    ];
-    if (evidenceIds.some((id) => !clean(id)) || new Set(evidenceIds).size !== evidenceIds.length) {
-      throw new TypeError("V4 horizontal evidence identifiers must be unique and complete");
-    }
-    const snapshotDigest = await sha256Hex(JSON.stringify({
-      orderId: input.orderId,
-      journeyId: route.journeyId,
-      intentId: route.intentId,
-      pathSnapshotSha256: route.pathSnapshotSha256,
-      fulfilledEvidenceId: input.fulfilledEvidenceId,
-      fulfilledEventId: input.fulfilledEventId,
-      eligibilitySnapshotSha256: input.eligibilitySnapshotSha256,
-      eligibilityDecisions: input.eligibilityDecisions.map((decision) => ({
-        id: decision.id,
-        merchantId: decision.merchantId,
-        routeHopId: decision.routeHopId,
-        hopIndex: decision.hopIndex,
-        eligible: decision.eligible,
-        reason: decision.reason,
-        snapshotJson: decision.snapshotJson,
-      })),
-      eligibleBeneficiaryIds: eligible,
-    }));
-    horizontalEvidence = {
-      state: eligible.length > 0 ? "verified_present" : "verified_absent",
-      orderId: input.orderId,
-      subjectId: input.merchantId,
-      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
-      evidenceIds,
-      beneficiaryIds: eligible,
-      snapshotDigest,
-      authoritativeComplete: true,
-    };
   }
 
   const orderEvidence: ReferralV3OrderEvidence = {
