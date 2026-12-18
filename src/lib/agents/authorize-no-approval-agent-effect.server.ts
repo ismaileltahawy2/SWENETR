@@ -107,6 +107,9 @@ export async function authorizeNoApprovalAgentEffect(
     return { status: "not_authorized" };
   }
 
+  // Any unexpected crypto, D1 read, statement preparation, batch, or
+  // reconciliation failure must become a controlled fail-closed result.
+  try {
   const now = Math.floor(Date.now() / 1000);
   const tokenHash = await sha256Hex(input.leaseToken);
   const row = await db.prepare(
@@ -329,4 +332,7 @@ export async function authorizeNoApprovalAgentEffect(
   }
 
   return { status: "authorized", effectId: row.effect_id, authorizationId };
+  } catch {
+    return { status: "integrity_error" };
+  }
 }
