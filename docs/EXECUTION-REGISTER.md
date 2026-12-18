@@ -8581,3 +8581,11 @@ This entry corrects the earlier 2026-11-24 wording: the shared payer rule was **
 - The fixture exercises both ledgers: episode 1 already has a permanent entitlement and a pending entitlement; a later pending order created from the episode-1 route receives sequence 3 after episode 1 closes. A separate episode-2 route starts at sequence 1 without inheriting episode 1's cursor.
 - Negative controls reject a decision that substitutes episode 2 for an episode-1 route and reject importing episode 1's consumed count into episode 2. The test also asserts that the pending guards in 0391 and 0394 bind to `route.stockout_episode_id` and do not require the historical episode to remain open.
 - The test is authored only and has not been executed. It does not enable or dispatch a test workflow. The global verification hold remains unchanged.
+
+
+## 2026-12-18 — route-creation lease aligned to lifetime attempt scope
+
+- A source-only concurrency review found that migration 0399 originally keyed active creation leases by `(original_product_id, stockout_episode_id)`, while the approved route-attempt counter and receiver non-reuse rule are lifetime-scoped to `original_product_id`. If an earlier episode remained leased while a later episode opened, the composite key admitted a second concurrent lease for the same listing.
+- Changed migration 0399 to enforce one lease per original product listing. The episode ID remains captured on the lease row as immutable request provenance, not as a second lease namespace. Expired-lease cleanup now deletes by original listing; release remains protected by the exact episode and unguessable lease token.
+- Added source/SQLite contract coverage for cross-episode lease exclusion, lifetime-listing expiry cleanup, and the exact D1 schema/source predicates. No test, D1 replay, Worker, build, lint, typecheck, or Android verification was executed.
+- Current verification hold remains active. No Actions run is in progress; skipped runs are not passes. PR #238 remains Draft/open/unmerged pending owner authorization and complete exact-head verification.

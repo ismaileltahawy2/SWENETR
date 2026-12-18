@@ -57,6 +57,8 @@ test("expired route-creation lease can be reclaimed and stale cleanup cannot rel
 });
 
 test("HTTP route creation claims its listing lease before receiver/attempt preflight and releases only its token", () => {
+  expect(migration).toContain("PRIMARY KEY (original_product_id)");
+  expect(migration).not.toContain("PRIMARY KEY (original_product_id, stockout_episode_id)");
   const start = routeApi.indexOf("export const createStockoutReferral");
   const end = routeApi.indexOf("export const startStockoutRouteJourney", start);
   const handler = routeApi.slice(start, end);
