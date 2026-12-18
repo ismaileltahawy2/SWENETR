@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { applyTestMigration, seedApprovedEgpCurrencyFixture } from "./helpers/apply-test-migration";
 import { snapshotCommissionPayerTahawyOrderLine } from "../src/lib/commerce/commission-payer-tahawy";
+const d1LocalHarness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
 
 const databaseSnapshots = new Map<string, Uint8Array>();
 
@@ -3396,3 +3397,14 @@ test("three fulfilled sales on another merchant listing of the same canonical id
   }
 });
 
+
+
+test("D1 smoke preserves lifetime route uniqueness, bounded attempts, and no episode reset", () => {
+  expect(d1LocalHarness).toContain('UNIQUE (original_product_id, attempt_no)');
+  expect(d1LocalHarness).toContain('CHECK (attempt_no BETWEEN 1 AND 3)');
+  expect(d1LocalHarness).toContain('UNIQUE (original_product_id, stockout_episode_id, attempt_no)');
+  expect(d1LocalHarness).toContain('route attempts must not reset by stockout episode');
+  expect(d1LocalHarness).toContain('trg_stockout_route_sequential_attempt');
+  expect(d1LocalHarness).toContain('trg_stockout_route_next_attempt_requires_notification');
+  expect(d1LocalHarness).toContain('trg_stockout_route_reject_replacement');
+});
