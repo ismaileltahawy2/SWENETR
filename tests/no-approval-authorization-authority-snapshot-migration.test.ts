@@ -64,6 +64,16 @@ describe("no-approval authorization authority snapshot migration", () => {
         FROM agent_effect_no_approval_authorizations
         WHERE authorization_id='authorization-1'
       `).get()).toEqual({grant_id:"grant-1",policy_decision_id:"policy-1"});
+      const foreignKeys = db.query(
+        "PRAGMA foreign_key_list(agent_effect_no_approval_authorizations)",
+      ).all() as Array<{ from: string; table: string; to: string }>;
+      expect(foreignKeys.some(key =>
+        key.from === "grant_id" && key.table === "agent_capability_grants" && key.to === "grant_id",
+      )).toBe(true);
+      expect(foreignKeys.some(key =>
+        key.from === "policy_decision_id" && key.table === "agent_policy_decisions" && key.to === "decision_id",
+      )).toBe(true);
+      expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
       expect(() => db.query(`
         UPDATE agent_effect_no_approval_authorizations
         SET grant_id='grant-2'
