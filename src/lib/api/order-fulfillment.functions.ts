@@ -1648,6 +1648,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && referralV3RoutePreflight.intentId === routeIntent.id
               && referralV3RoutePreflight.intentRouteId === routeIntent.route_id
               && referralV3RoutePreflight.intentTerminalHopId === routeIntent.terminal_hop_id
+              && referralV3RoutePreflight.orderPendingEventJourneyId === routeIntent.journey_id
               && referralV3RoutePreflight.journeyId === routeIntent.journey_id
               && referralV3RoutePreflight.terminalHopId === routeIntent.terminal_hop_id
               && referralV3RoutePreflight.pathSnapshotSha256 === routeIntent.path_snapshot_sha256
@@ -1658,6 +1659,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               && referralV3RoutePreflight.intentId === null
               && referralV3RoutePreflight.intentRouteId === null
               && referralV3RoutePreflight.intentTerminalHopId === null
+              && referralV3RoutePreflight.orderPendingEventJourneyId === null
               && referralV3RoutePreflight.terminalHopId === null
               && referralV3RoutePreflight.pathSnapshotJson === null
               && referralV3RoutePreflight.pathSnapshotSha256 === null
