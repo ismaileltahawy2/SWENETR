@@ -17,8 +17,6 @@ concurrency:
 
 jobs:
   verify:
-    if: false # Hold all verification until source and fixture review is explicitly released.
-    # A skipped run is not evidence of a passing verification gate.
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
