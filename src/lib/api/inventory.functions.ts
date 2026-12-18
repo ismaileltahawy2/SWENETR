@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSameOriginRequest, currentUser, requireDb } from "../server/identity-context.server";
+import { setPrivateNoStore } from "../server/response-cache.server";
 import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
 
 /** Add inventory to a merchant-owned listing and explicitly close its stockout episode. */
@@ -12,6 +13,7 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    setPrivateNoStore();
     let actor: Awaited<ReturnType<typeof currentUser>>;
     try { actor=await currentUser(); } catch {
       return {ok:false as const,message:"تعذر التحقق من جلسة التاجر؛ لم يتم تعديل المخزون."};
