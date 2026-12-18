@@ -47,8 +47,8 @@ test("all commission fulfillment stores canonical pending-vault evidence in one 
   expect(branch).toContain("verticalAncestryEvidence");
   expect(branch).toContain('loadVerifiedReferralV3RoleAncestry(db as never,order.id,user.id,"merchant","accepted")');
   expect(branch).toContain('customerPath = await loadVerifiedReferralV3RoleAncestry(db as never,order.id,customerUserId,"customer","accepted")');
-  expect(branch).toContain("merchantEvidenceComplete");
-  expect(branch).toContain("customerEvidenceComplete");
+  expect(branch).toContain("merchantPath.evidence");
+  expect(branch).toContain("customerPath.evidence");
   expect(branch).toContain("authoritativeComplete");
   expect(fulfillment).toContain("loadVerifiedReferralV3RoleAncestry");
   expect(branch).toContain("await db.batch(statements as never)");
