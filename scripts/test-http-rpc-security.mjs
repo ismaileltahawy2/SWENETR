@@ -1041,10 +1041,6 @@ function assertRequestBoundaryHelpers() {
   }
 }
 
-// Fail immediately if a Seroval upgrade or harness edit breaks reference decoding.
-await assertSerovalReferenceDecoding();
-assertRequestBoundaryHelpers();
-
 async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, secFetchSite, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
     "content-type": "application/json",
@@ -1270,6 +1266,11 @@ function addCurrentCommissionSnapshotToOrderInserts(sql) {
 }
 
 try {
+  // Run pure preflights inside the resource-cleanup scope so a decoder or
+  // request-boundary regression cannot leak the disposable D1 persistence dir.
+  await assertSerovalReferenceDecoding();
+  assertRequestBoundaryHelpers();
+
   const config = readFileSync(configPath, "utf8");
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
       !config.includes('"database_name": "' + expectedConfigName + '"') ||
