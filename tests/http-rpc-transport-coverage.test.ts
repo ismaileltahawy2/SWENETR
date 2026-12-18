@@ -33,5 +33,8 @@ test("HTTP/RPC currency fixture enrichment rejects partial snapshots and malform
   expect(helper).toContain("column/value count mismatch before currency snapshot injection");
   expect(helper).toContain("!/^[A-Z]{3}$/.test(currencyCode)");
   expect(helper).toContain("tupleCount === 0");
+  expect(helper).toContain("typeof currencyCode !== \"string\" || !/^[A-Z]{3}$/.test(currencyCode)");
+  expect(helper).toContain("Could not parse product/order fixture columns for currency snapshot preflight");
+  expect(helper).toContain("Could not parse product/order fixture VALUES tuple");
 });
 
