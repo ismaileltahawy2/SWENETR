@@ -19,6 +19,7 @@ for (let index = commandStart + 1; index < runnerLines.length && runnerLines[ind
 const requiredDatabaseRegressionTests = [
   "tests/agent-approval-full-lifetime-guards.test.ts",
   "tests/commission-gate-activation-floor-projection.sqlite.test.ts",
+  "tests/guest-order-contact-email-contract.test.ts",
   "tests/commission-canonical-ledger-destination-source-digest.test.ts",
   "tests/append-only-pending-commission-replace-guard.test.ts",
   "tests/append-only-legacy-referral-replace-guard.test.ts",
