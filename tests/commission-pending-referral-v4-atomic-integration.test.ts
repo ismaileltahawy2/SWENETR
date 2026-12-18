@@ -214,6 +214,11 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
   };
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongRecipientOrder as never)).rejects.toThrow();
 
+  await expect(buildPendingReferralV4FulfillmentEvidence({
+    ...valid,
+    orderProductId: "different-order-product",
+  } as never)).rejects.toThrow();
+
   const wrongEvidenceOrder = {
     ...valid,
     routePreflight: {
