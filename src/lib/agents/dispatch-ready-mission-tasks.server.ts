@@ -104,14 +104,19 @@ export async function dispatchReadyMissionTasks(
   } catch {
     throw new Error("Mission scheduler snapshot selection failed in D1.");
   }
-  if (!Array.isArray(readResults) || readResults.length !== 3 ||
-      readResults.some(result => result.success !== true || !Array.isArray(result.results))) {
+  if (!Array.isArray(readResults) || readResults.length !== 3) {
     throw new Error("Mission scheduler snapshot selection was not confirmed by D1.");
   }
-  const mission = readResults[0].results[0] as {mission_id:string;status:string} | undefined;
+  const [missionResult,taskResult,edgeResult] = readResults;
+  if (missionResult.success !== true || !Array.isArray(missionResult.results) ||
+      taskResult.success !== true || !Array.isArray(taskResult.results) ||
+      edgeResult.success !== true || !Array.isArray(edgeResult.results)) {
+    throw new Error("Mission scheduler snapshot selection was not confirmed by D1.");
+  }
+  const mission = missionResult.results[0] as {mission_id:string;status:string} | undefined;
   if (!mission) return { status: "not_found" };
-  const tasks = readResults[1].results as MissionSchedulerTask[];
-  const edges = { results: readResults[2].results as {task_key:string;depends_on_task_key:string}[] };
+  const tasks = taskResult.results as MissionSchedulerTask[];
+  const edges = { results: edgeResult.results as {task_key:string;depends_on_task_key:string}[] };
   const dependencies = new Map<string,string[]>();
   for (const edge of edges.results ?? []) {
     const values = dependencies.get(edge.task_key) ?? [];
