@@ -210,6 +210,8 @@ describe("mission read models require confirmed D1 source rows", () => {
       "utf8",
     );
     expect(source).toContain("readResults=await db.batch([");
+    expect(source).toContain("WHERE task.mission_id=? AND mission.tenant_id=?");
+    expect(source).toContain("WHERE edge.mission_id=? AND mission.tenant_id=?");
     expect(source).toContain("readResults.length!==3");
     expect(source).toContain("const mission=missionResult.results[0] as MissionRow | undefined;");
     expect(source).toContain("const tasks=taskResult.results as TaskRow[];");
