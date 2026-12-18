@@ -125,4 +125,26 @@ describe("private server-function response cache boundary", () => {
       expect(handlerBlock(api, name)).toContain("setPrivateNoStore()");
     }
   });
+
+  test("private commerce, inventory, route, and owner mutation POST responses cannot enter shared caches", () => {
+    const endpoints = [
+      ["src/lib/api/order.functions.ts", "placeOrder"],
+      ["src/lib/api/order-fulfillment.functions.ts", "updateOrderStatus"],
+      ["src/lib/api/order-partial-cancellation.functions.ts", "partiallyCancelOrder"],
+      ["src/lib/api/inventory.functions.ts", "restockMerchantProduct"],
+      ["src/lib/api/notification.functions.ts", "markMyNotificationRead"],
+      ["src/lib/api/route.functions.ts", "createStockoutReferral"],
+      ["src/lib/api/route.functions.ts", "startStockoutRouteJourney"],
+      ["src/lib/api/route.functions.ts", "appendStockoutRouteJourneyHop"],
+      ["src/lib/api/route.functions.ts", "listStockoutReferralCandidates"],
+      ["src/lib/api/owner-policy.functions.ts", "updateOwnerProjectShareException"],
+      ["src/lib/api/commission.functions.ts", "createOwnerCommissionRateRestatementPreview"],
+      ["src/lib/api/fx-display.functions.ts", "createOrderReportingConversion"],
+      ["src/lib/api/public-message.functions.ts", "submitPublicMessage"],
+    ] as const;
+    for (const [path, name] of endpoints) {
+      expect(handlerBlock(source(path), name), path + ":" + name).toContain("setPrivateNoStore()");
+    }
+  });
+
 });
