@@ -971,6 +971,22 @@ for TRIGGER in \
   }
 done
 
+NO_APPROVAL_AUTHORITY_COLUMNS_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "PRAGMA table_info(agent_effect_no_approval_authorizations);")"
+printf '%s\n' "$NO_APPROVAL_AUTHORITY_COLUMNS_CHECK"
+for REQUIRED_COLUMN in grant_id policy_decision_id; do
+  printf '%s' "$NO_APPROVAL_AUTHORITY_COLUMNS_CHECK" | grep -Fq "$REQUIRED_COLUMN" || {
+    echo "D1 smoke check failed: no-approval authorization authority snapshot column $REQUIRED_COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+NO_APPROVAL_AUTHORITY_INSERT_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_authority_snapshot_insert_guard';")"
+printf '%s\n' "$NO_APPROVAL_AUTHORITY_INSERT_GUARD_CHECK"
+printf '%s' "$NO_APPROVAL_AUTHORITY_INSERT_GUARD_CHECK" | grep -Fq 'trg_agent_effect_no_approval_authorization_authority_snapshot_insert_guard' || {
+  echo "D1 smoke check failed: no-approval authority snapshot insert guard is missing" >&2
+  exit 1
+}
+
 NO_APPROVAL_LEGACY_GUARD_CHECK="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_agent_effect_no_approval_authorization_insert_guard';")"
 if printf '%s' "$NO_APPROVAL_LEGACY_GUARD_CHECK" | grep -Fq 'trg_agent_effect_no_approval_authorization_insert_guard'; then
   echo "D1 smoke check failed: D1-depth-sensitive no-approval authorization trigger remains installed" >&2
