@@ -74,6 +74,9 @@ export async function readAgentMissionProgress(
     requester_principal_id:string; status:string;
   } | undefined;
   if (!mission) return { status: "not_found" };
+  if (!["queued","planning","ready","running","needs_human_review","succeeded","failed","cancelled","abstained"].includes(mission.status)) {
+    return { status: "conflict" };
+  }
   if (reader.canReadTenantMissions !== true &&
       (mission.requester_principal_type !== reader.principalType ||
        mission.requester_principal_id !== reader.principalId)) {
