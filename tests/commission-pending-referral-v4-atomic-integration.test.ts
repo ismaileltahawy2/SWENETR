@@ -381,6 +381,20 @@ test("V4 preserves a verified route while holding an unverified horizontal eligi
   expect(result.orderEvidence.horizontalMerchant.state).toBe("unverified");
   expect(result.orderEvidence.horizontalMerchant.authoritativeComplete).toBe(false);
   expect(result.horizontalMerchantRecipients).toEqual([]);
+  const plan = buildReferralV4SettlementPlan({
+    orderEvidence: result.orderEvidence,
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+    verticalMerchantRecipients: result.verticalMerchantRecipients,
+    verticalCustomerRecipients: result.verticalCustomerRecipients,
+    horizontalMerchantRecipients: result.horizontalMerchantRecipients,
+    verticalPoolMinor: 200,
+    horizontalPoolMinor: 100,
+  });
+  expect(plan.lines.map((line) => [line.mechanism, line.disposition, line.dispositionReason, line.recipientId, line.amountMinor]))
+    .toEqual([
+      ["vertical", "budget_surplus", "verified_absent", null, 200],
+      ["horizontal", "held", "evidence_unverified", null, 100],
+    ]);
 });
 
 test("V4 verified-absent route evidence cannot upgrade an incomplete preflight", async () => {
