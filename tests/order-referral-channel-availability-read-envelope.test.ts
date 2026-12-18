@@ -396,6 +396,7 @@ test("legacy fulfillment keeps an unbound historical route on route-presence sem
 test("the route availability and horizontal eligibility loaders explicitly require successful D1 result envelopes", () => {
   const routeLoader = readFileSync(new URL("../src/lib/commerce/order-referral-channel-availability-loader.ts", import.meta.url), "utf8");
   const eligibilityLoader = readFileSync(new URL("../src/lib/commerce/horizontal-referral-eligibility-evidence.ts", import.meta.url), "utf8");
+  const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
   expect(routeLoader).toContain("intentResult.success !== true || !Array.isArray(intentResult.results)");
   expect(routeLoader).toContain("hopResult.success !== true || !Array.isArray(hopResult.results)");
@@ -403,6 +404,8 @@ test("the route availability and horizontal eligibility loaders explicitly requi
   expect(routeLoader).toContain("route.stockout_episode_id AS route_stockout_episode_id");
   expect(routeLoader).toContain("horizontalReferralEvidenceVerified:horizontal.evidenceVerified");
   expect(routeLoader).toContain("horizontalReferralEvidenceVerified:noOrphans && horizontal.evidenceVerified");
+  expect(fulfillment).toContain('const horizontalState = !channelAvailability.horizontalReferralEvidenceVerified');
+  expect(fulfillment).not.toContain('const horizontalState = !channelAvailability.evidenceVerified');
   expect(routeLoader).not.toContain("route.stockout_episode_id IS NOT NULL");
   expect(routeLoader).toContain("route_stockout_episode_id:string|null");
   expect(eligibilityLoader).toContain("stockoutEpisodeId: string | null");
