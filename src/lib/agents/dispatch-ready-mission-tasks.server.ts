@@ -78,29 +78,40 @@ export async function dispatchReadyMissionTasks(
     return { status: "invalid_request" };
   }
 
-  const mission = await db.prepare(
-    "SELECT mission_id,status FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1",
-  ).bind(input.missionId,scheduler.tenantId).first<{mission_id:string;status:string}>();
+  let readResults;
+  try {
+    readResults = await db.batch([
+      db.prepare(
+        "SELECT mission_id,status FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1",
+      ).bind(input.missionId,scheduler.tenantId),
+      db.prepare(
+        `SELECT task.task_id,task.task_key,task.assigned_agent_id,task.status,
+          task.not_before_epoch_seconds,task.deadline_epoch_seconds
+         FROM agent_tasks task
+         JOIN agent_missions mission ON mission.mission_id=task.mission_id
+         WHERE task.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key`,
+      ).bind(input.missionId,scheduler.tenantId),
+      db.prepare(
+        `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
+         FROM agent_task_dependencies edge
+         JOIN agent_tasks task ON task.task_id=edge.task_id
+         JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
+         JOIN agent_missions mission ON mission.mission_id=edge.mission_id
+         WHERE edge.mission_id=? AND mission.tenant_id=?
+         ORDER BY task.task_key,edge.dependency_order`,
+      ).bind(input.missionId,scheduler.tenantId),
+    ]);
+  } catch {
+    throw new Error("Mission scheduler snapshot selection failed in D1.");
+  }
+  if (!Array.isArray(readResults) || readResults.length !== 3 ||
+      readResults.some(result => result.success !== true || !Array.isArray(result.results))) {
+    throw new Error("Mission scheduler snapshot selection was not confirmed by D1.");
+  }
+  const mission = readResults[0].results[0] as {mission_id:string;status:string} | undefined;
   if (!mission) return { status: "not_found" };
-
-  const rows = await db.prepare(
-    `SELECT task_id,task_key,assigned_agent_id,status,not_before_epoch_seconds,deadline_epoch_seconds
-     FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
-  ).bind(input.missionId).all<MissionSchedulerTask>();
-  if (rows.success !== true || !Array.isArray(rows.results)) {
-    throw new Error("Mission scheduler task selection was not confirmed by D1.");
-  }
-  const tasks = rows.results;
-  const edges = await db.prepare(
-    `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
-     FROM agent_task_dependencies edge
-     JOIN agent_tasks task ON task.task_id=edge.task_id
-     JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
-     WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
-  ).bind(input.missionId).all<{task_key:string;depends_on_task_key:string}>();
-  if (edges.success !== true || !Array.isArray(edges.results)) {
-    throw new Error("Mission scheduler dependency selection was not confirmed by D1.");
-  }
+  const tasks = readResults[1].results as MissionSchedulerTask[];
+  const edges = { results: readResults[2].results as {task_key:string;depends_on_task_key:string}[] };
   const dependencies = new Map<string,string[]>();
   for (const edge of edges.results ?? []) {
     const values = dependencies.get(edge.task_key) ?? [];
