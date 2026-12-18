@@ -826,18 +826,19 @@ const localD1Config = read("wrangler.d1-test.jsonc");
 const usesPinnedLocalWrangler =
   localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') &&
   localD1Harness.includes('DATABASE="swenetr-d1-test-only"') &&
-  localD1Harness.includes('WRANGLER="$PROJECT_ROOT/node_modules/.bin/wrangler"') &&
+  localD1Harness.includes('WRANGLER_ENTRY="$PROJECT_ROOT/node_modules/wrangler/bin/wrangler.js"') &&
+  localD1Harness.includes('wrangler() { node "$WRANGLER_ENTRY" "$@"; }') &&
   localD1Harness.includes("command -v node") &&
   localD1Harness.includes("database_id") &&
   localD1Harness.includes("00000000-0000-0000-0000-000000000000") &&
   localD1Harness.includes('case "$arg" in') &&
   localD1Harness.includes("--remote*|--preview*") &&
   localD1Harness.includes('if [[ "$has_local" -ne 1 ]]') &&
-  localD1Harness.includes('Every D1 query must explicitly use --local') &&
-  localD1Harness.includes('"$WRANGLER" d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"') &&
+  localD1Harness.includes("Every D1 query must explicitly use --local") &&
+  localD1Harness.includes('wrangler d1 execute "$database" "${args[@]}" --persist-to "$PERSIST"') &&
   localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') &&
   localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') &&
-  localD1Harness.includes("WRANGLER_COMMAND='\"$WRANGLER\" d1 '") &&
+  localD1Harness.includes("WRANGLER_COMMAND='wrangler d1 '") &&
   localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Fv \'d1 execute "$database"\' | grep -Ev -- \'--local\'') &&
   localD1Harness.includes('grep -F "$WRANGLER_COMMAND" "$0" | grep -v "WRANGLER_COMMAND=" | grep -Eq -- \'--remote|--preview\'') &&
   !localD1Harness.includes("bun run wrangler");
