@@ -1000,6 +1000,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 verticalAncestryEvidence?:{merchant?:unknown;customer?:unknown};
                 channelAvailability?:{
                   horizontalReferralEvidenceVerified?:boolean;
+                  horizontalReferralEligibilitySnapshotJson?:string|null;
                   horizontalReferralEligibilitySnapshotSha256?:string|null;
                   horizontalReferralEligibilityDecisions?:Array<Record<string,unknown>>;
                 };
@@ -1040,6 +1041,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                   horizontalEvidenceVerified:typeof availability.horizontalReferralEvidenceVerified === "boolean"
                     ? availability.horizontalReferralEvidenceVerified
                     : typeof availability.horizontalReferralEligibilitySnapshotSha256 === "string",
+                  canonicalProductId:order.canonical_product_id ?? null,
+                  eligibilitySnapshotJson:availability.horizontalReferralEligibilitySnapshotJson ?? null,
                   eligibilitySnapshotSha256:availability.horizontalReferralEligibilitySnapshotSha256 ?? "",
                   eligibilityDecisions:(availability.horizontalReferralEligibilityDecisions ?? []).map((decision)=>({
                     ...decision,
@@ -1672,6 +1675,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               customerPath,
               routePreflight:referralV3RoutePreflight,
               horizontalEvidenceVerified:channelAvailability.horizontalReferralEvidenceVerified,
+              canonicalProductId:order.canonical_product_id ?? null,
+              eligibilitySnapshotJson:channelAvailability.horizontalReferralEligibilitySnapshotJson,
               eligibilitySnapshotSha256:channelAvailability.horizontalReferralEligibilitySnapshotSha256 ?? "",
               eligibilityDecisions:channelAvailability.horizontalReferralEligibilityDecisions.map((decision) => ({
                 ...decision,
