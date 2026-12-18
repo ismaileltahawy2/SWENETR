@@ -3075,6 +3075,9 @@ bun test \
   tests/user-account-replace-guard.sqlite.test.ts \
   tests/public-platform-stats-read-envelope.test.ts \
   tests/notification-rpc-fail-closed-contract.test.ts \
+  tests/server-function-same-origin-contract.test.ts \
+  tests/http-rpc-transport-coverage.test.ts \
+  tests/private-api-cache-contract.test.ts \
   tests/guest-order-claim-contract.test.ts \
   tests/guest-order-contact-email-contract.test.ts \
   tests/guest-order-fulfillment-claim-gate.sqlite.test.ts \
