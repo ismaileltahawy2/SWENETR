@@ -17,7 +17,7 @@ function createLeaseDatabase() {
   return db;
 }
 
-test("stockout referral creation lease permits one active owner per origin episode", () => {
+test("stockout referral creation lease permits one active owner per original listing", () => {
   const db = createLeaseDatabase();
   db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)")
     .run("origin", "episode", "lease-one");
@@ -44,8 +44,8 @@ test("expired route-creation lease can be reclaimed and stale cleanup cannot rel
   const db = createLeaseDatabase();
   db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()-1)")
     .run("origin", "episode", "expired-lease");
-  db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND expires_at<=unixepoch()")
-    .run("origin", "episode");
+  db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()")
+    .run("origin");
   db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)")
     .run("origin", "episode", "replacement-lease");
   const staleRelease = db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND lease_token=?")
@@ -56,7 +56,7 @@ test("expired route-creation lease can be reclaimed and stale cleanup cannot rel
   db.close();
 });
 
-test("HTTP route creation claims its episode lease before receiver/attempt preflight and releases only its token", () => {
+test("HTTP route creation claims its listing lease before receiver/attempt preflight and releases only its token", () => {
   const start = routeApi.indexOf("export const createStockoutReferral");
   const end = routeApi.indexOf("export const startStockoutRouteJourney", start);
   const handler = routeApi.slice(start, end);
@@ -70,6 +70,8 @@ test("HTTP route creation claims its episode lease before receiver/attempt prefl
   expect(receiverRead).toBeGreaterThan(leaseClaim);
   expect(attemptRead).toBeGreaterThan(receiverRead);
   expect(release).toBeGreaterThan(attemptRead);
+  expect(handler).toContain("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()");
+  expect(handler).not.toContain("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND expires_at<=unixepoch()");
   expect(handler).toContain("unixepoch()+120");
   expect(handler).toContain("finally {");
   expect(handler).toContain("leaseClaim.meta?.changes ?? 0");

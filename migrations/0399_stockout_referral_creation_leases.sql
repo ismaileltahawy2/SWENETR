@@ -1,4 +1,5 @@
--- Serialize concurrent referral creation for the same origin listing and open stockout episode.
+-- Serialize concurrent referral attempts for the lifetime of one original product listing.
+-- The episode ID is retained as request provenance, not as a second lease namespace.
 -- The lease is coordination metadata only; route and notification evidence remain in their
 -- existing append-only ledgers. A bounded expiry recovers from a Worker crash.
 CREATE TABLE stockout_referral_creation_leases (

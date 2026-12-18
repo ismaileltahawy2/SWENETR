@@ -1289,12 +1289,18 @@ fi
 
 # 0399 provides a bounded, token-owned lease for concurrent route creation.
 ROUTE_CREATION_LEASE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_creation_leases';")"
-for REQUIRED_SQL in "PRIMARY KEY(original_product_id)" "lease_tokenTEXTNOTNULLUNIQUE" "expires_atINTEGERNOTNULL"; do
+for REQUIRED_SQL in "PRIMARY KEY(original_product_id)" "stockout_episode_idTEXTNOTNULL" "lease_tokenTEXTNOTNULLUNIQUE" "expires_atINTEGERNOTNULL"; do
   contains_sql_fragment "$ROUTE_CREATION_LEASE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: route-creation lease schema is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
+# Lease ownership is per original listing, not per restock episode.
+ROUTE_LEASE_API="$(grep -F 'DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()' "$ROOT/src/lib/api/route.functions.ts" || true)"
+printf '%s' "$ROUTE_LEASE_API" | grep -Fq 'original_product_id=? AND expires_at<=unixepoch()' || {
+  echo "D1 smoke check failed: expired lease cleanup is not lifetime-listing scoped" >&2
+  exit 1
+}
 ROUTE_CREATION_LEASE_INDEX="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_stockout_referral_creation_leases_expiry';")"
 printf '%s' "$ROUTE_CREATION_LEASE_INDEX" | grep -Fq "idx_stockout_referral_creation_leases_expiry" || {
   echo "D1 smoke check failed: route-creation lease expiry index is missing" >&2
