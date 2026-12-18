@@ -387,7 +387,10 @@ test("legacy fulfillment keeps an unbound historical route on route-presence sem
   );
 
   expect(result.routeValid).toBe(true);
-  expect(result.evidenceVerified).toBe(true);
+  // Legacy route-presence remains available, but a missing buyer principal is
+  // not complete order-wide evidence and must not be promoted to verified.
+  expect(result.evidenceVerified).toBe(false);
+  expect(result.horizontalReferralEvidenceVerified).toBe(true);
   expect(result.transactionAvailable).toBe(true);
   expect(result.horizontalReferralRuleVersion).toBe(LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION);
   expect(result.horizontalReferralEligibilityDecisions).toEqual([]);
