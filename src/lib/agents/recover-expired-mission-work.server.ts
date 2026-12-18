@@ -24,6 +24,8 @@ examined: number;
   leasesExpired: number;
   tasksQuarantinedForReview: number;
   conflicts: number;
+  /** Tasks whose terminal transition succeeded but parent aggregate reconciliation remains pending. */
+  aggregateSyncPending: number;
 }
 
 export type RecoverExpiredMissionWorkResult =
@@ -80,7 +82,7 @@ export async function recoverExpiredMissionWork(
 
   const summary:MissionRecoverySummary={
     examined:(dispatchRows.results??[]).length+(leaseRows?.results??[]).length,
-    dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,
+    dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,aggregateSyncPending:0,
   };
 
   for(const row of dispatchRows.results??[]) {
@@ -88,8 +90,10 @@ export async function recoverExpiredMissionWork(
       taskId:row.task_id,dispatchId:row.dispatch_id,
       idempotencyKey:"mission-recovery:dispatch:"+row.dispatch_id,
     });
-    if(result.status==="expired") summary.dispatchesExpired+=1;
-    else summary.conflicts+=1;
+    if(result.status==="expired") {
+      summary.dispatchesExpired+=1;
+      if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;
+    } else summary.conflicts+=1;
   }
 
   for(const row of leaseRows?.results??[]) {
@@ -97,9 +101,13 @@ export async function recoverExpiredMissionWork(
       taskId:row.task_id,leaseId:row.lease_id,
       idempotencyKey:"mission-recovery:lease:"+row.lease_id,
     });
-    if(result.status==="expired") summary.leasesExpired+=1;
-    else if(result.status==="needs_human_review") summary.tasksQuarantinedForReview+=1;
-    else summary.conflicts+=1;
+    if(result.status==="expired") {
+      summary.leasesExpired+=1;
+      if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;
+    } else if(result.status==="needs_human_review") {
+      summary.tasksQuarantinedForReview+=1;
+      if(result.missionAggregateSync==="pending") summary.aggregateSyncPending+=1;
+    } else summary.conflicts+=1;
   }
   return {status:"recovered",summary};
 }
