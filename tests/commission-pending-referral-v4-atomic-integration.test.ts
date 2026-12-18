@@ -193,6 +193,46 @@ test("V4 present-route evidence requires authoritative accepted-order provenance
   await expect(buildPendingReferralV4FulfillmentEvidence(wrongDigest as never)).rejects.toThrow();
 });
 
+test("V4 validates a completed route with no eligible horizontal beneficiaries as verified absence", async () => {
+  const base = await presentRouteInput();
+  const decisionSnapshot = {
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    merchantId: "merchant-prior",
+    hopIndex: 1,
+    routeHopId: "hop-1",
+    canonicalProductId: "canonical-1",
+    priorFulfilledSales: 0,
+    stockAtDecision: 1,
+    stockoutEpisodeId: "episode-1",
+    entitlementCountBefore: 0,
+    entitlementSequence: null,
+    eligible: false,
+    reason: "insufficient_sales",
+  };
+  const eligibilitySnapshotJson = JSON.stringify({
+    policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    canonicalProductId: "canonical-1",
+    executingMerchantId: base.merchantId,
+    decisions: [decisionSnapshot],
+  });
+  const input = {
+    ...base,
+    eligibilitySnapshotJson,
+    eligibilitySnapshotSha256: await digest(eligibilitySnapshotJson),
+    eligibilityDecisions: [{
+      id: "eligibility-ineligible",
+      ...decisionSnapshot,
+      snapshotJson: JSON.stringify(decisionSnapshot),
+    }],
+  };
+  const result = await buildPendingReferralV4FulfillmentEvidence(input as never);
+  expect(result.orderEvidence.horizontalMerchant.state).toBe("verified_absent");
+  expect(result.orderEvidence.horizontalMerchant.source)
+    .toBe("stockout_route_chain_sessions.order_bound_fulfillment_evidence");
+  expect(validateReferralV3OrderEvidence(result.orderEvidence).orderId).toBe(base.orderId);
+  expect(result.horizontalMerchantRecipients).toEqual([]);
+});
+
 test("V4 rejects horizontal eligibility snapshots whose digest or order binding is inconsistent", async () => {
   const valid = await presentRouteInput();
   const badDigest = { ...valid, eligibilitySnapshotSha256: "f".repeat(64) };
