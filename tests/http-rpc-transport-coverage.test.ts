@@ -76,6 +76,14 @@ test("HTTP/RPC legacy Seroval errors and HTTP status classes fail closed", () =>
   expect(httpRpcHarness).toContain("response: { status: 500 }");
 });
 
+test("HTTP/RPC pure preflights execute inside the temporary-resource cleanup scope", () => {
+  const preflight = httpRpcHarness.indexOf("await assertSerovalReferenceDecoding();");
+  const mainTry = httpRpcHarness.indexOf("try {\n  // Run pure preflights inside the resource-cleanup scope");
+  const cleanup = httpRpcHarness.lastIndexOf("rmSync(persistDir, { recursive: true, force: true })");
+  expect(preflight).toBeGreaterThan(mainTry);
+  expect(cleanup).toBeGreaterThan(preflight);
+});
+
 test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () => {
   const stopStart = httpRpcHarness.indexOf("async function stopChild(child, label)");
   const stopEnd = httpRpcHarness.indexOf("async function closeServer", stopStart);
