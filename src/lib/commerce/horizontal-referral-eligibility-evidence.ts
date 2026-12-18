@@ -36,6 +36,7 @@ export type ReferralChannelAvailabilityEvidence = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
   evidenceVerified: boolean;
+  horizontalReferralEvidenceVerified: boolean;
   routeValid: boolean;
   horizontalReferralRuleVersion: string;
   horizontalReferralEligibilitySnapshotJson: string | null;
