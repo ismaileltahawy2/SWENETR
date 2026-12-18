@@ -302,7 +302,8 @@ END;
 
 -- Restore terminal-origin restock guards after the route-table swap. A terminal
 -- route blocks replenishment only while its own episode remains open. Legacy
--- unbound routes remain conservative and bind to any matching open episode.
+-- unbound routes remain NULL and conservatively block the matching origin while
+-- any episode is open; this guard never writes or infers their episode ID.
 CREATE TRIGGER trg_stockout_terminal_origin_restock_reject
 BEFORE INSERT ON merchant_product_restock_events
 WHEN NEW.event_kind<>'new_listing_stock'
