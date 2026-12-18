@@ -183,3 +183,21 @@ test("HTTP/RPC fixture preflight reads exact D1 scalar values", () => {
     expect(httpRpcHarness).toContain("if (" + name + " !== " + JSON.stringify(value) + ")");
   }
 });
+
+test("HTTP/RPC authentication fixture states use exact D1 scalar comparisons", () => {
+  for (const [name, value] of [
+    ["expiredSessionPersistence", "rpc-session-expired|expired"],
+    ["registrationRollback", "rolled-back"],
+    ["registrationState", "account-session-ok"],
+    ["unknownReferralState", "0|0"],
+    ["referredRegistrationState", "1|1|1"],
+    ["loginState", "login-session-ok"],
+    ["rejectedPasswordState", "no-extra-session"],
+    ["rateLimitedSessionState", "rate-limit-no-session"],
+    ["ipLimitedSessionState", "one-valid-session-only"],
+    ["logoutPersistence", "session-revoked"],
+  ]) {
+    expect(httpRpcHarness).toContain("const " + name + " = runD1ScalarValue(");
+    expect(httpRpcHarness).toContain("if (" + name + " !== " + JSON.stringify(value) + ")");
+  }
+});
