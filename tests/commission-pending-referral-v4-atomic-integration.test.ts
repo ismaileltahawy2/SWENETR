@@ -81,6 +81,14 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
   const orderId = "guest-order-fixture";
   const merchantId = "merchant-fixture";
   const snapshotDigest = "a".repeat(64);
+  const routeAbsenceDigest = await digest(JSON.stringify({
+    orderId,
+    executingMerchantId: merchantId,
+    routeIntentCount: 0,
+    journeyCount: 0,
+    fulfilledEvidenceCount: 0,
+    queryEvidenceId: "stockout-route-preflight:" + orderId,
+  }));
   const result = await buildPendingReferralV4FulfillmentEvidence({
     orderId,
     merchantId,
@@ -99,8 +107,8 @@ test("V4 evidence builder preserves a legacy null-customer snapshot without gran
       evidence: {
         state: "verified_absent", orderId, subjectId: merchantId,
         source: "stockout_route_order_intents.accepted_order_preflight",
-        evidenceIds: ["route-absence"], beneficiaryIds: [],
-        snapshotDigest, authoritativeComplete: true,
+        evidenceIds: ["stockout-route-preflight:" + orderId], beneficiaryIds: [],
+        snapshotDigest: routeAbsenceDigest, authoritativeComplete: true,
       },
       journeyId: null, intentId: null, resolutionPolicyVersion: null,
       startingRouteId: null, terminalHopId: null, pathSnapshotJson: null,
