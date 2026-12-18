@@ -3789,7 +3789,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const appendRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
   if (appendSuccesses !== 1 || appendFailures !== 1 || !appendRaceState.includes("2|1")) {
-    throw new Error("Concurrent append attempts did not produce exactly one successor without a fork: successes=" + appendSuccesses + " failures=" + appendFailures + " state=" + appendRaceState);
+    throw new Error("Concurrent append attempts did not produce exactly one successor without a fork: successes=" + appendSuccesses + " failures=" + appendFailures + " state=" + appendRaceState + " responses=" + concurrentAppends.map((result,index) => "attempt" + (index + 1) + ":HTTP " + result.response.status + ":" + result.body.slice(0,1600)).join(" || "));
   }
   console.log("[http-rpc-security] injected journey-start and checkout-event failures rolled back partial D1 writes; concurrent downstream appends produced one successor and no fork.");
 
