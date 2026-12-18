@@ -194,7 +194,7 @@ test("HTTP/RPC post-fulfillment cancellation state uses strict JSON D1 scalar de
   expect(end).toBeGreaterThan(start);
   expect(stateRead).toContain("runD1ScalarValue(");
   expect(stateRead).toContain("AS state;");
-  expect(stateRead).toContain('fulfilledRouteCancellationState !== "fulfilled|1|4|1|1|0|0|1"');
+  expect(httpRpcHarness).toContain('if (fulfilledRouteCancellationState !== "fulfilled|1|4|1|1|0|0|1")');
   expect(stateRead).not.toContain("runWrangler(");
 });
 
