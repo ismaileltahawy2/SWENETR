@@ -5,7 +5,13 @@ import { describe, expect, test } from "bun:test";
 const migration = (name: string) =>
   readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
 
+const d1SmokeSource = readFileSync(join(import.meta.dir, "../scripts/test-d1-local.sh"), "utf8");
+
 describe("D1-safe exact-effect approval migration bridge", () => {
+  test("0359 SQLite lifetime-guard behavior remains in the focused D1 runner", () => {
+    expect(d1SmokeSource).toContain("tests/agent-approval-full-lifetime-guards.test.ts");
+  });
+
   test("0195 fails closed without compiling the oversized correlated owner proof", () => {
     const sql = migration("0195_agent_approval_decision_transition.sql");
     expect(sql).toContain("CREATE TRIGGER trg_agent_approval_requires_live_owner_authority");
