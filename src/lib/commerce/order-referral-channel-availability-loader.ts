@@ -93,7 +93,7 @@ export async function loadOrderReferralChannelAvailability(
   ]);
   if (intentResult.success !== true || !Array.isArray(intentResult.results)) {
     return {
-      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
       horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
       horizontalReferralEligibilitySnapshotJson:null,
       horizontalReferralEligibilitySnapshotSha256:null,
@@ -109,12 +109,13 @@ export async function loadOrderReferralChannelAvailability(
     return {
       treeAvailable,...horizontal,
       evidenceVerified:ancestryValid && noOrphans && horizontal.evidenceVerified,
+      horizontalReferralEvidenceVerified:noOrphans && horizontal.evidenceVerified,
       routeValid:noOrphans,
     };
   }
   if (intents.length !== 1) {
     return {
-      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
       horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
       horizontalReferralEligibilitySnapshotJson:null,
       horizontalReferralEligibilitySnapshotSha256:null,
@@ -141,7 +142,7 @@ export async function loadOrderReferralChannelAvailability(
     ))
     || (expectedJourneyStatus === "order_pending" && intent.evidence_route_intent_id !== null)) {
     return {
-      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
       horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
       horizontalReferralEligibilitySnapshotJson:null,
       horizontalReferralEligibilitySnapshotSha256:null,
@@ -166,7 +167,7 @@ export async function loadOrderReferralChannelAvailability(
     }>();
   if (hopResult.success !== true || !Array.isArray(hopResult.results)) {
     return {
-      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
       horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
       horizontalReferralEligibilitySnapshotJson:null,
       horizontalReferralEligibilitySnapshotSha256:null,
@@ -190,7 +191,7 @@ export async function loadOrderReferralChannelAvailability(
         || rows[index-1]?.canonical_product_id!==hop.canonical_product_id
         || rows[index-1]?.manufacturing_year!==hop.manufacturing_year))) {
     return {
-      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
       horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
       horizontalReferralEligibilitySnapshotJson:null,
       horizontalReferralEligibilitySnapshotSha256:null,
@@ -209,7 +210,7 @@ export async function loadOrderReferralChannelAvailability(
     if (snapshot !== intent.path_snapshot_json || await digestHex(snapshot)!==intent.path_snapshot_sha256
       || !/^[0-9a-f]{64}$/.test(intent.path_snapshot_sha256)) {
       return {
-        treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+        treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
         horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
         horizontalReferralEligibilitySnapshotJson:null,
         horizontalReferralEligibilitySnapshotSha256:null,
@@ -228,11 +229,12 @@ export async function loadOrderReferralChannelAvailability(
     return {
       treeAvailable,...horizontal,
       evidenceVerified:ancestryValid && horizontal.evidenceVerified,
+      horizontalReferralEvidenceVerified:horizontal.evidenceVerified,
       routeValid:true,
     };
   } catch {
     return {
-      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,horizontalReferralEvidenceVerified:false,routeValid:false,
       horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
       horizontalReferralEligibilitySnapshotJson:null,
       horizontalReferralEligibilitySnapshotSha256:null,
