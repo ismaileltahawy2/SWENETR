@@ -42,7 +42,7 @@ const digest=async(value:string):Promise<string>=>{
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 };
 
-export async function finalizeAgentMissionCancellation(
+async function finalizeAgentMissionCancellationInternal(
   db:D1Database,
   finalizer:VerifiedMissionCancellationFinalizer,
   input:FinalizeAgentMissionCancellationInput,
@@ -151,3 +151,17 @@ export async function finalizeAgentMissionCancellation(
   return {status:"finalized",finalizationId,missionId:caseRow.mission_id,
     caseId:caseRow.case_id,snapshotSha256:input.snapshotSha256};
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function finalizeAgentMissionCancellation(
+  db:D1Database,
+  finalizer:VerifiedMissionCancellationFinalizer,
+  input:FinalizeAgentMissionCancellationInput,
+): Promise<FinalizeAgentMissionCancellationResult> {
+  try {
+    return await finalizeAgentMissionCancellationInternal(db,finalizer,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+
