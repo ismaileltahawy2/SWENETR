@@ -12,6 +12,7 @@ function selectionDatabase(result: { success: boolean; results: unknown[] }): D1
   const statement = {
     bind() { return statement; },
     async all<T>() { return result as { success: boolean; results: T[] }; },
+    async first<T>() { return { pending: 0 } as T; },
   };
   return { prepare() { return statement; } } as unknown as D1Database;
 }
@@ -298,7 +299,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
       mission_id: "mission:test", task_tenant_id: "tenant:test", mission_tenant_id: "tenant:test",
       task_status: "dispatched", current_dispatch_id: "dispatch:test", dispatch_status: "issued",
       expires_at_epoch_seconds: 1,
-    }, [{ success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }]);
+    }, [{ success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }]);
     expect(await recoverExpiredAgentDispatch(fixture.db, {
       taskId: "task:test", dispatchId: "dispatch:test", idempotencyKey: "dispatch:no-write:idem",
     })).toEqual({ status: "not_recoverable" });
@@ -310,7 +311,7 @@ describe("scheduled mission recovery D1 read boundary", () => {
       mission_id: "mission:test", task_tenant_id: "tenant:test", mission_tenant_id: "tenant:test",
       task_status: "claimed", current_lease_id: "lease:test", lease_expires_at: 1,
       released_at: null, dispatch_id: "dispatch:test", workload_id: "workload:test",
-    }, [{ success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }]);
+    }, [{ success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }]);
     expect(await recoverExpiredAgentTask(fixture.db, {
       taskId: "task:test", leaseId: "lease:test", idempotencyKey: "lease:no-write:idem",
     })).toEqual({ status: "not_recoverable" });
@@ -447,6 +448,10 @@ describe("scheduled mission recovery D1 read boundary", () => {
       tasksQuarantinedForReview: 0,
       conflicts: 0,
       aggregateSyncPending: 0,
+      aggregateQueueExamined: 0,
+      aggregateQueueReconciled: 0,
+      aggregateQueueConflicts: 0,
+      aggregateQueuePending: 0,
       tenantsExamined: 0,
     });
   });
