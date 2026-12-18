@@ -198,4 +198,24 @@ describe("mission read models require confirmed D1 source rows", () => {
     expect(allCalls).toBe(2);
   });
 
+
+  test("aggregate synchronization converts a thrown snapshot batch into conflict", async () => {
+    const fixture = makeDatabase([], true);
+    expect(await syncAgentMissionAggregate(fixture.db, "tenant:test", "mission:test"))
+      .toEqual({ status: "conflict" });
+    expect(fixture.batchCalls()).toBe(1);
+  });
+
+  test("aggregate synchronization reads mission, tasks and dependencies from one D1 snapshot", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/sync-agent-mission-aggregate.server.ts"),
+      "utf8",
+    );
+    expect(source).toContain("readResults=await db.batch([");
+    expect(source).toContain("readResults.length!==3");
+    expect(source).toContain("const mission=readResults[0].results[0] as MissionRow | undefined;");
+    expect(source).toContain("const tasks=readResults[1].results as TaskRow[];");
+    expect(source).toContain("const dependencyRows=readResults[2].results");
+  });
+
 });
