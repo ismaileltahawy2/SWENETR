@@ -141,6 +141,14 @@ describe("private server-function response cache boundary", () => {
       ["src/lib/api/commission.functions.ts", "createOwnerCommissionRateRestatementPreview"],
       ["src/lib/api/fx-display.functions.ts", "createOrderReportingConversion"],
       ["src/lib/api/public-message.functions.ts", "submitPublicMessage"],
+      ["src/lib/api/product.functions.ts", "createProduct"],
+      ["src/lib/api/product.functions.ts", "updateMerchantProductPrice"],
+      ["src/lib/api/product.functions.ts", "deleteMerchantProduct"],
+      ["src/lib/api/product.functions.ts", "reviewCanonicalProductIdentity"],
+      ["src/lib/api/product.functions.ts", "importAndApproveAllIso4217Currencies"],
+      ["src/lib/api/tahawy.functions.ts", "recordMyTahawyAggregationChoice"],
+      ["src/lib/api/tahawy.functions.ts", "requestMyTahawyAggregationCompensation"],
+      ["src/lib/api/tahawy.functions.ts", "approveOwnerTahawyAggregationCompensation"],
     ] as const;
     for (const [path, name] of endpoints) {
       expect(handlerBlock(source(path), name), path + ":" + name).toContain("setPrivateNoStore()");
