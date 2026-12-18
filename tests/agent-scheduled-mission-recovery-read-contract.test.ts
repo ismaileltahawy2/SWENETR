@@ -43,6 +43,31 @@ function missionSchedulerDatabase(allResults: Array<{ success: boolean; results:
   } as unknown as D1Database;
 }
 
+function recoveryPrimitiveDatabase(
+  row: Record<string, unknown> | Error,
+  batchResults?: Array<{ success: boolean; meta?: { changes?: number } }>,
+) {
+  let batchCalls = 0;
+  const statement = {
+    bind() { return statement; },
+    async first<T>() {
+      if (row instanceof Error) throw row;
+      return row as unknown as T;
+    },
+  };
+  return {
+    db: {
+      prepare() { return statement; },
+      async batch() {
+        batchCalls += 1;
+        if (batchResults) return batchResults;
+        throw new Error("unexpected recovery write");
+      },
+    } as unknown as D1Database,
+    batchCalls: () => batchCalls,
+  };
+}
+
 function mismatchedRecoveryDatabase(row: Record<string, unknown>) {
   let batchCalls = 0;
   const statement = {
@@ -250,6 +275,46 @@ describe("scheduled mission recovery D1 read boundary", () => {
       dispatchInput,
       async () => null,
     )).rejects.toThrow("snapshot selection failed in D1");
+  });
+
+  test("expired dispatch recovery fails closed on D1 read errors without writing", async () => {
+    const fixture = recoveryPrimitiveDatabase(new Error("D1 read unavailable"));
+    expect(await recoverExpiredAgentDispatch(fixture.db, {
+      taskId: "task:test", dispatchId: "dispatch:test", idempotencyKey: "dispatch:read-error:idem",
+    })).toEqual({ status: "not_recoverable" });
+    expect(fixture.batchCalls()).toBe(0);
+  });
+
+  test("expired lease recovery fails closed on D1 read errors without writing", async () => {
+    const fixture = recoveryPrimitiveDatabase(new Error("D1 read unavailable"));
+    expect(await recoverExpiredAgentTask(fixture.db, {
+      taskId: "task:test", leaseId: "lease:test", idempotencyKey: "lease:read-error:idem",
+    })).toEqual({ status: "not_recoverable" });
+    expect(fixture.batchCalls()).toBe(0);
+  });
+
+  test("expired dispatch recovery rejects a non-applied atomic batch", async () => {
+    const fixture = recoveryPrimitiveDatabase({
+      mission_id: "mission:test", task_tenant_id: "tenant:test", mission_tenant_id: "tenant:test",
+      task_status: "dispatched", current_dispatch_id: "dispatch:test", dispatch_status: "issued",
+      expires_at_epoch_seconds: 1,
+    }, [{ success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }]);
+    expect(await recoverExpiredAgentDispatch(fixture.db, {
+      taskId: "task:test", dispatchId: "dispatch:test", idempotencyKey: "dispatch:no-write:idem",
+    })).toEqual({ status: "not_recoverable" });
+    expect(fixture.batchCalls()).toBe(1);
+  });
+
+  test("expired lease recovery rejects a non-applied atomic batch", async () => {
+    const fixture = recoveryPrimitiveDatabase({
+      mission_id: "mission:test", task_tenant_id: "tenant:test", mission_tenant_id: "tenant:test",
+      task_status: "claimed", current_lease_id: "lease:test", lease_expires_at: 1,
+      released_at: null, dispatch_id: "dispatch:test", workload_id: "workload:test",
+    }, [{ success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }, { success: true, meta: { changes: 0 } }]);
+    expect(await recoverExpiredAgentTask(fixture.db, {
+      taskId: "task:test", leaseId: "lease:test", idempotencyKey: "lease:no-write:idem",
+    })).toEqual({ status: "not_recoverable" });
+    expect(fixture.batchCalls()).toBe(1);
   });
 
   test("expired dispatch recovery refuses task and mission tenant mismatch before writing", async () => {
