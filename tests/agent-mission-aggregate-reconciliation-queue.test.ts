@@ -2,29 +2,38 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, test } from "bun:test";
 import { reconcilePendingAgentMissionAggregates } from "../src/lib/agents/reconcile-pending-agent-mission-aggregates.server";
 
-function queueDatabase(options: { failAggregateRead?: boolean } = {}) {
+function queueDatabase(options: { failAggregateRead?: boolean; supersedeDuringSync?: boolean } = {}) {
   let pending = [{
     mission_id: "mission:test",
     tenant_id: "tenant:test",
+    request_revision: 1,
   }];
   let attempts = 0;
   let deletes = 0;
   const db = {
     prepare(sql: string) {
+      let bound: unknown[] = [];
       const statement = {
-        bind() { return statement; },
+        bind(...values: unknown[]) { bound = values; return statement; },
         async all<T>() {
           return { success: true, results: pending as unknown as T[] };
         },
         async first<T>() {
+          if (sql.includes("SELECT request_revision")) {
+            return (pending[0] ? { request_revision: pending[0].request_revision } : null) as T;
+          }
           return { pending: pending.length } as T;
         },
         async run() {
           if (sql.startsWith("DELETE FROM agent_mission_aggregate_reconciliation_queue")) {
-            deletes += 1;
-            pending = [];
+            if (pending[0]?.request_revision === bound[2]) {
+              deletes += 1;
+              pending = [];
+              return { success: true, meta: { changes: 1 } };
+            }
+            return { success: true, meta: { changes: 0 } };
           } else if (sql.startsWith("UPDATE agent_mission_aggregate_reconciliation_queue")) {
-            attempts += 1;
+            if (pending[0]?.request_revision === bound[3]) attempts += 1;
           }
           return { success: true, meta: { changes: 1 } };
         },
@@ -32,6 +41,9 @@ function queueDatabase(options: { failAggregateRead?: boolean } = {}) {
       return statement;
     },
     async batch() {
+      if (options.supersedeDuringSync && pending[0]) {
+        pending[0].request_revision += 1;
+      }
       if (options.failAggregateRead) {
         return [
           { success: false, results: [] },
@@ -65,6 +77,13 @@ describe("durable mission aggregate reconciliation worker", () => {
     const result = await reconcilePendingAgentMissionAggregates(fixture.db,{maxItems:5});
     expect(result).toEqual({examined:1,reconciled:0,conflicts:1,pending:1});
     expect(fixture.state()).toEqual({pending:1,attempts:1,deletes:0});
+  });
+
+  test("does not delete a newer reconciliation request enqueued during the sync", async () => {
+    const fixture = queueDatabase({supersedeDuringSync:true});
+    const result = await reconcilePendingAgentMissionAggregates(fixture.db,{maxItems:5});
+    expect(result).toEqual({examined:1,reconciled:0,conflicts:1,pending:1});
+    expect(fixture.state()).toEqual({pending:1,attempts:0,deletes:0});
   });
 
   test("enforces a bounded batch and optional tenant scope", async () => {
