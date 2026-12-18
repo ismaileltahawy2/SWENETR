@@ -424,11 +424,19 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               AND receiver_currency.registry_status='active'
               AND receiver_currency.definition_version_id=receiver.currency_definition_version_id
              WHERE receiver.id=? AND receiver.owner_id=?
+           )
+           AND EXISTS (
+             SELECT 1 FROM stockout_referral_creation_leases lease
+             WHERE lease.original_product_id=?
+               AND lease.stockout_episode_id=?
+               AND lease.lease_token=?
+               AND lease.expires_at>unixepoch()
            )`,
         ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
           origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
           attemptNo,data.idempotencyKey,origin.open_stockout_episode_id,
-          origin.id,actor.id,receiver.id,receiver.owner_id),
+          origin.id,actor.id,receiver.id,receiver.owner_id,
+          creationLease.originalProductId,creationLease.stockoutEpisodeId,creationLease.leaseToken),
         db.prepare(
           "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
         ).bind(originNotificationId,actor.id,routeId,title,originMessage),
