@@ -20,6 +20,7 @@ type PreflightRow = {
   journeyEventCount: number;
   resolvedEventId: string | null;
   orderPendingEventId: string | null;
+  orderPendingEventJourneyId: string | null;
   journeyId: string | null;
   sessionOrderId: string | null;
   sessionStatus: string | null;
@@ -117,13 +118,15 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
-          WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
+          WHERE ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id) AS journeyEventCount,
         (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventId,
         (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
-          WHERE ex.journey_id=s.id AND ex.from_status='resolved' AND ex.to_status='order_pending' AND ex.order_id=o.id) AS orderPendingEventId,
+          WHERE ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventId,
+        (SELECT MIN(ex.journey_id) FROM stockout_route_chain_events ex
+          WHERE ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventJourneyId,
         s.id AS journeyId, s.order_id AS sessionOrderId, s.status AS sessionStatus,
         s.resolution_policy_version AS resolutionPolicyVersion,
         s.starting_route_id AS startingRouteId, s.terminal_hop_id AS terminalHopId,
@@ -181,6 +184,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         || first.receivingMerchantRole !== null || first.canonicalProductId !== null
         || first.manufacturingYear !== null || first.routeStatus !== null
         || first.resolvedEventId !== null || first.orderPendingEventId !== null
+        || first.orderPendingEventJourneyId !== null
         || first.resolvedEventCount !== 0 || first.orderPendingEventCount !== 0
         || first.journeyEventCount !== 0) return unverified();
       const canonical = JSON.stringify({
@@ -214,7 +218,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     if (first.routeIntentCount !== 1 || first.journeyCount !== 1
       || first.fulfilledEvidenceCount !== 0 || first.resolvedEventCount !== 1
-      || first.orderPendingEventCount !== 1 || first.journeyEventCount !== 2
+      || first.orderPendingEventCount !== 1 || first.orderPendingEventJourneyId !== first.journeyId
+      || first.journeyEventCount !== 2
       || !clean(first.resolvedEventId) || !clean(first.orderPendingEventId) || !clean(first.journeyId)
       || first.sessionOrderId !== orderId || first.sessionStatus !== "order_pending"
       || !clean(first.resolutionPolicyVersion) || !clean(first.startingRouteId) || !clean(first.terminalHopId)
@@ -233,7 +238,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       || !same((row) => row.intentId) || !same((row) => row.intentOrderId)
       || !same((row) => row.intentRouteId) || !same((row) => row.intentJourneyId)
       || !same((row) => row.intentTerminalHopId) || !same((row) => row.intentSnapshotSha256)
-      || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)) return unverified();
+      || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)
+      || !same((row) => row.orderPendingEventJourneyId)) return unverified();
 
     const hops = rows.map((row) => {
       if (!clean(row.hopId) || !Number.isSafeInteger(row.hopIndex)
