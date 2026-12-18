@@ -41,18 +41,20 @@ export async function readAgentMissionProgress(
          FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1`,
       ).bind(missionId,reader.tenantId),
       db.prepare(
-        `SELECT task.task_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds
+        `SELECT task.task_id,task.mission_id,task.tenant_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds
          FROM agent_tasks task
          JOIN agent_missions mission ON mission.mission_id=task.mission_id
-         WHERE task.mission_id=? AND mission.tenant_id=? AND task.tenant_id=mission.tenant_id ORDER BY task.task_key`,
+         WHERE task.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key`,
       ).bind(missionId,reader.tenantId),
       db.prepare(
-        `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
+        `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key,
+          task.mission_id AS task_mission_id,task.tenant_id AS task_tenant_id,
+          prerequisite.mission_id AS prerequisite_mission_id,prerequisite.tenant_id AS prerequisite_tenant_id
          FROM agent_task_dependencies edge
          JOIN agent_tasks task ON task.task_id=edge.task_id
          JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
          JOIN agent_missions mission ON mission.mission_id=edge.mission_id
-         WHERE edge.mission_id=? AND mission.tenant_id=? AND task.tenant_id=mission.tenant_id AND prerequisite.tenant_id=mission.tenant_id ORDER BY task.task_key,edge.dependency_order`,
+         WHERE edge.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key,edge.dependency_order`,
       ).bind(missionId,reader.tenantId),
     ]);
   } catch {
@@ -78,10 +80,18 @@ export async function readAgentMissionProgress(
     return { status: "not_authorized" };
   }
   const taskRows = tasks.results as {
-    task_id:string; task_key:string; status:MissionTaskStatus;
+    task_id:string; mission_id:string; tenant_id:string; task_key:string; status:MissionTaskStatus;
     not_before_epoch_seconds:number; deadline_epoch_seconds:number|null;
   }[];
-  const dependencyRows = dependencies.results as {task_key:string;depends_on_task_key:string}[];
+  const dependencyRows = dependencies.results as {
+    task_key:string;depends_on_task_key:string;task_mission_id:string;task_tenant_id:string;
+    prerequisite_mission_id:string;prerequisite_tenant_id:string;
+  }[];
+  if (taskRows.some(task => task.mission_id !== missionId || task.tenant_id !== reader.tenantId) ||
+      dependencyRows.some(edge =>
+        edge.task_mission_id !== missionId || edge.task_tenant_id !== reader.tenantId ||
+        edge.prerequisite_mission_id !== missionId || edge.prerequisite_tenant_id !== reader.tenantId
+      )) return { status: "conflict" };
   const dependencyMap = new Map<string,string[]>();
   for (const edge of dependencyRows) {
     const list = dependencyMap.get(edge.task_key) ?? [];
