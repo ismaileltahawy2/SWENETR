@@ -60,14 +60,16 @@ async function syncAgentMissionAggregateInternal(
         "SELECT mission_id,status FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1",
       ).bind(missionId,tenantId),
       db.prepare(
-        `SELECT task.task_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds
+        `SELECT task.task_id,task.mission_id,task.tenant_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds
          FROM agent_tasks task
          JOIN agent_missions mission ON mission.mission_id=task.mission_id
-         WHERE task.mission_id=? AND mission.tenant_id=? AND task.tenant_id=mission.tenant_id ORDER BY task.task_key`,
+         WHERE task.mission_id=? AND mission.tenant_id=? ORDER BY task.task_key`,
       ).bind(missionId,tenantId),
       db.prepare(
         `SELECT task.task_id,task.task_key,prerequisite.task_id AS depends_on_task_id,
-          prerequisite.task_key AS depends_on_task_key,edge.dependency_order
+          prerequisite.task_key AS depends_on_task_key,edge.dependency_order,
+           task.mission_id AS task_mission_id,task.tenant_id AS task_tenant_id,
+           prerequisite.mission_id AS prerequisite_mission_id,prerequisite.tenant_id AS prerequisite_tenant_id
          FROM agent_task_dependencies edge
          JOIN agent_tasks task ON task.task_id=edge.task_id
          JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
@@ -93,8 +95,15 @@ async function syncAgentMissionAggregateInternal(
   const tasks=taskResult.results as TaskRow[];
   const dependencyRows=dependencyResult.results as {
     task_id:string;task_key:string;depends_on_task_id:string;
-    depends_on_task_key:string;dependency_order:number
-  }[]; 
+    depends_on_task_key:string;dependency_order:number;
+    task_mission_id:string;task_tenant_id:string;
+    prerequisite_mission_id:string;prerequisite_tenant_id:string;
+  }[];
+  if(tasks.some(task=>task.mission_id!==missionId || task.tenant_id!==tenantId) ||
+     dependencyRows.some(edge=>
+       edge.task_mission_id!==missionId || edge.task_tenant_id!==tenantId ||
+       edge.prerequisite_mission_id!==missionId || edge.prerequisite_tenant_id!==tenantId
+     )) return {status:"conflict"};
   const dependencies=new Map<string,string[]>();
   for(const edge of dependencyRows) {
     const list=dependencies.get(edge.task_key)??[];
