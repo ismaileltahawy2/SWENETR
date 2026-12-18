@@ -805,6 +805,15 @@ function decodeSerovalValue(value) {
   return value;
 }
 
+function classifyLegacyServerFunctionEnvelope(hasResult, result, hasTransportError, transportError) {
+  const hasThrownValue = hasTransportError && transportError !== undefined;
+  const isSuccess = hasResult && !hasThrownValue;
+  return {
+    t: 2,
+    s: isSuccess ? 2 : 3,
+    v: hasThrownValue || !hasResult ? transportError : result,
+  };
+}
 function decodeOkValue(wire) {
   // Non-JSON HTTP failures (for example, a proxy or Worker HTML error page)
   // are not Seroval nodes. Preserve their status/body for the caller's
@@ -838,18 +847,14 @@ function decodeOkValue(wire) {
   const envelopeKeys = wire?.p?.k;
   const envelopeValues = wire?.p?.v;
   const resultIndex = Array.isArray(envelopeKeys) ? envelopeKeys.indexOf("result") : -1;
-  if (resultIndex >= 0 && Array.isArray(envelopeValues)) {
-    const result = envelopeValues[resultIndex];
-    if (result?.t === 10) {
-      const decoded = decodeSerovalValue(result);
-      const errorIndex = envelopeKeys.indexOf("error");
-      const transportError = errorIndex >= 0
-        ? decodeSerovalValue(envelopeValues[errorIndex])
-        : null;
-      const status = transportError != null && transportError !== false ? 3 : 2;
-      return { t: 2, s: status, v: decoded };
-    }
-    return result;
+  const errorIndex = Array.isArray(envelopeKeys) ? envelopeKeys.indexOf("error") : -1;
+  if (resultIndex >= 0 || errorIndex >= 0) {
+    if (!Array.isArray(envelopeValues)) return undefined;
+    const hasResult = resultIndex >= 0;
+    const hasTransportError = errorIndex >= 0;
+    const result = hasResult ? decodeSerovalValue(envelopeValues[resultIndex]) : undefined;
+    const transportError = hasTransportError ? decodeSerovalValue(envelopeValues[errorIndex]) : undefined;
+    return classifyLegacyServerFunctionEnvelope(hasResult, result, hasTransportError, transportError);
   }
 
   const legacyKeys = wire?.p?.v?.[0]?.p?.k;
@@ -947,6 +952,20 @@ async function assertSerovalReferenceDecoding() {
     context: null,
   });
   const populatedError = decodeOkValue(populatedErrorWire);
+  const legacySuccessWithUndefinedError = classifyLegacyServerFunctionEnvelope(true, { ok: true }, true, undefined);
+  if (legacySuccessWithUndefinedError.s !== 2 || legacySuccessWithUndefinedError.v?.ok !== true) {
+    throw new Error("Legacy Seroval success envelopes with error: undefined must remain successful RPC results.");
+  }
+  for (const legacyError of [null, false, 0]) {
+    const legacyThrown = classifyLegacyServerFunctionEnvelope(true, { ok: true }, true, legacyError);
+    if (legacyThrown.s !== 3 || legacyThrown.v !== legacyError) {
+      throw new Error("Legacy Seroval envelopes must prioritize every present non-undefined transport error over a conflicting result.");
+    }
+  }
+  const legacyErrorOnlyUndefined = classifyLegacyServerFunctionEnvelope(false, undefined, true, undefined);
+  if (legacyErrorOnlyUndefined.s !== 3 || legacyErrorOnlyUndefined.v !== undefined) {
+    throw new Error("Legacy error-only envelopes must remain thrown values when their error is explicitly undefined.");
+  }
   if (populatedError?.s !== 3 || populatedError.v !== null) {
     throw new Error("Seroval RPC decoder must prioritize a populated transport error over a conflicting result.");
   }
