@@ -88,6 +88,7 @@ export async function recoverExpiredAgentDispatch(
          SELECT ?,?,?,? WHERE changes()=1
          ON CONFLICT(mission_id) DO UPDATE SET
            tenant_id=excluded.tenant_id,
+           request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
            reason_code=excluded.reason_code,
            requested_at_epoch_seconds=MIN(
              agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
