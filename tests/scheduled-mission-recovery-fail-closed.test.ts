@@ -11,6 +11,9 @@ function databaseReturning(result: { success: boolean; results?: unknown }) {
             async all() {
               return result;
             },
+            async first() {
+              return { pending: 0 };
+            },
           };
         },
       };
@@ -35,6 +38,10 @@ describe("scheduled mission recovery candidate selection", () => {
       tasksQuarantinedForReview: 0,
       conflicts: 0,
       aggregateSyncPending: 0,
+      aggregateQueueExamined: 0,
+      aggregateQueueReconciled: 0,
+      aggregateQueueConflicts: 0,
+      aggregateQueuePending: 0,
       tenantsExamined: 0,
     });
   });
