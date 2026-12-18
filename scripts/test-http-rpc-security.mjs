@@ -241,11 +241,18 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
     }
     if (close < 0) throw new Error("Could not parse stockout order fixture columns.");
     const columns = source.slice(open + 1, close);
-    if (/customer_user_id/i.test(columns)) continue;
+    const columnNames = splitSqlList(columns).map((column) => column.replace(/[\"`]/g, "").trim().toLowerCase());
+    const customerColumnCount = columnNames.filter((name) => name === "customer_user_id").length;
+    if (customerColumnCount > 1) throw new Error("Stockout order fixture must declare customer_user_id at most once.");
+    if (customerColumnCount === 1) {
+      pattern.lastIndex = close + 1;
+      continue;
+    }
     const valuesMatch = /^\s*VALUES\b/i.exec(source.slice(close + 1));
     if (!valuesMatch) throw new Error("Stockout order fixture must use explicit VALUES rows.");
     const valuesStart = close + 1 + valuesMatch[0].length;
     let cursor = valuesStart;
+    let tupleCount = 0;
     while (cursor < source.length) {
       while (cursor < source.length && (source[cursor] === "," || /\s/.test(source[cursor]))) cursor++;
       if (source[cursor] !== "(") break;
@@ -262,13 +269,19 @@ function addVerifiedCustomerIdentityToOrderInserts(sql) {
         else if (ch === ")" && --tupleDepth === 0) { tupleEnd = i; break; }
       }
       if (tupleEnd < 0) throw new Error("Could not parse stockout order fixture values.");
+      const tupleValues = splitSqlList(source.slice(cursor + 1, tupleEnd));
+      if (tupleValues.length !== columnNames.length) {
+        throw new Error("Stockout order fixture column/value count mismatch before customer identity injection.");
+      }
       edits.push({ at: tupleEnd, value: ",'rpc-customer-a'" });
+      tupleCount++;
       cursor = tupleEnd + 1;
       let next = cursor;
       while (/\s/.test(source[next] ?? "")) next++;
       if (source[next] !== ",") break;
       cursor = next + 1;
     }
+    if (tupleCount === 0) throw new Error("Stockout order INSERT must contain at least one VALUES tuple.");
     edits.push({ at: close, value: ",customer_user_id" });
     pattern.lastIndex = close + 1;
   }
