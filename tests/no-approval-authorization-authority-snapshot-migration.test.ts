@@ -73,7 +73,7 @@ function database() {
   `);
 
   const alterStatements = authoritySchemaMigration.match(
-    /ALTER TABLE agent_effect_no_approval_authorizations\\s+ADD COLUMN [^;]+;/g,
+    /ALTER TABLE agent_effect_no_approval_authorizations\s+ADD COLUMN [^;]+;/g,
   ) ?? [];
   if (alterStatements.length !== 2) {
     db.close();
@@ -82,7 +82,7 @@ function database() {
   for (const statement of alterStatements) db.exec(statement);
 
   const authorityBindingTrigger = authoritySchemaMigration.match(
-    /CREATE TRIGGER trg_agent_effect_no_approval_authorization_authority_binding[\\s\\S]*?END;/,
+    /CREATE TRIGGER trg_agent_effect_no_approval_authorization_authority_binding[\s\S]*?END;/,
   )?.[0];
   if (!authorityBindingTrigger) {
     db.close();
