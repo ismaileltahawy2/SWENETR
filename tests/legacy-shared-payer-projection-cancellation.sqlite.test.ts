@@ -707,7 +707,26 @@ test("D1 smoke checks the seven bounded 0396 TAHAWY cancellation guard bodies", 
   ]) {
     expect(d1LocalHarness).toContain(fragment);
   }
+  expect(d1LocalHarness).toContain("require_trigger_sql_fragments trg_order_quantity_adjustment_exact_tahawy_payer_guard");
   expect(d1LocalHarness).toContain("previous.sequence_number=NEW.sequence_number-1");
   expect(d1LocalHarness).toContain("o.commission_payer_tahawy_rule_version IS NULL");
-  expect(d1LocalHarness).toContain("NEW.original_payer_commission_total_tahawy GLOB '*[^0-9]*'");
+  for (const field of [
+    "original_payer_commission_total_tahawy",
+    "original_payer_buyer_commission_tahawy",
+    "original_payer_seller_commission_tahawy",
+    "previous_remaining_payer_commission_total_tahawy",
+    "previous_remaining_payer_buyer_commission_tahawy",
+    "previous_remaining_payer_seller_commission_tahawy",
+    "remaining_payer_commission_total_tahawy",
+    "remaining_payer_buyer_commission_tahawy",
+    "remaining_payer_seller_commission_tahawy",
+    "adjustment_cancelled_payer_commission_total_tahawy",
+    "adjustment_cancelled_payer_buyer_commission_tahawy",
+    "adjustment_cancelled_payer_seller_commission_tahawy",
+    "cancelled_payer_commission_total_tahawy",
+    "cancelled_payer_buyer_commission_tahawy",
+    "cancelled_payer_seller_commission_tahawy",
+  ]) {
+    expect(d1LocalHarness).toContain(`NEW.${field} GLOB '*[^0-9]*'`);
+  }
 });
