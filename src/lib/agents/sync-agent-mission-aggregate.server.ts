@@ -53,28 +53,40 @@ async function syncAgentMissionAggregateInternal(
       typeof missionId!=="string" || missionId.trim()==="") {
     return {status:"invalid_request"};
   }
-  const mission=await db.prepare(
-    "SELECT mission_id,status FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1",
-  ).bind(missionId,tenantId).first<MissionRow>();
+  let readResults;
+  try {
+    readResults=await db.batch([
+      db.prepare(
+        "SELECT mission_id,status FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1",
+      ).bind(missionId,tenantId),
+      db.prepare(
+        `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
+         FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
+      ).bind(missionId),
+      db.prepare(
+        `SELECT task.task_id,task.task_key,prerequisite.task_id AS depends_on_task_id,
+          prerequisite.task_key AS depends_on_task_key,edge.dependency_order
+         FROM agent_task_dependencies edge
+         JOIN agent_tasks task ON task.task_id=edge.task_id
+         JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
+         WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
+      ).bind(missionId),
+    ]);
+  } catch {
+    return {status:"conflict"};
+  }
+  if(!Array.isArray(readResults) || readResults.length!==3 ||
+     readResults.some(result=>result.success!==true || !Array.isArray(result.results))) {
+    return {status:"conflict"};
+  }
+  const mission=readResults[0].results[0] as MissionRow | undefined;
   if(!mission) return {status:"not_found"};
-
-  const taskResult=await db.prepare(
-    `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
-     FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
-  ).bind(missionId).all<TaskRow>();
-  if(taskResult.success!==true || !Array.isArray(taskResult.results)) return {status:"conflict"};
-  const tasks=taskResult.results;
-  const edgeResult=await db.prepare(
-    `SELECT task.task_id,task.task_key,prerequisite.task_id AS depends_on_task_id,
-      prerequisite.task_key AS depends_on_task_key,edge.dependency_order
-     FROM agent_task_dependencies edge
-     JOIN agent_tasks task ON task.task_id=edge.task_id
-     JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
-     WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
-  ).bind(missionId).all<{task_id:string;task_key:string;depends_on_task_id:string;depends_on_task_key:string;dependency_order:number}>();
-  if(edgeResult.success!==true || !Array.isArray(edgeResult.results)) return {status:"conflict"};
+  const tasks=readResults[1].results as TaskRow[];
+  const dependencyRows=readResults[2].results as {
+    task_id:string;task_key:string;depends_on_task_id:string;
+    depends_on_task_key:string;dependency_order:number
+  }[]; 
   const dependencies=new Map<string,string[]>();
-  const dependencyRows=edgeResult.results;
   for(const edge of dependencyRows) {
     const list=dependencies.get(edge.task_key)??[];
     list.push(edge.depends_on_task_key);
