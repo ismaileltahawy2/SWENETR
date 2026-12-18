@@ -23,8 +23,20 @@ test("stockout referral creation lease permits one active owner per origin episo
     .run("origin", "episode", "lease-one");
   expect(() => db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)")
     .run("origin", "episode", "lease-two")).toThrow();
-  expect(db.prepare("SELECT lease_token FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=?")
-    .get("origin", "episode")).toEqual({ lease_token: "lease-one" });
+  expect(db.prepare("SELECT lease_token FROM stockout_referral_creation_leases WHERE original_product_id=?")
+    .get("origin")).toEqual({ lease_token: "lease-one" });
+  db.close();
+});
+
+test("one original listing cannot hold separate leases across different stockout episodes", () => {
+  const db = createLeaseDatabase();
+  db.query("INSERT INTO merchant_product_stockout_episodes (id) VALUES ('episode-next')").run();
+  db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)")
+    .run("origin", "episode", "lease-episode-one");
+  expect(() => db.prepare("INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)")
+    .run("origin", "episode-next", "lease-episode-next")).toThrow();
+  expect(db.prepare("SELECT stockout_episode_id,lease_token FROM stockout_referral_creation_leases WHERE original_product_id=?")
+    .get("origin")).toEqual({stockout_episode_id:"episode",lease_token:"lease-episode-one"});
   db.close();
 });
 
@@ -39,8 +51,8 @@ test("expired route-creation lease can be reclaimed and stale cleanup cannot rel
   const staleRelease = db.prepare("DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND lease_token=?")
     .run("origin", "episode", "expired-lease");
   expect(staleRelease.changes).toBe(0);
-  expect(db.prepare("SELECT lease_token FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=?")
-    .get("origin", "episode")).toEqual({ lease_token: "replacement-lease" });
+  expect(db.prepare("SELECT lease_token FROM stockout_referral_creation_leases WHERE original_product_id=?")
+    .get("origin")).toEqual({ lease_token: "replacement-lease" });
   db.close();
 });
 

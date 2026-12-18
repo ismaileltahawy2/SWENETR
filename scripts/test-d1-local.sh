@@ -1289,7 +1289,7 @@ fi
 
 # 0399 provides a bounded, token-owned lease for concurrent route creation.
 ROUTE_CREATION_LEASE_SQL="$(d1_execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='stockout_referral_creation_leases';")"
-for REQUIRED_SQL in "PRIMARY KEY(original_product_id,stockout_episode_id)" "lease_tokenTEXTNOTNULLUNIQUE" "expires_atINTEGERNOTNULL"; do
+for REQUIRED_SQL in "PRIMARY KEY(original_product_id)" "lease_tokenTEXTNOTNULLUNIQUE" "expires_atINTEGERNOTNULL"; do
   contains_sql_fragment "$ROUTE_CREATION_LEASE_SQL" "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: route-creation lease schema is missing $REQUIRED_SQL" >&2
     exit 1

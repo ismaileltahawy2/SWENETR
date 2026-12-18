@@ -335,8 +335,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const leaseToken = uuid();
     try {
       await db.prepare(
-        "DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND stockout_episode_id=? AND expires_at<=unixepoch()",
-      ).bind(origin.id,origin.open_stockout_episode_id).run();
+        "DELETE FROM stockout_referral_creation_leases WHERE original_product_id=? AND expires_at<=unixepoch()",
+      ).bind(origin.id).run();
       const leaseClaim = await db.prepare(
         "INSERT INTO stockout_referral_creation_leases (original_product_id,stockout_episode_id,lease_token,expires_at) VALUES (?,?,?,unixepoch()+120)",
       ).bind(origin.id,origin.open_stockout_episode_id,leaseToken).run();

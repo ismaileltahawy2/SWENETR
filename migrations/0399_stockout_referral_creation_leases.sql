@@ -7,7 +7,7 @@ CREATE TABLE stockout_referral_creation_leases (
   lease_token TEXT NOT NULL UNIQUE CHECK (length(trim(lease_token)) > 0),
   expires_at INTEGER NOT NULL CHECK (expires_at > 0),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (original_product_id, stockout_episode_id)
+  PRIMARY KEY (original_product_id)
 );
 
 CREATE INDEX idx_stockout_referral_creation_leases_expiry
