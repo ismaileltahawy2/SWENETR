@@ -42,7 +42,7 @@ export async function reconcilePendingAgentMissionAggregates(
     `SELECT mission_id,tenant_id,request_revision
      FROM agent_mission_aggregate_reconciliation_queue
      WHERE (? IS NULL OR tenant_id=?)
-     ORDER BY requested_at_epoch_seconds,mission_id
+     ORDER BY COALESCE(last_attempt_at_epoch_seconds,0),requested_at_epoch_seconds,mission_id
      LIMIT ?`,
   ).bind(input.tenantId ?? null,input.tenantId ?? null,input.maxItems)
     .all<PendingAggregateRow>();
