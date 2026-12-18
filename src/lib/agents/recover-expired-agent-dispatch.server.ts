@@ -25,6 +25,7 @@ export async function recoverExpiredAgentDispatch(
         .every(value => typeof value === "string" && value.trim().length > 0)) {
     return { status: "invalid_request" };
   }
+  try {
   const now = Math.floor(Date.now()/1000);
   const row = await db.prepare(
     `SELECT t.status AS task_status,t.current_dispatch_id,d.status AS dispatch_status,
@@ -76,4 +77,7 @@ export async function recoverExpiredAgentDispatch(
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "not_recoverable" };
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "expired", missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
+  } catch {
+    return { status: "not_recoverable" };
+  }
 }
