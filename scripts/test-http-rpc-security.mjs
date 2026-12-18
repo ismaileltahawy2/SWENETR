@@ -2324,7 +2324,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!referredRegistrationToken || !referredRegistrationCookie.includes("Max-Age=2592000")) {
     throw new Error("Referred registration did not issue a persistent session cookie: " + referredRegistrationCookie);
   }
-  const referredRegistrationState = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-register-referred@example.invalid')||'|'||(SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id=" + sqlText(decodeURIComponent(referredRegistrationToken)) + ")||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users u ON u.id=e.child_user_id WHERE u.email='rpc-register-referred@example.invalid' AND e.parent_user_id='rpc-merchant-a' AND e.parent_role_at_creation='merchant' AND e.child_role_at_creation='customer') AS state;
+  const referredRegistrationState = runD1ScalarValue("SELECT (SELECT COUNT(*) FROM users WHERE email='rpc-register-referred@example.invalid')||'|'||(SELECT COUNT(*) FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register-referred@example.invalid' AND s.id=" + sqlText(decodeURIComponent(referredRegistrationToken)) + ")||'|'||(SELECT COUNT(*) FROM referral_tree_edges e JOIN users u ON u.id=e.child_user_id WHERE u.email='rpc-register-referred@example.invalid' AND e.parent_user_id='rpc-merchant-a' AND e.parent_role_at_creation='merchant' AND e.child_role_at_creation='customer') AS state;");
   if (referredRegistrationState !== "1|1|1") {
     throw new Error("Referred registration did not atomically persist account/session and verified role-snapshotted ancestry: " + referredRegistrationState);
   }
