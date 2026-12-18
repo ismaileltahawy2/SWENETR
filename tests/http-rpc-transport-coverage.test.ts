@@ -102,3 +102,17 @@ test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () 
   expect(finalizer).toContain("} finally {\n    try {\n      await stopChild");
 });
 
+test("HTTP/RPC stockout identity enrichment rejects malformed order fixture rows", () => {
+  const start = httpRpcHarness.indexOf("function addVerifiedCustomerIdentityToOrderInserts");
+  const end = httpRpcHarness.indexOf("const CURRENT_FULFILLMENT_FIXTURE_IDS", start);
+  const helper = httpRpcHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(helper).toContain("customerColumnCount > 1");
+  expect(helper).toContain("tupleValues.length !== columnNames.length");
+  expect(helper).toContain("Stockout order fixture column/value count mismatch before customer identity injection");
+  expect(helper).toContain("tupleCount === 0");
+  expect(helper).toContain("customer_user_id");
+  expect(helper).toContain("rpc-customer-a");
+});
+
