@@ -4822,3 +4822,22 @@ test("agent claim, dispatch and heartbeat primitives fail closed on unexpected p
     expect(body).toContain(fallback);
   }
 });
+
+
+test("task completion and failure convert unexpected hashing, D1 and aggregate errors into rejected results", () => {
+  const cases = [
+    ["../src/lib/agents/complete-agent-task.server.ts", "export async function completeAgentTask(", "  try {\\n  const resultSha256 =", "return { status: \"rejected\" };"],
+    ["../src/lib/agents/fail-agent-task.server.ts", "export async function failAgentTask(", "  try {\\n  const now = Math.floor(Date.now()/1000);", "return { status: \"rejected\" };"],
+  ] as const;
+  for (const [path, fn, boundary, fallback] of cases) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    const start = source.indexOf(fn);
+    const guarded = source.indexOf(boundary, start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(guarded).toBeGreaterThan(start);
+    const body = source.slice(guarded, source.indexOf("\\n}", guarded));
+    expect(body).toContain("db.prepare(");
+    expect(body).toContain("crypto.");
+    expect(body).toContain(fallback);
+  }
+});
