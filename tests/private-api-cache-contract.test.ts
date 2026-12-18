@@ -155,25 +155,30 @@ describe("private server-function response cache boundary", () => {
     }
   });
 
-  test("all API POST handlers opt out of shared caching except the stateless greeting example", () => {
-    const missingCacheBoundary: string[] = [];
+  test("all API POST handlers set private no-store before the Same-Origin guard", () => {
+    const violations: string[] = [];
     for (const file of apiSources) {
       const declarations = [
         ...file.content.matchAll(
-          /^export const ([A-Za-z0-9_]+)\s*=\s*createServerFn\(\{\s*method:\s*[\"']POST[\"']\s*\}\)/gm,
+          /^export const ([A-Za-z0-9_]+)\s*=\s*createServerFn\(\{\s*method:\s*["']POST["']\s*\}\)/gm,
         ),
       ];
       for (const declaration of declarations) {
         const start = declaration.index ?? -1;
         const next = file.content.indexOf("\nexport const ", start + declaration[0].length);
         const handler = file.content.slice(start, next < 0 ? file.content.length : next);
-        if (!handler.includes("setPrivateNoStore()")
-          && !(file.name === "example.functions.ts" && declaration[1] === "getGreeting")) {
-          missingCacheBoundary.push(file.name + ":" + declaration[1]);
+        const label = file.name + ":" + declaration[1];
+        const originBoundary = handler.indexOf("requireSameOriginRequest()");
+        if (originBoundary < 0) violations.push(label + " missing Same-Origin guard");
+        if (file.name === "example.functions.ts" && declaration[1] === "getGreeting") continue;
+        const cacheBoundary = handler.indexOf("setPrivateNoStore()");
+        if (cacheBoundary < 0) violations.push(label + " missing private no-store");
+        else if (originBoundary >= 0 && cacheBoundary > originBoundary) {
+          violations.push(label + " applies no-store after the Same-Origin guard");
         }
       }
     }
-    expect(missingCacheBoundary).toEqual([]);
+    expect(violations).toEqual([]);
   });
 
 });
