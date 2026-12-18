@@ -1,7 +1,5 @@
 -- Persist the exact grant and policy decision on no-approval authorization evidence.
 -- The service reads and writes these fields for idempotent replay verification.
--- Migration 0218 created this table without authority snapshot columns. This forward
--- migration adds the nullable FK columns, backfills legacy rows, and restores guards.
 -- Migration 0218 created the table without these snapshots. Add nullable FK columns
 -- before backfill so this migration also works on a database replaying the actual chain.
 ALTER TABLE agent_effect_no_approval_authorizations
