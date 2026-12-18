@@ -40,7 +40,7 @@ const canonical = (value: unknown): string => {
   return "{" + Object.keys(object).sort().map(k => JSON.stringify(k)+":"+canonical(object[k])).join(",") + "}";
 };
 
-export async function requestAgentMissionCancellation(
+async function requestAgentMissionCancellationInternal(
   db: D1Database,
   requester: VerifiedCancellationRequester,
   input: RequestAgentMissionCancellationInput,
@@ -178,3 +178,17 @@ export async function requestAgentMissionCancellation(
   }
   return { status:"requested",requestId,requestSha256,taskSnapshotSha256 };
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function requestAgentMissionCancellation(
+  db: D1Database,
+  requester: VerifiedCancellationRequester,
+  input: RequestAgentMissionCancellationInput,
+): Promise<RequestAgentMissionCancellationResult> {
+  try {
+    return await requestAgentMissionCancellationInternal(db,requester,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+
