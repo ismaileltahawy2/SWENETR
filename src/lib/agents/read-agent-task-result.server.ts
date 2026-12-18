@@ -21,6 +21,7 @@ export type ReadAgentTaskResult =
 interface TaskResultRow {
   readonly task_id: string;
   readonly tenant_id: string;
+  readonly task_tenant_id: string;
   readonly requester_principal_type: string;
   readonly requester_principal_id: string;
   readonly output_schema_version: string;
@@ -47,7 +48,7 @@ async function readAgentTaskResultInternal(
   }
   if (typeof taskId !== "string" || taskId.trim() === "") return { status: "invalid_request" };
   const row = await db.prepare(
-    `SELECT t.task_id,m.tenant_id,m.requester_principal_type,m.requester_principal_id,
+    `SELECT t.task_id,m.tenant_id,t.tenant_id AS task_tenant_id,m.requester_principal_type,m.requester_principal_id,
       r.output_schema_version,r.result_json,r.result_sha256,r.created_at_epoch_seconds
      FROM agent_task_results r
      JOIN agent_tasks t ON t.task_id=r.task_id
@@ -55,6 +56,9 @@ async function readAgentTaskResultInternal(
      WHERE t.task_id=? AND m.tenant_id=? AND t.status='succeeded' LIMIT 1`,
   ).bind(taskId,reader.tenantId).first<TaskResultRow>();
   if (!row) return { status: "not_found" };
+  if (row.task_tenant_id !== reader.tenantId || row.tenant_id !== reader.tenantId) {
+    return { status: "conflict" };
+  }
   if (reader.canReadTaskResults !== true &&
       (row.requester_principal_type !== reader.principalType ||
        row.requester_principal_id !== reader.principalId)) {
