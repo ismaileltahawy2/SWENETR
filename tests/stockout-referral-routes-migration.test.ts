@@ -393,6 +393,9 @@ test("0390 binds only timestamp-proven legacy routes and leaves outside-window r
     expect(() => db.query(
       "UPDATE stockout_referral_routes SET stockout_episode_id=NULL WHERE id='exact-legacy-route'",
     ).run()).toThrow(/identity is immutable/);
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET stockout_episode_id='episode-exact-backfill' WHERE id='outside-episode-window-route'",
+    ).run()).toThrow(/identity is immutable/);
   } finally {
     db.close();
   }
