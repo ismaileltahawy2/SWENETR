@@ -175,6 +175,8 @@ async function decideAgentMissionCancellationInternal(
       ["succeeded","failed","cancelled","abstained"].includes(String(mission.status))) {
     return {status:"stale_evidence"};
   }
+  const taskRows = reads[2].results as Row[];
+  if (taskRows.some(task => String(task.tenant_id)!==reviewer.tenantId)) return {status:"stale_evidence"};
   const sourceRevisionRow=(reads[8].results?.[0]??null) as Row|null;
   const sourceRevision=Number(sourceRevisionRow?.source_revision);
   if(!Number.isSafeInteger(sourceRevision)||sourceRevision<0) return {status:"stale_evidence"};
