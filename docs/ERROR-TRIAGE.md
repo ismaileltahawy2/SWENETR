@@ -1944,3 +1944,10 @@ Static review found that the API had begun rejecting unclaimed guest orders, but
 - The full scan found 29 identity/owner/reviewer-bound GET handlers; all 29 set `private, no-store`. The dynamic GET contract was expanded to classify direct `canReadBudgetSurplus` calls and explicit `SWENETR_OWNER_USER_ID` / `SWENETR_ADMIN_USER_ID` binding references in addition to current-session and reviewer/owner helper calls.
 - Static scan was split over all 25 API modules: POST counts were 28 + 11 + 11 = 50; private GET counts were 22 + 4 + 3 = 29. No missing or misordered private cache boundary was found. This is source parsing, not execution of Bun tests.
 - Expanded GET-marker contract commit: `caa6fc1b662a18dc0728cadc9962dd83828a60ff`. Exact-head docs update follows. Tests, lint, typecheck, build, D1, Worker/HTTP-RPC, and Android verification remain unrun and held.
+
+## Same-Origin POST inventory assertion correction — 2026-12-18
+
+- The repository-wide API inventory was reconciled by explicit handler name across all 25 `*.functions.ts` files. The exact count is 50 exported POST declarations: 28 in the first ten modules, 11 in the next ten, and 11 in the final five.
+- `tests/server-function-same-origin-contract.test.ts` still expected 51 declarations, which no longer matched the current repository. Updated the exact inventory assertion to 50. Its dynamic loop still checks every extracted handler for Same-Origin before auth, binding, rate-limit, or database operations.
+- Test source correction commit: `209d363e15f398a1ba86dd3251d7949f30bd2c2c`. This corrects the contract's expected inventory count only; no test was executed.
+- No Bun tests, lint, typecheck, build, D1, Worker/HTTP-RPC, or Android verification were run. The verification hold remains in force.
