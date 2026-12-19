@@ -106,7 +106,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).not.toContain("json_array_length(i.path_snapshot_json)");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
     expect(harness).toContain("routeReplayStateQuery");
-    expect(harness).toContain("allocation_mismatch");
+    expect(harness).toContain("canonical_commission_engine_owns_v5_order");
     expect(harness).toContain("trg_stockout_route_vault_fulfilled_evidence_no_delete");
     expect(harness).toContain("stockout_route_vault_fulfilled_evidence WHERE order_id='");
 
