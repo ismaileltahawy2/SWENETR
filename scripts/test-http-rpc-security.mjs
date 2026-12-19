@@ -4008,6 +4008,56 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] concurrent duplicate cancellation preserved one terminal winner and one stock restoration.");
 
+  // Race merchant acceptance against cancellation on one pending order. The
+  // only valid terminal outcome is cancellation: either cancellation wins
+  // directly, or acceptance commits first and cancellation follows it.
+  const acceptanceCancellationAttempts = await Promise.allSettled([
+    postServerFunction(id, { orderId: "rpc-order-accept-cancel-race", status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(id, { orderId: "rpc-order-accept-cancel-race", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const acceptanceCancellationErrors = acceptanceCancellationAttempts
+    .filter((attempt) => attempt.status === "rejected")
+    .map((attempt) => String(attempt.reason));
+  if (acceptanceCancellationErrors.length) {
+    throw new Error("Acceptance/cancellation race failed at HTTP/RPC transport: " + JSON.stringify(acceptanceCancellationErrors));
+  }
+  const acceptanceCancellationResults = acceptanceCancellationAttempts.map((attempt) => attempt.value);
+  if (acceptanceCancellationResults.length !== 2
+    || acceptanceCancellationResults.some((result) => result.response.status >= 500)) {
+    throw new Error("Acceptance/cancellation race returned a server or transport failure: "
+      + JSON.stringify(acceptanceCancellationResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700) }))));
+  }
+  const raceStateQuery = "SELECT o.status||'|'||(SELECT stock FROM products WHERE id=o.product_id)||'|'"
+    + "||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='accepted')||'|'"
+    + "||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'"
+    + "||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'"
+    + "||(SELECT COUNT(*) FROM commission_pending_vault v WHERE v.order_id=o.id) "
+    + "FROM orders o WHERE o.id='rpc-order-accept-cancel-race';";
+  const raceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", raceStateQuery]);
+  const raceStateMatch = raceState.match(/cancelled\|3\|(0|1)\|1\|0\|0/);
+  const expectedAcceptedEvents = raceStateMatch ? Number(raceStateMatch[1]) : -1;
+  if (expectedAcceptedEvents < 0 || expectedAcceptedEvents > 1) {
+    throw new Error("Acceptance/cancellation race violated pending -> [accepted ->] cancelled ordering or changed stock/commission state: " + raceState);
+  }
+  console.log("[http-rpc-security] acceptance/cancellation race preserved pending -> [accepted ->] cancelled ordering with one stock restoration and no commission allocation.");
+
+  const terminalRaceRetry = await postServerFunction(id, {
+    orderId: "rpc-order-accept-cancel-race", status: "cancelled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (terminalRaceRetry.response.status >= 500 || !isSuccessfulServerFunctionResult(terminalRaceRetry)) {
+    throw new Error("Post-race duplicate cancellation replay was not acknowledged idempotently: " + terminalRaceRetry.body.slice(0, 900));
+  }
+  const staleAcceptanceRetry = await postServerFunction(id, {
+    orderId: "rpc-order-accept-cancel-race", status: "accepted",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (staleAcceptanceRetry.response.status >= 500 || !isRejectedServerFunctionResult(staleAcceptanceRetry)) {
+    throw new Error("Acceptance replay after the terminal race was not rejected: " + staleAcceptanceRetry.body.slice(0, 900));
+  }
+  const raceStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", raceStateQuery]);
+  if (!raceStateAfterRetry.includes("cancelled|3|" + expectedAcceptedEvents + "|1|0|0")) {
+    throw new Error("Acceptance/cancellation retries changed terminal order, stock, audit or commission state: " + raceStateAfterRetry);
+  }
+
   // Drop only the client-facing response after capturing the complete
   // upstream response. This proves the Worker actually handled the request;
   // a proxy/socket failure before the handler must not masquerade as a
