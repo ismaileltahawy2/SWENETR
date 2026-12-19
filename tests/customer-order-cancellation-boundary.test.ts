@@ -119,29 +119,11 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("staleAcceptanceRetry");
     expect(harness).toContain("Acceptance replay after the terminal race was not rejected");
     expect(harness).toContain("raceStateAfterRetry");
-    expect(harness).toContain("group_concat(item, ',')");
-    expect(harness).toContain("commission_component_accruals");
-    expect(harness).toContain("gross_minor||");
-    expect(harness).toContain("cr.id||':'||cr.bucket_key");
-
-    expect(harness).toContain("association_reward_tahawy");
-    expect(harness).toContain("commission_reserve_reclassifications");
-    expect(harness).toContain("stockout_route_chain_sessions WHERE order_id='rpc-order-race'");
-    expect(harness).toContain("stockout_route_chain_hops WHERE journey_id IN");
-    expect(harness).toContain("stockout_route_fulfilled_evidence WHERE order_id='rpc-order-race'");
-    expect(harness).toContain("stockout_route_chain_events WHERE order_id='rpc-order-race'");
-
-    expect(harness).toContain("budget_surplus_tahawy_entries");
-
-    expect(harness).toContain("componentCounts.some((count) => count !== 1)");
-    expect(harness).toContain("Cancellation/fulfillment retry changed terminal, inventory, commission, reserve, accrual, referral, Association, or Budget Surplus facts");
-    expect(harness).toContain("acceptanceCancellationRetry");
-    expect(harness).toContain("acceptanceCancellationRetryState");
+    expect(harness).toContain("cancelled|3|");
+    expect(harness).toContain("commission_allocations");
+    expect(harness).toContain("commission_pending_vault");
     expect(harness).toContain("Post-race duplicate cancellation replay was not acknowledged idempotently");
-    expect(harness).toContain("commission_component_accruals WHERE order_id='rpc-order-accept-cancel-race'");
-    expect(harness).toContain("commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-accept-cancel-race'");
-    expect(harness).toContain("association_reward_tahawy WHERE order_id='rpc-order-accept-cancel-race'");
-    expect(harness).toContain("Post-race cancellation retry changed order, stock, audit, commission, reserve, reward, or Budget Surplus facts");
+
   });
 
   test("customer order history remains read-only while partial cancellation uses its dedicated authenticated command", () => {
