@@ -173,6 +173,11 @@ test("HTTP/RPC V5 legacy-settlement boundary preserves pending-vault state witho
   expect(httpRpcHarness).toContain("commission_referral_settlements");
   expect(httpRpcHarness).toContain("commission_reserves");
   expect(httpRpcHarness).toContain("commission_component_accruals");
+  expect(httpRpcHarness).not.toContain("allocation_mismatch");
+  expect(httpRpcHarness).not.toContain("settlement_already_materialized");
+  expect(httpRpcHarness).not.toContain("materializedReferralState");
+  expect(httpRpcHarness).not.toContain("rpc_force_component_accrual_failure");
+  expect(httpRpcHarness).not.toContain("rpc_suspend_association_during_fulfillment");
 });
 
 test("HTTP/RPC JSON D1 state decoder requires one result row and one string state column", () => {
