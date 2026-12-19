@@ -1410,39 +1410,6 @@ test("commission and Association ledger rows cannot become payable or paid witho
 test("legacy payable ledger rows cannot be moved directly to paid", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
-    const allocationGuard = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_payout'",
-    ).get() as { sql: string } | null;
-    if (!allocationGuard?.sql) throw new Error("Missing commission allocation payout guard");
-
-    // Simulate a pre-existing legacy payable row in this isolated in-memory fixture.
-    // Temporarily remove only status-related triggers, seed the historical state, then
-    // restore every trigger before asserting that the row cannot transition to paid.
-    const allocationStatusTriggers = db.query(
-      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='commission_allocations' AND lower(sql) LIKE '%status%'",
-    ).all() as Array<{ name: string; sql: string }>;
-    if (!allocationStatusTriggers.some((trigger) => trigger.name === "trg_commission_allocations_no_unreviewed_payout")) {
-      throw new Error("Missing commission allocation payout guard");
-    }
-    for (const trigger of allocationStatusTriggers) {
-      db.exec(`DROP TRIGGER "${trigger.name.replace(/"/g, '""')}"`);
-    }
-    try {
-      db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-reserve-test'").run();
-    } finally {
-      for (const trigger of allocationStatusTriggers) db.exec(trigger.sql);
-    }
-
-    expect(() => db.query(
-      "UPDATE commission_allocations SET status='paid' WHERE id='allocation-reserve-test'",
-    ).run()).toThrow(/commission allocation payout status is immutable until reviewed payout controls exist/);
-    expect(() => db.query(
-      "UPDATE commission_allocations SET status='pending' WHERE id='allocation-reserve-test'",
-    ).run()).toThrow(/payout status is immutable until reviewed payout controls exist/);
-    expect(db.query(
-      "SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'",
-    ).get()).toEqual({ status: "payable" });
-
     {
       const rewardDb = db;
       rewardDb.query(
@@ -1493,6 +1460,40 @@ test("legacy payable ledger rows cannot be moved directly to paid", () => {
         "SELECT status FROM association_pool_rewards WHERE id='legacy-payable-association-reward'",
       ).get()).toEqual({ status: "payable" });
     }
+
+    const allocationGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_payout'",
+    ).get() as { sql: string } | null;
+    if (!allocationGuard?.sql) throw new Error("Missing commission allocation payout guard");
+
+    // Simulate a pre-existing legacy payable row in this isolated in-memory fixture.
+    // Temporarily remove only status-related triggers, seed the historical state, then
+    // restore every trigger before asserting that the row cannot transition to paid.
+    const allocationStatusTriggers = db.query(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='commission_allocations' AND lower(sql) LIKE '%status%'",
+    ).all() as Array<{ name: string; sql: string }>;
+    if (!allocationStatusTriggers.some((trigger) => trigger.name === "trg_commission_allocations_no_unreviewed_payout")) {
+      throw new Error("Missing commission allocation payout guard");
+    }
+    for (const trigger of allocationStatusTriggers) {
+      db.exec(`DROP TRIGGER "${trigger.name.replace(/"/g, '""')}"`);
+    }
+    try {
+      db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-reserve-test'").run();
+    } finally {
+      for (const trigger of allocationStatusTriggers) db.exec(trigger.sql);
+    }
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET status='paid' WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/commission allocation payout status is immutable until reviewed payout controls exist/);
+    expect(() => db.query(
+      "UPDATE commission_allocations SET status='pending' WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/payout status is immutable until reviewed payout controls exist/);
+    expect(db.query(
+      "SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get()).toEqual({ status: "payable" });
+
   } finally {
     db.close();
   }
