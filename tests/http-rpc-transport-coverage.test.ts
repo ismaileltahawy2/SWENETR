@@ -295,6 +295,9 @@ test("HTTP/RPC fulfillment response-loss replay verifies the upstream commit bef
   expect(replay).toContain("commission_pending_tahawy_plan_commits WHERE order_id=o.id");
   expect(replay).toContain("commission_pending_tahawy_lines WHERE order_id=o.id");
   expect(replay).toContain("commission_ledger_entries WHERE order_id=o.id AND source_table='commission_pending_vault'");
+  expect(replay).toContain("e.source_sha256 IS NOT (SELECT payload_sha256 FROM commission_pending_vault WHERE order_id=o.id)");
+  expect(replay).toContain("e.direction IS NOT 'memo'");
+  expect(replay).toContain("e.source_currency IS NOT (SELECT currency FROM commission_pending_vault WHERE order_id=o.id)");
   expect(replay).toContain("COUNT(*) FROM commission_allocations WHERE order_id=o.id");
   expect(replay).toContain("COUNT(*) FROM commission_component_accruals WHERE order_id=o.id");
   expect(replay).toContain("const fulfilledStateBeforeValue = runD1ScalarState(fulfillmentReplayStateQuery);");
