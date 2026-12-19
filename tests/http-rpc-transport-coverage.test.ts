@@ -124,21 +124,19 @@ test("HTTP/RPC harness cleans up the Worker even when proxy shutdown fails", () 
   expect(finalizer).toContain("} finally {\n    try {\n      await stopChild");
 });
 
-test("HTTP/RPC optional V3 Worker spawn failures are captured and reported before readiness polling exits", () => {
-  const firstSpawn = httpRpcHarness.indexOf('worker = spawn("bunx"');
-  const v3Spawn = httpRpcHarness.indexOf('worker = spawn("bunx"', firstSpawn + 1);
-  const v3ErrorReset = httpRpcHarness.lastIndexOf("workerSpawnError = null;", v3Spawn);
-  const v3SpawnError = httpRpcHarness.indexOf('worker.once("error"', v3Spawn);
-  const v3Poll = httpRpcHarness.indexOf("if (workerSpawnError || worker.exitCode !== null) break;", v3Spawn);
-  const v3Failure = httpRpcHarness.indexOf("Opt-in V3 local Worker did not become ready.", v3Spawn);
-  expect(firstSpawn).toBeGreaterThanOrEqual(0);
-  expect(v3Spawn).toBeGreaterThan(firstSpawn);
-  expect(v3ErrorReset).toBeGreaterThan(firstSpawn);
-  expect(v3ErrorReset).toBeLessThan(v3Spawn);
-  expect(v3SpawnError).toBeGreaterThan(v3Spawn);
-  expect(v3Poll).toBeGreaterThan(v3SpawnError);
-  expect(v3Failure).toBeGreaterThan(v3Poll);
-  expect(httpRpcHarness.slice(v3Failure, v3Failure + 300)).toContain("workerSpawnError.message");
+test("HTTP/RPC V5 boundary rejects both legacy referral settlement APIs without an obsolete V3 Worker", () => {
+  expect(httpRpcHarness).toContain('const prepareV3SettlementId = findRpcId("prepareOwnerReferralV3Settlement");');
+  expect(httpRpcHarness).toContain("const nonOwnerV3Settlement = await postServerFunction(prepareV3SettlementId");
+  expect(httpRpcHarness).toContain("const legacyV3SettlementAttempt = await postServerFunction(prepareV3SettlementId");
+  expect(httpRpcHarness).toContain("canonical_commission_engine_owns_v5_order");
+  expect(httpRpcHarness).toContain("commission_referral_v3_policy_enrollments");
+  expect(httpRpcHarness).toContain("commission_referral_v3_evidence_snapshots");
+  expect(httpRpcHarness).toContain("commission_referral_v3_settlements");
+  expect(httpRpcHarness).toContain("commission_referral_v3_settlement_lines");
+  expect(httpRpcHarness).toContain("commission_referral_v3_pool_transfers");
+  expect(httpRpcHarness).toContain("commission_referral_v3_tahawy_holds");
+  expect(httpRpcHarness).not.toContain('const v3ConfigPath = resolve(root, "wrangler.http-rpc-v3-test.jsonc");');
+  expect(httpRpcHarness).not.toContain("const v3ReplayStateQuery");
 });
 
 test("HTTP/RPC JSON D1 scalar decoder rejects malformed, multi-row, multi-column, and null results", () => {
@@ -178,6 +176,11 @@ test("HTTP/RPC V5 legacy-settlement boundary preserves pending-vault state witho
   expect(httpRpcHarness).not.toContain("materializedReferralState");
   expect(httpRpcHarness).not.toContain("rpc_force_component_accrual_failure");
   expect(httpRpcHarness).not.toContain("rpc_suspend_association_during_fulfillment");
+  expect(httpRpcHarness).toContain('const prepareV3SettlementId = findRpcId("prepareOwnerReferralV3Settlement");');
+  expect(httpRpcHarness).toContain("commission_referral_v3_policy_enrollments");
+  expect(httpRpcHarness).toContain("commission_referral_v3_evidence_snapshots");
+  expect(httpRpcHarness).toContain("commission_referral_v3_settlements");
+  expect(httpRpcHarness).toContain("commission_referral_v3_tahawy_holds");
 });
 
 test("HTTP/RPC JSON D1 state decoder requires one result row and one string state column", () => {
