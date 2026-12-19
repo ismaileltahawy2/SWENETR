@@ -4256,35 +4256,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", executableTriggerSql(routeVaultEvidenceNoDeleteSql)]);
   if (routeReplayState(multiHopOrderId) !== multiHopEvidenceRouteBaseline) throw new Error("Vault route evidence/guard restoration did not reproduce the original multi-hop route state.");
   console.log("[http-rpc-security] pending-vault fulfillment replay rejected corrupted snapshots, missing journey events and missing vault route evidence without state or financial writes; all original triggers and fixture evidence were restored.");
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status) SELECT 'rpc-preview-existing-settlement',a.id,o.id,cr.id,'rpc-preview-existing-settlement',a.currency,'test-only-existing-settlement','preparing' FROM commission_allocations a JOIN orders o ON o.id=a.order_id JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral' WHERE o.id='rpc-order-fulfill' AND o.status='fulfilled' AND a.rule_version='commission-split-v2-50-20-20-10';"]);
-  const seededSettlement = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT status FROM commission_referral_settlements WHERE id='rpc-preview-existing-settlement';"]);
-  if (!seededSettlement.includes("preparing")) throw new Error("Could not seed a valid preparing referral settlement for the materialization guard test.");
-  const existingSettlementStateBefore = runD1ScalarValue(previewStateQuery);
-  const existingSettlementPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (existingSettlementPreview.response.status >= 500 || !serverFunctionPayloadText(existingSettlementPreview).includes("settlement_already_materialized")
-    || serverFunctionPayloadText(existingSettlementPreview).includes("readOnly")) {
-    throw new Error("Preview did not fail closed when a referral settlement was already materialized: " + existingSettlementPreview.body.slice(0, 1200));
-  }
-  const existingSettlementStateAfter = runD1ScalarValue(previewStateQuery);
-  if (existingSettlementStateAfter !== existingSettlementStateBefore) {
-    throw new Error("Preview against an already materialized settlement changed financial facts.");
-  }
-  console.log("[http-rpc-security] referral preview refuses to produce a fresh plan when a settlement header already exists.");
-
-  const preparingSettlementMaterialization = await postServerFunction(referralMaterializeId,
-    { orderId: "rpc-order-fulfill" },
-    { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (preparingSettlementMaterialization.response.status >= 500
-    || !serverFunctionPayloadText(preparingSettlementMaterialization).includes("settlement_incomplete")) {
-    throw new Error("Materializer did not fail closed for a pre-existing preparing header: " + preparingSettlementMaterialization.body.slice(0, 1000));
-  }
-  const preparingSettlementMaterializationState = runD1ScalarValue(previewStateQuery);
-  if (preparingSettlementMaterializationState !== existingSettlementStateBefore) {
-    throw new Error("Materializer changed an incomplete preparing settlement instead of requiring manual reconciliation.");
-  }
-
+  // The V5 owner preview above is intentionally rejected by the canonical
+  // commission-engine ownership guard; it must not attempt legacy settlement
+  // preparation merely because historical settlement tables exist.
 
   // Current V5 orders are owned by the canonical pending-vault engine.
   // Legacy V3 settlement/materialization endpoints must fail closed before
