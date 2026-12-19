@@ -1337,7 +1337,7 @@ test("commission reserve retries cannot duplicate the same allocation bucket and
 });
 
 test("commission and Association ledger rows cannot become payable or paid without reviewed payout controls", () => {
-  const db = createMigratedDatabase();
+  const db = createEligibleAssociationRewardDatabase();
   try {
     expect(() => db.query(
       "UPDATE commission_allocations SET status='payable' WHERE id='allocation-reserve-test'",
@@ -1359,8 +1359,8 @@ test("commission and Association ledger rows cannot become payable or paid witho
       "SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-direct-payable'",
     ).get()).toEqual({ count: 0 });
 
-    const rewardDb = createEligibleAssociationRewardDatabase();
-    try {
+    {
+      const rewardDb = db;
       expect(() => rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
@@ -1401,8 +1401,6 @@ test("commission and Association ledger rows cannot become payable or paid witho
       expect(rewardDb.query(
         "SELECT status FROM association_pool_rewards WHERE id='association-payout-guard'",
       ).get()).toEqual({ status: "held" });
-    } finally {
-      rewardDb.close();
     }
   } finally {
     db.close();
@@ -1410,7 +1408,7 @@ test("commission and Association ledger rows cannot become payable or paid witho
 });
 
 test("legacy payable ledger rows cannot be moved directly to paid", () => {
-  const db = createMigratedDatabase();
+  const db = createEligibleAssociationRewardDatabase();
   try {
     const allocationGuard = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_payout'",
@@ -1445,8 +1443,8 @@ test("legacy payable ledger rows cannot be moved directly to paid", () => {
       "SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'",
     ).get()).toEqual({ status: "payable" });
 
-    const rewardDb = createEligibleAssociationRewardDatabase();
-    try {
+    {
+      const rewardDb = db;
       rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
       ).run(
@@ -1494,8 +1492,6 @@ test("legacy payable ledger rows cannot be moved directly to paid", () => {
       expect(rewardDb.query(
         "SELECT status FROM association_pool_rewards WHERE id='legacy-payable-association-reward'",
       ).get()).toEqual({ status: "payable" });
-    } finally {
-      rewardDb.close();
     }
   } finally {
     db.close();
