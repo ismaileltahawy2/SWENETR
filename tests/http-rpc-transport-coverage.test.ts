@@ -259,7 +259,7 @@ test("HTTP/RPC authentication fixture states use exact D1 scalar comparisons", (
 
 test("HTTP/RPC fulfillment response-loss replay compares strict D1 JSON state", () => {
   const start = httpRpcHarness.indexOf("const fulfillmentReplayStateQuery =");
-  const end = httpRpcHarness.indexOf("\\n  const fulfilledReplayFields", start);
+  const end = httpRpcHarness.indexOf("\n  const fulfilledReplayFields", start);
   const replay = httpRpcHarness.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
