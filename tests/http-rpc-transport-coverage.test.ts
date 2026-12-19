@@ -160,12 +160,19 @@ test("HTTP/RPC JSON D1 scalar decoder rejects malformed, multi-row, multi-column
   expect(decoder).toContain("return String(value)");
 });
 
-test("HTTP/RPC financial D1 snapshots reject partial substring matches", () => {
-  expect(httpRpcHarness).toContain('afterInjectedSettlementFailure !== "fulfilled|0|0|0|0|0|0||10:reserved|4"');
-  expect(httpRpcHarness).toContain('materializedReferralState !== "fulfilled|1|2|0|0|1|10|no_referral_attribution|10:reserved|4"');
-  expect(httpRpcHarness).toContain('positiveTreeState !== "committed|1|rpc-merchant-b:rpc-settlement-positive-customer:0:10:held|0|-|10:reserved|referral-channel-v2-full-share-to-sole-verified-path"');
-  expect(httpRpcHarness).toContain('/^fulfilled\\|1\\|0\\|1\\|1\\|fractional_minor_unit_remainder\\|budget-surplus:[^|]+\\|0\\|2$/');
-  expect(httpRpcHarness).toContain('noEligibleAssociationState !== "fulfilled|1|0|1|1|no_eligible_merchants|0"');
+test("HTTP/RPC V5 legacy-settlement boundary preserves pending-vault state without legacy postings", () => {
+  expect(httpRpcHarness).toContain("const v5LegacyBoundaryOrderIds = [");
+  expect(httpRpcHarness).toContain("canonical_commission_engine_owns_v5_order");
+  expect(httpRpcHarness).toContain("const v5LegacyBoundaryBefore = runD1ScalarValue(v5LegacyBoundaryStateQuery);");
+  expect(httpRpcHarness).toContain("const v5LegacyBoundaryAfter = runD1ScalarValue(v5LegacyBoundaryStateQuery);");
+  expect(httpRpcHarness).toContain('v5LegacyBoundaryFulfilled !== "fulfilled|1|0|0"');
+  expect(httpRpcHarness).toContain("commission_pending_destination_plan_commits");
+  expect(httpRpcHarness).toContain("commission_pending_tahawy_plan_commits");
+  expect(httpRpcHarness).toContain("commission_ledger_entries");
+  expect(httpRpcHarness).toContain("commission_allocations");
+  expect(httpRpcHarness).toContain("commission_referral_settlements");
+  expect(httpRpcHarness).toContain("commission_reserves");
+  expect(httpRpcHarness).toContain("commission_component_accruals");
 });
 
 test("HTTP/RPC JSON D1 state decoder requires one result row and one string state column", () => {
