@@ -4391,7 +4391,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] canonical V5 ownership guards rejected legacy V2/V3 settlement APIs for all current fixtures without changing pending-vault state or creating legacy allocations, settlements, reserves, rewards, surplus, or accruals.");
 
-  // Current V5 fulfillment and both legacy settlement API boundaries are verified above.\n\n  const restockPayload = {
+  // Current V5 fulfillment and both legacy settlement API boundaries are verified above.
+
+  const restockPayload = {
     productId: "rpc-product-restock-owner",
     quantity: 5,
     idempotencyKey: "7f1b4c1a-0d55-4c7b-9f5a-1b2d3c4e5f60",
