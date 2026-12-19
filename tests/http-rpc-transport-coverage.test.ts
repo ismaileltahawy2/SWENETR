@@ -259,21 +259,24 @@ test("HTTP/RPC authentication fixture states use exact D1 scalar comparisons", (
 
 test("HTTP/RPC fulfillment response-loss replay verifies the upstream commit before strict D1 state comparison", () => {
   const proxyStart = httpRpcHarness.indexOf("let fulfillmentUpstreamResponse = null;");
-  const queryStart = httpRpcHarness.indexOf("const fulfillmentReplayStateQuery =");
+  const verificationStart = httpRpcHarness.indexOf("let fulfillmentUpstreamWire;", proxyStart);
+  const queryStart = httpRpcHarness.indexOf("const fulfillmentReplayStateQuery =", verificationStart);
   const replayEnd = httpRpcHarness.indexOf("\n  const fulfilledReplayFields", queryStart);
-  const proxy = httpRpcHarness.slice(proxyStart, queryStart);
+  const proxy = httpRpcHarness.slice(proxyStart, verificationStart);
+  const verification = httpRpcHarness.slice(verificationStart, queryStart);
   const replay = httpRpcHarness.slice(queryStart, replayEnd);
   expect(proxyStart).toBeGreaterThanOrEqual(0);
-  expect(queryStart).toBeGreaterThan(proxyStart);
+  expect(verificationStart).toBeGreaterThan(proxyStart);
+  expect(queryStart).toBeGreaterThan(verificationStart);
   expect(replayEnd).toBeGreaterThan(queryStart);
   expect(proxy).toContain("fulfillmentUpstreamResponse = {");
   expect(proxy).toContain("status: upstreamResponse.statusCode ?? 0");
   expect(proxy).toContain("body: chunks.join(\"\")");
   expect(proxy).toContain("upstreamResponse.on(\"end\"");
   expect(proxy).toContain("upstream transport error:");
-  expect(replay).toContain("fulfillmentUpstreamWire = JSON.parse(fulfillmentUpstreamResponse?.body ?? \"\")");
-  expect(replay).toContain("isSuccessfulServerFunctionResult(fulfillmentUpstreamResult)");
-  expect(replay).toContain("Response-drop proxy did not observe a successful upstream fulfillment");
+  expect(verification).toContain("fulfillmentUpstreamWire = JSON.parse(fulfillmentUpstreamResponse?.body ?? \"\")");
+  expect(verification).toContain("isSuccessfulServerFunctionResult(fulfillmentUpstreamResult)");
+  expect(verification).toContain("Response-drop proxy did not observe a successful upstream fulfillment");
   expect(replay).toContain("COALESCE((SELECT gross_minor FROM commission_allocations WHERE order_id=o.id),-1)");
   expect(replay).toContain("COALESCE((SELECT currency FROM commission_allocations WHERE order_id=o.id),'missing')");
   expect(replay).toContain("const fulfilledStateBeforeValue = runD1ScalarState(fulfillmentReplayStateQuery);");
