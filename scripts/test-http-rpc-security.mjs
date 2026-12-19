@@ -4011,10 +4011,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (concurrentCancelResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))) {
     throw new Error("Concurrent cancellation returned an unexpected HTTP/RPC result: " + JSON.stringify(concurrentCancelResults.map((result) => ({ status: result.response.status, ok: result.okValue, body: result.body.slice(0, 700) }))));
   }
-  const concurrentCancelWinners = concurrentCancelResults.filter((result) => isSuccessfulServerFunctionResult(result)).length;
+  // Both requests are acknowledged: one commits; the overlapping retry is
+  // accepted only after the actor-bound persisted cancellation proves replay.
+  const concurrentCancelAcknowledgements = concurrentCancelResults.filter((result) => isSuccessfulServerFunctionResult(result)).length;
   const concurrentCancelState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel-concurrent')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel-concurrent')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel-concurrent') AS state FROM orders WHERE id='rpc-order-cancel-concurrent';"]);
-  if (concurrentCancelWinners !== 1 || !concurrentCancelState.includes("cancelled|1|3|0")) {
-    throw new Error("Concurrent cancellation did not preserve one winner, one stock restore and one event: winners=" + concurrentCancelWinners + "; state=" + concurrentCancelState);
+  if (concurrentCancelAcknowledgements !== 2 || !concurrentCancelState.includes("cancelled|1|3|0")) {
+    throw new Error("Concurrent cancellation did not acknowledge both identical requests while preserving one stock restore and one event: acknowledgements=" + concurrentCancelAcknowledgements + "; state=" + concurrentCancelState);
   }
   console.log("[http-rpc-security] concurrent duplicate cancellation preserved one terminal winner and one stock restoration.");
 
