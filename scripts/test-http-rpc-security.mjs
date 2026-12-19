@@ -4134,26 +4134,26 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   const ownerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (ownerReferralPreview.response.status >= 500
-    || !serverFunctionPayloadText(ownerReferralPreview).includes("allocation_mismatch")
+    || !serverFunctionPayloadText(ownerReferralPreview).includes("canonical_commission_engine_owns_v5_order")
     || serverFunctionPayloadText(ownerReferralPreview).includes("readOnly")) {
     throw new Error("Owner referral preview did not fail closed for a pending-vault order without a legacy allocation: " + ownerReferralPreview.body.slice(0, 1200));
   }
   const ownerReferralPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (serverFunctionPayloadText(ownerReferralPreviewRetry) !== serverFunctionPayloadText(ownerReferralPreview)) {
-    throw new Error("Repeated pending-vault allocation-mismatch preview was not deterministic.");
+    throw new Error("Repeated canonical V5 ownership-guard preview was not deterministic.");
   }
   const previewStateBefore = runD1ScalarValue(previewStateQuery);
   const oneHopRouteStateBeforePreview = routeReplayState(routedOrderId);
   const multiHopRouteStateBeforePreview = routeReplayState(multiHopOrderId);
   const oneHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (oneHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(oneHopReferralPreview).includes("allocation_mismatch")
+  if (oneHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(oneHopReferralPreview).includes("canonical_commission_engine_owns_v5_order")
     || serverFunctionPayloadText(oneHopReferralPreview).includes("readOnly")) {
-    throw new Error("Pending-vault one-hop route was incorrectly treated as an allocation-backed settlement preview: " + oneHopReferralPreview.body.slice(0, 1200));
+    throw new Error("V5 one-hop route did not fail closed at the legacy settlement boundary: " + oneHopReferralPreview.body.slice(0, 1200));
   }
   const multiHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (multiHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(multiHopReferralPreview).includes("allocation_mismatch")
+  if (multiHopReferralPreview.response.status >= 500 || !serverFunctionPayloadText(multiHopReferralPreview).includes("canonical_commission_engine_owns_v5_order")
     || serverFunctionPayloadText(multiHopReferralPreview).includes("readOnly")) {
-    throw new Error("Pending-vault multi-hop route was incorrectly treated as an allocation-backed settlement preview: " + multiHopReferralPreview.body.slice(0, 1200));
+    throw new Error("V5 multi-hop route did not fail closed at the legacy settlement boundary: " + multiHopReferralPreview.body.slice(0, 1200));
   }
   const previewStateAfterValidReads = runD1ScalarValue(previewStateQuery);
   if (previewStateAfterValidReads !== previewStateBefore) {
