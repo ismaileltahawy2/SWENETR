@@ -1013,7 +1013,9 @@ async function assertSerovalReferenceDecoding() {
   }
   const validHttpDenial = { response: { status: 403 }, okValue: { s: 2, v: { ok: false, message: "forbidden" } } };
   const validPlainHttpForbidden = { response: { status: 403 }, body: "403 Forbidden", okValue: undefined };
+  const validPlainForbiddenBody = { response: { status: 403 }, body: "Forbidden", okValue: undefined };
   if (!isRejectedServerFunctionResult(validPlainHttpForbidden)
+    || !isRejectedServerFunctionResult(validPlainForbiddenBody)
     || !isRejectedServerFunctionResult(validHttpDenial)
     || !isControlledBusinessDenial({ response: { status: 200 }, okValue: { s: 2, v: { ok: false, message: "controlled denial" } } })
     || isRejectedServerFunctionResult({ response: { status: 0 }, okValue: { s: 3, v: new Error("transport") } })
@@ -1150,7 +1152,7 @@ function isRejectedServerFunctionResult(result) {
   const plainHttpForbidden = status === 403
     && result?.okValue === undefined
     && typeof result?.body === "string"
-    && /^403 Forbidden(?:\r?\n|$)/.test(result.body);
+    && /^(?:403 Forbidden|Forbidden)(?:\r?\n|$)/.test(result.body);
   return Number.isInteger(status) && status >= 200 && status < 500
     && (plainHttpForbidden
       || result?.okValue?.s === 3
