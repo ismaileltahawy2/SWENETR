@@ -4085,7 +4085,10 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Response-drop proxy did not observe a successful upstream fulfillment before disconnecting the client: HTTP "
       + fulfillmentUpstreamResult.response.status + " " + fulfillmentUpstreamResult.body.slice(0, 1200));
   }
-  const fulfillmentReplayStateQuery = "SELECT o.status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id)||'|'||COALESCE((SELECT stock FROM products WHERE id='rpc-product-fulfill'),-1)||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=o.id)||'|'||COALESCE((SELECT gross_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT commission_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT project_share_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT referral_tree_share_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT transaction_referral_share_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT association_pool_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT currency FROM commission_allocations WHERE order_id=o.id),'missing')||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='referral')||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='project')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='referral_tree')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='transaction_referral')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='association')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id=o.id AND (ca.status<>'held' OR ca.currency<>a.currency OR ca.rule_version<>a.rule_version OR ca.idempotency_key<>'commission:' || a.id || ':' || ca.component_key OR (ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy) OR ca.component_key NOT IN ('project','referral_tree','transaction_referral','association')))||'|'||(SELECT COUNT(*) FROM order_events WHERE event_type='fulfillment_guard' AND actor_user_id='rpc-merchant-a') AS state FROM orders o WHERE o.id='rpc-order-fulfill';";
+  // Current fulfillment is intentionally non-allocating: its immutable source of truth
+  // is the pending vault, committed destination/TAHAWY plans, and canonical journal.
+  // A successful response-loss replay must preserve that exact pending state.
+  const fulfillmentReplayStateQuery = "SELECT o.status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id)||'|'||COALESCE((SELECT stock FROM products WHERE id='rpc-product-fulfill'),-1)||'|'||(SELECT COUNT(*) FROM commission_pending_vault WHERE order_id=o.id)||'|'||COALESCE((SELECT gross_minor FROM commission_pending_vault WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT commission_total_minor FROM commission_pending_vault WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT buyer_commission_minor FROM commission_pending_vault WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT seller_commission_minor FROM commission_pending_vault WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT state FROM commission_pending_vault WHERE order_id=o.id),'missing')||'|'||COALESCE((SELECT destination_plan_status FROM commission_pending_vault WHERE order_id=o.id),'missing')||'|'||(SELECT COUNT(*) FROM commission_pending_destination_plan_commits WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_pending_destination_lines WHERE order_id=o.id)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM commission_pending_destination_lines WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_pending_tahawy_plan_commits WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_pending_tahawy_lines WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_ledger_entries WHERE order_id=o.id AND source_table='commission_pending_vault')||'|'||(SELECT COUNT(*) FROM commission_ledger_entries e WHERE e.order_id=o.id AND e.source_table='commission_pending_vault' AND (e.source_sha256<>(SELECT payload_sha256 FROM commission_pending_vault WHERE order_id=o.id) OR e.direction<>'memo' OR e.source_currency<>(SELECT currency FROM commission_pending_vault WHERE order_id=o.id)))||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events WHERE event_type='fulfilled_event_guard' AND actor_user_id='rpc-merchant-a')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='commission_vault_held')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='fulfilled') AS state FROM orders o WHERE o.id='rpc-order-fulfill';";
   const fulfilledStateBeforeValue = runD1ScalarState(fulfillmentReplayStateQuery);
   const fulfilled = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (fulfilled.response.status >= 500 || !isSuccessfulServerFunctionResult(fulfilled)) {
@@ -4094,35 +4097,32 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const fulfilledStateAfterValue = runD1ScalarState(fulfillmentReplayStateQuery);
   const fulfilledState = fulfilledStateAfterValue;
   if (fulfilledStateBeforeValue !== fulfilledStateAfterValue) {
-    throw new Error("Fulfillment retry after dropped response changed the committed order, commission, reserve, surplus, component, event, or inventory state: before=" + fulfilledStateBeforeValue + " after=" + fulfilledStateAfterValue);
+    throw new Error("Fulfillment retry after dropped response changed the committed pending vault, destination, TAHAWY, journal, event, or inventory state: before=" + fulfilledStateBeforeValue + " after=" + fulfilledStateAfterValue);
   }
   const fulfilledReplayFields = fulfilledStateAfterValue?.split("|") ?? [];
-  const fulfilledReplayLedgerCounts = fulfilledReplayFields.slice(16, 28).map((value) => Number.parseInt(value, 10));
-  const fulfilledReplayComponentCounts = fulfilledReplayFields.slice(28, 32).map((value) => Number.parseInt(value, 10));
-  const invalidFulfilledReplayComponentCount = Number.parseInt(fulfilledReplayFields[32] ?? "NaN", 10);
-  const fulfilledReplayGuardCount = Number.parseInt(fulfilledReplayFields[33] ?? "NaN", 10);
-  if (Number.parseInt(fulfilledReplayFields[15] ?? "NaN", 10) !== 1
-    || fulfilledReplayLedgerCounts.length !== 12
-    || fulfilledReplayLedgerCounts.some((count) => !Number.isInteger(count) || count < 0)
-    || fulfilledReplayComponentCounts.length !== 4
-    || fulfilledReplayComponentCounts.some((count) => count !== 1)
-    || invalidFulfilledReplayComponentCount !== 0
-    || fulfilledReplayGuardCount !== 0) {
-    throw new Error("Fulfillment response-loss replay did not preserve unique commission event/child ledgers, exactly four valid component accruals, or a zero guard-sentinel count: " + fulfilledState);
-  }
-  if (!fulfilledState.includes("fulfilled|1|4|1|1000|25|13|5|5|2|EGP|10|2|0|4")) {
-    throw new Error("Fulfillment commission split/reserves/component accruals did not reconcile exactly: " + fulfilledState);
+  const numberAt = (index) => Number.parseInt(fulfilledReplayFields[index] ?? "NaN", 10);
+  if (fulfilledReplayFields.length !== 22
+    || fulfilledReplayFields[0] !== "fulfilled"
+    || numberAt(1) !== 2 || numberAt(2) !== 4 || numberAt(3) !== 1
+    || numberAt(4) !== 1000 || numberAt(5) !== 25
+    || numberAt(6) !== 12 || numberAt(7) !== 12
+    || fulfilledReplayFields[8] !== "policy_review"
+    || fulfilledReplayFields[9] !== "snapshot_approved_pending"
+    || numberAt(10) !== 1 || numberAt(11) <= 0 || numberAt(12) !== 25
+    || numberAt(13) !== 1 || numberAt(14) <= 0 || numberAt(15) <= 0
+    || numberAt(16) !== 0 || numberAt(17) !== 0 || numberAt(18) !== 0
+    || numberAt(19) !== 0 || numberAt(20) !== 1 || numberAt(21) !== 1) {
+    throw new Error("Fulfillment response-loss replay did not preserve one complete immutable pending-vault snapshot, destination/TAHAWY commits, canonical journal, and zero legacy postings/guard sentinels: " + fulfilledState);
   }
   const fulfilledRetry = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (fulfilledRetry.response.status >= 500 || !isRejectedServerFunctionResult(fulfilledRetry)) {
     throw new Error("Repeated fulfillment was not rejected: HTTP " + fulfilledRetry.response.status + " " + fulfilledRetry.body.slice(0, 800));
   }
-  const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
-  if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
-  console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
+  const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill')||'|'||(SELECT COUNT(*) FROM commission_pending_vault WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
+  if (!fulfilledRetryState.includes("fulfilled|2|4|0|1")) throw new Error("Fulfillment retry duplicated vault/event or changed stock/legacy allocation state: " + fulfilledRetryState);
+  console.log("[http-rpc-security] fulfillment persisted one complete pending commission vault and canonical journals; response-loss and repeated retries were idempotent.");
 
-  const previewStateQuery = "SELECT (SELECT group_concat(v,';') FROM (SELECT id||':'||status||':'||commission_basis_minor AS v FROM orders ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||gross_minor||':'||commission_minor||':'||project_share_minor||':'||referral_share_minor||':'||association_pool_minor||':'||status AS v FROM commission_allocations ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason||':'||status AS v FROM commission_reserves ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||status AS v FROM commission_component_accruals ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM referral_tree_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason AS v FROM budget_surplus_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||reason AS v FROM budget_surplus_tahawy_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||reserve_id||':'||status||':'||COALESCE(committed_at,'') AS v FROM commission_referral_settlements ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||settlement_id||':'||allocation_id||':'||reserve_id||':'||component_key||':'||destination_kind||':'||destination_id||':'||amount_minor AS v FROM commission_reserve_reclassifications ORDER BY id));";
-  const previewStateBefore = runD1ScalarValue(previewStateQuery);
+  const previewStateQuery = "SELECT (SELECT group_concat(v,';') FROM (SELECT id||':'||status||':'||commission_basis_minor AS v FROM orders ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||gross_minor||':'||commission_minor||':'||project_share_minor||':'||referral_share_minor||':'||association_pool_minor||':'||status AS v FROM commission_allocations ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason||':'||status AS v FROM commission_reserves ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||status AS v FROM commission_component_accruals ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM referral_tree_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason AS v FROM budget_surplus_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||reason AS v FROM budget_surplus_tahawy_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||reserve_id||':'||status||':'||COALESCE(committed_at,'') AS v FROM commission_referral_settlements ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||settlement_id||':'||allocation_id||':'||reserve_id||':'||component_key||':'||destination_kind||':'||destination_id||':'||amount_minor AS v FROM commission_reserve_reclassifications ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||order_id||':'||gross_minor||':'||commission_total_minor||':'||buyer_commission_minor||':'||seller_commission_minor||':'||state||':'||destination_plan_status||':'||payload_sha256 AS v FROM commission_pending_vault ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||vault_id||':'||destination||':'||amount_minor||':'||disposition AS v FROM commission_pending_destination_lines ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||vault_id||':'||component||':'||destination||':'||amount_tahawy||':'||disposition AS v FROM commission_pending_tahawy_lines ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||source_table||':'||source_id||':'||order_id||':'||entry_kind||':'||component||':'||amount_minor||':'||amount_tahawy||':'||source_sha256 AS v FROM commission_ledger_entries ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||vault_id||':'||plan_sha256||':'||line_count||':'||total_minor AS v FROM commission_pending_destination_plan_commits ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||vault_id||':'||plan_sha256||':'||line_count||':'||total_accounted_tahawy AS v FROM commission_pending_tahawy_plan_commits ORDER BY id));";
   const routeReplayStateQuery = (orderId) => "SELECT o.status||'|'||COALESCE((SELECT v.state||':'||v.payload_sha256 FROM commission_pending_vault v WHERE v.order_id=o.id LIMIT 1),'none')||'|'||(SELECT COUNT(*) FROM stockout_route_vault_fulfilled_evidence e WHERE e.order_id=o.id)||'|'||COALESCE((SELECT s.status||':'||s.path_snapshot_sha256||':'||hex(s.path_snapshot_json) FROM stockout_route_chain_sessions s WHERE s.order_id=o.id LIMIT 1),'none')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events e WHERE e.order_id=o.id AND e.to_status='fulfilled')||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||COALESCE((SELECT p.stock FROM products p WHERE p.id=(SELECT i.receiving_product_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)),-1) FROM orders o WHERE o.id='" + orderId + "';";
   const routeReplayState = (orderId) => runD1ScalarValue(routeReplayStateQuery(orderId));
   const sqlLiteral = (value) => value === null ? "NULL" : "'" + String(value).replace(/'/g,"''") + "'";
@@ -4133,16 +4133,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Non-owner was not denied the private referral evidence preview: " + nonOwnerReferralPreview.body.slice(0, 900));
   }
   const ownerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (ownerReferralPreview.response.status >= 500 || !serverFunctionPayloadText(ownerReferralPreview).includes("readOnly")
-    || !serverFunctionPayloadText(ownerReferralPreview).includes("settlementExecuted")) {
-    throw new Error("Configured owner could not read the read-only referral evidence preview: " + ownerReferralPreview.body.slice(0, 1200));
+  if (ownerReferralPreview.response.status >= 500
+    || !serverFunctionPayloadText(ownerReferralPreview).includes("allocation_mismatch")
+    || serverFunctionPayloadText(ownerReferralPreview).includes("readOnly")) {
+    throw new Error("Owner referral preview did not fail closed for a pending-vault order without a legacy allocation: " + ownerReferralPreview.body.slice(0, 1200));
   }
   const ownerReferralPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  const previewDigest = ownerReferralPreview.okValue?.v?.evidenceSha256;
-  const retryPreviewDigest = ownerReferralPreviewRetry.okValue?.v?.evidenceSha256;
-  if (!/^[0-9a-f]{64}$/.test(previewDigest ?? "") || retryPreviewDigest !== previewDigest) {
-    throw new Error("Repeated read-only referral preview was not deterministic: first=" + ownerReferralPreview.body.slice(0, 900) + " retry=" + ownerReferralPreviewRetry.body.slice(0, 900));
+  if (serverFunctionPayloadText(ownerReferralPreviewRetry) !== serverFunctionPayloadText(ownerReferralPreview)) {
+    throw new Error("Repeated pending-vault allocation-mismatch preview was not deterministic.");
   }
+  const previewStateBefore = runD1ScalarValue(previewStateQuery);
   const oneHopRouteStateBeforePreview = routeReplayState(routedOrderId);
   const multiHopRouteStateBeforePreview = routeReplayState(multiHopOrderId);
   const oneHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
@@ -4163,84 +4163,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || routeReplayState(multiHopOrderId) !== multiHopRouteStateBeforePreview) {
     throw new Error("Pending-vault referral preview changed route, inventory, evidence or journey state.");
   }
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-held-edge','rpc-merchant-b','rpc-customer-a','TEST-HELD','held','referral-tree-v1-parent-half-child');"]);
-  const heldAncestryStateBefore = runD1ScalarValue(previewStateQuery);
-  const heldAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (heldAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(heldAncestryPreview).includes("attribution_invalid")
-    || serverFunctionPayloadText(heldAncestryPreview).includes("readOnly")) {
-    throw new Error("Held registration ancestry was not rejected by the evidence preview: " + heldAncestryPreview.body.slice(0, 1200));
-  }
-  const heldAncestryStateAfter = runD1ScalarValue(previewStateQuery);
-  if (heldAncestryStateAfter !== heldAncestryStateBefore) throw new Error("Rejected held-ancestry preview changed financial facts.");
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "DROP TRIGGER trg_referral_tree_edge_no_delete; DELETE FROM referral_tree_edges WHERE id='rpc-preview-held-edge';"]);
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-verified-edge','rpc-merchant-b','rpc-customer-a','TEST-VERIFIED','verified','referral-tree-v1-parent-half-child');"]);
-  const verifiedAncestryStateBefore = runD1ScalarValue(previewStateQuery);
-  const verifiedAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  const verifiedAncestryPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (verifiedAncestryPreview.response.status >= 500 || !serverFunctionPayloadText(verifiedAncestryPreview).includes("readOnly")
-    || !serverFunctionPayloadText(verifiedAncestryPreview).includes('"weight":"1"')
-    || serverFunctionPayloadText(verifiedAncestryPreview) !== serverFunctionPayloadText(verifiedAncestryPreviewRetry)) {
-    throw new Error("Verified ancestry preview did not serialize BigInt weights or remain deterministic: " + verifiedAncestryPreview.body.slice(0, 1400));
-  }
-  const verifiedAncestryStateAfter = runD1ScalarValue(previewStateQuery);
-  if (verifiedAncestryStateAfter !== verifiedAncestryStateBefore) throw new Error("Verified-ancestry preview changed financial facts.");
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "DELETE FROM referral_tree_edges WHERE id='rpc-preview-verified-edge';"]);
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "DROP TRIGGER trg_commission_reserves_financial_facts_immutable; UPDATE commission_reserves SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND bucket_key='referral';"]);
-  const tamperedReserveStateBefore = runD1ScalarValue(previewStateQuery);
-  const tamperedReservePreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedReservePreview.response.status >= 500 || !serverFunctionPayloadText(tamperedReservePreview).includes("reserve_mismatch")
-    || serverFunctionPayloadText(tamperedReservePreview).includes("readOnly")) {
-    throw new Error("Tampered referral reserve amount was not rejected: " + tamperedReservePreview.body.slice(0, 1200));
-  }
-  const tamperedReserveStateAfter = runD1ScalarValue(previewStateQuery);
-  if (tamperedReserveStateAfter !== tamperedReserveStateBefore) {
-    throw new Error("Rejected tampered-reserve preview changed financial facts.");
-  }
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "DROP TRIGGER trg_commission_component_accrual_facts_immutable; UPDATE commission_component_accruals SET idempotency_key='tampered-component-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree';"]);
-  const tamperedAccrualStateBefore = runD1ScalarValue(previewStateQuery);
-  const tamperedAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedAccrualPreview).includes("component_accrual_mismatch")
-    || serverFunctionPayloadText(tamperedAccrualPreview).includes("readOnly")) {
-    throw new Error("Tampered referral component idempotency key was not rejected: " + tamperedAccrualPreview.body.slice(0, 1200));
-  }
-  const tamperedAccrualStateAfter = runD1ScalarValue(previewStateQuery);
-  if (tamperedAccrualStateAfter !== tamperedAccrualStateBefore) {
-    throw new Error("Rejected tampered-accrual preview changed financial facts.");
-  }
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':referral_tree' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree'; UPDATE commission_component_accruals SET idempotency_key='tampered-project-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
-  const tamperedNonReferralAccrualStateBefore = runD1ScalarValue(previewStateQuery);
-  const tamperedNonReferralAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedNonReferralAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedNonReferralAccrualPreview).includes("component_accrual_mismatch")
-    || serverFunctionPayloadText(tamperedNonReferralAccrualPreview).includes("readOnly")) {
-    throw new Error("Tampered project commission accrual was not rejected by the evidence preview: " + tamperedNonReferralAccrualPreview.body.slice(0, 1200));
-  }
-  const tamperedNonReferralAccrualStateAfter = runD1ScalarValue(previewStateQuery);
-  if (tamperedNonReferralAccrualStateAfter !== tamperedNonReferralAccrualStateBefore) {
-    throw new Error("Rejected tampered non-referral accrual preview changed financial facts.");
-  }
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':project' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE commission_component_accruals SET amount_tahawy='1' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='association';"]);
-  const tamperedAssociationAccrualStateBefore = runD1ScalarValue(previewStateQuery);
-  const tamperedAssociationAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (tamperedAssociationAccrualPreview.response.status >= 500 || !serverFunctionPayloadText(tamperedAssociationAccrualPreview).includes("component_accrual_mismatch")
-    || serverFunctionPayloadText(tamperedAssociationAccrualPreview).includes("readOnly")) {
-    throw new Error("Tampered Association commission accrual was not rejected by the evidence preview: " + tamperedAssociationAccrualPreview.body.slice(0, 1200));
-  }
-  const tamperedAssociationAccrualStateAfter = runD1ScalarValue(previewStateQuery);
-  if (tamperedAssociationAccrualStateAfter !== tamperedAssociationAccrualStateBefore) {
-    throw new Error("Rejected tampered Association accrual preview changed financial facts.");
-  }
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE commission_component_accruals SET amount_tahawy='0' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='association';"]);
+  // Legacy allocation/reserve/component tamper scenarios are covered by their
+  // dedicated contract tests. This live Worker order is a pending-vault record,
+  // so the legacy preview must reject it without materializing or mutating rows.
   const routeSessionUpdateGuardSql = runD1ScalarValue("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_update_guard';");
   const routeEventNoDeleteSql = runD1ScalarValue("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_no_delete';");
   const routeVaultEvidenceInsertGuardSql = runD1ScalarValue("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_vault_fulfilled_evidence_insert_guard';");
