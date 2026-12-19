@@ -4020,9 +4020,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] concurrent duplicate cancellation preserved one terminal winner and one stock restoration.");
 
-  // Drop the HTTP response after the Worker has committed fulfillment. The
-  // same request must then reconcile the committed allocation and terminal
-  // event without creating any additional financial or inventory writes.
+  // Drop only the client-facing response after capturing the complete
+  // upstream response. This proves the Worker actually handled the request;
+  // a proxy/socket failure before the handler must not masquerade as a
+  // successful response-loss replay scenario.
+  let fulfillmentUpstreamResponse = null;
   responseDropProxy = createServer((incoming, outgoing) => {
     const upstream = httpRequest({
       hostname: "127.0.0.1",
@@ -4031,15 +4033,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       method: incoming.method,
       headers: { ...incoming.headers, host: "127.0.0.1:8803" },
     }, (upstreamResponse) => {
-      upstreamResponse.resume();
+      const chunks = [];
+      upstreamResponse.setEncoding("utf8");
+      upstreamResponse.on("data", (chunk) => chunks.push(chunk));
       upstreamResponse.on("end", () => {
+        fulfillmentUpstreamResponse = {
+          status: upstreamResponse.statusCode ?? 0,
+          body: chunks.join(""),
+        };
         outgoing.destroy();
         responseDropProxy.close();
       });
     });
     upstream.setTimeout(15000, () => upstream.destroy(new Error("HTTP/RPC response-drop proxy upstream timed out.")));
     incoming.on("aborted", () => upstream.destroy());
-    upstream.on("error", () => {
+    upstream.on("error", (error) => {
+      fulfillmentUpstreamResponse = { status: 0, body: "upstream transport error: " + String(error) };
       outgoing.destroy();
       if (responseDropProxy?.listening) responseDropProxy.close();
     });
@@ -4064,7 +4073,19 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!fulfillmentResponseWasDropped) throw new Error("Fulfillment response-loss proxy unexpectedly delivered the response.");
   await fulfillmentResponseDropClosed;
   responseDropProxy = undefined;
-  const fulfillmentReplayStateQuery = "SELECT o.status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT gross_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT commission_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT project_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT referral_tree_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT transaction_referral_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT association_pool_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT currency FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='referral')||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='project')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='referral_tree')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='transaction_referral')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='association')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id=o.id AND (ca.status<>'held' OR ca.currency<>a.currency OR ca.rule_version<>a.rule_version OR ca.idempotency_key<>'commission:' || a.id || ':' || ca.component_key OR (ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy) OR ca.component_key NOT IN ('project','referral_tree','transaction_referral','association')))||'|'||(SELECT COUNT(*) FROM order_events WHERE event_type='fulfillment_guard' AND actor_user_id='rpc-merchant-a') AS state FROM orders o WHERE o.id='rpc-order-fulfill';";
+  let fulfillmentUpstreamWire;
+  try { fulfillmentUpstreamWire = JSON.parse(fulfillmentUpstreamResponse?.body ?? ""); } catch { fulfillmentUpstreamWire = null; }
+  const fulfillmentUpstreamResult = {
+    response: { status: fulfillmentUpstreamResponse?.status ?? 0 },
+    body: fulfillmentUpstreamResponse?.body ?? "",
+    wire: fulfillmentUpstreamWire,
+    okValue: decodeOkValue(fulfillmentUpstreamWire),
+  };
+  if (!isSuccessfulServerFunctionResult(fulfillmentUpstreamResult)) {
+    throw new Error("Response-drop proxy did not observe a successful upstream fulfillment before disconnecting the client: HTTP "
+      + fulfillmentUpstreamResult.response.status + " " + fulfillmentUpstreamResult.body.slice(0, 1200));
+  }
+  const fulfillmentReplayStateQuery = "SELECT o.status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id)||'|'||COALESCE((SELECT stock FROM products WHERE id='rpc-product-fulfill'),-1)||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=o.id)||'|'||COALESCE((SELECT gross_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT commission_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT project_share_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT referral_tree_share_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT transaction_referral_share_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT association_pool_minor FROM commission_allocations WHERE order_id=o.id),-1)||'|'||COALESCE((SELECT currency FROM commission_allocations WHERE order_id=o.id),'missing')||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='referral')||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='project')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='referral_tree')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='transaction_referral')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id AND ca.component_key='association')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id=o.id AND (ca.status<>'held' OR ca.currency<>a.currency OR ca.rule_version<>a.rule_version OR ca.idempotency_key<>'commission:' || a.id || ':' || ca.component_key OR (ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy) OR ca.component_key NOT IN ('project','referral_tree','transaction_referral','association')))||'|'||(SELECT COUNT(*) FROM order_events WHERE event_type='fulfillment_guard' AND actor_user_id='rpc-merchant-a') AS state FROM orders o WHERE o.id='rpc-order-fulfill';";
   const fulfilledStateBeforeValue = runD1ScalarState(fulfillmentReplayStateQuery);
   const fulfilled = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (fulfilled.response.status >= 500 || !isSuccessfulServerFunctionResult(fulfilled)) {
