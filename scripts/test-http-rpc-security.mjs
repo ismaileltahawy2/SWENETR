@@ -3198,6 +3198,69 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000033';"]);
   const downstreamRouteId = downstreamRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!downstreamRouteId) throw new Error("Could not recover downstream B-to-C route ID: " + downstreamRouteIdOutput);
+
+  // Run the competing append while merchant B's intermediate listing is still
+  // in its eligible stockout episode, before the later third-attempt retirement.
+  const appendOnlyJourneyStartKey = "10000000-0000-4000-8000-000000000038";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=1 WHERE id='rpc-product-stockout-receiver';"]);
+  const appendOnlyJourneyStart = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: appendOnlyJourneyStartKey,
+  });
+  if (appendOnlyJourneyStart.response.status >= 500 || !isSuccessfulServerFunctionResult(appendOnlyJourneyStart)) {
+    throw new Error("Could not create a one-edge session for concurrent downstream append testing: HTTP " + appendOnlyJourneyStart.response.status + " " + appendOnlyJourneyStart.body.slice(0, 900));
+  }
+  const appendOnlyJourneyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + appendOnlyJourneyStartKey + "';"]);
+  const appendOnlyJourneyId = appendOnlyJourneyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!appendOnlyJourneyId) throw new Error("Could not recover append-race journey ID: " + appendOnlyJourneyIdOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
+  const appendJourneyHopId = findRpcId("appendStockoutRouteJourneyHop");
+  const appendOnlyPredecessorHopId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!appendOnlyPredecessorHopId) throw new Error("Could not recover the predecessor hop for customer-role authorization testing.");
+  const customerAppendAttempt = await postServerFunction(appendJourneyHopId, {
+    journeyId: appendOnlyJourneyId,
+    predecessorHopId: appendOnlyPredecessorHopId,
+    routeId: downstreamRouteId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000041",
+  }, { cookie: "swenetr_session=rpc-session-customer-a" });
+  if (customerAppendAttempt.response.status >= 500 || !isRejectedServerFunctionResult(customerAppendAttempt)) {
+    throw new Error("Customer-role RPC was able to append a merchant-only horizontal route hop: HTTP " + customerAppendAttempt.response.status + " " + customerAppendAttempt.body.slice(0, 900));
+  }
+  const customerAppendState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
+  if (!customerAppendState.includes("1|0")) {
+    throw new Error("Rejected customer-role append changed the merchant route journey: " + customerAppendState);
+  }
+  console.log("[http-rpc-security] customer-role append denied before mutation; horizontal journey hops remain merchant-only.");
+  const concurrentAppends = await Promise.all([
+    postServerFunction(appendJourneyHopId, {
+      journeyId: appendOnlyJourneyId,
+      predecessorHopId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+        "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/) || [])[1],
+      routeId: downstreamRouteId,
+      idempotencyKey: "10000000-0000-4000-8000-000000000039",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
+    postServerFunction(appendJourneyHopId, {
+      journeyId: appendOnlyJourneyId,
+      predecessorHopId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+        "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/) || [])[1],
+      routeId: downstreamRouteId,
+      idempotencyKey: "10000000-0000-4000-8000-000000000040",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
+  ]);
+  const appendSuccesses = concurrentAppends.filter(result => result.okValue?.t === 2 && isSuccessfulServerFunctionResult(result)).length;
+  const appendFailures = concurrentAppends.filter(result => isRejectedServerFunctionResult(result)).length;
+  const appendRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
+  if (appendSuccesses !== 1 || appendFailures !== 1 || !appendRaceState.includes("2|1")) {
+    throw new Error("Concurrent append attempts did not produce exactly one successor without a fork: successes=" + appendSuccesses + " failures=" + appendFailures + " state=" + appendRaceState + " responses=" + concurrentAppends.map((result,index) => "attempt" + (index + 1) + ":HTTP " + result.response.status + ":" + result.body.slice(0,1600)).join(" || "));
+  }
+  console.log("[http-rpc-security] injected journey-start and checkout-event failures rolled back partial D1 writes; concurrent downstream appends produced one successor and no fork.");
   const earlierOrderSnapshotAfterLaterRoute = runD1ScalarValue("SELECT COUNT(*) FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.idempotency_key='10000000-0000-4000-8000-000000000028' AND s.status='fulfilled' AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND json_array_length(json_extract(s.path_snapshot_json,'$.hops'))=1 AND (SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id)=1 AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.hop_index=1 AND h.route_id='" + persistedRouteId + "');");
   if (earlierOrderSnapshotAfterLaterRoute !== "1") {
     throw new Error("Appending the later B-to-C reusable route changed or invalidated the earlier fulfilled A-to-B order's immutable one-hop snapshot: " + earlierOrderSnapshotAfterLaterRoute);
@@ -3732,66 +3795,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 
   console.log("[http-rpc-security] complete A-to-B-to-C route discovery, journey resolution, checkout snapshot binding, and terminal C fulfillment are covered through Worker RPC.");
 
-  const appendOnlyJourneyStartKey = "10000000-0000-4000-8000-000000000038";
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE products SET stock=1 WHERE id='rpc-product-stockout-receiver';"]);
-  const appendOnlyJourneyStart = await postServerFunction(startJourneyId, {
-    routeId: persistedRouteId,
-    terminalRouteId: persistedRouteId,
-    idempotencyKey: appendOnlyJourneyStartKey,
-  });
-  if (appendOnlyJourneyStart.response.status >= 500 || !isSuccessfulServerFunctionResult(appendOnlyJourneyStart)) {
-    throw new Error("Could not create a one-edge session for concurrent downstream append testing: HTTP " + appendOnlyJourneyStart.response.status + " " + appendOnlyJourneyStart.body.slice(0, 900));
-  }
-  const appendOnlyJourneyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + appendOnlyJourneyStartKey + "';"]);
-  const appendOnlyJourneyId = appendOnlyJourneyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!appendOnlyJourneyId) throw new Error("Could not recover append-race journey ID: " + appendOnlyJourneyIdOutput);
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
-  const appendJourneyHopId = findRpcId("appendStockoutRouteJourneyHop");
-  const appendOnlyPredecessorHopId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
-  if (!appendOnlyPredecessorHopId) throw new Error("Could not recover the predecessor hop for customer-role authorization testing.");
-  const customerAppendAttempt = await postServerFunction(appendJourneyHopId, {
-    journeyId: appendOnlyJourneyId,
-    predecessorHopId: appendOnlyPredecessorHopId,
-    routeId: downstreamRouteId,
-    idempotencyKey: "10000000-0000-4000-8000-000000000041",
-  }, { cookie: "swenetr_session=rpc-session-customer-a" });
-  if (customerAppendAttempt.response.status >= 500 || !isRejectedServerFunctionResult(customerAppendAttempt)) {
-    throw new Error("Customer-role RPC was able to append a merchant-only horizontal route hop: HTTP " + customerAppendAttempt.response.status + " " + customerAppendAttempt.body.slice(0, 900));
-  }
-  const customerAppendState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
-  if (!customerAppendState.includes("1|0")) {
-    throw new Error("Rejected customer-role append changed the merchant route journey: " + customerAppendState);
-  }
-  console.log("[http-rpc-security] customer-role append denied before mutation; horizontal journey hops remain merchant-only.");
-  const concurrentAppends = await Promise.all([
-    postServerFunction(appendJourneyHopId, {
-      journeyId: appendOnlyJourneyId,
-      predecessorHopId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-        "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/) || [])[1],
-      routeId: downstreamRouteId,
-      idempotencyKey: "10000000-0000-4000-8000-000000000039",
-    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
-    postServerFunction(appendJourneyHopId, {
-      journeyId: appendOnlyJourneyId,
-      predecessorHopId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-        "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/) || [])[1],
-      routeId: downstreamRouteId,
-      idempotencyKey: "10000000-0000-4000-8000-000000000040",
-    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
-  ]);
-  const appendSuccesses = concurrentAppends.filter(result => result.okValue?.t === 2 && isSuccessfulServerFunctionResult(result)).length;
-  const appendFailures = concurrentAppends.filter(result => isRejectedServerFunctionResult(result)).length;
-  const appendRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
-  if (appendSuccesses !== 1 || appendFailures !== 1 || !appendRaceState.includes("2|1")) {
-    throw new Error("Concurrent append attempts did not produce exactly one successor without a fork: successes=" + appendSuccesses + " failures=" + appendFailures + " state=" + appendRaceState + " responses=" + concurrentAppends.map((result,index) => "attempt" + (index + 1) + ":HTTP " + result.response.status + ":" + result.body.slice(0,1600)).join(" || "));
-  }
-  console.log("[http-rpc-security] injected journey-start and checkout-event failures rolled back partial D1 writes; concurrent downstream appends produced one successor and no fork.");
+
 
   const invalidStockoutRouteKey = "10000000-0000-4000-8000-000000000023";
   const invalidStockoutRoute = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
