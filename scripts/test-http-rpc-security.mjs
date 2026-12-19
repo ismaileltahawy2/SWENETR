@@ -1150,7 +1150,7 @@ function isRejectedServerFunctionResult(result) {
   const plainHttpForbidden = status === 403
     && result?.okValue === undefined
     && typeof result?.body === "string"
-    && /^403 Forbidden(?:\\r?\\n|$)/.test(result.body);
+    && /^403 Forbidden(?:\r?\n|$)/.test(result.body);
   return Number.isInteger(status) && status >= 200 && status < 500
     && (plainHttpForbidden
       || result?.okValue?.s === 3
