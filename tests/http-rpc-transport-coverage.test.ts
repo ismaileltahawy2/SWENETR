@@ -257,12 +257,25 @@ test("HTTP/RPC authentication fixture states use exact D1 scalar comparisons", (
 });
 
 
-test("HTTP/RPC fulfillment response-loss replay compares strict D1 JSON state", () => {
-  const start = httpRpcHarness.indexOf("const fulfillmentReplayStateQuery =");
-  const end = httpRpcHarness.indexOf("\n  const fulfilledReplayFields", start);
-  const replay = httpRpcHarness.slice(start, end);
-  expect(start).toBeGreaterThanOrEqual(0);
-  expect(end).toBeGreaterThan(start);
+test("HTTP/RPC fulfillment response-loss replay verifies the upstream commit before strict D1 state comparison", () => {
+  const proxyStart = httpRpcHarness.indexOf("let fulfillmentUpstreamResponse = null;");
+  const queryStart = httpRpcHarness.indexOf("const fulfillmentReplayStateQuery =");
+  const replayEnd = httpRpcHarness.indexOf("\n  const fulfilledReplayFields", queryStart);
+  const proxy = httpRpcHarness.slice(proxyStart, queryStart);
+  const replay = httpRpcHarness.slice(queryStart, replayEnd);
+  expect(proxyStart).toBeGreaterThanOrEqual(0);
+  expect(queryStart).toBeGreaterThan(proxyStart);
+  expect(replayEnd).toBeGreaterThan(queryStart);
+  expect(proxy).toContain("fulfillmentUpstreamResponse = {");
+  expect(proxy).toContain("status: upstreamResponse.statusCode ?? 0");
+  expect(proxy).toContain("body: chunks.join(\"\")");
+  expect(proxy).toContain("upstreamResponse.on(\"end\"");
+  expect(proxy).toContain("upstream transport error:");
+  expect(replay).toContain("fulfillmentUpstreamWire = JSON.parse(fulfillmentUpstreamResponse?.body ?? \"\")");
+  expect(replay).toContain("isSuccessfulServerFunctionResult(fulfillmentUpstreamResult)");
+  expect(replay).toContain("Response-drop proxy did not observe a successful upstream fulfillment");
+  expect(replay).toContain("COALESCE((SELECT gross_minor FROM commission_allocations WHERE order_id=o.id),-1)");
+  expect(replay).toContain("COALESCE((SELECT currency FROM commission_allocations WHERE order_id=o.id),'missing')");
   expect(replay).toContain("const fulfilledStateBeforeValue = runD1ScalarState(fulfillmentReplayStateQuery);");
   expect(replay).toContain("const fulfilledStateAfterValue = runD1ScalarState(fulfillmentReplayStateQuery);");
   expect(replay).toContain("if (fulfilledStateBeforeValue !== fulfilledStateAfterValue)");
