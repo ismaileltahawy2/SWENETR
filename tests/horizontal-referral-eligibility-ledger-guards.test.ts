@@ -4,6 +4,55 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+const d1LocalHarness = readFileSync(new URL("../scripts/test-d1-local.sh", import.meta.url), "utf8");
+
+test("local D1 smoke requires both sides of the 0386 horizontal eligibility cursor", () => {
+  expect(d1LocalHarness).toContain("PERMANENT_HORIZONTAL_CURSOR_SQL");
+  expect(d1LocalHarness).toContain("PENDING_HORIZONTAL_CURSOR_SQL");
+  expect(d1LocalHarness).toContain("commission_pending_horizontal_referral_eligibility_decisions");
+  expect(d1LocalHarness).toContain("prior.entitlement_sequence=NEW.entitlement_sequence");
+  expect(d1LocalHarness).toContain("trg_pending_horizontal_eligibility_insert_guard");
+  expect(d1LocalHarness).toContain("trg_horizontal_referral_eligibility_decision_insert_guard");
+});
+
+test("D1 smoke verifies horizontal decisions keep the immutable closed route episode", () => {
+  const start = d1LocalHarness.indexOf("# Fulfillment and horizontal entitlement evidence remain bound");
+  const end = d1LocalHarness.indexOf("# 0395 reasserts stockout route eligibility", start);
+  const block = d1LocalHarness.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(block).toContain("ON route_episode.id=route.stockout_episode_id");
+  expect(block).toContain("NEW.stockout_episode_id IS (SELECT route_episode.id");
+  expect(block).toContain('grep -Fq "route_episode.status=\'open\'"');
+});
+
+test("0391 and 0394 preserve in-stock eligibility for legacy routes without inventing an episode", () => {
+  const files = [
+    "0391_bind_horizontal_eligibility_to_route_episode.sql",
+    "0394_reassert_stockout_route_episode_guards.sql",
+  ];
+  for (const file of files) {
+    const sql = readFileSync(join(migrationDirectory, file), "utf8");
+    const permanentStart = sql.indexOf("CREATE TRIGGER trg_horizontal_referral_eligibility_decision_insert_guard");
+    const permanentEnd = sql.indexOf("\nEND;", permanentStart);
+    const pendingStart = sql.indexOf("CREATE TRIGGER trg_pending_horizontal_eligibility_insert_guard");
+    const pendingEnd = sql.indexOf("\nEND;", pendingStart);
+    const permanent = sql.slice(permanentStart, permanentEnd + 5);
+    const pending = sql.slice(pendingStart, pendingEnd + 5);
+    expect(permanentStart).toBeGreaterThanOrEqual(0);
+    expect(permanentEnd).toBeGreaterThan(permanentStart);
+    expect(pendingStart).toBeGreaterThanOrEqual(0);
+    expect(pendingEnd).toBeGreaterThan(pendingStart);
+    expect(permanent).toContain("LEFT JOIN merchant_product_stockout_episodes route_episode");
+    expect(permanent).toContain("route.stockout_episode_id IS NULL AND route_episode.id IS NULL");
+    expect(permanent).toContain("NEW.stockout_episode_id IS NULL");
+    expect(permanent).toContain("SELECT route.stockout_episode_id");
+    expect(permanent).not.toContain("\n        JOIN merchant_product_stockout_episodes route_episode");
+    // Pending V4 decisions require the immutable route episode; only the
+    // permanent legacy/in-stock reader accepts a null episode binding.
+    expect(pending).toContain("JOIN merchant_product_stockout_episodes route_episode");
+  }
+});
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -295,6 +344,92 @@ test("explicit restock and a new episode restart the entitlement sequence at one
 
     expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND entitlement_sequence=1")
       .get(nextEpisode.id)).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+
+test("the permanent eligibility ledger continues the cursor consumed by pending-vault decisions", () => {
+  const db = createDatabase();
+  try {
+    db.exec("CREATE TABLE commission_pending_horizontal_referral_eligibility_decisions (id TEXT PRIMARY KEY, stockout_episode_id TEXT, eligible INTEGER NOT NULL, entitlement_sequence INTEGER)");
+    const episode = db.query(
+      "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
+    ).get() as {id:string};
+    db.query(
+      "INSERT INTO commission_pending_horizontal_referral_eligibility_decisions VALUES ('pending-first',?,1,1)",
+    ).run(episode.id);
+    db.exec(readFileSync(join(migrationDirectory, "0386_horizontal_referral_eligibility_cross_ledger_cursor.sql"), "utf8"));
+
+    const next = prepareDecision(db, {
+      orderId: "permanent-after-pending",
+      countBefore: 1,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 2,
+    });
+    insertDecision(db, next);
+
+    expect(db.query(
+      "SELECT entitlement_sequence,eligible FROM horizontal_referral_eligibility_decisions WHERE order_id='permanent-after-pending'",
+    ).get()).toEqual({entitlement_sequence:2,eligible:1});
+    expect(db.query(
+      "SELECT entitlement_sequence FROM commission_pending_horizontal_referral_eligibility_decisions WHERE id='pending-first'",
+    ).get()).toEqual({entitlement_sequence:1});
+  } finally {
+    db.close();
+  }
+});
+
+test("the permanent eligibility ledger rejects a duplicate pending-vault sequence", () => {
+  const db = createDatabase();
+  try {
+    db.exec("CREATE TABLE commission_pending_horizontal_referral_eligibility_decisions (id TEXT PRIMARY KEY, stockout_episode_id TEXT, eligible INTEGER NOT NULL, entitlement_sequence INTEGER)");
+    const episode = db.query(
+      "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
+    ).get() as {id:string};
+    db.query(
+      "INSERT INTO commission_pending_horizontal_referral_eligibility_decisions VALUES ('pending-first',?,1,2)",
+    ).run(episode.id);
+    db.exec(readFileSync(join(migrationDirectory, "0386_horizontal_referral_eligibility_cross_ledger_cursor.sql"), "utf8"));
+
+    const duplicate = prepareDecision(db, {
+      orderId: "permanent-duplicate-pending-sequence",
+      countBefore: 1,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 2,
+    });
+    expect(() => insertDecision(db, duplicate)).toThrow(/horizontal referral eligibility decision does not match current order/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=?",
+    ).get(episode.id)).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
+
+test("the permanent eligibility ledger rejects a snapshot with missing decision fields", () => {
+  const db = createDatabase();
+  try {
+    db.exec("CREATE TABLE commission_pending_horizontal_referral_eligibility_decisions (id TEXT PRIMARY KEY, stockout_episode_id TEXT, eligible INTEGER NOT NULL, entitlement_sequence INTEGER)");
+    db.exec(readFileSync(join(migrationDirectory, "0386_horizontal_referral_eligibility_cross_ledger_cursor.sql"), "utf8"));
+
+    const decision = prepareDecision(db, {
+      orderId: "permanent-missing-snapshot-fields",
+      countBefore: 0,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 1,
+    });
+    expect(() => insertDecision(db, { ...decision, snapshotJson: "{}" }))
+      .toThrow(/horizontal referral eligibility decision does not match current order/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE order_id='permanent-missing-snapshot-fields'",
+    ).get()).toEqual({count:0});
   } finally {
     db.close();
   }

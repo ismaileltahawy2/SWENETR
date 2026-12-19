@@ -16,13 +16,22 @@ import { reconcileHeldReferralSettlement } from "../src/lib/commerce/referral-se
 import { verifyReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-materialization-verifier";
 
 
-function createMigratedDatabase() {
+function createMigratedDatabase(throughMigration?: string) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  let reachedRequestedMigration = throughMigration === undefined;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
+    if (file === throughMigration) {
+      reachedRequestedMigration = true;
+      break;
+    }
+  }
+  if (!reachedRequestedMigration) {
+    db.close();
+    throw new Error(`Requested migration boundary was not found: ${throughMigration}`);
   }
   return db;
 }
@@ -907,7 +916,7 @@ test("V2 snapshot loader retains unverified state and never upgrades it to verif
 
 
 test("migration 0252 installs the append-only V2 held-component ledger and component balance view", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase("0252_referral_v2_vertical_held_component_ledger.sql");
   try {
     const table = db.query(
       "SELECT sql FROM sqlite_schema WHERE type='table' AND name=?",

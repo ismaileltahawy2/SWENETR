@@ -7,7 +7,7 @@ import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-
 
 type Statement = {
   bind(...values: unknown[]): Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
 };
 
 async function sha256Hex(value: string): Promise<string> {
@@ -20,9 +20,14 @@ function createEvidenceDb(options: {
   wrongRole?: boolean;
   wrongAllocation?: boolean;
   failQuery?: boolean;
+  failEnvelope?: boolean;
   insufficientSales?: boolean;
   omitEligibilityDecision?: boolean;
   wrongEligibilityProduct?: boolean;
+  routeEpisodeId?: string | null;
+  decisionEpisodeId?: string | null;
+  stockAtDecision?: number;
+  entitlementCountBefore?: number;
 } = {}): ReferralV3HorizontalMerchantDb {
   return {
     prepare(sql: string) {
@@ -34,20 +39,32 @@ function createEvidenceDb(options: {
         },
         async all<T>() {
           if (options.failQuery) throw new Error("simulated D1 read failure");
+          if (options.failEnvelope) return { success: false, results: [] };
           if (sql.includes("SELECT horizontal_referral_rule_version")) {
+            const routeEpisodeId = options.routeEpisodeId !== undefined ? options.routeEpisodeId : options.routePresent ? "episode-default" : null;
+            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : routeEpisodeId;
+            const stockAtDecision = options.stockAtDecision ?? 1;
+            const entitlementCountBefore = options.entitlementCountBefore ?? 0;
+            const priorFulfilledSales = options.insufficientSales ? 2 : 3;
+            const eligible = priorFulfilledSales >= 3 && entitlementCountBefore < 3
+              && (episodeId === null ? stockAtDecision > 0 : true);
+            const reason = priorFulfilledSales < 3 ? "insufficient_sales"
+              : entitlementCountBefore >= 3 && episodeId !== null ? "post_stockout_allowance_exhausted"
+                : episodeId !== null && stockAtDecision === 0
+                  ? "eligible_within_post_stockout_allowance" : "eligible_in_stock";
             const decisions = options.routePresent ? [{
               policyVersion: "horizontal-referral-eligibility-v1",
               merchantId: "merchant-a",
               hopIndex: 1,
               routeHopId: "hop-1",
               canonicalProductId: "canonical-product",
-              priorFulfilledSales: options.insufficientSales ? 2 : 3,
-              stockAtDecision: 1,
-              stockoutEpisodeId: null,
-              entitlementCountBefore: 0,
-              entitlementSequence: null,
-              eligible: !options.insufficientSales,
-              reason: options.insufficientSales ? "insufficient_sales" : "eligible_in_stock",
+              priorFulfilledSales,
+              stockAtDecision,
+              stockoutEpisodeId: episodeId,
+              entitlementCountBefore,
+              entitlementSequence: eligible && episodeId !== null ? entitlementCountBefore + 1 : null,
+              eligible,
+              reason,
             }] : [];
             const snapshot = JSON.stringify({
               policyVersion: "horizontal-referral-eligibility-v1",
@@ -55,30 +72,40 @@ function createEvidenceDb(options: {
               executingMerchantId: "merchant-executor",
               decisions,
             });
-            return { results: [{
+            return { success: true, results: [{
               horizontal_referral_rule_version: "horizontal-referral-eligibility-v1",
               horizontal_referral_eligibility_snapshot: snapshot,
               horizontal_referral_eligibility_snapshot_sha256: await sha256Hex(snapshot),
             }] as T[] };
           }
           if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
-            if (!options.routePresent || options.omitEligibilityDecision) return { results: [] };
-            const eligible = !options.insufficientSales;
+            if (!options.routePresent || options.omitEligibilityDecision) return { success: true, results: [] };
+            const routeEpisodeId = options.routeEpisodeId !== undefined ? options.routeEpisodeId : options.routePresent ? "episode-default" : null;
+            const episodeId = options.decisionEpisodeId !== undefined ? options.decisionEpisodeId : routeEpisodeId;
+            const stockAtDecision = options.stockAtDecision ?? 1;
+            const entitlementCountBefore = options.entitlementCountBefore ?? 0;
+            const priorFulfilledSales = options.insufficientSales ? 2 : 3;
+            const eligible = priorFulfilledSales >= 3 && entitlementCountBefore < 3
+              && (episodeId === null ? stockAtDecision > 0 : true);
+            const reason = priorFulfilledSales < 3 ? "insufficient_sales"
+              : entitlementCountBefore >= 3 && episodeId !== null ? "post_stockout_allowance_exhausted"
+                : episodeId !== null && stockAtDecision === 0
+                  ? "eligible_within_post_stockout_allowance" : "eligible_in_stock";
             const snap = {
               policyVersion: "horizontal-referral-eligibility-v1",
               merchantId: "merchant-a",
               hopIndex: 1,
               routeHopId: "hop-1",
               canonicalProductId: "canonical-product",
-              priorFulfilledSales: options.insufficientSales ? 2 : 3,
-              stockAtDecision: 1,
-              stockoutEpisodeId: null,
-              entitlementCountBefore: 0,
-              entitlementSequence: null,
+              priorFulfilledSales,
+              stockAtDecision,
+              stockoutEpisodeId: episodeId,
+              entitlementCountBefore,
+              entitlementSequence: eligible && episodeId !== null ? entitlementCountBefore + 1 : null,
               eligible,
-              reason: options.insufficientSales ? "insufficient_sales" : "eligible_in_stock",
+              reason,
             };
-            return { results: [{
+            return { success: true, results: [{
               id: "eligibility-decision-1",
               order_id: "order-fulfilled",
               allocation_id: "allocation-1",
@@ -86,11 +113,15 @@ function createEvidenceDb(options: {
               canonical_product_id: "canonical-product",
               route_hop_id: "hop-1",
               policy_version: "horizontal-referral-eligibility-v1",
-              prior_fulfilled_sales: options.insufficientSales ? 2 : 3,
-              stock_at_decision: 1,
-              stockout_episode_id: null,
-              entitlement_count_before: 0,
-              entitlement_sequence: null,
+              prior_fulfilled_sales: priorFulfilledSales,
+              stock_at_decision: stockAtDecision,
+              stockout_episode_id: episodeId,
+              route_stockout_episode_id: routeEpisodeId,
+              route_episode_id: routeEpisodeId,
+              route_episode_merchant_id: routeEpisodeId === null ? null : "merchant-a",
+              route_episode_canonical_product_id: routeEpisodeId === null ? null : "canonical-product",
+              entitlement_count_before: entitlementCountBefore,
+              entitlement_sequence: eligible && episodeId !== null ? entitlementCountBefore + 1 : null,
               eligible: eligible ? 1 : 0,
               reason: snap.reason,
               snapshot_json: JSON.stringify(snap),
@@ -100,11 +131,11 @@ function createEvidenceDb(options: {
           }
           const [allocationId, orderId, executingMerchantId] = values;
           if (allocationId !== "allocation-1" || orderId !== "order-fulfilled"
-            || executingMerchantId !== "merchant-executor") return { results: [] };
+            || executingMerchantId !== "merchant-executor") return { success: true, results: [] };
 
           if (!options.routePresent) {
             return {
-              results: [{
+              success: true, results: [{
                 orderId,
                 orderStatus: "fulfilled",
                 orderMerchantId: executingMerchantId,
@@ -167,7 +198,7 @@ function createEvidenceDb(options: {
           const sessionPathSnapshotJson = buildStockoutRouteJourneySnapshot("route-policy-v1", [hop]);
           const pathSnapshotSha256 = await sha256Hex(sessionPathSnapshotJson);
           return {
-            results: [{
+            success: true, results: [{
               orderId,
               orderStatus: "fulfilled",
               orderMerchantId: executingMerchantId,
@@ -312,4 +343,69 @@ test("horizontal eligibility snapshot for a different product remains unverified
   );
   expect(result.evidence.state).toBe("unverified");
   expect(result.recipientIdsInJourneyOrder).toEqual([]);
+});
+
+
+test("fulfilled V3 evidence remains bound to its closed route episode after a later restock", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({
+      routePresent: true,
+      routeEpisodeId: "episode-1-closed",
+      stockAtDecision: 0,
+      entitlementCountBefore: 1,
+    }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
+  expect(result.evidence.beneficiaryIds).toEqual(["merchant-a"]);
+});
+
+test("fulfilled V3 evidence preserves an in-stock legacy route without inventing an episode", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({
+      routePresent: true,
+      routeEpisodeId: null,
+      stockAtDecision: 1,
+    }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.evidence.authoritativeComplete).toBe(true);
+  expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
+  expect(result.evidence.beneficiaryIds).toEqual(["merchant-a"]);
+});
+
+test("fulfilled V3 evidence rejects a decision episode that differs from its exact route episode", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({
+      routePresent: true,
+      routeEpisodeId: "episode-route",
+      decisionEpisodeId: "episode-substituted",
+      stockAtDecision: 0,
+      entitlementCountBefore: 1,
+    }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.recipientIdsInJourneyOrder).toEqual([]);
+  expect(result.evidence.beneficiaryIds).toEqual([]);
+});
+
+test("failed D1 result envelopes cannot verify an absent horizontal route", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({ failEnvelope: true }),
+    "order-fulfilled",
+    "allocation-1",
+    "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.evidence.snapshotDigest).toBeNull();
 });

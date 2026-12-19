@@ -53,6 +53,13 @@ function HumanAgentApprovalsPage() {
     setNotifications(inbox.notifications);
     const nextTaskReviews = taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : [];
     setTaskReviews(nextTaskReviews);
+    if (taskReviewInbox.status !== "available") {
+      setError(taskReviewInbox.status === "conflict"
+        ? "تعذر تحميل قائمة المهام المعزولة بسبب تعارض مؤقت في القراءة."
+        : taskReviewInbox.status === "not_authorized"
+          ? "لا تتوفر صلاحية مراجعة المهام المعزولة لهذا الحساب."
+          : "تعذر تحميل قائمة المهام المعزولة بسبب طلب غير صالح.");
+    }
     if (selectedTaskReviewId && !nextTaskReviews.some((item) => item.task_id === selectedTaskReviewId)) {
       setSelectedTaskReviewId(null);
       setTaskReviewDetail(null);
@@ -71,7 +78,9 @@ function HumanAgentApprovalsPage() {
     try {
       const result = await readMyAgentTaskReviewDetail({ data: { taskId } });
       if (result.status !== "available") {
-        setError("لم تعد تفاصيل هذه المهمة متاحة ضمن صلاحيات المراجعة الحالية.");
+        setError(result.status === "conflict"
+          ? "تعذر تحميل تفاصيل المهمة بسبب تعارض مؤقت في القراءة."
+          : "لم تعد تفاصيل هذه المهمة متاحة ضمن صلاحيات المراجعة الحالية.");
         return;
       }
       setTaskReviewDetail(result.detail);
@@ -103,6 +112,13 @@ function HumanAgentApprovalsPage() {
           setItems(result.items);
           setNotifications(inbox.notifications);
           setTaskReviews(taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : []);
+          if (taskReviewInbox.status !== "available") {
+            setError(taskReviewInbox.status === "conflict"
+              ? "تعذر تحميل قائمة المهام المعزولة بسبب تعارض مؤقت في القراءة."
+              : taskReviewInbox.status === "not_authorized"
+                ? "لا تتوفر صلاحية مراجعة المهام المعزولة لهذا الحساب."
+                : "تعذر تحميل قائمة المهام المعزولة بسبب طلب غير صالح.");
+          }
         }
       })
       .catch(() => {

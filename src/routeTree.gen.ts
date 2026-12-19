@@ -9,6 +9,10 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as AgentApprovalsRouteImport } from './routes/agent-approvals'
+import { Route as AgentsRouteImport } from './routes/agents'
+import { Route as DeveloperRouteImport } from './routes/developer'
 import { Route as SuggestionsRouteImport } from './routes/suggestions'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
@@ -65,6 +69,26 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentApprovalsRoute = AgentApprovalsRouteImport.update({
+  id: '/agent-approvals',
+  path: '/agent-approvals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsRoute = AgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeveloperRoute = DeveloperRouteImport.update({
+  id: '/developer',
+  path: '/developer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -74,9 +98,13 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/account': typeof AccountRoute
+  '/agent-approvals': typeof AgentApprovalsRoute
+  '/agents': typeof AgentsRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/developer': typeof DeveloperRoute
   '/login': typeof LoginRoute
   '/policies': typeof PoliciesRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -86,9 +114,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/account': typeof AccountRoute
+  '/agent-approvals': typeof AgentApprovalsRoute
+  '/agents': typeof AgentsRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/developer': typeof DeveloperRoute
   '/login': typeof LoginRoute
   '/policies': typeof PoliciesRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -99,9 +131,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/account': typeof AccountRoute
+  '/agent-approvals': typeof AgentApprovalsRoute
+  '/agents': typeof AgentsRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/developer': typeof DeveloperRoute
   '/login': typeof LoginRoute
   '/policies': typeof PoliciesRoute
   '/robots.txt': typeof RobotsDottxtRoute
@@ -113,9 +149,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/account'
+    | '/agent-approvals'
+    | '/agents'
     | '/app'
     | '/contact'
     | '/dashboard'
+    | '/developer'
     | '/login'
     | '/policies'
     | '/robots.txt'
@@ -125,9 +165,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/account'
+    | '/agent-approvals'
+    | '/agents'
     | '/app'
     | '/contact'
     | '/dashboard'
+    | '/developer'
     | '/login'
     | '/policies'
     | '/robots.txt'
@@ -137,9 +181,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/account'
+    | '/agent-approvals'
+    | '/agents'
     | '/app'
     | '/contact'
     | '/dashboard'
+    | '/developer'
     | '/login'
     | '/policies'
     | '/robots.txt'
@@ -150,9 +198,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AccountRoute: typeof AccountRoute
+  AgentApprovalsRoute: typeof AgentApprovalsRoute
+  AgentsRoute: typeof AgentsRoute
   AppRoute: typeof AppRoute
   ContactRoute: typeof ContactRoute
   DashboardRoute: typeof DashboardRoute
+  DeveloperRoute: typeof DeveloperRoute
   LoginRoute: typeof LoginRoute
   PoliciesRoute: typeof PoliciesRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
@@ -211,6 +263,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent-approvals': {
+      id: '/agent-approvals'
+      path: '/agent-approvals'
+      fullPath: '/agent-approvals'
+      preLoaderRoute: typeof AgentApprovalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents': {
+      id: '/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/developer': {
+      id: '/developer'
+      path: '/developer'
+      fullPath: '/developer'
+      preLoaderRoute: typeof DeveloperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app': {
       id: '/app'
       path: '/app'
@@ -238,9 +318,13 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AccountRoute: AccountRoute,
+  AgentApprovalsRoute: AgentApprovalsRoute,
+  AgentsRoute: AgentsRoute,
   AppRoute: AppRoute,
   ContactRoute: ContactRoute,
   DashboardRoute: DashboardRoute,
+  DeveloperRoute: DeveloperRoute,
   LoginRoute: LoginRoute,
   PoliciesRoute: PoliciesRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,

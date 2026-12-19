@@ -1,0 +1,39 @@
+name: Verify SWENETR D1 backup and restore
+
+on:
+  push:
+    branches:
+      - integration/issue-202-218-architecture-20261203
+    paths:
+      - 'scripts/test-d1-backup-restore.sh'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swenetr-d1-backup-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup-restore:
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
+    # Still held: source review is incomplete; do not treat skipped runs as verification.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate backup/restore harness syntax
+        run: bash -n scripts/test-d1-backup-restore.sh
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.5"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: D1 backup and restore rehearsal
+        run: bun run test:d1:backup-restore

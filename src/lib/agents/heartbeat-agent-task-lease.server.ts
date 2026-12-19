@@ -60,6 +60,7 @@ export async function heartbeatAgentTaskLease(
     !Number.isSafeInteger(input.extensionSeconds) || input.extensionSeconds < 15 || input.extensionSeconds > 300
   ) return { status: "invalid_request" };
 
+  try {
   const now = Math.floor(Date.now()/1000);
   const tokenHash = await sha256Hex(input.leaseToken);
   const row = await db.prepare(
@@ -155,9 +156,13 @@ export async function heartbeatAgentTaskLease(
     ).bind(eventId,input.taskId,input.workloadId,detailsHash,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now,expiresAt),
   ]);
-  if (batch.some(result => result.success !== true) ||
+  if (!Array.isArray(batch) || batch.length !== 2 ||
+      batch.some(result => result.success !== true) ||
       batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
   return { status: "extended", expiresAtEpochSeconds: expiresAt };
+  } catch {
+    return { status: "rejected" };
+  }
 }

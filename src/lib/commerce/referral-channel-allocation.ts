@@ -1,6 +1,6 @@
 export const REFERRAL_CHANNEL_RULE_VERSION_V1 = "referral-channel-v1-fixed-10-10";
 export const REFERRAL_CHANNEL_RULE_VERSION_V2 = "referral-channel-v2-full-share-to-sole-verified-path";
-/** Current owner-approved rule: transfer an authoritatively absent broad-path pool to the sole remaining mechanism. */
+/** Historical V3 compatibility rule only. New V4 settlements keep vertical and horizontal pools independent and route each absent pool to its own Budget Surplus line. */
 export const REFERRAL_CHANNEL_RULE_VERSION_V3 = "referral-channel-v3-sole-available-mechanism-transfer";
 
 /** Order-bound policy versions distinguish the historical single-tree/channel fallback from the final dual-tree independent pools. */
@@ -264,10 +264,11 @@ export function resolveReferralSubpathTahawyShares(
     };
   }
   const merchantShareTahawy = mechanismPoolTahawy / 2n;
+  const customerShareTahawy = mechanismPoolTahawy / 2n;
   return {
     merchantShareTahawy,
-    customerShareTahawy: mechanismPoolTahawy - merchantShareTahawy,
-    surplusTahawy: 0n,
+    customerShareTahawy,
+    surplusTahawy: mechanismPoolTahawy - merchantShareTahawy - customerShareTahawy,
     heldTahawy: 0n,
   };
 }

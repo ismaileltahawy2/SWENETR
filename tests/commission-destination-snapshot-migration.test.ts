@@ -13,6 +13,9 @@ import { buildPendingDestinationLedgerStatements } from "../src/lib/commerce/com
 const migration = readFileSync(join(import.meta.dir, "../migrations/0280_commission_destination_policy_snapshot.sql"), "utf8");
 const ledgerMigration = readFileSync(join(import.meta.dir, "../migrations/0281_pending_destination_and_budget_surplus_ledgers.sql"), "utf8");
 const currencySnapshotMigration = readFileSync(join(import.meta.dir, "../migrations/0282_currency_definition_precision_snapshots.sql"), "utf8");
+const destinationPoolWeightsMigration = readFileSync(join(import.meta.dir, "../migrations/0340_enforce_commission_destination_pool_weights.sql"), "utf8");
+const destinationPoolWeightsTieBreakMigration = readFileSync(join(import.meta.dir, "../migrations/0341_fix_horizontal_destination_pool_tie_break.sql"), "utf8");
+const destinationPoolWeightsRemainderRankMigration = readFileSync(join(import.meta.dir, "../migrations/0360_correct_destination_pool_remainder_rank.sql"), "utf8");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 function setup() {
@@ -28,15 +31,7 @@ function setup() {
       currency TEXT NOT NULL DEFAULT 'EGP'
     );
     CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, event_type TEXT NOT NULL);
-    CREATE TABLE budget_surplus_entries (
-      id TEXT PRIMARY KEY,
-      allocation_id TEXT,
-      bucket_key TEXT,
-      amount_minor INTEGER,
-      currency TEXT,
-      reason TEXT,
-      idempotency_key TEXT
-    );
+    CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY);
     CREATE TABLE commission_pending_vault (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL UNIQUE,
@@ -46,6 +41,9 @@ function setup() {
   `);
   db.exec(migration);
   db.exec(ledgerMigration);
+  db.exec(destinationPoolWeightsMigration);
+  db.exec(destinationPoolWeightsTieBreakMigration);
+  db.exec(destinationPoolWeightsRemainderRankMigration);
   // This focused legacy destination-ledger fixture predates migration 0282;
   // add only the columns needed to exercise the updated writer contract.
   db.exec(`
@@ -75,9 +73,9 @@ function makePlan() {
   });
 }
 
-function makeSurplusPlan() {
+function makeSurplusPlan(commissionMinor = 1000) {
   return buildCommissionDestinationPlanV2({
-    commissionMinor: 1000, sellerMerchantId: "seller", customerId: "customer",
+    commissionMinor, sellerMerchantId: "seller", customerId: "customer",
     associationMerchantIds: [], associationState: "verified_absent",
     verticalMerchant: { state: "verified_absent", recipients: [] },
     verticalCustomer: { state: "verified_absent", recipients: [] },
@@ -105,10 +103,66 @@ function insertApprovedVault(db: Database, orderId: string, vaultId: string, pla
     },
   });
   db.query("INSERT INTO commission_pending_vault (id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status) VALUES (?,?,?,?,?,?,?)")
-    .run(vaultId,orderId,1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
+    .run(vaultId,orderId,plan.commissionMinor,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending");
   return { planSha256, evidenceSha256 };
 }
 
+
+test("migration 0360 matches the planner's deterministic largest-remainder 50/10/20/20 split for every minor-unit remainder class", () => {
+  const db = setup();
+  try {
+    // The four percentage remainders repeat every 100 minor units. Exercising
+    // one full cycle covers every largest-remainder ordering and tie-break.
+    for (let amount = 1; amount <= 100; amount++) {
+      const orderId = "small-commission-order-" + amount;
+      const vaultId = "small-commission-vault-" + amount;
+      db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+        .run(orderId,"seller","customer",orderId + "-key",COMMISSION_DESTINATION_POLICY_V2);
+      const plan = makeSurplusPlan(amount);
+      insertApprovedVault(db,orderId,vaultId,plan);
+      expect(db.query("SELECT commission_total_minor FROM commission_pending_vault WHERE id=?").get(vaultId))
+        .toEqual({ commission_total_minor: amount });
+    }
+    const eightMinorPlan = makeSurplusPlan(8);
+    expect(eightMinorPlan.projectShareMinor).toBe(4);
+    expect(eightMinorPlan.associationPoolMinor).toBe(1);
+    expect(eightMinorPlan.verticalPoolMinor).toBe(2);
+    expect(eightMinorPlan.horizontalPoolMinor).toBe(1);
+    const threeMinorPlan = makeSurplusPlan(3);
+    expect(threeMinorPlan.projectShareMinor).toBe(1);
+    expect(threeMinorPlan.associationPoolMinor).toBe(0);
+    expect(threeMinorPlan.verticalPoolMinor).toBe(1);
+    expect(threeMinorPlan.horizontalPoolMinor).toBe(1);
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0360 rejects a conserved destination plan with policy-invalid component weights", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO orders (id,merchant_id,customer_user_id,idempotency_key,commission_snapshot_required,commission_destination_policy_version) VALUES (?,?,?,?,1,?)")
+      .run("misweighted-order","seller","customer","misweighted-order-key",COMMISSION_DESTINATION_POLICY_V2);
+    const valid = makeSurplusPlan();
+    const malformed = {
+      ...valid,
+      projectShareMinor: valid.projectShareMinor + 1,
+      associationPoolMinor: valid.associationPoolMinor - 1,
+      lines: valid.lines.map((line) => line.sourceComponent === "project"
+        ? { ...line, amountMinor: line.amountMinor + 1 }
+        : line.sourceComponent === "association"
+          ? { ...line, amountMinor: line.amountMinor - 1 }
+          : line),
+    };
+    expect(malformed.totalAccountedMinor).toBe(malformed.commissionMinor);
+    expect(malformed.lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(malformed.commissionMinor);
+    expect(() => insertApprovedVault(db,"misweighted-order","misweighted-vault",malformed))
+      .toThrow(/component pools do not match the approved 50\/10\/20\/20 policy/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
 
 test("migration 0282 binds pending destination currency precision to both the immutable order and vault snapshots", () => {
   const trigger = currencySnapshotMigration.split("CREATE TRIGGER trg_pending_destination_currency_precision_insert_guard")[1]?.split("CREATE TRIGGER")[0] ?? "";
@@ -273,7 +327,7 @@ test("migration 0280 rejects a plan whose line totals do not conserve the order 
       id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
     ) VALUES (?,?,?,?,?,?,?)`).run(
       "bad-vault","bad-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
-    )).toThrow(/complete conserved V2 destination plan/);
+    )).toThrow(/pending vault destination plan totals do not conserve commission/);
   } finally {
     db.close();
   }
@@ -331,7 +385,7 @@ test("migration 0280 rejects beneficiaries absent from the immutable evidence en
       id,order_id,commission_total_minor,payload_json,destination_policy_version,destination_plan_sha256,destination_plan_status
     ) VALUES (?,?,?,?,?,?,?)`).run(
       "evidence-vault","evidence-order",1000,payload,COMMISSION_DESTINATION_POLICY_V2,planSha256,"snapshot_approved_pending",
-    )).toThrow(/complete conserved V2 destination plan/);
+    )).toThrow(/vertical merchant reward lacks exact ancestry evidence/);
   } finally {
     db.close();
   }
@@ -386,7 +440,7 @@ test("migration 0281 rejects pending-surplus rows that do not exactly reconcile 
       vaultId: "reconcile-surplus-vault", orderId: "reconcile-surplus-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
     }) as Array<{ run(): unknown }>;
-    for (const statement of statements) statement.run();
+    for (const statement of statements.slice(0, -1)) statement.run();
 
     const source = db.query("SELECT * FROM commission_pending_budget_surplus_entries ORDER BY id LIMIT 1")
       .get() as Record<string, unknown>;
@@ -417,7 +471,7 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
     const plan = makeSurplusPlan();
     const { planSha256, evidenceSha256 } = insertApprovedVault(db,"missing-surplus-mirror-order","missing-surplus-mirror-vault",plan);
     const captured: Array<{ sql: string; values: unknown[] }> = [];
-    buildPendingDestinationLedgerStatements({
+    const statements = buildPendingDestinationLedgerStatements({
       db: {
         prepare(sql: string) {
           return { bind(...values: unknown[]) { return { run: () => captured.push({ sql, values }) }; } };
@@ -425,7 +479,8 @@ test("migration 0281 refuses to commit a plan when any pending Budget Surplus mi
       },
       vaultId: "missing-surplus-mirror-vault", orderId: "missing-surplus-mirror-order", currency: "EGP", currencyMinorUnitPrecision: 2, currencyDefinitionVersionId: "egp-owner-approved-v1",
       plan, planSha256, evidenceSha256,
-    });
+    }) as Array<{ run(): unknown }>;
+    for (const statement of statements) statement.run();
 
     for (const statement of captured.filter((item) =>
       item.sql.includes("INSERT INTO commission_pending_destination_lines"))) {
@@ -515,8 +570,8 @@ test("migration 0281 records equal-split minor-unit remainders as separate Budge
       { recipient_id: "route-b", amount_minor: 66 },
       { recipient_id: "route-c", amount_minor: 66 },
     ]);
-    expect(db.query("SELECT COUNT(*) AS count,SUM(amount_minor) AS amount FROM budget_surplus_entries").get())
-      .toEqual({ count: 0, amount: null });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }

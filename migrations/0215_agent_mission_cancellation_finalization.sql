@@ -31,102 +31,13 @@ WHEN NEW.status='finalized'
  )
 BEGIN SELECT RAISE(ABORT,'quiescence case can be finalized only by its exact finalization record'); END;
 
+-- D1-safe bridge: keep mission finalization fail-closed until 0333 installs
+-- individually bounded guards for snapshot, authority, source revision and quiescence.
 CREATE TRIGGER trg_agent_cancellation_finalization_insert_guard
 BEFORE INSERT ON agent_mission_cancellation_finalizations
-WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
- OR NOT EXISTS (
-  SELECT 1
-  FROM agent_mission_cancellation_quiescence_cases c
-  JOIN agent_mission_cancellation_quiescence_snapshots s
-    ON s.case_id=c.case_id AND s.evidence_version=c.current_evidence_version
-  JOIN agent_mission_cancellation_execution_fences f ON f.fence_id=c.fence_id
-  JOIN agent_mission_cancellation_decisions d ON d.decision_id=c.decision_id
-  JOIN agent_mission_cancellation_requests r ON r.request_id=c.request_id
-  JOIN agent_mission_cancellation_source_revisions rev ON rev.mission_id=c.mission_id
-  JOIN agent_missions m ON m.mission_id=c.mission_id
-  WHERE c.case_id=NEW.case_id AND c.status='ready_for_finalization'
-    AND c.current_evidence_version=NEW.evidence_version
-    AND c.current_evidence_sha256=NEW.snapshot_sha256
-    AND c.current_source_revision=NEW.source_revision
-    AND s.snapshot_id=NEW.snapshot_id AND s.snapshot_sha256=NEW.snapshot_sha256
-    AND s.source_revision=NEW.source_revision AND s.classification='quiescent'
-    AND json_extract(s.snapshot_json,'$.schemaVersion')='mission-cancellation-quiescence.v1'
-    AND json_extract(s.snapshot_json,'$.sourceRevision')=NEW.source_revision
-    AND json_extract(s.snapshot_json,'$.mission.mission_id')=NEW.mission_id
-    AND json_extract(s.snapshot_json,'$.decision.decision_id')=NEW.decision_id
-    AND json_extract(s.snapshot_json,'$.fence.fence_id')=NEW.fence_id
-    AND rev.source_revision=NEW.source_revision
-    AND f.fence_id=NEW.fence_id AND f.decision_id=NEW.decision_id
-    AND f.request_id=NEW.request_id AND f.mission_id=NEW.mission_id
-    AND f.tenant_id=NEW.tenant_id
-    AND d.decision_id=NEW.decision_id AND d.request_id=NEW.request_id
-    AND d.decision='approved' AND d.request_sha256=f.request_sha256
-    AND r.request_id=NEW.request_id AND r.tenant_id=NEW.tenant_id
-    AND r.plan_sha256=f.plan_sha256
-    AND m.mission_id=NEW.mission_id AND m.tenant_id=NEW.tenant_id
-    AND m.plan_sha256=f.plan_sha256 AND m.status=NEW.mission_from_status
-    AND m.status NOT IN ('succeeded','failed','cancelled','abstained')
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_tasks t WHERE t.mission_id=m.mission_id
-        AND t.tenant_id<>m.tenant_id
-    )
-    AND EXISTS (SELECT 1 FROM agent_tasks t WHERE t.mission_id=m.mission_id)
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_tasks t WHERE t.mission_id=m.mission_id
-        AND t.status NOT IN ('succeeded','failed','denied','expired','cancelled','abstained',
-                             'queued','policy_checked','dispatched')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_task_leases l JOIN agent_tasks t ON t.task_id=l.task_id
-      WHERE t.mission_id=m.mission_id AND l.released_at_epoch_seconds IS NULL
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_effect_execution_attempts a
-      JOIN agent_effect_intents e ON e.effect_id=a.effect_id
-      JOIN agent_tasks t ON t.task_id=e.task_id
-      WHERE t.mission_id=m.mission_id AND a.status IN ('started','outcome_unknown')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id
-      WHERE t.mission_id=m.mission_id AND e.status IN ('executing','outcome_unknown')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id
-      WHERE t.mission_id=m.mission_id AND e.status='committed'
-        AND NOT EXISTS (
-          SELECT 1 FROM agent_effect_execution_attempts a
-          JOIN agent_effect_verification_evidence v ON v.attempt_id=a.attempt_id
-          WHERE a.effect_id=e.effect_id AND a.status='committed'
-            AND a.effect_sha256=e.effect_sha256 AND a.payload_sha256=e.payload_sha256
-            AND a.committed_external_reference=e.committed_external_reference
-            AND a.outcome_sha256=e.outcome_sha256
-            AND v.effect_id=e.effect_id AND v.verdict='confirmed_applied'
-            AND v.effect_sha256=e.effect_sha256 AND v.payload_sha256=e.payload_sha256
-            AND v.external_reference=e.committed_external_reference
-        )
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_effect_execution_attempts a
-      JOIN agent_effect_intents e ON e.effect_id=a.effect_id
-      JOIN agent_tasks t ON t.task_id=e.task_id
-      WHERE t.mission_id=m.mission_id
-        AND (e.status<>'committed' OR a.status<>'committed')
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM agent_effect_verification_evidence v
-      JOIN agent_effect_execution_attempts a ON a.attempt_id=v.attempt_id
-      JOIN agent_effect_intents e ON e.effect_id=a.effect_id
-      JOIN agent_tasks t ON t.task_id=e.task_id
-      WHERE t.mission_id=m.mission_id
-        AND (v.effect_id<>e.effect_id OR v.effect_sha256<>e.effect_sha256
-          OR v.payload_sha256<>e.payload_sha256 OR v.verdict<>'confirmed_applied'
-          OR v.external_reference<>e.committed_external_reference)
-    )
- )
 BEGIN
-  SELECT RAISE(ABORT,'mission cancellation finalization requires the exact current quiescent snapshot and no active or unknown work');
+  SELECT RAISE(ABORT,'mission cancellation finalization is held until D1-bounded quiescence and authority proofs are installed');
 END;
-
 CREATE TRIGGER trg_agent_cancellation_finalization_apply
 AFTER INSERT ON agent_mission_cancellation_finalizations
 BEGIN

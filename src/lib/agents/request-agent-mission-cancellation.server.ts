@@ -40,7 +40,7 @@ const canonical = (value: unknown): string => {
   return "{" + Object.keys(object).sort().map(k => JSON.stringify(k)+":"+canonical(object[k])).join(",") + "}";
 };
 
-export async function requestAgentMissionCancellation(
+async function requestAgentMissionCancellationInternal(
   db: D1Database,
   requester: VerifiedCancellationRequester,
   input: RequestAgentMissionCancellationInput,
@@ -116,7 +116,8 @@ export async function requestAgentMissionCancellation(
       WHERE t.mission_id=? ORDER BY v.attempt_id,v.created_at_epoch_seconds,v.verification_id`).bind(input.missionId),
     db.prepare(`SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id=? AND tenant_id=? LIMIT 1`).bind(input.missionId,requester.tenantId),
   ]);
-  if (reads.some(r => r.success !== true)) return { status: "conflict" };
+  if (!Array.isArray(reads) || reads.length !== 8 ||
+      reads.some(r => r.success !== true || !Array.isArray(r.results))) return { status: "conflict" };
   const mission = (reads[0].results?.[0] ?? null) as DbRow | null;
   const sourceRevisionRow = (reads[7].results?.[0] ?? null) as {source_revision?:unknown} | null;
   if (!sourceRevisionRow || !Number.isSafeInteger(Number(sourceRevisionRow.source_revision)) || Number(sourceRevisionRow.source_revision)<0) return { status: "conflict" };
@@ -125,6 +126,8 @@ export async function requestAgentMissionCancellation(
   if (mission.requester_principal_type !== requester.principalType ||
       mission.requester_principal_id !== requester.principalId ||
       mission.tenant_id !== requester.tenantId) return { status: "not_authorized" };
+  const taskRows = reads[1].results as DbRow[];
+  if (taskRows.some(task => task.tenant_id !== requester.tenantId)) return { status: "conflict" };
   if (["succeeded","failed","cancelled","abstained"].includes(String(mission.status))) {
     return { status: "conflict" };
   }
@@ -171,9 +174,23 @@ export async function requestAgentMissionCancellation(
         createdAt,sourceRevision,input.missionId,requester.tenantId,requester.principalType,
         requester.principalId,String(mission.plan_sha256),Number(mission.updated_at_epoch_seconds),
         input.missionId,requester.tenantId,sourceRevision,input.missionId,(reads[1].results ?? []).length).run();
-    if ((result.meta?.changes ?? 0) !== 1) return { status: "conflict" };
+    if (result.success !== true || (result.meta?.changes ?? 0) !== 1) return { status: "conflict" };
   } catch {
     return { status: "conflict" };
   }
   return { status:"requested",requestId,requestSha256,taskSnapshotSha256 };
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function requestAgentMissionCancellation(
+  db: D1Database,
+  requester: VerifiedCancellationRequester,
+  input: RequestAgentMissionCancellationInput,
+): Promise<RequestAgentMissionCancellationResult> {
+  try {
+    return await requestAgentMissionCancellationInternal(db,requester,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+

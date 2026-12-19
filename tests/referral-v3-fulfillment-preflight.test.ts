@@ -7,7 +7,7 @@ import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-
 
 type Statement = {
   bind(...values: unknown[]): Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+  all<T>(): Promise<{ success: boolean; results?: T[] }>;
   first<T>(): Promise<T | null>;
 };
 
@@ -18,6 +18,7 @@ function createPreflightDb(options: {
   edgeForRole?: "merchant" | "customer" | null;
   legacyEdge?: boolean;
   failQuery?: boolean;
+  failEnvelope?: boolean;
   routePresent?: boolean;
 } = {}): ReferralV3FulfillmentPreflightDb {
   const order = {
@@ -37,8 +38,9 @@ function createPreflightDb(options: {
         },
         async all<T>() {
           if (options.failQuery) throw new Error("simulated D1 read failure");
+          if (options.failEnvelope) return { success: false, results: [] };
           if (sql.includes("SELECT id,merchant_id,customer_user_id,status FROM orders")) {
-            return { results: [order] as T[] };
+            return { success: true, results: [order] as T[] };
           }
           if (sql.includes("SELECT id FROM orders WHERE id=? AND status=?")) {
             const role = values[2];
@@ -46,20 +48,20 @@ function createPreflightDb(options: {
             const matches = role === "merchant"
               ? subject === order.merchant_id
               : subject === order.customer_user_id;
-            return { results: matches ? [{ id: order.id }] as T[] : [] };
+            return { success: true, results: matches ? [{ id: order.id }] as T[] : [] };
           }
           if (sql.includes("SELECT id,role FROM users WHERE id=?")) {
             const id = values[0];
             const role = id === "merchant-executor"
               ? options.merchantRole ?? "merchant"
               : options.customerRole ?? "customer";
-            return { results: [{ id, role }] as T[] };
+            return { success: true, results: [{ id, role }] as T[] };
           }
           if (sql.includes("SELECT e.id,e.parent_user_id")) {
             const role = options.edgeForRole;
             if (role && values[0] === (role === "merchant" ? order.merchant_id : order.customer_user_id)) {
               return {
-                results: [{
+                success: true, results: [{
                   id: "edge-unverified",
                   parent_user_id: "parent-user",
                   child_user_id: values[0],
@@ -72,7 +74,7 @@ function createPreflightDb(options: {
                 }] as T[],
               };
             }
-            return { results: [] };
+            return { success: true, results: [] };
           }
           if (sql.includes("FROM orders o") && sql.includes("stockout_route_chain_sessions")) {
             if (options.routePresent) {
@@ -91,7 +93,7 @@ function createPreflightDb(options: {
               const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pathSnapshotJson));
               const pathSnapshotSha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
               return {
-                results: [{
+                success: true, results: [{
                   orderId: order.id,
                   orderStatus: "accepted",
                   orderMerchantId: order.merchant_id,
@@ -105,6 +107,7 @@ function createPreflightDb(options: {
                   journeyEventCount: 2,
                   resolvedEventId: "event-resolved",
                   orderPendingEventId: "event-order-pending",
+                  orderPendingEventJourneyId: "journey-route",
                   journeyId: "journey-route",
                   sessionOrderId: order.id,
                   sessionStatus: "order_pending",
@@ -122,6 +125,8 @@ function createPreflightDb(options: {
                   hopId: "hop-a-b",
                   hopIndex: 1,
                   routeId: "route-a-b",
+                  persistedRouteId: "route-a-b",
+                  stockoutEpisodeId: null,
                   predecessorHopId: null,
                   originalProductId: "product-origin",
                   originalMerchantId: "merchant-a",
@@ -136,7 +141,7 @@ function createPreflightDb(options: {
               };
             }
             return {
-              results: [{
+              success: true, results: [{
                 orderId: order.id,
                 orderStatus: "accepted",
                 orderMerchantId: order.merchant_id,
@@ -150,6 +155,7 @@ function createPreflightDb(options: {
                 journeyEventCount: 0,
                 resolvedEventId: null,
                 orderPendingEventId: null,
+                orderPendingEventJourneyId: null,
                 journeyId: null,
                 sessionOrderId: null,
                 sessionStatus: null,
@@ -167,6 +173,8 @@ function createPreflightDb(options: {
                 hopId: null,
                 hopIndex: null,
                 routeId: null,
+                persistedRouteId: null,
+                stockoutEpisodeId: null,
                 predecessorHopId: null,
                 originalProductId: null,
                 originalMerchantId: null,
@@ -290,4 +298,13 @@ test("legacy referral edges without role-at-creation snapshots remain unverified
   expect(result.status).toBe("unverified");
   if (result.status !== "unverified") throw new Error("expected legacy role provenance to remain unverified");
   expect(result.verticalCustomer?.evidence.state).toBe("unverified");
+});
+
+
+test("accepted-order preflight rejects unsuccessful D1 envelopes", async () => {
+  const result = await loadReferralV3FulfillmentPreflight(
+    createPreflightDb({ failEnvelope: true }),
+    "order-accepted",
+  );
+  expect(result.status).toBe("order_unavailable");
 });

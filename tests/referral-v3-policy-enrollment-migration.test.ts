@@ -114,7 +114,7 @@ function insertEvidenceSnapshot(db: Database, options: { includeHorizontalCustom
           evidenceIds: ["hm-query"], beneficiaryIds: ["merchant-b"],
           snapshotDigest: "f".repeat(64), authoritativeComplete: true,
         }
-      : absentPath(orderId, "merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm-query"),
+      : absentPath(orderId, "merchant-a", "stockout_route_order_intents.accepted_order_preflight", "hm-query"),
   };
   if (options.includeHorizontalCustomer) evidence.horizontalCustomer = evidence.horizontalMerchant;
   if (options.malformedUnverified) {

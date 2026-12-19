@@ -96,6 +96,7 @@ export async function authorizeAgentCapability(
   db: D1Database,
   principal: VerifiedAgentWorkload,
   request: AgentCapabilityAuthorizationRequest,
+  nowEpochSecondsProvider: () => number = () => Math.floor(Date.now() / 1000),
 ): Promise<AgentAuthorizationResult> {
   if (
     !principal ||
@@ -109,7 +110,7 @@ export async function authorizeAgentCapability(
   ) {
     return denied("grant_missing");
   }
-  const nowEpochSeconds = Math.floor(Date.now() / 1000);
+  const nowEpochSeconds = nowEpochSecondsProvider();
 
   const [workload, capability] = await Promise.all([
     db.prepare(
@@ -131,7 +132,7 @@ export async function authorizeAgentCapability(
       outcome: "capability_not_registered",
     });
     const payloadHash = await sha256Hex(details);
-    await db.prepare(
+    const audit = await db.prepare(
       "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES (?,'agent',?,'agent.policy_denied','capability',?,?,?, ?,?)",
     ).bind(
       uuid(),
@@ -142,6 +143,9 @@ export async function authorizeAgentCapability(
       request.idempotencyKey + ":audit",
       nowEpochSeconds,
     ).run();
+    if (audit.success !== true || (audit.meta?.changes ?? 0) !== 1) {
+      throw new Error("Capability denial audit was not confirmed by D1.");
+    }
     return denied("capability_not_registered");
   }
 
@@ -153,7 +157,7 @@ export async function authorizeAgentCapability(
       outcome: "principal_inactive",
     });
     const payloadHash = await sha256Hex(details);
-    await db.prepare(
+    const audit = await db.prepare(
       "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES (?,'agent',?,'agent.policy_denied','capability',?,?,?, ?,?)",
     ).bind(
       uuid(),
@@ -164,6 +168,9 @@ export async function authorizeAgentCapability(
       request.idempotencyKey + ":audit",
       nowEpochSeconds,
     ).run();
+    if (audit.success !== true || (audit.meta?.changes ?? 0) !== 1) {
+      throw new Error("Inactive workload denial audit was not confirmed by D1.");
+    }
     return {
       status: "deny",
       reason: "principal_inactive",
@@ -273,7 +280,7 @@ export async function authorizeAgentCapability(
   const payloadHash = await sha256Hex(detailsJson);
   const auditIdempotencyKey = request.idempotencyKey + ":audit";
 
-  await db.batch([
+  const persisted = await db.batch([
     db.prepare(
       "INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES (?,'agent',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).bind(
@@ -306,6 +313,10 @@ export async function authorizeAgentCapability(
       nowEpochSeconds,
     ),
   ]);
+  if (!Array.isArray(persisted) || persisted.length !== 2 ||
+      persisted.some(write => write.success !== true || (write.meta?.changes ?? 0) !== 1)) {
+    throw new Error("Agent policy decision and audit persistence were not confirmed by D1.");
+  }
 
   return result;
 }

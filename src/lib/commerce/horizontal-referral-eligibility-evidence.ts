@@ -12,7 +12,7 @@ export type HorizontalReferralEligibilityDb = {
   prepare(sql: string): {
     bind(...values: unknown[]): {
       first<T>(): Promise<T | null>;
-      all<T>(): Promise<{ results: T[] }>;
+      all<T>(): Promise<{ success: boolean; results: T[] }>;
     };
   };
 };
@@ -24,7 +24,7 @@ export type HorizontalReferralEligibilityDecision = {
   canonicalProductId: string;
   priorFulfilledSales: number;
   stockAtDecision: number;
-  stockoutEpisodeId: string | null;
+  stockoutEpisodeId: string;
   entitlementCountBefore: number;
   entitlementSequence: number | null;
   eligible: boolean;
@@ -35,7 +35,10 @@ export type HorizontalReferralEligibilityDecision = {
 export type ReferralChannelAvailabilityEvidence = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
+  /** Combined route, horizontal, and vertical ancestry completeness for legacy callers. */
   evidenceVerified: boolean;
+  /** Horizontal route/eligibility evidence only; never downgrade it for vertical ancestry failure. */
+  horizontalReferralEvidenceVerified: boolean;
   routeValid: boolean;
   horizontalReferralRuleVersion: string;
   horizontalReferralEligibilitySnapshotJson: string | null;
@@ -56,7 +59,7 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
   executingMerchantId: string;
   expectedJourneyStatus: "order_pending" | "fulfilled";
   allocationId?: string;
-  journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string }>;
+  journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string; stockoutEpisodeId: string | null }>;
   referrers: ReturnType<typeof deriveHorizontalRouteReferrers>;
 }): Promise<{
   transactionAvailable: boolean;
@@ -132,18 +135,24 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         throw new Error("horizontal eligibility snapshot header mismatch");
       }
       const rows = await input.db.prepare(
-        `SELECT decision.*,hop.hop_index
+        `SELECT decision.*,hop.hop_index,route.stockout_episode_id AS route_stockout_episode_id
          FROM horizontal_referral_eligibility_decisions decision
          JOIN stockout_route_chain_hops hop ON hop.id=decision.route_hop_id
+         JOIN stockout_referral_routes route ON route.id=hop.route_id
+           AND route.original_merchant_id=decision.merchant_id
+           AND route.canonical_product_id=decision.canonical_product_id
          WHERE decision.order_id=? AND decision.allocation_id=?
          ORDER BY hop.hop_index ASC`,
       ).bind(input.order.id,input.allocationId).all<{
         id:string;order_id:string;allocation_id:string;merchant_id:string;canonical_product_id:string;
         route_hop_id:string;policy_version:string;prior_fulfilled_sales:number;stock_at_decision:number;
-        stockout_episode_id:string|null;entitlement_count_before:number;entitlement_sequence:number|null;
+        stockout_episode_id:string|null;route_stockout_episode_id:string|null;entitlement_count_before:number;entitlement_sequence:number|null;
         eligible:number;reason:HorizontalReferralEligibilityReason;snapshot_json:string;idempotency_key:string;
         hop_index:number;
       }>();
+      if (rows.success !== true || !Array.isArray(rows.results)) {
+        throw new Error("horizontal eligibility decision read was not confirmed");
+      }
       if (rows.results.length !== parsed.decisions.length) throw new Error("horizontal eligibility decision row count mismatch");
       const decisions: HorizontalReferralEligibilityDecision[] = [];
       for (let index=0; index<rows.results.length; index+=1) {
@@ -151,6 +160,8 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
         const snapshotDecision=parsed.decisions[index];
         const referrer=input.referrers[index];
         if (row.merchant_id!==referrer.merchantId || row.hop_index!==referrer.hopIndex
+          || row.stockout_episode_id===null || row.route_stockout_episode_id===null
+          || row.stockout_episode_id!==row.route_stockout_episode_id
           || row.route_hop_id!==snapshotDecision.routeHopId
           || row.snapshot_json!==JSON.stringify(snapshotDecision)
           || snapshotDecision.merchantId!==row.merchant_id
@@ -239,49 +250,63 @@ export async function resolveHorizontalReferralEligibilityEvidence(input: {
   let evidence: Array<{
     merchantId:string;
     eligibility:{
-      stock:number;confirmedFulfilledSalesForExactProduct:number;stockoutEpisodeActive:boolean;
-      postStockoutEntitlementsInCurrentEpisode:number;productIdentityVerified:boolean;exactCanonicalProductMatch:boolean;
+      stock:number;confirmedFulfilledSalesForExactProduct:number;stockoutEpisodeBound:boolean;
+      postStockoutEntitlementsInRouteEpisode:number;productIdentityVerified:boolean;exactCanonicalProductMatch:boolean;
     };
-    priorFulfilledSales:number;stockAtDecision:number;stockoutEpisodeId:string|null;entitlementCountBefore:number;
+    priorFulfilledSales:number;stockAtDecision:number;stockoutEpisodeId:string;entitlementCountBefore:number;
   }>;
   try {
     evidence=await Promise.all(input.referrers.map(async(referrer)=>{
+    const routeHop=input.journeyHops[referrer.hopIndex-1];
+    if (!routeHop || routeHop.originalMerchantId!==referrer.merchantId
+      || typeof routeHop.stockoutEpisodeId!=="string" || !routeHop.stockoutEpisodeId.trim()) {
+      throw new Error("horizontal eligibility route is missing its immutable stockout episode");
+    }
     const state=await input.db.prepare(
       `SELECT
         (SELECT COUNT(*) FROM orders completed
          WHERE completed.merchant_id=? AND completed.canonical_product_id=? AND completed.status='fulfilled') AS prior_fulfilled_sales,
         (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
          WHERE inventory.owner_id=? AND inventory.canonical_product_id=? AND inventory.deleted_at IS NULL) AS stock_at_decision,
-        (SELECT episode.id FROM merchant_product_stockout_episodes episode
-         WHERE episode.merchant_id=? AND episode.canonical_product_id=? AND episode.status='open' LIMIT 1) AS stockout_episode_id`,
-    ).bind(referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId)
-      .first<{prior_fulfilled_sales:number;stock_at_decision:number;stockout_episode_id:string|null}>();
-    const stockoutEpisodeId=state?.stockout_episode_id ?? null;
-    const entitlementCount=stockoutEpisodeId
-      ? await input.db.prepare(
-          "SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) + (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) AS count",
-        ).bind(stockoutEpisodeId,stockoutEpisodeId).first<{count:number}>()
-      : {count:0};
-    if (!state || !Number.isSafeInteger(state.prior_fulfilled_sales) || state.prior_fulfilled_sales < 0
-      || !Number.isSafeInteger(state.stock_at_decision) || state.stock_at_decision < 0
-      || !Number.isSafeInteger(entitlementCount?.count ?? 0)
-      || (entitlementCount?.count ?? 0) < 0 || (entitlementCount?.count ?? 0) > 3) {
-      throw new Error("horizontal eligibility source state is incomplete or outside safe bounds");
+        route_episode.id AS route_episode_id,
+        route_episode.id AS stockout_episode_id
+       FROM merchant_product_stockout_episodes route_episode
+       WHERE route_episode.id=? AND route_episode.merchant_id=?
+         AND route_episode.canonical_product_id=?`,
+    ).bind(referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId,
+      routeHop.stockoutEpisodeId,referrer.merchantId,canonicalProductId)
+      .first<{prior_fulfilled_sales:number;stock_at_decision:number;route_episode_id:string;stockout_episode_id:string}>();
+    if (!state || state.route_episode_id!==routeHop.stockoutEpisodeId) {
+      throw new Error("horizontal eligibility episode does not match its immutable route");
+    }
+    // The immutable route episode owns this entitlement cursor even after closure.
+    // Never substitute a newer open episode when a pending order settles later.
+    const stockoutEpisodeId=state.stockout_episode_id;
+    if (!Number.isSafeInteger(state.prior_fulfilled_sales) || state.prior_fulfilled_sales < 0
+      || !Number.isSafeInteger(state.stock_at_decision) || state.stock_at_decision < 0) {
+      throw new Error("horizontal eligibility route source state is incomplete or outside safe bounds");
+    }
+    const entitlementCount=await input.db.prepare(
+      "SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) + (SELECT COUNT(*) FROM commission_pending_horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL) AS count",
+    ).bind(stockoutEpisodeId,stockoutEpisodeId).first<{count:number}>();
+    if (!entitlementCount || !Number.isSafeInteger(entitlementCount.count)
+      || entitlementCount.count < 0 || entitlementCount.count > 3) {
+      throw new Error("horizontal eligibility episode cursor is incomplete or outside safe bounds");
     }
     return {
       merchantId:referrer.merchantId,
       eligibility:{
         stock:state.stock_at_decision,
         confirmedFulfilledSalesForExactProduct:state.prior_fulfilled_sales,
-        stockoutEpisodeActive:stockoutEpisodeId!==null,
-        postStockoutEntitlementsInCurrentEpisode:entitlementCount?.count ?? 0,
+        stockoutEpisodeBound:true,
+        postStockoutEntitlementsInRouteEpisode:entitlementCount.count,
         productIdentityVerified:true,
         exactCanonicalProductMatch:true,
       },
       priorFulfilledSales:state.prior_fulfilled_sales,
       stockAtDecision:state.stock_at_decision,
       stockoutEpisodeId,
-      entitlementCountBefore:entitlementCount?.count ?? 0,
+      entitlementCountBefore:entitlementCount.count,
     };
     }));
   } catch {

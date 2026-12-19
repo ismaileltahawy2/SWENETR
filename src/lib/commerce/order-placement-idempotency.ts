@@ -2,6 +2,7 @@ export type OrderPlacementRequestIdentity = {
   productId: string;
   customerName: string;
   phone: string;
+  customerEmail: string | null;
   address: string;
   quantity: number;
   referralCode: string | null;
@@ -14,6 +15,7 @@ export type StoredOrderPlacementIdentity = {
   product_id: string;
   customer_name: string;
   customer_phone: string;
+  customer_email: string | null;
   delivery_address: string;
   quantity: number;
   referral_code: string | null;
@@ -34,10 +36,11 @@ export function matchesOrderPlacementRequest(
   return stored.product_id === request.productId
     && stored.customer_name === request.customerName
     && stored.customer_phone === request.phone
+    && stored.customer_email === request.customerEmail
     && stored.delivery_address === request.address
     && stored.quantity === request.quantity
     && stored.referral_code === request.referralCode
     && stored.customer_user_id === request.customerUserId
     && stored.stockout_route_id === request.stockoutRouteId
-    && (request.stockoutJourneyId === null || stored.stockout_journey_id === request.stockoutJourneyId);
+    && stored.stockout_journey_id === request.stockoutJourneyId;
 }

@@ -100,7 +100,7 @@ async function makeEvidence(): Promise<ReferralV3FulfillmentEvidenceSnapshot> {
     ),
     horizontalMerchant: verifiedAbsent(
       "merchant-a",
-      "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      "stockout_route_order_intents.accepted_order_preflight",
       "route-absence-query",
       "c".repeat(64),
     ),

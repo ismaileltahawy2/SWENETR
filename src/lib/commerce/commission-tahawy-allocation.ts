@@ -58,6 +58,9 @@ function assertRecipients(
   vertical: boolean,
   excludedIds: ReadonlySet<string>,
 ): void {
+  if (!["verified_present", "verified_absent", "unverified"].includes(state)) {
+    throw new TypeError(label + " evidence state is invalid");
+  }
   const ids = recipients.map((recipient) => recipient.id);
   if (new Set(ids).size !== ids.length
     || ids.some((id) => typeof id !== "string" || !id || id.trim() !== id || excludedIds.has(id))) {
@@ -157,15 +160,26 @@ export function planCommissionTahawyEntitlements(input: {
   assertRecipients(evidence.verticalMerchant.state,evidence.verticalMerchant.recipients,"vertical merchant",true,excluded);
   assertRecipients(evidence.verticalCustomer.state,evidence.verticalCustomer.recipients,"vertical customer",true,excluded);
   assertRecipients(evidence.horizontalMerchant.state,evidence.horizontalMerchant.recipients,"horizontal merchant",false,excluded);
-  const associationIds = evidence.associationState === "verified_present"
+  if (!["verified_present", "verified_absent", "unverified"].includes(evidence.associationState)) {
+    throw new TypeError("association evidence state is invalid");
+  }
+  if (!Array.isArray(evidence.associationMerchantIds)
+    || evidence.associationMerchantIds.some((id) => typeof id !== "string" || !id || id.trim() !== id)) {
+    throw new TypeError("association candidates must be non-empty trimmed merchant identities");
+  }
+  if (evidence.associationState !== "verified_present" && evidence.associationMerchantIds.length > 0) {
+    throw new TypeError("non-present association evidence cannot carry beneficiary candidates");
+  }
+  const associationCandidates = evidence.associationState === "verified_present"
     ? [...new Set(evidence.associationMerchantIds)].sort()
     : [];
-  if (associationIds.some((id) => typeof id !== "string" || !id || id.trim() !== id || excluded.has(id))) {
-    throw new TypeError("association recipients must be unique verified merchant identities excluding order principals");
+  if (evidence.associationState === "verified_present" && associationCandidates.length === 0) {
+    throw new TypeError("verified association presence requires source candidates");
   }
-  if (evidence.associationState === "verified_present" && associationIds.length === 0) {
-    throw new TypeError("verified association presence requires eligible merchants");
-  }
+  // The seller and buyer are transaction principals, never commission
+  // beneficiaries. If they are the only verified candidates, the pool falls
+  // through to Budget Surplus rather than failing fulfillment or rewarding them.
+  const associationIds = associationCandidates.filter((id) => !excluded.has(id));
   if (evidence.associationState === "verified_absent" && evidence.associationMerchantIds.length > 0) {
     throw new TypeError("verified absence cannot carry association candidates");
   }
@@ -192,13 +206,19 @@ export function planCommissionTahawyEntitlements(input: {
   );
   if (vertical.heldTahawy > 0n) {
     lines.push(line("vertical","vertical_merchant",null,"held","evidence_unverified",vertical.heldTahawy));
-  } else if (vertical.surplusTahawy > 0n) {
-    lines.push(line("vertical","budget_surplus",null,"budget_surplus","verified_absent",vertical.surplusTahawy));
+  } else if (evidence.verticalMerchant.state === "verified_absent"
+    && evidence.verticalCustomer.state === "verified_absent") {
+    if (vertical.surplusTahawy > 0n) {
+      lines.push(line("vertical","budget_surplus",null,"budget_surplus","verified_absent",vertical.surplusTahawy));
+    }
   } else {
     lines.push(
       ...weightedVerticalLines("vertical","vertical_merchant",evidence.verticalMerchant.recipients,vertical.merchantShareTahawy,evidence.treeWeightingRuleVersion),
       ...weightedVerticalLines("vertical","vertical_customer",evidence.verticalCustomer.recipients,vertical.customerShareTahawy,evidence.treeWeightingRuleVersion),
     );
+    if (vertical.surplusTahawy > 0n) {
+      lines.push(line("vertical","budget_surplus",null,"budget_surplus","fractional_remainder",vertical.surplusTahawy));
+    }
   }
 
   if (evidence.horizontalMerchant.state === "unverified") {

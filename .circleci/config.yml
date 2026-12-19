@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   verify:
     environment:
-      BUN_VERSION: "1.4.4"
+      BUN_VERSION: "1.4.5"
     docker:
       - image: cimg/node:22.14
     working_directory: ~/project
@@ -41,6 +41,18 @@ jobs:
             bun run test
           when: always
       - run:
+          name: FNF package test suite
+          command: bun run --cwd packages/fnf test
+          when: always
+      - run:
+          name: FNF React package test suite
+          command: bun run --cwd packages/fnf-react test
+          when: always
+      - run:
+          name: Quanta package test suite
+          command: bun run --cwd packages/quanta test
+          when: always
+      - run:
           name: Local Wrangler D1 full migration smoke test
           command: bun run test:d1:local
           when: always
@@ -71,4 +83,10 @@ jobs:
 workflows:
   build-and-test:
     jobs:
-      - verify
+      # Keep the verification gate visibly pending; do not mark an unrun suite
+      # successful merely because the workflow was skipped during source review.
+      - source-review-hold:
+          type: approval
+      - verify:
+          requires:
+            - source-review-hold

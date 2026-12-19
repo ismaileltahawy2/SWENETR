@@ -42,7 +42,7 @@ const digest=async(value:string):Promise<string>=>{
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 };
 
-export async function finalizeAgentMissionCancellation(
+async function finalizeAgentMissionCancellationInternal(
   db:D1Database,
   finalizer:VerifiedMissionCancellationFinalizer,
   input:FinalizeAgentMissionCancellationInput,
@@ -129,8 +129,12 @@ export async function finalizeAgentMissionCancellation(
       .bind(finalizationId,caseRow.mission_status,input.evidenceVersion,input.snapshotSha256,
         finalizationSha256,input.idempotencyKey,now,input.caseId,finalizer.tenantId,
         input.evidenceVersion,input.snapshotSha256,caseRow.snapshot_id).run();
-    if((result.meta?.changes??0)!==1) return {status:"stale_evidence"};
-  }catch{
+    if(result.success!==true || (result.meta?.changes??0)!==1) return {status:"stale_evidence"};
+  }catch(error){
+    // Keep the public result fail-closed while retaining the database's static
+    // constraint/trigger reason in CI logs for exact migration diagnosis.
+    console.error("mission cancellation finalization insert rejected",
+      error instanceof Error ? error.message : "unknown database error");
     return {status:"conflict"};
   }
 
@@ -147,3 +151,17 @@ export async function finalizeAgentMissionCancellation(
   return {status:"finalized",finalizationId,missionId:caseRow.mission_id,
     caseId:caseRow.case_id,snapshotSha256:input.snapshotSha256};
 }
+
+/** Public fail-closed boundary for D1, cryptographic and persistence failures. */
+export async function finalizeAgentMissionCancellation(
+  db:D1Database,
+  finalizer:VerifiedMissionCancellationFinalizer,
+  input:FinalizeAgentMissionCancellationInput,
+): Promise<FinalizeAgentMissionCancellationResult> {
+  try {
+    return await finalizeAgentMissionCancellationInternal(db,finalizer,input);
+  } catch {
+    return {status:"conflict"};
+  }
+}
+

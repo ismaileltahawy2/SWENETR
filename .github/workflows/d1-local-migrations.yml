@@ -1,0 +1,43 @@
+name: Verify SWENETR local D1 migrations
+
+on:
+  push:
+    branches:
+      - integration/issue-202-218-architecture-20261203
+    paths:
+      - '.github/workflows/**'
+      - 'tests/**'
+      - 'src/lib/commerce/**'
+      - 'src/lib/api/**'
+      - 'package.json'
+      - 'bun.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swenetr-d1-local-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-migrations:
+    if: false # Hold verification until the comprehensive source and fixture review is closed.
+    # Still held: source review is incomplete; do not treat skipped runs as verification.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate local D1 harness syntax
+        run: bash -n scripts/test-d1-local.sh
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Confirm Bun version
+        run: test "$(bun --version)" = "1.4.5"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Local D1 migration smoke test
+        run: bun run test:d1:local

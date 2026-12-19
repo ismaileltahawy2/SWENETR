@@ -1,4 +1,315 @@
+# Current controlling work order — full-backlog closure reset, 2026-12-12
+
+This checkpoint supersedes earlier priority queues and branch-status statements wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. This document remains the sole active dependency-ordered work queue; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
+
+## Current audit checkpoint — 2026-12-12
+
+- Active integration branch: `integration/issue-202-218-architecture-20261203`; exact current head `3fd11da15f8335962c788e02ee1e299731e10f86`. PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PRs #202/#218 remain preserved Draft/open histories; PRs #240/#241 remain separate Draft/open correction branches. No merge, rebase, retarget, cherry-pick, force-push or branch deletion is approved.
+- Exact tree inventory at the current head: 1,874 paths / 1,736 files / 138 directories; 371 numbered SQL migrations through 0386; 305 files in `tests/` (303 `.test.ts`); 177 Markdown files in `docs/`; 396 in `src/`; 427 in `packages/`; 18 in `scripts/`; seven GitHub Actions workflows.
+- Latest source corrections include terminal stockout replacement-listing restock classification; the migration 0378 orphan identity trigger removal and real canonical event-ledger fixture correction; partial-cancellation pre-batch failure assertions; and the read-only V4 journal audit expansion to scan table references even when projection row identity fields are malformed, with regression coverage for those rows; the audit now also rejects referral journal candidates with unsupported unit-domain discriminators; migration 0386 now rejects missing horizontal-eligibility snapshot fields with null-safe comparisons; route and eligibility evidence readers now fail closed on unsuccessful D1 result envelopes.
+- Focused static inspection of REPLACE guards 0372–0375, 0377–0380 and 0382–0384 compared their predicates with the known unique conflict keys in the corresponding stockout, cancellation, pending-finance, canonical-ledger, order/product, association, canonical identity and user tables. No specific missing conflict key was established in that pass. This does not establish complete schema-wide coverage or runtime behavior.
+- **Verification hold:** all nine GitHub Actions job guards remain active across seven workflows. No Bun tests, lint, typecheck, build, D1 replay/rollback/backup, Worker/HTTP-RPC or Android acceptance is claimed for the current head. The latest source/test commits are authored regression changes, not executed evidence. The current source/test baseline is `3fd11da15f8335962c788e02ee1e299731e10f86`; subsequent commits in this update are documentation-only. Do not remove no-test guards or start verification until the comprehensive static review is closed and the owner explicitly authorizes the verification phase.
+- The current static review remains open. `main` remains a historical/incomplete branch and is not the active development baseline. Do not use it to overwrite or reset the integration line.
+- No production D1 migration, deployment, commission activation/collection, funding, promotion, reserve release, settlement, payout, wallet transfer, FX write or publication is authorized.
+
+
+This checkpoint supersedes earlier priority queues and branch-status statements wherever they conflict. It does not authorize new product scope, a new branch, a new migration path, a merge, deployment or any production financial operation. This document remains the sole active dependency-ordered work queue; the Master Plan remains the vision, the Execution Register the cumulative evidence ledger, Error Triage the defect index, and the Knowledge Base Index the source/navigation authority.
+
+## Current audit checkpoint — 2026-12-09
+
+- Active integration branch: `integration/issue-202-218-architecture-20261203`; PR #238 remains Draft/open/unmerged against `fix/shared-commission-payer-split-20261124`. PR #202 and #218 remain preserved Draft/open histories; no merge, rebase, retarget, cherry-pick, force-push or branch deletion is approved.
+- Latest inspected review baseline: `bddd7794d6f353e4a57880d70a3a95137048f8aa`. This is a source/documentation review checkpoint, not an accepted build or tested release.
+- Exact tree inventory: 1,778 paths / 1,640 files / 138 directories; 333 numbered SQL migrations through 0348; 252 files in `tests/`; 391 in `src/`; 427 in `packages/`; 18 in `scripts/`; seven GitHub Actions workflows. The recursive tree was not truncated.
+- Source corrections since the earlier checkpoint: migrations 0341–0344 enforce deterministic 50/10/20/20 tie ranking and exact TAHAWY cancellation/activation arithmetic; 0345/0346 preserve immutable guest-order email/phone snapshots; 0347/0348 implement challenge/evidence and exhausted-attempt guards. The guest claim server handlers and bilingual account flow exist, but delivery provider configuration and D1/Worker runtime acceptance remain open. Order idempotency binds the email and merchant dashboard redacts it.
+- Additional static cleanups: the adaptation scanner now distinguishes executable imports of the legacy commerce facade from plain-text export-surface contract checks; unrelated copied Budget Surplus helpers were removed from the FX API module. Neither change has been tested or built.
+- **Verification hold:** all nine GitHub Actions job guards across seven workflow files are active with `if: false # [NO-TESTS-HOLD]`. The earlier source workflow failed at the adaptation scan false positive; the scanner correction followed. The earlier Android ARM64 run failed during Bun 1.4.5 download (curl exit 56) before dependencies or checks. Neither is a product test result. CircleCI excludes this branch; its green status context is not accepted. No Bun tests, lint, typecheck, build, D1 replay/rollback/backup, Worker/HTTP-RPC, production build or Android acceptance is claimed.
+- The current comprehensive static review is still in progress. Do not remove the no-test guards or start verification until all identified source, route, migration, workflow and documentation defects are reconciled and the owner explicitly authorizes the verification phase.
+- `main` remains a historical/incomplete branch and is not the active development baseline. Do not use it to overwrite or reset the integration line.
+
+## Current source-review disposition
+
+- Migration 0341 corrects a false rejection in the 0340 horizontal pool tie predicate. The independent pool conservation guard continued to reject over-allocation; the defect was that a valid 50/10/20/20 allocation could be rejected when vertical and horizontal remainders tied. For an 8-minor-unit commission the expected components are project 4 / Association 1 / vertical 2 / horizontal 1.
+- Migration 0342 binds remaining and incremental-cancelled v3 TAHAWY buyer shares to exact 1.25% of their own gross values, using decimal-text recursive arithmetic; old non-v3 NULL-version adjustments remain compatible.
+- Migrations 0343/0344 bind every existing-order 0-to-1 gate activation to exact 1.25% TAHAWY buyer and seller shares, the conserved 2.50% total, and the exact supported payer-rule version.
+- The default-closed order gate update guards were statically rechecked. Commission snapshots cannot be added through UPDATE while `commission_snapshot_required=0`; only the validated one-way activation path is permitted.
+- Order placement reads the launch switch only from the protected Worker binding. The client flag is compared against that value to reject stale pages; the storefront's public status endpoint reads the same binding with `Cache-Control: private, no-store`, and the UI gates its preview on that result.
+- V4 referral source pools remain independent. A missing horizontal path routes only to horizontal Budget Surplus; a verified absent vertical side may transfer only within the vertical two-sided mechanism; unverified evidence remains held. Association remains distinct from TAHAWY and excludes both transaction principals.
+- The integrated gate fixture now extracts the order-gate trigger section from migration 0316, validates both slice boundaries and the V5 insert guard, uses `commission_basis_minor=0` as the modern OFF sentinel, and composes 0339 with 0343/0344. A separate focused fixture also executes the real 0316 basis-default trigger and proves modern idempotent OFF rows keep zero while legacy non-idempotent rows initialize to gross. Its isolated 0332-only fixture is explicitly labelled as testing only the idempotency-scoped basis predicate, not full migration replay.
+- The HTTP/RPC route rejection fixture now compares journey hop and event counts as well as inventory, order, intent and journey status, so a write hidden behind an unchanged `resolved` status is also detected. The merchant rejection case also sends a spoofed customer principal; buyer identity must come from the authenticated session, not request fields.
+- These are source and authored-regression findings only. None of the new tests or migrations has been executed.
+- **P0 — owner decision resolved; guest-order claim source implementation added, runtime acceptance open.** The owner selected option 2 on 2026-12-09: retain guest checkout and permit later account linking only after proof of ownership of the phone number or email recorded on the order. Migrations 0345/0346 preserve immutable contact snapshots; migration 0347 adds expiring challenge rows, append-only claim evidence and a guarded one-way `customer_user_id: NULL -> customer ID` transition. `guest-order-claim.functions.ts` implements authenticated customer issuance/verification, and the bilingual `/account` screen exposes the request/verification workflow without accepting the contact value from the user with HMAC digests (including rate-limit keys), an eight-digit CSPRNG code, expiry, five-attempt ceiling, IP/account/order/destination rate limits, resend cooldown, prior-challenge invalidation, one-active-challenge-per-order index, same-user cooldown recovery, generic issuance acknowledgement and an internal delivery service binding. The optional `GUEST_ORDER_CLAIM_DELIVERY` service binding and `SWENETR_GUEST_ORDER_CLAIM_PEPPER` secret fail closed when absent. No real provider is configured. `tests/guest-order-claim-contract.test.ts` now contains static source assertions and an isolated SQLite migration-trigger fixture, but neither has been executed; the migration and handlers remain unverified. Verify D1 `batch()`/`changes()` behavior, trigger adversarial cases, provider acceptance semantics and HTTP/RPC transport before enabling delivery. Fulfillment still rejects NULL customer identity; keep the provider binding absent until these gates pass.
+
+**User-directed verification rule:** Keep Bun, D1, HTTP/RPC, Worker, build and Android verification held while known source/fixture corrections remain. Do not start or rerun verification merely because a workflow was triggered; only re-enable it after source corrections are complete and the user explicitly authorizes the final verification. All skipped checks remain unaccepted.
+
+## Strict execution order — close existing work before any expansion
+
+### Repository hygiene checkpoint — 2026-12-07
+
+- Replaced the inherited template instructions in root `AGENTS.md` with SWENETR-specific source authority, financial invariants, migration safety, testing and release rules.
+- Reorganized 29 superseded policy, planning, audit and historical report documents under `docs/archive/historical/`. Their former paths are small compatibility pointers; the original contents remain preserved. The cumulative daily log is preserved separately and its active path is now a concise status dashboard.
+- Added archive navigation and updated the Knowledge Base Index, archive register, README and this work queue to distinguish current authority from history.
+- Closed only empty test-placeholder issues #221 and #222 as `not_planned`. All substantive PRs/issues remain open pending exact branch ancestry, file-diff and dependency review; no bulk closure was performed.
+- No code, test, SQL migration, production data, financial ledger, source branch or product route was deleted or altered by this cleanup.
+
+### P0 — restore one exact, trustworthy integration baseline
+
+1. Keep the existing integration branch as the sole active reconciliation line. Preserve #202 and #218 source history and #238 integration history. Do not branch, merge, rebase, retarget, cherry-pick or bulk-close PRs as a substitute for file-level review.
+2. Finish the mission-cancellation revision-domain repair. Migration 0214's post-fence quiescence counter is `agent_mission_cancellation_source_revisions`; migration 0216's request-creation race counter is `agent_mission_cancellation_request_source_revisions`. They are intentionally separate. The short-lived incorrect revision-counter change has been removed; migration 0337 in the current tree is the separate pending-commission-vault insert-guard migration and does not own either revision counter. Keep the regression tests that exercise different values in both counters and prove the finalization guard binds only to the quiescence counter.
+3. Run the focused mission-cancellation tests first, then the complete `bun test tests/*.test.ts` suite on the exact source/test SHA. Acceptance requires **zero failures**, not a raised timeout, skipped file, test deletion, relaxed trigger or altered expected value. Then run FNF, FNF React and Quanta package tests.
+4. Run UI contract, adaptation contract, lint and TypeScript checks on the same SHA. Record step-by-step logs and exact commit identity.
+
+### P0 — complete migration and database acceptance
+
+5. Static filename/trigger review is now recorded for all eight repeated-prefix groups (0116, 0117, 0118, 0119, 0122, 0123, 0218, 0268): the material same-name transitions are lexical and explicit (0118→0119 notification-scope replacement; 0122 Association eligibility replacement; 0123 referral reserve-cap and stockout route guard replacements; 0218 z-retirement bridge before 0335 bounded guards). The active tree has 332 numbered migrations through 0347. Complete the remaining full migration-lineage and runtime audit without renaming/backfilling historical migrations or inferring omissions from prefix gaps. Preserve the archived 0300 artifact and active 0252 held-component origin.
+6. Prove clean D1 replay, populated legacy upgrade, second-apply idempotency, exact `d1_migrations` ledger equality, `PRAGMA foreign_key_check`, effective indexes/tables/triggers/views, append-only guards and rollback behavior. Run interrupted-migration recovery and backup/restore rehearsals. The Bun SQLite compatibility helper is not D1 evidence.
+7. Keep the D1 harness local-only. Confirm the exact Wrangler config and prove there are no remote/preview writes. No production D1 migration is part of this queue.
+
+### P0 — Android and hosted runtime acceptance
+
+8. Complete the full DroidRunner/Termux verification on the same exact SHA: install locked dependencies using the Android-supported flags, UI/adaptation checks, lint, typecheck, every test, and the local D1 harness. Require exit code 0 and preserve the raw report. Do not treat the open Issue #215, pending runner, CircleCI alone, or prior SHA results as device acceptance.
+9. Complete Worker build, server-function transport, currency-precision runtime, HTTP/RPC security, and production build. Where actual D1/Worker behavior or concurrency is not exercised by the existing pipeline, run isolated disposable D1/Worker integration and browser E2E; source and SQLite-only tests cannot substitute.
+
+### P1 — complete already-built commerce and financial domains
+
+10. Commerce lifecycle: verify authenticated role boundaries, seller-approved price snapshots, order idempotency, stock reservation/concurrency, fulfillment atomicity, partial cancellation and stock restoration, durable order history, and compensation/reversal invariants.
+11. Commission lifecycle: preserve the owner-approved 2.50% total payer split (1.25% buyer + 1.25% seller) independently from the 50/10/20/20 destination split. Gate OFF must not create commission previews/snapshots or allow fulfillment to bypass the pending-vault boundary; gate opening must act on the same existing order. Verify canonical ledger source digests and complete pending destination evidence.
+12. Referral/Association/TAHAWY: preserve independent vertical 20% and horizontal 20% pools; missing verified recipients and indivisible remainders go to their own Budget Surplus component, never across channels; unverified evidence remains held. Exclude both transaction principals from referral/Association awards. Keep Association distinct from TAHAWY. Finish V4 pending persistence/replay/audit and exact unit conservation before any promotion or posting.
+13. Stockout and route journeys: close the existing exact-canonical-identity, three-real-fulfilled-sales eligibility, ownership, out-of-stock episode, notification, reroute-cap, journey/terminal-hop, attribution and fulfillment-evidence contracts. Do not create new active routes or route features while existing route gates are incomplete.
+14. Agent control plane: close persistent-task state transitions, exact-scope approvals, leases/fencing, effect-attempt authorization, independent verification, secret quarantine/rotation, cancellation evidence and finalization. All execution paths must remain fail-closed and tenant-bound.
+15. Currency/FX: verify ISO 4217 registry precision and immutable currency snapshots; keep FX display-only and direction-sensitive, with no trade/round-trip posting. Preserve TAHAWY's separate exact unit domain and its non-currency status.
+
+### P2 — finish the existing product surface and source parity
+
+16. Reconcile all existing routes/screens against their server APIs, authorization, data contracts, loading/error states, Arabic/English translations, RTL/LTR layout, accessibility and responsive behavior. A screen/test/source file is not an accepted user journey.
+17. Refresh the Trade-primary ↔ GitHub-target source parity register against exact current revisions. The 2026-11-17 parity audit is historical evidence and proves material divergence; it does not prove current parity. Do not copy GitHub migrations or the advanced agent runtime into Trade/Network as an assumed mirror.
+18. Complete operational documentation, security/privacy/legal/accounting review, cost review, staging bindings and user acceptance for the existing implementation. Do not create another tracker; update the canonical records already identified above.
+
+### P3 — release only after full closure
+
+19. Public launch, production migrations, commission activation/collection, entitlement funding/promotion, reserve release, settlement, payout, wallet/FX writes and publication remain blocked until all applicable P0–P2 gates pass on the exact selected source and the owner explicitly authorizes release.
+
+## Completion rule
+
+No percentage or “done” label is assigned by the count of branches, files, tests or migrations. Each item is marked complete only with: (a) a reconciled source/policy contract, (b) exact implementation and migration identity, (c) relevant tests passing, (d) required D1/Worker/device evidence, and (e) no skipped or bypassed acceptance gate. New product work resumes only after this closure queue is discharged.
+
+---
+
+## Exact integration verification — 2026-12-04
+
+- Last exact source/test head with completed CircleCI verification: `36f596165ea9e9eea36580da4bf344bf377ad251`. CircleCI `ci/circleci: verify` reports SUCCESS on that exact SHA. Subsequent commits in this checkpoint are documentation-only; the source/test tree is unchanged.
+- CircleCI's configured verification job completed the full Bun suite, FNF/FNF React/Quanta package suites, local D1 migration smoke, interrupted-migration rollback, backup/restore, Cloudflare Worker build, server transport, currency precision runtime, HTTP/RPC security and production build.
+- GitHub Actions run `47386575311` (#5430) on the corrected source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251` was cancelled by a subsequent documentation-only push before the full suite; push run #5429 (`47386563661`) remains pending. Neither is counted as a pass; CircleCI success on the exact source/test SHA is the completed hosted verification evidence.
+- DroidRunner run #505 (`47386563659`) is pending on exact source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`. Older run #498 (`47381749077`) remains in progress on SHA `78ad8bead6a72e0754af3edbf2c28060dfa001f3` and does not include the fixture corrections.
+- PR #202 and #218 remain Draft/open/unmerged; PR #238 remains the Draft integration review. No production D1 mutation, commission activation, funded posting, reserve release, settlement, payout, deployment or public launch is authorized.
+
+## Association database-boundary hardening — 2026-12-04
+
+Issue #209's principal exclusion is now enforced below the application planner as well:
+- Added forward-only migration `0330_association_rewards_exclude_transaction_principals.sql`.
+- The migration installs INSERT and identity-changing UPDATE guards on both `association_pool_rewards` and `association_reward_tahawy`. A beneficiary equal to either `orders.merchant_id` or authenticated `orders.customer_user_id` is rejected at the database boundary.
+- Extended `tests/association-reward-statement-plan.test.ts` to include the buyer/customer among otherwise eligible merchant candidates and prove planner exclusion. The database-boundary fixture in `tests/association-tahawy-pool-guard.test.ts` uses a distinct authenticated customer account, because `orders.customer_user_id` must satisfy the customer-role invariant, and verifies both Association ledgers reject that exact buyer principal and the seller principal.
+- This supplements the application candidate loader, statement SQL, immutable snapshots, V2 destination planner, TAHAWY planner and replay validator; it does not modify historical reward rows.
+- Latest source branch head: `78ad8bead6a72e0754af3edbf2c28060dfa001f3`. GitHub Actions run `47381749221` (#5401) is in progress. No full-suite or D1 acceptance is claimed.
+
+## Association transaction-principal policy conflict and correction — 2026-12-04
+
+### Controlling rule
+
+Issue #209's V4 policy invariants explicitly exclude **both buyer and seller transaction principals from referral and Association rewards**. This is more specific than the older 2026-11-24 `MERCHANT-ASSOCIATION-POOL.md` sentence that said not to infer a buyer exclusion; the dated 2026-12-04 amendment in that document now supersedes the old exception. Association remains a distinct merchant-incentive component, not a referral path or a spendable TAHAWY coin/wallet.
+
+### Source conflict found
+
+- `commission-destination-allocation-v2.ts` already excludes both `sellerMerchantId` and `customerId` from Association candidates.
+- `commission-tahawy-allocation.ts` already filters both transaction principals from Association recipients.
+- `commission-pending-tahawy-ledger-writer.ts` validates that neither principal appears in Association lines.
+- `association-reward-replay-validator.ts` rejects buyer/seller recipient rows in both minor and TAHAWY domains.
+- In conflict, `association-fulfillment-candidate-loader.ts` excluded only the seller; `association-reward-statement-plan.ts` excluded only the seller and persisted `buyerExcluded=false`. Its tests explicitly asserted that a qualifying buyer merchant could receive the same order's Association reward. This contradicted Issue #209 and the existing destination/TAHAWY/replay validators.
+
+### Forward correction on the existing integration branch
+
+- Candidate discovery now requires both distinct seller and customer identities and excludes both in SQL.
+- Fulfillment passes the authenticated customer ID, or a non-account guest-order principal, into candidate discovery.
+- Association minor and TAHAWY reward statements now recheck both exclusions in their write-time SQL predicates and snapshot `buyerExcluded=true`.
+- The statement planner excludes both principals before calculating eligible reward count and equal TAHAWY shares.
+- Candidate-loader and statement-plan tests now assert both exclusions, exact SQL bindings and guest-order handling.
+- These are source/test changes on the existing integration branch; no new branch was created. Exact full-suite verification has not yet run on the latest Association correction commits.
+
+### Remaining verification
+
+The exact corrected source must pass lint/typecheck/full Bun suite, then clean/populated migration replay and the real isolated D1 membership/listing race, rollback and Association pool-conservation acceptance in Issue #14. The existing source-level/SQLite tests do not prove the D1 concurrency boundary. Do not merge, release reserves, fund rewards, settle or pay Association beneficiaries until those gates pass.
+
+## Full-suite failure diagnosis and fixture correction — 2026-12-04
+
+The first integration-branch verification run `47377789214` completed 2,107 tests successfully and failed one existing agent-runtime test: `persistent agent task runtime migration 0186 > defers owner-gated task approval to the immutable effect boundary`.
+
+The failure was not in migration 0329 or the snapshotless cancellation test. The test fixture inserted an owner approval expiring at `now + 30` while its prepared effect expired at approximately `now + 60`. The current guard chain intentionally requires exact expiry equality:
+- Migration 0327 rejects an approval that outlives its exact effect.
+- Migration 0328 rejects an approval that expires before the effect's full lifetime.
+- Therefore a valid approval must use the exact immutable `agent_effect_intents.expires_at_epoch_seconds` value.
+
+Updated `tests/agent-persistent-task-runtime-schema.test.ts` to read the exact prepared-effect expiry and use it for the valid owner approval fixture. The negative overlong-expiry case remains. The corrective commit is `d0d99a80c657875fe51875458e8351ce3efcafba`.
+
+New exact-head GitHub Actions runs are in progress: push run `47379117881` (#5366) and pull-request run `47379129049` (#5367). Both have completed UI contract, adaptation contract, lint and typecheck; full-suite execution is still running. The first failed run remains recorded as failure; no success is inferred from the new pending runs.
+
 # SWENETR — Architecture Governance and Dependency-Ordered Priority
+
+## Exact-head full-suite failure diagnosis and fixture corrections — 2026-12-04
+
+GitHub Actions run `47382295759` (run #5407) on integration source head `121a645778a6e84431e63f79597af8f5696336f4` completed lint and typecheck successfully, then ran 2,109 tests: 2,107 passed and 2 failed. The D1 migration, rollback, backup/restore, Worker, transport, currency, security and production-build steps were skipped after the suite failure; none is accepted.
+
+1. `agent-persistent-task-runtime-schema.test.ts`: the unknown-outcome fixture used a wall-clock timestamp captured before the persisted lease acquisition timestamp. The schema correctly rejected a release earlier than acquisition. The fixture now reads the exact persisted `acquired_at_epoch_seconds` and uses a non-earlier timestamp consistently for quarantine, lease release and evidence persistence. Commit: `56ce9a4e8ba1ee4b2b70fd55adb3c5ba51f91d3a`.
+2. `association-tahawy-pool-guard.test.ts`: the fixture attempted to use a merchant-role account as `orders.customer_user_id`, correctly violating the authenticated-customer invariant before reaching migration 0330's trigger. The fixture now uses the real customer principal ID for the buyer rejection assertion and keeps the merchant account distinct. Commit: `4ed52039da737746df335ca43eeaf7d23f85db72`.
+
+The source/test correction commits are included in source/test SHA `36f596165ea9e9eea36580da4bf344bf377ad251`, which passed CircleCI. GitHub Actions run #5430 was cancelled before the full suite; push run #5429 and DroidRunner #505 are pending on that exact source/test SHA. No production guard was weakened. The source PRs #202 and #218 remain Draft/open/unmerged.
+
+## End-to-end exact payer snapshot trace — 2026-12-04
+
+The cross-flow review confirms the exact V3 TAHAWY payer snapshot is carried separately from the integer-minor compatibility projection:
+
+1. **Order placement and gate activation:** `order.functions.ts` creates the exact payer snapshot only when the protected gate is ON. The gate-OFF order stores zero as a storage sentinel, keeps V1 registration/referral provenance, and leaves commission/payer/TAHAWY fields NULL. Activation updates the same accepted order only, after exact commercial/currency and NULL snapshot checks.
+2. **Payer calculation:** `commission-payer-tahawy.ts` computes equal 1.25% shares directly in TAHAWY and validates exact conservation. The API's exact-rule response returns TAHAWY amounts and suppresses minor-unit payer amounts. The separate integer-minor projection must not be used as the V3 payer debit/entitlement source.
+3. **Customer and merchant projections:** `customer-orders.functions.ts` and `merchant-dashboard.functions.ts` reconstruct remaining exact payer shares after partial cancellation and calculate buyer payable / seller net in TAHAWY. The account and dashboard UI select the exact TAHAWY representation for the V3 rule; historical/non-V3 rows retain their historical minor-unit display path.
+4. **Partial cancellation:** the API validates the original TAHAWY snapshot JSON/hash, recomputes the remaining and cancelled quantities from the immutable original, and records cumulative plus incremental equal buyer/seller TAHAWY deltas. It does not rewrite the original order snapshot. The fulfillment handler independently reconstructs the ordered adjustment chain and rejects missing/mismatched TAHAWY evidence.
+5. **Fulfillment:** the handler requires an activated commission snapshot, anchors the completed order to the pending vault, checks original/effective payer snapshots and hashes, and preserves exact V4 destination/referral evidence. This is a held pending projection, not proof of released funds or settlement.
+
+### Known display boundary
+
+The ordinary integer-minor commission projection can allocate an indivisible minor-unit remainder to the buyer for deterministic compatibility. For `commission-payer-v3-equal-125bp-tahawy`, customer and merchant read models intentionally use the exact equal TAHAWY amounts and exact TAHAWY payables/net instead. Keep the minor-unit compatibility projection out of new payer debit, entitlement, allocation, cancellation-delta and settlement decisions. Historical v4 buyer-paid snapshots remain immutable and continue through their own compatibility validation.
+
+### Verification status
+
+Source and test-contract inspection only. The existing partial-cancellation test asserts equal exact TAHAWY deltas and snapshot-hash validation; the focused migration regression is now included in the current integration-branch full-suite workflow, which is still running at the recorded test SHA. No completed test/CI result is claimed yet.
+
+## Migration-lineage reconciliation — 2026-12-04
+
+The migration comparison was performed against the actual filenames in PR #202 and PR #218, not inferred from numeric prefixes.
+
+### Shared migration definitions
+
+- `0133_versioned_commission_rate_rebuild.sql` has the same content SHA on both branches. The different PR patch display is base/diff context; the committed file itself is byte-identical.
+- `0161_registration_tree_weighting_version_snapshots.sql`, `0191_agent_effect_intent_gateway.sql`, `0194_agent_effect_approval_pending_insert.sql`, and `0195_agent_approval_decision_transition.sql` have identical patch content on both branches.
+- `0325_split_agent_effect_intent_insert_guards.sql`, `0326_split_agent_approval_owner_authority_guards.sql`, `0327_agent_approval_single_correlated_owner_proof.sql`, and `0328_agent_approval_bound_to_exact_effect_id.sql` have identical patch content on both branches. Keep the forward chain in this order: D1-depth decomposition, single-correlated authority proof, then exact immutable effect identity. Do not revert to the intermediate 0326 proof after 0327/0328.
+- `0303_default_closed_v5_commission_snapshot_gate.sql`, `0305_existing_order_commission_snapshot_activation.sql`, `0307_snapshotless_order_partial_cancellation.sql`, and `0316_closed_commission_gate_uses_zero_basis_sentinel.sql` are byte-identical on both branches.
+- The 0279 pending-vault migration differs only in two comment wording lines; no SQL statement differs in the inspected file content.
+
+### Transitional differences resolved by later common migrations
+
+- `0302_commission_snapshot_launch_gate_default_closed.sql` differs between branches: #202's intermediate version expects NULL commission basis/provenance while #218's version uses zero sentinel plus V1 provenance. Both histories subsequently apply the identical `0316_closed_commission_gate_uses_zero_basis_sentinel.sql`, which drops/replaces the earlier order-insert guard and establishes the current zero-sentinel/V1 state. Do not resolve this by choosing either 0302 file; 0316 is the common forward state.
+- `0307_snapshotless_order_partial_cancellation.sql` is likewise superseded by the later trigger replacement in 0316. The integration path then adds 0329 to tighten the exact accepted snapshotless state, preserving only (a) all-NULL historical state or (b) zero sentinel plus exact V1 provenance.
+- #202 contributes `0308_referral_v4_pending_tahawy_plans.sql`. Its `evidence_rule_version='referral-channel-v3-sole-available-mechanism-transfer'` records the version of the V3-shaped evidence snapshot consumed by the V4 planner; it is not the V4 allocation policy. The shared `referral-v4-settlement-plan.ts` declares `poolTransfers: []`, and verified-absent horizontal/vertical components route only to their own Budget Surplus line. Keep the V3 evidence-schema version distinct from V4 settlement-policy version; never re-enable V3 transfer behavior for new allocations.
+- #218 contributes the subsequent canonical-journal, pending-vault, Association, referral-evidence, and guard-rebinding migrations 0309–0324. These are forward dependencies, not duplicate replacements for 0308. In particular, 0311 preserves Association rewards outside TAHAWY aggregation; 0312 binds allocation destination policy to the order snapshot; 0313/0314 tighten horizontal/vertical evidence; 0315 upgrades held-component settlement scope; 0320 adds exact payer journal source guards; 0321–0323 restore guards after rebuilds; and 0324 adds reviewer revocation-event checks.
+- `0310_existing_order_commission_snapshot_activation_guards.sql` is a #218-only follow-up to 0305; it preserves the one-way activation exception while restoring existing commercial/payer snapshot immutability guards. Keep it in the combined migration lineage.
+- `0317_order_customer_identity_immutable_after_rebuild.sql` and `0318_allow_exact_approved_effect_transition.sql` are #218-only forward repairs for identity immutability and the exact approved effect transition. Retain both in the integrated history.
+
+### Migration acceptance remains pending
+
+The existence and lexical order of these files do not prove clean D1 application. The integration branch's 0329 correction has not yet completed its full CI run. Required gates remain clean and populated migration replay, rollback, backup/restore, Worker/D1 semantics, and the isolated D1 fulfillment/cancellation/Association races from Issue #14.
+
+## Migration guard defect and forward-only repair — 2026-12-04
+
+### Confirmed defect
+
+Migration `0316_closed_commission_gate_uses_zero_basis_sentinel.sql` redefines the partial-cancellation insert guard. Its legacy snapshotless alternative used:
+
+```sql
+commission_basis_minor IS NOT 0
+AND referral_tree_rule_version IS NOT 'registration-tree-v1-child-double-parent'
+AND referral_distribution_policy_version IS NOT 'referral-distribution-v1-customer-tree-channel-fallback'
+```
+
+This admits an arbitrary malformed non-NULL tuple (for example `99 / unrecognized-tree / unrecognized-distribution`) because all three negative comparisons are true. It is not equivalent to the only supported historical state, which is all three fields NULL. The defect is in the identical migration on both #202 and #218.
+
+### Forward-only correction committed on the existing integration branch
+
+- Added `migrations/0329_exact_snapshotless_partial_cancellation_state.sql`, which replaces only `trg_order_quantity_adjustment_insert_guard`.
+- The legacy alternative now requires all three fields to be NULL.
+- The current alternative requires exactly zero basis plus the V1 registration-tree and referral-distribution provenance values.
+- All remaining actor, order-state, inventory, quantity, currency, adjustment-delta, pending-vault and allocation guards are copied unchanged from 0316.
+- Added `tests/partial-cancellation-zero-sentinel-guard.test.ts`. It extracts the exact state clause from migration 0329 and executes it in Bun SQLite against six positive/negative state tuples, including the malformed all-non-NULL tuple that 0316 incorrectly admitted.
+- Commits: migration `8c5feeebb79bd5a6e17bce0fa42bf167d1626a27`; focused regression test `d6d1cb332e2f897f9278e4a5a363b084bad18978`.
+- The exact branch graph confirms this is the existing integration branch descended from both #202 and #218; no new branch was created.
+
+### Verification status and remaining gate
+
+The predicate truth table was independently checked with SQLite during source review: current sentinel accepted, all-NULL legacy accepted, arbitrary all-non-NULL rejected, and mixed/missing provenance rejected. The committed Bun test has **not yet been run** in this session. No CI, full migration replay, D1 test, or Termux run is claimed. Before integration, run the focused test, full Bun suite, clean/populated ordered migration replay, rollback and backup/restore; then real isolated D1 handler/race tests required by Issue #14. Both source PRs remain Draft/open, and no merge/deployment/financial activation is authorized.
+
+## Clause-level source audit — 2026-12-04
+
+This audit narrows the three policy-document differences using the exact #202 and #218 source snapshots. The inspected order API, unified commission engine, launch-gate helper, Association candidate loader, Association statement planner, and Association candidate tests have identical blob SHAs on both branches; they are shared source, not branch-specific alternatives.
+
+### Clause 2 — exact payer arithmetic versus minor-unit projection
+
+- `src/lib/commerce/commission-payer-tahawy.ts` defines `commission-payer-v3-equal-125bp-tahawy`: one minor unit = 100,000,000 TAHAWY; buyer = gross minor × 1,250,000 TAHAWY; seller = the same; total = 2,500,000 TAHAWY per gross minor; exact remainder is zero for this canonical rate. This is the authoritative exact payer arithmetic for the V3 snapshot path.
+- `src/lib/commerce/commission-engine.ts` independently checks the total and equal payer conservation against gross before returning the unified snapshot.
+- `src/lib/commerce/buyer-paid-commission-pricing.ts` still computes a whole-minor-unit display/projection by assigning an indivisible fee minor-unit remainder to the buyer. This is not equal to the exact TAHAWY split. The API's V3 exact-TAHAWY response deliberately returns the minor-unit buyer/seller fields as null and supplies TAHAWY amounts instead. Do not use the integer-minor projection as a new payer debit, entitlement or settlement basis.
+- Therefore Section 2 must preserve the #218 exact formula and explicitly preserve the projection boundary. The #202 wording alone is too vague to constrain the known integer-minor projection. This does not authorize a change to historical V4 buyer-paid snapshots.
+
+### Clause 2A — gate OFF snapshot shape
+
+- Issue #79 is the controlling owner-approved decision: gate is a launch-timing guard only; default OFF; no buyer-facing commission preview and no commission snapshot; server/API enforcement; missing/invalid/unavailable values fail closed; order creation and unrelated order behavior remain unchanged; enabled state retains existing 250bp behavior. No production activation or collection is authorized.
+- `src/lib/commerce/commission-launch-gate.ts` opens only for exact string `true`.
+- The shared `src/lib/api/order.functions.ts` validates the snapshotless OFF state as `commission_snapshot_required=0`, `commission_basis_minor=0` storage sentinel, V1 registration-tree and referral-distribution provenance identifiers retained, and all commission destination/policy/rate/payer/split/amount and TAHAWY payer snapshot fields NULL.
+- Thus the #202 clause's retained V1 provenance fields plus zero storage sentinel match the current shared source. The #218 shortened wording omits the two required provenance identifiers. Keep the zero sentinel explicitly described as storage-only, never gross/basis/fee/entitlement. The snapshotless fulfillment guard remains intact; do not weaken it to bypass the gate.
+
+### Clause 7 — Association eligibility and actor boundary (historical audit superseded 2026-12-04)
+
+- The initial #218 source audit correctly recorded the then-current seller-only behavior, but its buyer-eligibility conclusion was superseded by Issue #209 on 2026-12-04. It is retained here as historical evidence, not as the active rule.
+- **Current rule:** both transaction principals — the executing seller and the authenticated buyer — are excluded from Association rewards for that same order, even if the buyer independently has merchant eligibility on other transactions. Association eligibility is evaluated only after excluding both principals.
+- The forward correction aligns candidate discovery, write-time SQL, immutable eligibility snapshots, V2 destination planning, TAHAWY planning and replay validation. Migration `0330_association_rewards_exclude_transaction_principals.sql` adds database-boundary INSERT and identity-changing UPDATE guards to both Association reward ledgers.
+- Association remains a distinct merchant-incentive component, not a referral path and not a spendable TAHAWY wallet. Its independent exact-product, active-membership, in-stock listing and three-prior-fulfilled-sales requirements remain in force for other eligible merchants.
+- Issue #14 remains the required real isolated D1 acceptance gate for concurrency, membership/listing races, atomic batch rollback and Association-pool conservation. SQLite candidate tests are not proof of D1 race correctness.
+
+### Resulting policy-document reconciliation
+
+For the next canonical-baseline revision, use:
+- Section 2: #218 exact TAHAWY formula and projection boundary, with the original prohibition on rounding either payer's exact share.
+- Section 2A: #202's full OFF-state shape, while explicitly identifying the zero basis as a storage sentinel only.
+- Section 7: #218's eligibility predicates and write-time recheck, with clear explanation that only the seller is excluded and a buyer may qualify independently as a merchant in the distinct Association pool.
+
+Do not edit either PR's canonical baseline yet: the branch histories still diverge, and this reconciliation belongs in the architecture review first. The next source audit should trace every read/write of `buyer_commission_minor`, `seller_commission_minor`, `buyer_commission_tahawy`, and `commission_snapshot_required` through order creation, fulfillment, cancellation, customer/merchant read models and ledger writers, then test the same semantics. The source-level evidence above is not runtime acceptance.
+
+# SWENETR — Architecture Governance and Dependency-Ordered Priority
+
+## Current #202 / #218 architecture reconciliation — 2026-12-04
+
+This checkpoint supersedes prior branch-head, divergence-count and current-status claims below wherever they conflict. It records source inspection and dependency analysis only; it does not select a merge winner or authorize branch-history rewriting.
+
+### Exact branch graph
+
+- PR #202: `fix/termux-issue-200-full-suite-20261127` at `2c8f53acf67a5247a3f912f1ea1801eb987ffe22`; base `fix/shared-commission-payer-split-20261124` at `2ed47cd67b572d5ebcc9f969b042ce08f177862d`; compare is 172 ahead / 0 behind.
+- PR #218: `feat/issue-217-v4-pending-promotion-20261128` at `8a411356eb71a219decc8503e07ea137c6462369`; recorded base remains the earlier #202 commit `7606aa1f0b4493aeb7607d11a7d4f4bb55ca53b7`.
+- Current #202-to-#218 tip comparison is diverged: 655 commits ahead / 129 behind, common ancestor `d0523937c935a9f14a1bd2f37ce3802e17a5cd91`, 139 changed paths between tips. Since the common ancestor, 74 paths were modified on both branches. This is a measured dependency conflict, not a merge recommendation.
+- Exact-head CircleCI `ci/circleci: verify` is FAILURE on both current heads. #202 job: https://app.circleci.com/workflow/bf2906f7-088b-48d2-942c-922a8f25e032/job/bc3c1dcb-3c42-4f8a-9a7a-ed58cc0a3a13. #218 job: https://app.circleci.com/workflow/0b2ec88b-666f-4205-b679-65aedfe92e54/job/812eb703-0cc0-401c-a3c1-9ab0f8f8d65d. Failure causes are not established from available status evidence; neither result is a pass.
+- Both PRs remain Draft/open/unmerged. Do not merge, rebase, retarget, force-update or cherry-pick while shared paths and dependencies remain unclassified. No new branch is required or authorized for this reconciliation.
+
+### Architecture and policy-document conflict inventory
+
+- The canonical policy baseline has identical text in Sections 1, 3–6, 8–12 and 15 across #202 and #218. Sections 2 (payer calculation details), 2A (default-closed gate/storage semantics) and 7 (Association eligibility) differ and require clause-level reconciliation against the owner-approved decisions and current source/schema guards. Do not replace either complete baseline with the other.
+- Sections 13–14 are not equivalent snapshots: #202 still carries the earlier PR #169 source-routing/status view plus dated Sections 16–18; #218 carries a newer integration routing/status view. The #218 version is also stale relative to the measured 2026-12-04 heads and still describes the 0326 six-guard intermediate repair as the current D1 guard, while its branch now contains 0327/0328 exact-effect hardening. Refresh only after reviewing the exact current source and preserving historical status as dated evidence.
+- The architecture priority document, Knowledge Base Index and Execution Register have distinct content on both branches. Their divergent status snapshots must be reconciled by provenance and exact SHA; do not copy an entire document or treat the latest edit timestamp as policy authority.
+- The #218 policy-to-architecture traceability document is useful as a bounded-context/source map, but it is a source-review artifact, not proof of runtime, hosted D1, Worker, Termux, funded settlement or release acceptance.
+
+### Confirmed migration overlap and duplicate-work avoidance
+
+- The 74 shared-path set includes migrations 0133, 0161, 0191, 0194, 0195, 0279, 0316 and 0325–0328, along with order/commission APIs, commission engine, tests, CI workflows and the core governance documents. Resolve migration lineage and trigger ownership before integrating source/test changes.
+- `migrations/0195_agent_approval_decision_transition.sql` has the same blob SHA `32ce32ac6ea16c0722e3f2731440ee97151d98d2` on #218 and PR #233. The row-value, single-correlated owner-approval proof is already present on #218; do not cherry-pick or duplicate this identical correction.
+- #218 also contains migrations 0327 and 0328, which restore a single correlated proof and bind approvals/transitions to exact effect IDs. Review these as the forward successor chain; do not resurrect the intermediate 0326 split-guard design as the final authority.
+- PR #233 remains a separate historical follow-up candidate. Its matching 0195 blob is not a reason to integrate the entire PR or to alter the #218 branch graph.
+
+### Required reconciliation sequence
+
+1. Freeze the two exact heads above as review inputs; keep all historical failure evidence attached to its original SHA.
+2. Reconcile the differing policy clauses 2, 2A and 7 without changing owner-approved semantics: 250bp total, 125bp per payer, gate OFF with no commission/payer/TAHAWY snapshots, and Association's exact-product/eligibility requirements.
+3. Reconcile architecture routing and source-of-truth documents against current source, migrations and tests. Mark stale status text as historical; do not delete it.
+4. Review migration 0133 and the 0191/0194/0195/0325–0328 trigger lineage, then shared commerce source and tests. Preserve one commission engine, independent vertical/horizontal pools, exact TAHAWY precision and immutable historical snapshots.
+5. Only after source conflicts are classified, define the minimal forward-only integration sequence. Then run focused tests and full exact-head verification; never treat skipped checks or failed CI as success.
+
+### Safety boundary
+
+Read-only architecture reconciliation only. No production/shared D1 migration, financial journal write, commission collection, entitlement funding/promotion, reserve release, settlement, payout, wallet transfer, FX, deployment, publication or public launch is performed or authorized.
+
+---
+
 
 **Status:** Owner-directed working rule, recorded 2026-10-27.  
 **Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  

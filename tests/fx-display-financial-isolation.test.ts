@@ -48,10 +48,10 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(block.includes("rows.some((product) =>")).toBe(true);
     expect(block.includes("Number.isSafeInteger(product.price_minor)")).toBe(true);
     expect(block.includes("product.price_minor > 0")).toBe(true);
-    expect(block.includes("if (!hasEligibleEgpPrice) return { products: rows };")).toBe(true);
+    expect(block.includes("if (!hasEligibleEgpPrice) return { products: rows, readError:false as const };")).toBe(true);
     expect(block.includes("if (!targetCurrency || targetCurrency === \"EGP\"")).toBe(true);
-    expect(block.includes("return { products: rows };")).toBe(true);
-    expect(block.includes('setResponseHeader("Cache-Control", "private, no-store")')).toBe(true);
+    expect(block.includes("return { products: rows, readError:false as const };")).toBe(true);
+    expect(block.includes("setPrivateNoStore()")).toBe(true);
     expect(block).not.toMatch(/\b(?:INSERT\s+INTO|UPDATE\s+\w+|DELETE\s+FROM)\b/i);
     expect(block.includes("caches.default")).toBe(false);
     expect(api.split("fetchCbeOfficialRates").length - 1).toBe(2);
@@ -79,8 +79,9 @@ describe("customer FX display / financial subsystem isolation", () => {
 
   test("keeps checkout preview and order payload bound to the original merchant price and product ID", () => {
     const home = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
-    expect(home.includes("calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity)"))
+    expect(home.includes("BigInt(selectedProduct.price_minor) * BigInt(orderQuantity)"))
       .toBe(true);
+    expect(home.includes("splitCommissionPayersTahawy(grossMinor)")).toBe(true);
     const orderStart = home.indexOf("const result = await placeOrder({");
     const orderEnd = home.indexOf("if (result.ok)", orderStart);
     expect(orderStart).toBeGreaterThanOrEqual(0);

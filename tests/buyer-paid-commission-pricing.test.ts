@@ -15,6 +15,7 @@ test("ordinary-sale commission is 2.50% total and split between buyer and seller
     commissionMinor: 1_250,
     buyerCommissionMinor: 625,
     sellerCommissionMinor: 625,
+    minorUnitProjectionRemainder: 0,
     buyerPayableTotalMinor: 50_625,
     sellerNetMinor: 49_375,
     commissionTransactionKind: "ordinary_sale",
@@ -38,22 +39,24 @@ test("calculates and rounds the total fee once on complete order gross, then spl
   expect(calculateSharedCommissionOrderPrice(49, 1).commissionMinor * 3).toBe(3);
 });
 
-test("assigns an odd total-fee remainder to the buyer while conserving the exact 250bp total", () => {
+test("leaves an odd whole-minor projection remainder unassigned to either payer", () => {
   const result = calculateSharedCommissionOrderPrice(1_000, 1);
   expect(result.commissionMinor).toBe(25);
-  expect(result.buyerCommissionMinor).toBe(13);
+  expect(result.buyerCommissionMinor).toBe(12);
   expect(result.sellerCommissionMinor).toBe(12);
-  expect(result.buyerCommissionMinor + result.sellerCommissionMinor).toBe(result.commissionMinor);
-  expect(result.buyerPayableTotalMinor).toBe(1_013);
+  expect(result.minorUnitProjectionRemainder).toBe(1);
+  expect(result.buyerPayableTotalMinor).toBe(1_012);
   expect(result.sellerNetMinor).toBe(988);
 });
 
-test("assigns an indivisible one-minor-unit remainder to the buyer", () => {
+test("does not assign a one-minor-unit projection remainder to either payer", () => {
   const result = calculateSharedCommissionOrderPrice(20, 1);
   expect(result.commissionMinor).toBe(1);
-  expect(result.buyerCommissionMinor).toBe(1);
+  expect(result.buyerCommissionMinor).toBe(0);
   expect(result.sellerCommissionMinor).toBe(0);
-  expect(result.buyerCommissionMinor + result.sellerCommissionMinor).toBe(result.commissionMinor);
+  expect(result.minorUnitProjectionRemainder).toBe(1);
+  expect(result.buyerPayableTotalMinor).toBe(20);
+  expect(result.sellerNetMinor).toBe(20);
 });
 
 test("uses half-up minor-unit rounding and permits a zero-rounded fee for tiny gross values", () => {
@@ -95,6 +98,31 @@ test("accepts a complete new shared-payer order snapshot in its transaction curr
   };
   expect(hasValidBuyerPaidCommissionOrderSnapshot(valid)).toBe(true);
   expect(hasValidBuyerPaidCommissionOrderSnapshot({ ...valid, currency: "USD" })).toBe(true);
+  const historicalOddV5 = {
+    ...valid, unitPriceMinor: 1_000, quantity: 1, totalMinor: 1_000, commissionBasisMinor: 1_000,
+    commissionTotalMinor: 25, buyerCommissionMinor: 13, sellerCommissionMinor: 12,
+    buyerPayableTotalMinor: 1_013, sellerNetMinor: 988,
+  };
+  expect(hasValidBuyerPaidCommissionOrderSnapshot(historicalOddV5)).toBe(true);
+
+  const exactTahawyOddV5 = {
+    ...historicalOddV5,
+    commissionPayerTahawyRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+    buyerCommissionMinor: 12,
+    sellerCommissionMinor: 12,
+    buyerPayableTotalMinor: 1_012,
+    sellerNetMinor: 988,
+  };
+  expect(hasValidBuyerPaidCommissionOrderSnapshot(exactTahawyOddV5)).toBe(true);
+  expect(hasValidBuyerPaidCommissionOrderSnapshot({
+    ...exactTahawyOddV5,
+    buyerCommissionMinor: 13,
+    buyerPayableTotalMinor: 1_013,
+  })).toBe(false);
+  expect(hasValidBuyerPaidCommissionOrderSnapshot({
+    ...exactTahawyOddV5,
+    commissionPayerTahawyRuleVersion: "unsupported-payer-snapshot-version",
+  })).toBe(false);
   for (const [key, value] of [
     ["currency", "US"],
     ["commissionSnapshotRequired", 0],
@@ -188,6 +216,61 @@ test("derives a partial v5 commission snapshot by exact difference and conserves
     remainingBuyerPayableTotalMinor: 99,
     remainingSellerNetMinor: 97,
   });
+});
+
+test("partial cancellation floors each shared-payer minor projection without assigning an odd remainder", () => {
+  const original = {
+    unitPriceMinor: 500, quantity: 2, currency: "EGP", totalMinor: 1_000,
+    commissionBasisMinor: 1_000, commissionSnapshotRequired: 1,
+    commissionPolicyVersion: "commission-policy-v5-ordinary-250bp-shared-payers",
+    commissionTransactionKind: "ordinary_sale", commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionRateBasisPoints: 250, commissionPayerRuleVersion: SHARED_COMMISSION_PAYER_RULE_VERSION,
+    commissionPayer: "shared", commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionPayerTahawyRuleVersion: "commission-payer-v3-equal-125bp-tahawy",
+    commissionTotalMinor: 25, buyerCommissionMinor: 12, sellerCommissionMinor: 12,
+    buyerPayableTotalMinor: 1_012, sellerNetMinor: 988,
+  };
+  const revised = reviseBuyerPaidCommissionOrderSnapshot({ original, remainingQuantity: 1 });
+  expect(revised.remainingCommissionMinor).toBe(13);
+  expect(revised.remainingBuyerCommissionMinor).toBe(6);
+  expect(revised.remainingSellerCommissionMinor).toBe(6);
+  expect(revised.cancelledCommissionMinor).toBe(12);
+  expect(revised.cancelledBuyerCommissionMinor).toBe(6);
+  expect(revised.cancelledSellerCommissionMinor).toBe(6);
+
+  const historicalProjection = reviseBuyerPaidCommissionOrderSnapshot({
+    original: { ...original, commissionPayerTahawyRuleVersion: null, buyerCommissionMinor: 13, sellerCommissionMinor: 12, buyerPayableTotalMinor: 1_013 },
+    remainingQuantity: 1,
+  });
+  expect(historicalProjection.originalBuyerCommissionMinor).toBe(13);
+  expect(historicalProjection.originalSellerCommissionMinor).toBe(12);
+  expect(historicalProjection.remainingBuyerCommissionMinor).toBe(7);
+  expect(historicalProjection.remainingSellerCommissionMinor).toBe(6);
+  expect(historicalProjection.cancelledBuyerCommissionMinor).toBe(6);
+  expect(historicalProjection.cancelledSellerCommissionMinor).toBe(6);
+  expect(historicalProjection.remainingBuyerCommissionMinor + historicalProjection.cancelledBuyerCommissionMinor).toBe(13);
+  expect(historicalProjection.remainingSellerCommissionMinor + historicalProjection.cancelledSellerCommissionMinor).toBe(12);
+
+  const historicalEvenOriginal = reviseBuyerPaidCommissionOrderSnapshot({
+    original: {
+      ...original,
+      unitPriceMinor: 480,
+      totalMinor: 960,
+      commissionBasisMinor: 960,
+      commissionPayerTahawyRuleVersion: null,
+      commissionTotalMinor: 24,
+      buyerCommissionMinor: 12,
+      sellerCommissionMinor: 12,
+      buyerPayableTotalMinor: 972,
+      sellerNetMinor: 948,
+    },
+    remainingQuantity: 1,
+  });
+  expect(historicalEvenOriginal.remainingCommissionMinor).toBe(12);
+  expect(historicalEvenOriginal.remainingBuyerCommissionMinor).toBe(6);
+  expect(historicalEvenOriginal.remainingSellerCommissionMinor).toBe(6);
+  expect(historicalEvenOriginal.cancelledBuyerCommissionMinor).toBe(6);
+  expect(historicalEvenOriginal.cancelledSellerCommissionMinor).toBe(6);
 });
 
 test("preserves the historical v4 buyer-pays rule when deriving a partial order snapshot", () => {

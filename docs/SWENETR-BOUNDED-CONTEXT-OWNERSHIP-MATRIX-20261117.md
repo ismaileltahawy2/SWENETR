@@ -1,3 +1,7 @@
+> **CURRENT POLICY AUTHORITY — 2026-12-07:** Dated domain-ownership inventory. Use for technical ownership discovery only; do not use its old policy conflict gates as current policy. The current new-write policy is `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`; implementation traceability is `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. This document remains a technical/historical reference and must not override those sources.
+
+---
+
 # SWENETR — Bounded Context Ownership Matrix
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  

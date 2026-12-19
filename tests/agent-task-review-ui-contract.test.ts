@@ -48,6 +48,7 @@ describe("read-only quarantined task review UI contract", () => {
     expect(reconciliationInvalidationMigration).toContain("AFTER UPDATE OF status,input_sha256,updated_at_epoch_seconds,policy_version ON agent_tasks");
     expect(reconciliationInvalidationMigration).toContain("SET status='blocked'");
     expect(resolutionServiceSource).toContain("AND status='blocked'");
+    expect(resolutionServiceSource).toContain("batch.length !== 6");
     expect(reviewResolutionMigration).toContain("NEW.status='resolved'");
   });
 
@@ -58,6 +59,15 @@ describe("read-only quarantined task review UI contract", () => {
     expect(routeSource).not.toContain("resolveAgentTaskReview(");
     expect(apiSource).toContain("export const readMyAgentTaskReviewDetail");
     expect(apiSource).not.toContain("resolveAgentTaskReviewFromSnapshot");
+  });
+
+  test("surfaces temporary inbox and detail read conflicts instead of silently treating them as empty", () => {
+    expect(routeSource).toContain('taskReviewInbox.status !== "available"');
+    expect(routeSource).toContain('taskReviewInbox.status === "conflict"');
+    expect(routeSource).toContain('taskReviewInbox.status === "not_authorized"');
+    expect(routeSource).toContain('result.status === "conflict"');
+    expect(inboxServiceSource).toContain('return { status: "conflict" };');
+    expect(detailServiceSource).toContain('return { status: "conflict" };');
   });
 
   test("task detail panel contains no task decision or execution controls", () => {

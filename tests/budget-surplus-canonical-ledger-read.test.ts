@@ -36,3 +36,11 @@ test("owner Budget Surplus view shows TAHAWY source amount and currency snapshot
   expect(dashboard).toContain("entry.source_currency_definition_version_id");
   expect(dashboard).toContain("TAHAWY");
 });
+
+
+test("owner Budget Surplus ledger rejects partial D1 read models before calculating totals or rendering success", () => {
+  expect(source).toContain("const ledgerReads = [rows,totals,canonicalBudgetSurplusEntries");
+  expect(source).toContain("ledgerReads.some((result) => result.success !== true || !Array.isArray(result.results))");
+  expect(source).toContain("أوقفنا عرض دفتر جزئي أو إجماليات غير مكتملة");
+  expect(source).toContain("calculateTahawyNetTotals(tahawyNetRows.results)");
+});

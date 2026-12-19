@@ -127,6 +127,7 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     allocationId: input.allocationId,
     orderId: input.orderId,
     sellerMerchantId: input.merchantId,
+    customerId: input.customerId ?? "guest-order:" + input.orderId,
     canonicalProductId: input.canonicalProductId,
     currency: input.currency,
     ruleVersion: input.allocationRuleVersion,

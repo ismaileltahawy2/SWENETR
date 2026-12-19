@@ -1,3 +1,7 @@
+> **CURRENT POLICY AUTHORITY — 2026-12-07:** Dated role-journey architecture. Historical payer/V2/V3 statements do not authorize current new-order behavior. The current new-write policy is `docs/SWENETR-CANONICAL-POLICY-BASELINE-20261127.md`; implementation traceability is `docs/SWENETR-POLICY-TO-ARCHITECTURE-TRACEABILITY-20261203.md`. This document remains a technical/historical reference and must not override those sources.
+
+---
+
 ## 11. Merchant cancellation contract and customer-action gate — 2026-11-20
 
 Source trace of `order-fulfillment.functions.ts` and `order-cancellation.functions.ts` establishes the current command boundary:

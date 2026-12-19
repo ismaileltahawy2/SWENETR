@@ -1,7 +1,17 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { currentUser, requireDb } from "../server/identity-context.server";
-import { COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../commerce/commission-payer-tahawy";
+import { setPrivateNoStore } from "../server/response-cache.server";
+import { projectCustomerOrderPayerFields } from "../commerce/customer-order-payer-projection";
+import { digestKey, incrementRateLimit, requestIp } from "../server/request-security.server";
+
+async function allowCustomerOrderRead(actorId: string, scope: string, limit: number): Promise<boolean> {
+  const ip = requestIp();
+  if (!ip) return false;
+  const db = requireDb();
+  const rateKey = await digestKey(scope + ":" + actorId + ":" + ip);
+  return (await incrementRateLimit(db, rateKey)) <= limit;
+}
 
 type CustomerOrderRow = {
   id: string;
@@ -34,33 +44,6 @@ type CustomerOrderRow = {
 
 
 
-function withExactPayerPayables(row: CustomerOrderRow): CustomerOrderRow {
-  if (row.commission_payer_tahawy_rule_version !== COMMISSION_PAYER_TAHAWY_RULE_VERSION
-    || row.remaining_buyer_commission_tahawy === null
-    || row.remaining_seller_commission_tahawy === null
-    || !Number.isSafeInteger(row.remaining_total_minor)
-    || row.remaining_total_minor < 0) {
-    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
-  }
-  const canonicalUnsigned = /^(0|[1-9][0-9]*)$/;
-  if (!canonicalUnsigned.test(row.remaining_total_commission_tahawy ?? "")
-    || !canonicalUnsigned.test(row.remaining_buyer_commission_tahawy)
-    || !canonicalUnsigned.test(row.remaining_seller_commission_tahawy)) {
-    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
-  }
-  const remainingGrossTahawy = BigInt(row.remaining_total_minor) * 100_000_000n;
-  const buyerShare = BigInt(row.remaining_buyer_commission_tahawy);
-  const sellerShare = BigInt(row.remaining_seller_commission_tahawy);
-  if (buyerShare !== sellerShare || sellerShare > remainingGrossTahawy
-    || BigInt(row.remaining_total_commission_tahawy!) !== buyerShare + sellerShare) {
-    return { ...row, remaining_buyer_payable_total_tahawy: null, remaining_seller_net_tahawy: null };
-  }
-  return {
-    ...row,
-    remaining_buyer_payable_total_tahawy: (remainingGrossTahawy + buyerShare).toString(),
-    remaining_seller_net_tahawy: (remainingGrossTahawy - sellerShare).toString(),
-  };
-}
 
 /**
  * Customer-owned order history.
@@ -70,6 +53,8 @@ function withExactPayerPayables(row: CustomerOrderRow): CustomerOrderRow {
  * Contact and delivery details are deliberately omitted from this projection.
  */
 export const getMyOrders = createServerFn({ method: "GET" }).handler(async () => {
+  setPrivateNoStore();
+  try {
   const actor = await currentUser();
   if (!actor || actor.role !== "customer") {
     return {
@@ -80,6 +65,9 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
   }
 
   const db = requireDb();
+  if (!await allowCustomerOrderRead(actor.id, "customer-order-history-read", 60)) {
+    return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات الطلبات مؤقتًا.", orders: [] as CustomerOrderRow[] };
+  }
   const result = await db.prepare(
     `SELECT
       o.id,
@@ -153,7 +141,17 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
     LIMIT 50`,
   ).bind(actor.id).all<CustomerOrderRow>();
 
-  return { ok: true as const, orders: (result.results ?? []).map(withExactPayerPayables) };
+  if (result.success !== true || !Array.isArray(result.results)) {
+    return {
+      ok: false as const,
+      message: "تعذر تأكيد قراءة سجل الطلبات؛ لن نعرض تعذر القراءة كسجل فارغ.",
+      orders: [] as CustomerOrderRow[],
+    };
+  }
+  return { ok: true as const, orders: result.results.map(projectCustomerOrderPayerFields) };
+  } catch {
+    return {ok:false as const,message:"تعذر قراءة سجل الطلبات بأمان؛ لم نعرض نتيجة ناقصة.",orders:[] as CustomerOrderRow[]};
+  }
 });
 
 
@@ -173,6 +171,8 @@ type CustomerOrderEvent = {
 export const getMyOrderDetails = createServerFn({ method: "GET" })
   .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
+    setPrivateNoStore();
+    try {
     const actor = await currentUser();
     if (!actor || actor.role !== "customer") {
       return {
@@ -182,6 +182,9 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
     }
 
     const db = requireDb();
+    if (!await allowCustomerOrderRead(actor.id, "customer-order-detail-read", 120)) {
+      return { ok: false as const, message: "تعذر التحقق من اتصالك أو تم تجاوز عدد مراجعات تفاصيل الطلب مؤقتًا." };
+    }
     const order = await db.prepare(
       `SELECT
         o.id,
@@ -270,7 +273,11 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
       LIMIT 20`,
     ).bind(order.id).all<CustomerOrderEvent>();
 
-    const projectedOrder = withExactPayerPayables(order);
+    if (eventResult.success !== true || !Array.isArray(eventResult.results)) {
+      return { ok: false as const, message: "تعذر تأكيد قراءة سجل أحداث الطلب؛ أوقفنا عرض التفاصيل بدلاً من إظهار سجل ناقص." };
+    }
+
+    const projectedOrder = projectCustomerOrderPayerFields(order);
     return {
       ok: true as const,
       order: {
@@ -301,6 +308,9 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         remaining_buyer_payable_total_tahawy: projectedOrder.remaining_buyer_payable_total_tahawy,
         remaining_seller_net_tahawy: projectedOrder.remaining_seller_net_tahawy,
       },
-      events: eventResult.results ?? [],
+      events: eventResult.results,
     };
+    } catch {
+      return {ok:false as const,message:"تعذر قراءة تفاصيل الطلب وسجل أحداثه بأمان؛ لم نعرض سجلًا ناقصًا."};
+    }
   });

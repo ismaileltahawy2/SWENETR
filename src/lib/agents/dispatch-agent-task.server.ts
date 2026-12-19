@@ -16,6 +16,8 @@ export interface DispatchAgentTaskInput {
   readonly taskId: string;
   readonly idempotencyKey: string;
   readonly dispatchLifetimeSeconds: number;
+  /** Trusted orchestrators may defer approval to the effect boundary; default keeps pre-dispatch approval. */
+  readonly deferApprovalToEffect?: boolean;
 }
 
 export type DispatchAgentTaskResult =
@@ -44,6 +46,7 @@ interface DispatchPolicyRow {
   readonly decision_id: string;
   readonly grant_id: string;
   readonly expires_at_epoch_seconds: number | null;
+  readonly created_at_epoch_seconds: number;
   readonly decision: string;
 }
 
@@ -56,6 +59,7 @@ export async function dispatchAgentTask(
   db: D1Database,
   principal: VerifiedAgentWorkload,
   input: DispatchAgentTaskInput,
+  nowEpochSecondsProvider: () => number = () => Math.floor(Date.now() / 1000),
 ): Promise<DispatchAgentTaskResult> {
   if (!principal || principal.authenticated !== true ||
       typeof principal.workloadId !== "string" || principal.workloadId.trim() === "" ||
@@ -66,10 +70,12 @@ export async function dispatchAgentTask(
       typeof input.idempotencyKey !== "string" || input.idempotencyKey.trim().length < 8 ||
       input.idempotencyKey.length > 200 ||
       !Number.isSafeInteger(input.dispatchLifetimeSeconds) ||
-      input.dispatchLifetimeSeconds < 15 || input.dispatchLifetimeSeconds > 300) {
+      input.dispatchLifetimeSeconds < 15 || input.dispatchLifetimeSeconds > 300 ||
+      (input.deferApprovalToEffect !== undefined && typeof input.deferApprovalToEffect !== "boolean")) {
     return { status: "invalid_request" };
   }
 
+  try {
   const existingDispatch = await db.prepare(
     `SELECT dispatch_id,task_id,workload_id,expires_at_epoch_seconds,status
      FROM agent_task_dispatches WHERE idempotency_key=? LIMIT 1`,
@@ -79,14 +85,14 @@ export async function dispatchAgentTask(
   if (existingDispatch) {
     if (existingDispatch.task_id !== input.taskId || existingDispatch.workload_id !== principal.workloadId ||
         existingDispatch.status === "expired" || existingDispatch.status === "revoked" ||
-        (existingDispatch.status === "issued" && existingDispatch.expires_at_epoch_seconds <= Math.floor(Date.now()/1000))) {
+        (existingDispatch.status === "issued" && existingDispatch.expires_at_epoch_seconds <= nowEpochSecondsProvider())) {
       return { status: "conflict" };
     }
     return { status: "already_dispatched", dispatchId: existingDispatch.dispatch_id,
       expiresAtEpochSeconds: existingDispatch.expires_at_epoch_seconds };
   }
 
-  const now = Math.floor(Date.now()/1000);
+  const now = nowEpochSecondsProvider();
   const row = await db.prepare(
     `SELECT t.task_id,t.mission_id,t.status AS task_status,t.assigned_agent_id,t.tenant_id,
       t.resource_type,t.resource_id,t.operation,t.policy_version,t.not_before_epoch_seconds,
@@ -127,21 +133,26 @@ export async function dispatchAgentTask(
       operation:row.operation,
       policyVersion:row.policy_version,
       idempotencyKey:policyIdempotencyKey,
-    });
+      deferApprovalToEffect:input.deferApprovalToEffect === true,
+    },nowEpochSecondsProvider);
   } catch {
     return { status: "conflict" };
   }
   if (authorization.status === "needs_approval") return { status: "needs_approval" };
   if (authorization.status !== "allow" || !authorization.grantId) return { status: "denied" };
 
+  // Observe the clock after authorization and reject a future-dated policy decision.
+  const policyObservedAt = nowEpochSecondsProvider();
+
   const policy = await db.prepare(
-    `SELECT decision_id,grant_id,expires_at_epoch_seconds,decision
+    `SELECT decision_id,grant_id,expires_at_epoch_seconds,created_at_epoch_seconds,decision
      FROM agent_policy_decisions WHERE idempotency_key=? AND workload_id=?
        AND tenant_id=? AND capability_id=? AND resource_type=? AND resource_id=?
        AND operation=? AND policy_version=? LIMIT 1`,
   ).bind(policyIdempotencyKey,principal.workloadId,row.tenant_id,row.capability_id,
     row.resource_type,row.resource_id,row.operation,row.policy_version).first<DispatchPolicyRow>();
-  if (!policy || policy.decision !== "allow" || policy.grant_id !== authorization.grantId) {
+  if (!policy || policy.decision !== "allow" || policy.grant_id !== authorization.grantId ||
+      policy.created_at_epoch_seconds > policyObservedAt) {
     return { status: "denied" };
   }
 
@@ -150,15 +161,16 @@ export async function dispatchAgentTask(
      WHERE grant_id=? AND workload_id=? AND status='active' LIMIT 1`,
   ).bind(policy.grant_id,principal.workloadId).first<{expires_at_epoch_seconds:number}>();
   if (!grant) return { status: "denied" };
+  const dispatchNow = nowEpochSecondsProvider();
   const expiresAt = Math.min(
-    now+input.dispatchLifetimeSeconds,
+    dispatchNow+input.dispatchLifetimeSeconds,
     row.workload_expires_at,
     grant.expires_at_epoch_seconds,
     policy.expires_at_epoch_seconds ?? Number.MAX_SAFE_INTEGER,
     row.task_deadline_epoch_seconds ?? Number.MAX_SAFE_INTEGER,
     row.mission_deadline_epoch_seconds ?? Number.MAX_SAFE_INTEGER,
   );
-  if (expiresAt <= now) return { status: "not_ready" };
+  if (expiresAt <= dispatchNow) return { status: "not_ready" };
 
   const dispatchId = crypto.randomUUID();
   const policyEventId = crypto.randomUUID();
@@ -189,8 +201,8 @@ export async function dispatchAgentTask(
            AND EXISTS (SELECT 1 FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id
              WHERE w.workload_id=? AND w.agent_id=? AND w.status='active'
                AND w.not_before_epoch_seconds<=? AND w.expires_at_epoch_seconds>? AND a.lifecycle_state='active')`,
-      ).bind(now,row.task_id,principal.agentId,row.tenant_id,now,now,row.mission_id,row.tenant_id,now,
-        row.task_id,principal.workloadId,principal.agentId,now,now),
+      ).bind(dispatchNow,row.task_id,principal.agentId,row.tenant_id,dispatchNow,dispatchNow,row.mission_id,row.tenant_id,dispatchNow,
+        row.task_id,principal.workloadId,principal.agentId,dispatchNow,dispatchNow),
       db.prepare(
         `INSERT INTO agent_task_events
          (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,
@@ -199,7 +211,7 @@ export async function dispatchAgentTask(
          WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='policy_checked')
            AND changes()=1`,
       ).bind(policyEventId,row.task_id,principal.workloadId,policyHash,policyDetails,
-        input.idempotencyKey+":policy-event",now,row.task_id),
+        input.idempotencyKey+":policy-event",dispatchNow,row.task_id),
       db.prepare(
         `INSERT INTO agent_task_dispatches
          (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,status,
@@ -218,14 +230,14 @@ export async function dispatchAgentTask(
                AND t.assigned_agent_id=?)
            AND changes()=1`,
       ).bind(dispatchId,row.task_id,principal.workloadId,policy.grant_id,policy.decision_id,sequence.next_sequence,
-        now,expiresAt,input.idempotencyKey,row.task_id,row.task_id,policy.decision_id,principal.workloadId,
-        policy.grant_id,now,now,now,now,principal.agentId),
+        dispatchNow,expiresAt,input.idempotencyKey,row.task_id,row.task_id,policy.decision_id,principal.workloadId,
+        policy.grant_id,dispatchNow,dispatchNow,dispatchNow,dispatchNow,principal.agentId),
       db.prepare(
         `UPDATE agent_tasks SET status='dispatched',current_dispatch_id=?,updated_at_epoch_seconds=?
          WHERE task_id=? AND status='policy_checked'
            AND EXISTS (SELECT 1 FROM agent_task_dispatches WHERE dispatch_id=? AND task_id=? AND status='issued')
            AND changes()=1`,
-      ).bind(dispatchId,now,row.task_id,dispatchId,row.task_id),
+      ).bind(dispatchId,dispatchNow,row.task_id,dispatchId,row.task_id),
       db.prepare(
         `INSERT INTO agent_task_events
          (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,
@@ -234,9 +246,26 @@ export async function dispatchAgentTask(
          WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='dispatched' AND current_dispatch_id=?)
            AND changes()=1`,
       ).bind(dispatchEventId,row.task_id,principal.workloadId,dispatchHash,dispatchDetails,
-        input.idempotencyKey+":dispatch-event",now,row.task_id,dispatchId),
+        input.idempotencyKey+":dispatch-event",dispatchNow,row.task_id,dispatchId),
+      db.prepare(
+        `INSERT INTO agent_mission_aggregate_reconciliation_queue
+         (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+         SELECT mission_id,tenant_id,'task_dispatch',? FROM agent_tasks
+         WHERE task_id=? AND status='dispatched' AND changes()=1
+         ON CONFLICT(mission_id) DO UPDATE SET
+           request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
+           tenant_id=excluded.tenant_id,
+           reason_code=excluded.reason_code,
+           last_attempt_at_epoch_seconds=NULL,
+           last_error_code=NULL,
+           requested_at_epoch_seconds=MIN(
+             agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+             excluded.requested_at_epoch_seconds
+           )`,
+      ).bind(dispatchNow,row.task_id),
     ]);
-    if (batch.some(result => result.success !== true) ||
+    if (!Array.isArray(batch) || batch.length !== 6 ||
+        batch.some(result => result.success !== true) ||
         batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
     }
@@ -245,4 +274,7 @@ export async function dispatchAgentTask(
   }
 
   return { status: "dispatched", dispatchId, expiresAtEpochSeconds: expiresAt };
+  } catch {
+    return { status: "conflict" };
+  }
 }

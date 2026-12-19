@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { buildPendingTahawyLedgerStatements } from "../src/lib/commerce/commission-pending-tahawy-ledger-writer";
 import { buildPendingCommissionVaultInsert } from "../src/lib/commerce/commission-pending-vault-writer";
+import { snapshotCommissionPayerTahawyOrderLine, COMMISSION_PAYER_TAHAWY_RULE_VERSION } from "../src/lib/commerce/commission-payer-tahawy";
 import { planCommissionTahawyEntitlements } from "../src/lib/commerce/commission-tahawy-allocation";
 import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 
@@ -77,6 +78,28 @@ test("V5 TAHAWY entitlements are append-only, unit-separated, and required befor
     db.query("INSERT INTO orders(id,referral_tree_rule_version,status) VALUES (?,?,?)").run(orderId,"registration-tree-v1-child-double-parent","fulfilled");
     db.query("INSERT INTO commission_pending_destination_plan_commits(vault_id,order_id,evidence_sha256) VALUES (?,?,?)")
       .run(vaultId,orderId,evidenceSha);
+
+    // A V1 TAHAWY payload must not attach to an order whose immutable snapshot
+    // records historical V2. The database guard must reject the vault itself.
+    const mismatchedOrderId = "tahawy-order-tree-version-mismatch";
+    const mismatchedVaultId = "tahawy-vault-tree-version-mismatch";
+    db.query("INSERT INTO orders(id,referral_tree_rule_version,status) VALUES (?,?,?)")
+      .run(mismatchedOrderId,"registration-tree-v2-parent-double-child","fulfilled");
+    expect(() => db.query(`INSERT INTO commission_pending_vault(
+      id,order_id,commission_policy_version,commission_rate_rule_version,commission_rate_basis_points,
+      currency,currency_minor_unit_precision,currency_definition_version_id,gross_minor,
+      destination_policy_version,payload_json,payload_sha256,state,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,
+      association_share_tahawy,tahawy_rate_rule_version,tahawy_split_rule_version,tahawy_tree_weighting_rule_version
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'policy_review',?,?,?,?,?,?,?,?)`).run(
+      mismatchedVaultId,mismatchedOrderId,"commission-policy-v5-ordinary-250bp-shared-payers",
+      "commission-rate-v2-250bp",250,"EGP",2,"egp-version-1",8000,
+      "commission-destination-v2-project50-association10-horizontal20-vertical20",
+      payload,hash(payload),plan.commissionTahawy,plan.projectTahawy,plan.referralTreeTahawy,
+      plan.transactionReferralTahawy,plan.associationTahawy,plan.rateRuleVersion,plan.splitRuleVersion,
+      plan.treeWeightingRuleVersion,
+    )).toThrow(/new shared-payer commission vault requires an exact immutable TAHAWY snapshot/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_pending_vault WHERE id=?").get(mismatchedVaultId))
+      .toEqual({count:0});
 
     // A valid TAHAWY snapshot is not enough: its cash-currency destination
     // plan must already be committed in the same vault before TAHAWY lines.
@@ -213,6 +236,8 @@ test("TAHAWY pending writer emits immutable lines and one conserving commit", ()
     db,
     vaultId:"vault-writer-test",
     orderId:"order-writer-test",
+    sellerMerchantId:"seller-1",
+    customerId:"customer-1",
     plan,
     planSha256:"a".repeat(64),
     evidenceSha256:"b".repeat(64),
@@ -224,6 +249,7 @@ test("TAHAWY pending writer emits immutable lines and one conserving commit", ()
   expect(statements.slice(0,-1).every((statement)=>statement.sql.includes("INSERT INTO commission_pending_tahawy_lines"))).toBe(true);
   expect(() => buildPendingTahawyLedgerStatements({
     db,vaultId:"vault-bad",orderId:"order-writer-test",
+    sellerMerchantId:"seller-1",customerId:"customer-1",
     plan:{...plan,projectTahawy:"1"},planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
   })).toThrow(/do not conserve/);
   const mismatchedDestinationPlan = {
@@ -234,8 +260,32 @@ test("TAHAWY pending writer emits immutable lines and one conserving commit", ()
   };
   expect(() => buildPendingTahawyLedgerStatements({
     db,vaultId:"vault-mismatched-destination",orderId:"order-writer-test",
+    sellerMerchantId:"seller-1",customerId:"customer-1",
     plan:mismatchedDestinationPlan,planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
   })).toThrow(/component and beneficiary destination are inconsistent/);
+
+  const associationPlan = planCommissionTahawyEntitlements({
+    grossMinor:20,
+    evidence:{
+      sellerMerchantId:"seller-1",customerId:"customer-1",
+      associationMerchantIds:["association-a"],associationState:"verified_present",
+      verticalMerchant:{state:"verified_absent",recipients:[]},
+      verticalCustomer:{state:"verified_absent",recipients:[]},
+      horizontalMerchant:{state:"verified_absent",recipients:[]},
+      treeWeightingRuleVersion:REGISTRATION_TREE_RULE_V1,
+    },
+  });
+  const forgedPrincipalPlan = {
+    ...associationPlan,
+    lines:associationPlan.lines.map(line=>line.component==="association" && line.disposition==="reward"
+      ? {...line,recipientId:"seller-1"} : line),
+  };
+  expect(() => buildPendingTahawyLedgerStatements({
+    db,vaultId:"vault-principal-reward",orderId:"order-writer-test",
+    sellerMerchantId:"seller-1",customerId:"customer-1",
+    plan:forgedPrincipalPlan,planSha256:"a".repeat(64),evidenceSha256:"b".repeat(64),
+  })).toThrow("pending TAHAWY reward cannot target either transaction principal");
+
 });
 
 test("pending vault writer verifies TAHAWY totals against gross-sale 250bp before SQL staging", () => {
@@ -251,6 +301,12 @@ test("pending vault writer verifies TAHAWY totals against gross-sale 250bp befor
       };
     },
   };
+  const payerSnapshot = snapshotCommissionPayerTahawyOrderLine({
+    lineId:"order-ta-hold",merchantId:"seller-1",unitPriceMinor:20,quantity:1,
+    currency:"EGP",currencyMinorUnitPrecision:2,currencyDefinitionVersionId:"egp-version-1",
+  });
+  const payerSnapshotJson = JSON.stringify(payerSnapshot);
+  const payerSnapshotSha256 = createHash("sha256").update(payerSnapshotJson).digest("hex");
   const valid = {
     db,id:"vault-ta-hold",orderId:"order-ta-hold",merchantId:"seller-1",currency:"EGP",
     currencyMinorUnitPrecision:2,currencyDefinitionVersionId:"egp-version-1",
@@ -268,6 +324,13 @@ test("pending vault writer verifies TAHAWY totals against gross-sale 250bp befor
     snapshotSha256:"a".repeat(64),payloadJson:"{}",payloadSha256:"b".repeat(64),
     destinationPlanSha256:"c".repeat(64),destinationPlanStatus:"snapshot_approved_pending" as const,
     fulfillmentGuardEventId:"guard-1",
+    payerCommissionTahawyRuleVersion:COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+    payerCommissionTotalTahawy:"50000000",payerBuyerCommissionTahawy:"25000000",
+    payerSellerCommissionTahawy:"25000000",payerBudgetSurplusRemainderTahawy:"0",
+    payerSnapshotJson,payerSnapshotSha256,
+    effectivePayerCommissionTotalTahawy:"50000000",effectivePayerBuyerCommissionTahawy:"25000000",
+    effectivePayerSellerCommissionTahawy:"25000000",effectivePayerBudgetSurplusRemainderTahawy:"0",
+    effectivePayerSnapshotJson:payerSnapshotJson,effectivePayerSnapshotSha256:payerSnapshotSha256,
   };
   const statement = buildPendingCommissionVaultInsert(valid) as {sql:string;values:unknown[]};
   expect(statement.sql).toContain("commission_tahawy");

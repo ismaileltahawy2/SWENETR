@@ -1,3 +1,11 @@
+# Current Association eligibility amendment — 2026-12-04
+
+This amendment supersedes the 2026-11-24 buyer-eligibility exception above. Issue #209 explicitly requires **both transaction principals (the executing seller and buyer) to be excluded from Association rewards**, as well as from referral rewards. A buyer who independently owns a qualifying merchant listing is still excluded for that same transaction; the merchant may qualify on a different transaction where they are not a transaction principal.
+
+The current V2 destination planner, V3/V4 TAHAWY planner, Association candidate loader, statement writer and replay validator enforce both-principal exclusion. Candidate selection and write-time SQL exclude the seller and buyer, immutable eligibility snapshots record `sellerExcluded=true` and `buyerExcluded=true`, and migration `0330_association_rewards_exclude_transaction_principals.sql` enforces the same rule at the database boundary for both Association reward ledgers. Migration `0330_association_rewards_exclude_transaction_principals.sql` also enforces the exclusion on INSERT and identity-changing UPDATE for both Association reward ledgers, including when a buyer is otherwise a fully eligible merchant.
+
+This does not merge Association into the referral system or make it a spendable TAHAWY coin. Association remains its own merchant-incentive component with its own eligibility, reserve/reward and Budget Surplus evidence. Exact TAHAWY projection rows, where present in the commission journal architecture, remain accounting precision/projection records only and do not create a separate TAHAWY wallet or payout path.
+
 # Current commission/Association amendment — 2026-11-24
 
 The 2026-10-20 50/40/10 and 1% examples below are historical and superseded for new ordinary-sale policy. The current commission is 2.50% of gross sale value. The Association receives 10% of the total commission (not 10% of gross sale value), under the owner-approved 50% project / 10% Association / 20% horizontal merchant-only / 20% two-sided vertical destination split.

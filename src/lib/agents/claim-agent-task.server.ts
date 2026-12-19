@@ -66,6 +66,7 @@ export async function claimAgentTask(
     input.leaseDurationSeconds > 300
   ) return { status: "invalid_request" };
 
+  try {
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare(
     `SELECT t.task_id,t.mission_id,t.current_dispatch_id,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,t.not_before_epoch_seconds AS task_not_before_epoch_seconds,t.status AS task_status,
@@ -172,7 +173,8 @@ export async function claimAgentTask(
     ).bind(eventId,input.taskId,input.workloadId,evidenceHash,evidence,input.idempotencyKey,now,leaseId,input.taskId,input.dispatchId),
   ]);
 
-  if (batch.some((result) => result.success !== true)) {
+  if (!Array.isArray(batch) || batch.length !== 4 ||
+      batch.some((result) => result.success !== true)) {
     return { status: "conflict" };
   }
   const changes = batch.map((result) => result.meta?.changes ?? 0);
@@ -188,4 +190,7 @@ export async function claimAgentTask(
     leaseGeneration: persistedLease.lease_generation,
     expiresAtEpochSeconds: expiresAt,
   };
+  } catch {
+    return { status: "conflict" };
+  }
 }

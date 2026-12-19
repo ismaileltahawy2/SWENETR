@@ -45,7 +45,7 @@ export interface AgentTaskReconciliationReviewDetail {
 
 export type AgentTaskReconciliationReviewDetailResult =
   | { readonly status: "available"; readonly detail: AgentTaskReconciliationReviewDetail }
-  | { readonly status: "not_available" | "invalid_request" };
+  | { readonly status: "not_available" | "invalid_request" | "conflict" };
 
 interface DetailRow {
   task_id: string;
@@ -76,7 +76,7 @@ interface DetailRow {
   case_events_json: string;
 }
 
-export async function readAgentTaskReconciliationReviewDetail(
+async function readAgentTaskReconciliationReviewDetailInternal(
   db: D1Database,
   reviewer: AgentTaskReconciliationReviewDetailReviewer,
   taskId: string,
@@ -193,4 +193,19 @@ export async function readAgentTaskReconciliationReviewDetail(
       },
     },
   };
+}
+
+
+/** Converts unexpected D1 failures into an explicit, non-disclosing conflict. */
+export async function readAgentTaskReconciliationReviewDetail(
+  db: D1Database,
+  reviewer: AgentTaskReconciliationReviewDetailReviewer,
+  taskId: string,
+  nowEpochSeconds = Math.floor(Date.now()/1000),
+): Promise<AgentTaskReconciliationReviewDetailResult> {
+  try {
+    return await readAgentTaskReconciliationReviewDetailInternal(db, reviewer, taskId, nowEpochSeconds);
+  } catch {
+    return { status: "conflict" };
+  }
 }

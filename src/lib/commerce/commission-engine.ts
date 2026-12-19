@@ -4,6 +4,11 @@ import {
   type SharedCommissionOrderPrice,
 } from "./buyer-paid-commission-pricing";
 import {
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
+} from "./commission-payer-tahawy";
+import {
   buildCommissionDestinationPlanV2,
   COMMISSION_DESTINATION_POLICY_V2,
   type CommissionBeneficiaryPath,
@@ -22,12 +27,26 @@ import {
 } from "./commission-pending-destination-ledger-writer";
 import {
   buildPendingReferralV4CurrencyPersistencePlan,
+  buildPendingReferralV4TahawyPersistencePlan,
   type PendingReferralV4WriterDb,
   type PendingReferralV4CurrencyPersistenceInput,
   type PendingReferralV4CurrencyPersistencePlan,
+  type PendingReferralV4TahawyPersistenceInput,
+  type PendingReferralV4TahawyPersistencePlan,
 } from "./commission-pending-referral-v4-writer";
 
-export { COMMISSION_DESTINATION_POLICY_V2 };
+export {
+  COMMISSION_DESTINATION_POLICY_V2,
+  COMMISSION_PAYER_TAHAWY_RULE_VERSION,
+  snapshotCommissionPayerTahawyOrderLine,
+  reviseCommissionPayerTahawyOrderLine,
+};
+export {
+  hasValidBuyerPaidCommissionOrderSnapshot,
+  reviseBuyerPaidCommissionOrderSnapshot,
+  SHARED_COMMISSION_POLICY_VERSION,
+  type RevisedBuyerPaidCommissionOrderSnapshot,
+} from "./buyer-paid-commission-pricing";
 
 export const UNIFIED_COMMISSION_ENGINE_VERSION =
   "swenetr-commission-engine-v1-2026-11-26" as const;
@@ -65,6 +84,42 @@ function assertCurrencySnapshot(currency: CommissionCurrencySnapshot): void {
     throw new RangeError("currency minor-unit precision must be an integer from 0 through 4");
   }
   assertIdentity(currency.definitionVersionId, "currency definition version");
+}
+
+function assertCanonicalCommissionOrderLineSnapshot(snapshot: CommissionOrderLineSnapshot): void {
+  if (!snapshot || snapshot.engineVersion !== UNIFIED_COMMISSION_ENGINE_VERSION
+    || snapshot.destinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2) {
+    throw new TypeError("commission line snapshot engine or destination policy version is not canonical");
+  }
+  assertIdentity(snapshot.lineId, "lineId");
+  assertIdentity(snapshot.merchantId, "merchantId");
+  assertCurrencySnapshot(snapshot.currency);
+  if (!Number.isSafeInteger(snapshot.listedUnitMinor) || snapshot.listedUnitMinor < 1
+    || !Number.isSafeInteger(snapshot.merchantDiscountUnitMinor)
+    || snapshot.merchantDiscountUnitMinor < 0
+    || snapshot.merchantDiscountUnitMinor >= snapshot.listedUnitMinor
+    || snapshot.merchantApprovedUnitMinor !== snapshot.listedUnitMinor - snapshot.merchantDiscountUnitMinor) {
+    throw new TypeError("commission line merchant-approved price snapshot is not canonical");
+  }
+  const expected = calculateSharedCommissionOrderPrice(snapshot.merchantApprovedUnitMinor, snapshot.quantity);
+  if (snapshot.baseUnitMinor !== expected.baseUnitMinor
+    || snapshot.quantity !== expected.quantity
+    || snapshot.grossSaleMinor !== expected.grossSaleMinor
+    || snapshot.commissionMinor !== expected.commissionMinor
+    || snapshot.buyerCommissionMinor !== expected.buyerCommissionMinor
+    || snapshot.sellerCommissionMinor !== expected.sellerCommissionMinor
+    || snapshot.minorUnitProjectionRemainder !== expected.minorUnitProjectionRemainder
+    || snapshot.buyerPayableTotalMinor !== expected.buyerPayableTotalMinor
+    || snapshot.sellerNetMinor !== expected.sellerNetMinor
+    || snapshot.commissionTransactionKind !== expected.commissionTransactionKind
+    || snapshot.commissionPolicyVersion !== expected.commissionPolicyVersion
+    || snapshot.commissionRateBasisPoints !== expected.commissionRateBasisPoints
+    || snapshot.commissionRateRuleVersion !== expected.commissionRateRuleVersion
+    || snapshot.commissionSplitRuleVersion !== expected.commissionSplitRuleVersion
+    || snapshot.payerRuleVersion !== expected.payerRuleVersion
+    || snapshot.commissionBasisMinor !== expected.grossSaleMinor) {
+    throw new TypeError("commission line snapshot does not match the canonical gross-sale commission calculation");
+  }
 }
 
 /**
@@ -109,6 +164,42 @@ export function snapshotCommissionOrderLine(input: {
   return Object.freeze(snapshot);
 }
 
+/**
+ * Canonical order-line entry point for both payer representations. The minor-unit
+ * snapshot and exact TAHAWY split are derived from the same merchant-approved gross,
+ * and are rejected unless their gross and 1.25% + 1.25% conservation agree.
+ */
+export function snapshotCommissionOrderPayers(
+  input: Parameters<typeof snapshotCommissionOrderLine>[0],
+): {
+  orderLine: CommissionOrderLineSnapshot;
+  tahawyPayer: ReturnType<typeof snapshotCommissionPayerTahawyOrderLine>;
+} {
+  const orderLine = snapshotCommissionOrderLine(input);
+  const tahawyPayer = snapshotCommissionPayerTahawyOrderLine({
+    lineId: orderLine.lineId,
+    merchantId: orderLine.merchantId,
+    unitPriceMinor: orderLine.merchantApprovedUnitMinor,
+    quantity: orderLine.quantity,
+    currency: orderLine.currency.currency,
+    currencyMinorUnitPrecision: orderLine.currency.minorUnitPrecision,
+    currencyDefinitionVersionId: orderLine.currency.definitionVersionId,
+  });
+  const grossTahawy = BigInt(orderLine.grossSaleMinor) * 100_000_000n;
+  const commissionTahawy = BigInt(tahawyPayer.commissionTahawy);
+  const buyerTahawy = BigInt(tahawyPayer.buyerCommissionTahawy);
+  const sellerTahawy = BigInt(tahawyPayer.sellerCommissionTahawy);
+  if (tahawyPayer.grossMinor !== orderLine.grossSaleMinor
+    || commissionTahawy !== BigInt(orderLine.grossSaleMinor) * 2_500_000n
+    || buyerTahawy !== sellerTahawy
+    || buyerTahawy + sellerTahawy !== commissionTahawy
+    || BigInt(tahawyPayer.budgetSurplusRemainderTahawy) !== 0n
+    || buyerTahawy + sellerTahawy > grossTahawy) {
+    throw new Error("unified commission order-payer snapshot failed gross or payer conservation");
+  }
+  return Object.freeze({ orderLine, tahawyPayer });
+}
+
 export type CommissionLineQuantityRevision = {
   original: CommissionOrderLineSnapshot;
   remaining: CommissionOrderLineSnapshot;
@@ -117,6 +208,7 @@ export type CommissionLineQuantityRevision = {
   cancelledCommissionMinor: number;
   cancelledBuyerCommissionMinor: number;
   cancelledSellerCommissionMinor: number;
+  cancelledMinorUnitProjectionRemainder: number;
 };
 
 /**
@@ -131,6 +223,7 @@ export function reviseCommissionLineQuantity(input: {
   revisionLineId: string;
 }): CommissionLineQuantityRevision {
   const original = input.original;
+  assertCanonicalCommissionOrderLineSnapshot(original);
   assertIdentity(input.revisionLineId, "revisionLineId");
   if (!Number.isSafeInteger(input.remainingQuantity)
     || input.remainingQuantity < 1
@@ -148,11 +241,23 @@ export function reviseCommissionLineQuantity(input: {
   const cancelledQuantity = original.quantity - input.remainingQuantity;
   const cancelledGrossMinor = original.grossSaleMinor - remaining.grossSaleMinor;
   const cancelledCommissionMinor = original.commissionMinor - remaining.commissionMinor;
-  const cancelledBuyerCommissionMinor = original.buyerCommissionMinor - remaining.buyerCommissionMinor;
-  const cancelledSellerCommissionMinor = original.sellerCommissionMinor - remaining.sellerCommissionMinor;
+  // Project the cancellation delta independently, matching the canonical v5
+  // floor/floor payer projection. Exact payer liabilities remain TAHAWY-authoritative;
+  // whole-minor payer projections are not additive across independently rounded snapshots.
+  const cancelledBuyerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
+  const cancelledSellerCommissionMinor = Math.floor(cancelledCommissionMinor / 2);
+  const cancelledMinorUnitProjectionRemainder = cancelledCommissionMinor % 2;
   if (cancelledGrossMinor < 0 || cancelledCommissionMinor < 0
     || cancelledBuyerCommissionMinor < 0 || cancelledSellerCommissionMinor < 0
-    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor !== cancelledCommissionMinor
+    || !Number.isSafeInteger(cancelledMinorUnitProjectionRemainder)
+    || cancelledMinorUnitProjectionRemainder < 0 || cancelledMinorUnitProjectionRemainder > 1
+    || original.buyerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.sellerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.minorUnitProjectionRemainder !== original.commissionMinor % 2
+    || remaining.buyerCommissionMinor !== Math.floor(remaining.commissionMinor / 2)
+    || remaining.sellerCommissionMinor !== Math.floor(remaining.commissionMinor / 2)
+    || remaining.minorUnitProjectionRemainder !== remaining.commissionMinor % 2
+    || cancelledBuyerCommissionMinor + cancelledSellerCommissionMinor + cancelledMinorUnitProjectionRemainder !== cancelledCommissionMinor
     || remaining.grossSaleMinor + cancelledGrossMinor !== original.grossSaleMinor
     || remaining.commissionMinor + cancelledCommissionMinor !== original.commissionMinor) {
     throw new Error("commission line quantity revision does not conserve the original snapshot");
@@ -165,6 +270,7 @@ export function reviseCommissionLineQuantity(input: {
     cancelledCommissionMinor,
     cancelledBuyerCommissionMinor,
     cancelledSellerCommissionMinor,
+    cancelledMinorUnitProjectionRemainder,
   });
 }
 
@@ -175,13 +281,18 @@ export type CommissionLineCancellation = {
   cancelledCommissionMinor: number;
   cancelledBuyerCommissionMinor: number;
   cancelledSellerCommissionMinor: number;
+  cancelledMinorUnitProjectionRemainder: number;
 };
 
 /** Full pre-sale cancellation releases the complete line commission without mutating its audit snapshot. */
 export function cancelCommissionLine(original: CommissionOrderLineSnapshot): CommissionLineCancellation {
-  if (original.buyerCommissionMinor + original.sellerCommissionMinor !== original.commissionMinor
+  assertCanonicalCommissionOrderLineSnapshot(original);
+  if (original.buyerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.sellerCommissionMinor !== Math.floor(original.commissionMinor / 2)
+    || original.minorUnitProjectionRemainder !== original.commissionMinor % 2
+    || original.buyerCommissionMinor + original.sellerCommissionMinor + original.minorUnitProjectionRemainder !== original.commissionMinor
     || original.commissionBasisMinor !== original.grossSaleMinor) {
-    throw new TypeError("cannot cancel a commission line with a non-conserving snapshot");
+    throw new TypeError("cannot cancel a commission line with a non-canonical non-allocating minor projection");
   }
   return Object.freeze({
     original,
@@ -190,6 +301,7 @@ export function cancelCommissionLine(original: CommissionOrderLineSnapshot): Com
     cancelledCommissionMinor: original.commissionMinor,
     cancelledBuyerCommissionMinor: original.buyerCommissionMinor,
     cancelledSellerCommissionMinor: original.sellerCommissionMinor,
+    cancelledMinorUnitProjectionRemainder: original.minorUnitProjectionRemainder,
   });
 }
 
@@ -201,6 +313,7 @@ export type CommissionLineQuantityIncrease = {
   combinedCommissionMinor: number;
   combinedBuyerCommissionMinor: number;
   combinedSellerCommissionMinor: number;
+  combinedMinorUnitProjectionRemainder: number;
 };
 
 /**
@@ -213,6 +326,7 @@ export function appendCommissionLineForQuantityIncrease(input: {
   additionalLineId: string;
 }): CommissionLineQuantityIncrease {
   const original = input.original;
+  assertCanonicalCommissionOrderLineSnapshot(original);
   assertIdentity(input.additionalLineId, "additionalLineId");
   if (input.additionalLineId === original.lineId) {
     throw new TypeError("a quantity increase must use a new commission line identity");
@@ -220,6 +334,9 @@ export function appendCommissionLineForQuantityIncrease(input: {
   if (!Number.isSafeInteger(input.additionalQuantity)
     || input.additionalQuantity < 1 || input.additionalQuantity > 100) {
     throw new RangeError("additionalQuantity must be an integer from 1 through 100");
+  }
+  if (original.quantity + input.additionalQuantity > 100) {
+    throw new RangeError("combined order-line quantity cannot exceed 100");
   }
   const additional = snapshotCommissionOrderLine({
     lineId: input.additionalLineId,
@@ -237,10 +354,15 @@ export function appendCommissionLineForQuantityIncrease(input: {
   const combinedQuantity = safeAggregate(original.quantity, additional.quantity, "combined quantity");
   const combinedGrossMinor = safeAggregate(original.grossSaleMinor, additional.grossSaleMinor, "combined gross");
   const combinedCommissionMinor = safeAggregate(original.commissionMinor, additional.commissionMinor, "combined commission");
-  const combinedBuyerCommissionMinor = safeAggregate(original.buyerCommissionMinor, additional.buyerCommissionMinor, "combined buyer commission");
-  const combinedSellerCommissionMinor = safeAggregate(original.sellerCommissionMinor, additional.sellerCommissionMinor, "combined seller commission");
-  if (combinedBuyerCommissionMinor + combinedSellerCommissionMinor !== combinedCommissionMinor) {
-    throw new Error("quantity increase payer shares do not conserve the combined commission");
+  // Commission is assessed per immutable order line. Preserve each line's
+  // non-allocating payer projections and add their remainders; never re-split
+  // the aggregate fee, which would reassign minor units across separate items.
+  const combinedBuyerCommissionMinor = original.buyerCommissionMinor + additional.buyerCommissionMinor;
+  const combinedSellerCommissionMinor = original.sellerCommissionMinor + additional.sellerCommissionMinor;
+  const combinedMinorUnitProjectionRemainder = original.minorUnitProjectionRemainder
+    + additional.minorUnitProjectionRemainder;
+  if (combinedBuyerCommissionMinor + combinedSellerCommissionMinor + combinedMinorUnitProjectionRemainder !== combinedCommissionMinor) {
+    throw new Error("combined per-line commission projections do not conserve the line-level commission total");
   }
   return Object.freeze({
     original,
@@ -250,6 +372,7 @@ export function appendCommissionLineForQuantityIncrease(input: {
     combinedCommissionMinor,
     combinedBuyerCommissionMinor,
     combinedSellerCommissionMinor,
+    combinedMinorUnitProjectionRemainder,
   });
 }
 
@@ -305,7 +428,9 @@ export function assertCommissionEntitlementConservation(input: {
       || line.commissionPolicyVersion !== SHARED_COMMISSION_POLICY_VERSION
       || line.destinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2
       || line.commissionBasisMinor !== line.grossSaleMinor
-      || line.buyerCommissionMinor + line.sellerCommissionMinor !== line.commissionMinor) {
+      || line.buyerCommissionMinor !== Math.floor(line.commissionMinor / 2)
+      || line.sellerCommissionMinor !== Math.floor(line.commissionMinor / 2)
+      || line.minorUnitProjectionRemainder !== line.commissionMinor % 2) {
       throw new TypeError("commission line snapshot does not satisfy the canonical policy envelope");
     }
     grossMinor += BigInt(line.grossSaleMinor);
@@ -364,6 +489,8 @@ export function buildCommissionPendingTahawyStatements(input: {
   db: PendingTahawyLedgerDb;
   vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db">;
   plan: TahawyCommissionPlan;
+  sellerMerchantId: string;
+  customerId: string;
   planSha256: string;
   evidenceSha256: string;
 }): unknown[] {
@@ -384,6 +511,8 @@ export function buildCommissionPendingTahawyStatements(input: {
     db: input.db,
     vaultId: vault.id,
     orderId: vault.orderId,
+    sellerMerchantId: input.sellerMerchantId,
+    customerId: input.customerId,
     plan,
     planSha256: input.planSha256,
     evidenceSha256: input.evidenceSha256,
@@ -463,6 +592,29 @@ export async function buildCommissionReferralV4PendingPlan(
   if (!persistedPlan.lines
     || JSON.stringify(canonicalize(persistedPlan.lines)) !== JSON.stringify(canonicalize(expectedReferralLines))) {
     throw new Error("V4 referral evidence rows diverge from the canonical V2 destination entitlements");
+  }
+  return persistence;
+}
+
+/** V4 TAHAWY projection bound to the exact immutable vault source pools. */
+export async function buildCommissionReferralV4PendingTahawyPlan(
+  db: PendingReferralV4WriterDb,
+  input: PendingReferralV4TahawyPersistenceInput,
+  vault: Omit<Parameters<typeof buildPendingCommissionVaultInsert>[0], "db"> & { destinationEvidenceSha256: string },
+): Promise<PendingReferralV4TahawyPersistencePlan> {
+  if (input.vaultId !== vault.id || input.orderId !== vault.orderId
+    || input.sourceCurrency !== vault.currency
+    || input.sourceCurrencyMinorUnitPrecision !== vault.currencyMinorUnitPrecision
+    || input.sourceCurrencyDefinitionVersionId !== vault.currencyDefinitionVersionId
+    || input.verticalPoolTahawy.toString() !== vault.referralTreeShareTahawy
+    || input.horizontalPoolTahawy.toString() !== vault.transactionReferralShareTahawy
+    || input.treeWeightingRuleVersion !== vault.tahawyTreeWeightingRuleVersion
+    || vault.commissionDestinationPolicyVersion !== COMMISSION_DESTINATION_POLICY_V2) {
+    throw new TypeError("V4 TAHAWY referral pools do not match the immutable pending-vault source snapshot");
+  }
+  const persistence = await buildPendingReferralV4TahawyPersistencePlan(db,input);
+  if (input.sourceFulfillmentEvidenceSha256 !== vault.destinationEvidenceSha256) {
+    throw new TypeError("V4 TAHAWY source fulfillment digest does not match the immutable pending-vault destination evidence");
   }
   return persistence;
 }

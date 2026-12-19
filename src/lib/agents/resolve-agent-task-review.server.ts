@@ -187,6 +187,22 @@ export async function resolveAgentTaskReview(
          AND changes()=1`,
     ).bind(crypto.randomUUID(),input.taskId,input.resolution,input.reasonCode,reviewer.userId,
       evidenceSha256,details,input.idempotencyKey+":event",now,input.taskId,input.resolution,reviewId),
+      db.prepare(
+        `INSERT INTO agent_mission_aggregate_reconciliation_queue
+         (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+         SELECT mission_id,tenant_id,'task_review_resolution',? FROM agent_tasks
+         WHERE task_id=? AND status=? AND changes()=1
+         ON CONFLICT(mission_id) DO UPDATE SET
+           request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
+           tenant_id=excluded.tenant_id,
+           reason_code=excluded.reason_code,
+           last_attempt_at_epoch_seconds=NULL,
+           last_error_code=NULL,
+           requested_at_epoch_seconds=MIN(
+             agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+             excluded.requested_at_epoch_seconds
+           )`,
+      ).bind(now,input.taskId,input.resolution),
     ]);
   } catch {
     // A concurrent reviewer may win the unique task/idempotency constraint
@@ -194,7 +210,8 @@ export async function resolveAgentTaskReview(
     // not an uncaught server exception; the winning transaction remains intact.
     return { status: "conflict" };
   }
-  if (batch.some(result=>result.success!==true) ||
+  if (!Array.isArray(batch) || batch.length!==4 ||
+      batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "conflict" };
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "resolved", reviewId, resolution: input.resolution, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };

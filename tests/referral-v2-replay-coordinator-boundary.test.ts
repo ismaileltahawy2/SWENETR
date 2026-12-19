@@ -5,7 +5,7 @@ const source = await Bun.file(
 ).text();
 
 function fulfilledReplayBranch() {
-  const start = source.indexOf('if (order.status === "fulfilled") {');
+  const start = source.indexOf("const replayAllocation = await loadFulfilledOrderReplayAllocation");
   const end = source.indexOf('if (order.status !== "accepted")', start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
@@ -27,7 +27,7 @@ test("V2 replay snapshot is bound to the authenticated merchant and stored custo
   const callEnd = replay.indexOf("});", reader);
   const call = replay.slice(reader, callEnd);
   expect(call).toContain("merchantId:user.id");
-  expect(call).toContain('customerId:order.customer_user_id ?? ""');
+  expect(call).toContain('customerId:customerUserId');
   expect(call).toContain("treeRuleVersion:order.referral_tree_rule_version");
   expect(call).toContain("distributionPolicyVersion:REFERRAL_DISTRIBUTION_POLICY_V2");
 });

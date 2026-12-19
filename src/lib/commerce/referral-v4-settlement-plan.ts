@@ -248,12 +248,13 @@ function planVerticalTahawy(
     return rewardLinesTahawy("vertical_merchant", merchantRecipients, pool);
   if (merchant.state === "verified_absent" && customer.state === "verified_present")
     return rewardLinesTahawy("vertical_customer", customerRecipients, pool);
-  const each = pool / 2n;
+  const merchantShare = pool / 2n;
+  const customerShare = pool / 2n;
   const lines = [
-    ...rewardLinesTahawy("vertical_merchant", merchantRecipients, each),
-    ...rewardLinesTahawy("vertical_customer", customerRecipients, each),
+    ...rewardLinesTahawy("vertical_merchant", merchantRecipients, merchantShare),
+    ...rewardLinesTahawy("vertical_customer", customerRecipients, customerShare),
   ];
-  const remainder = pool - each * 2n;
+  const remainder = pool - merchantShare - customerShare;
   if (remainder > 0n) lines.push({
     mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
     dispositionReason: "fractional_remainder", amountTahawy: remainder.toString(), depthFromRoot: null,
@@ -305,7 +306,7 @@ export function buildReferralV4SettlementPlan(input: ReferralV4SettlementInput) 
     throw new RangeError("V4 referral pools must be non-negative safe integers");
   }
   if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1) {
-    throw new TypeError("V4 settlement requires the approved root-to-leaf 1:2:4 weighting version");
+    throw new TypeError("V4 settlement requires the approved root-to-leaf 1:2:4:8 geometric weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   assertCrossPrincipalExclusion(input);
@@ -343,7 +344,7 @@ export function buildReferralV4SettlementPlanTahawy(input: Omit<ReferralV4Settle
     throw new RangeError("V4 TAHAWY referral pools must be non-negative bigints");
   }
   if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1) {
-    throw new TypeError("V4 TAHAWY settlement requires the approved root-to-leaf 1:2:4 weighting version");
+    throw new TypeError("V4 TAHAWY settlement requires the approved root-to-leaf 1:2:4:8 geometric weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   assertCrossPrincipalExclusion(input);

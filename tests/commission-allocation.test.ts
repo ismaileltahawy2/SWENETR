@@ -63,7 +63,7 @@ describe("SWENETR 2.5% commission calculation", () => {
 
 describe("owner-approved four-component 50/20/20/10 commission split", () => {
   test("splits a 2,500-minor-unit commission into 1,250/500/500/250", () => {
-    expect(calculateFixedCommissionComponents(1_000)).toEqual({
+    expect(calculateFixedCommissionComponents(2_500)).toEqual({
       commissionMinor: 2_500,
       projectShareMinor: 1_250,
       referralTreeShareMinor: 500,
@@ -245,11 +245,11 @@ describe("owner-approved fixed 50/20/20/10 commission components", () => {
   test("allocates a 1,000 EGP sale as project 5 EGP, tree 2 EGP, transaction referral 2 EGP, Association 1 EGP", () => {
     const commissionMinor = calculateCommissionMinor(100_000);
     expect(calculateFixedCommissionComponents(commissionMinor)).toEqual({
-      commissionMinor: 1_000,
-      projectShareMinor: 500,
-      referralTreeShareMinor: 200,
-      transactionReferralShareMinor: 200,
-      associationPoolMinor: 100,
+      commissionMinor: 2_500,
+      projectShareMinor: 1_250,
+      referralTreeShareMinor: 500,
+      transactionReferralShareMinor: 500,
+      associationPoolMinor: 250,
       ruleVersion: "commission-split-v2-50-20-20-10",
     });
   });

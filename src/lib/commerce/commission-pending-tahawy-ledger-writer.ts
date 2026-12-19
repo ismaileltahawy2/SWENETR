@@ -63,11 +63,15 @@ export function buildPendingTahawyLedgerStatements(input: {
   db: PendingTahawyLedgerDb;
   vaultId: string;
   orderId: string;
+  sellerMerchantId: string;
+  customerId: string;
   plan: TahawyCommissionPlan;
   planSha256: string;
   evidenceSha256: string;
 }): unknown[] {
   if (!clean(input.vaultId) || !clean(input.orderId)
+    || !clean(input.sellerMerchantId) || !clean(input.customerId)
+    || input.sellerMerchantId === input.customerId
     || !/^[0-9a-f]{64}$/.test(input.planSha256)
     || !/^[0-9a-f]{64}$/.test(input.evidenceSha256)
     || input.plan.rateRuleVersion !== "commission-tahawy-v2-250bp"
@@ -85,8 +89,12 @@ export function buildPendingTahawyLedgerStatements(input: {
   let total = 0n;
   const unique = new Set<string>();
   const statements: unknown[] = [];
+  const transactionPrincipals = new Set([input.sellerMerchantId,input.customerId]);
   for (const [index,line] of input.plan.lines.entries()) {
     validateLine(line);
+    if (line.disposition === "reward" && line.recipientId !== null && transactionPrincipals.has(line.recipientId)) {
+      throw new TypeError("pending TAHAWY reward cannot target either transaction principal");
+    }
     const key = [line.component,line.destination,line.recipientId ?? "∅",line.disposition,line.reason,line.depthFromRoot ?? "∅"].join("|");
     if (unique.has(key)) throw new TypeError("pending TAHAWY plan contains duplicate entitlement lines");
     unique.add(key);

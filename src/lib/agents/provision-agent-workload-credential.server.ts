@@ -195,8 +195,10 @@ export async function provisionAgentWorkloadCredential(
           payloadHash, input.idempotencyKey, now,
         ),
       ]);
-      const inserted = results[0]?.meta?.changes ?? 0;
-      if (inserted !== 1) throw new Error("Workload identity was not inserted; the agent may no longer be active.");
+      if (!Array.isArray(results) || results.length !== 2 ||
+          results.some(result => result.success !== true || (result.meta?.changes ?? 0) !== 1)) {
+        throw new Error("Workload credential and audit persistence were not confirmed by D1.");
+      }
     } catch (error) {
       if (secretWriteAttempted) {
         try {

@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { resolveHorizontalReferralEligibilityEvidence } from "../src/lib/commerce/horizontal-referral-eligibility-evidence";
+import { deriveHorizontalRouteReferrers } from "../src/lib/commerce/stockout-route-referral-attribution";
 import {
   evaluateHorizontalReferralEligibility,
   hasEligibleHorizontalReferralChannel,
@@ -12,8 +14,8 @@ import {
 const eligibleHorizontalInput = {
   stock: 0,
   confirmedFulfilledSalesForExactProduct: 3,
-  stockoutEpisodeActive: true,
-  postStockoutEntitlementsInCurrentEpisode: 0,
+  stockoutEpisodeBound: true,
+  postStockoutEntitlementsInRouteEpisode: 0,
   productIdentityVerified: true,
   exactCanonicalProductMatch: true,
 };
@@ -38,8 +40,8 @@ test("an in-stock merchant remains eligible after the three-sale threshold", () 
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 7,
-    stockoutEpisodeActive: false,
-    postStockoutEntitlementsInCurrentEpisode: 0,
+    stockoutEpisodeBound: false,
+    postStockoutEntitlementsInRouteEpisode: 0,
   })).toEqual({ eligible: true, reason: "eligible_in_stock" });
 });
 
@@ -47,29 +49,29 @@ test("a stockout merchant receives only three post-stockout horizontal entitleme
   for (const count of [0, 1, 2]) {
     expect(evaluateHorizontalReferralEligibility({
       ...eligibleHorizontalInput,
-      postStockoutEntitlementsInCurrentEpisode: count,
+      postStockoutEntitlementsInRouteEpisode: count,
     }).eligible).toBe(true);
   }
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
-    postStockoutEntitlementsInCurrentEpisode: 3,
+    postStockoutEntitlementsInRouteEpisode: 3,
   })).toEqual({ eligible: false, reason: "post_stockout_allowance_exhausted" });
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
-    postStockoutEntitlementsInCurrentEpisode: 4,
+    postStockoutEntitlementsInRouteEpisode: 4,
   }).eligible).toBe(false);
 });
 
-test("restock reactivates eligibility when the caller supplies the new episode counter", () => {
+test("verified restock opens a new bound episode with a fresh horizontal entitlement cursor", () => {
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 1,
-    stockoutEpisodeActive: false,
-    postStockoutEntitlementsInCurrentEpisode: 0,
+    stockoutEpisodeBound: true,
+    postStockoutEntitlementsInRouteEpisode: 0,
   })).toEqual({ eligible: true, reason: "eligible_in_stock" });
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
-    postStockoutEntitlementsInCurrentEpisode: 0,
+    postStockoutEntitlementsInRouteEpisode: 0,
   })).toEqual({ eligible: true, reason: "eligible_within_post_stockout_allowance" });
 });
 
@@ -80,11 +82,11 @@ test("horizontal referral eligibility fails closed for invalid stock, counters, 
   }).reason).toBe("stock_invalid");
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
-    postStockoutEntitlementsInCurrentEpisode: -1,
+    postStockoutEntitlementsInRouteEpisode: -1,
   }).reason).toBe("entitlement_count_invalid");
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
-    postStockoutEntitlementsInCurrentEpisode: 1.5,
+    postStockoutEntitlementsInRouteEpisode: 1.5,
   }).reason).toBe("entitlement_count_invalid");
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
@@ -100,32 +102,32 @@ test("cancellation stock restoration does not reset an open exhausted stockout e
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 2,
-    stockoutEpisodeActive: true,
-    postStockoutEntitlementsInCurrentEpisode: 3,
+    stockoutEpisodeBound: true,
+    postStockoutEntitlementsInRouteEpisode: 3,
   })).toEqual({ eligible: false, reason: "post_stockout_allowance_exhausted" });
 
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 2,
-    stockoutEpisodeActive: true,
-    postStockoutEntitlementsInCurrentEpisode: 2,
+    stockoutEpisodeBound: true,
+    postStockoutEntitlementsInRouteEpisode: 2,
   })).toEqual({ eligible: true, reason: "eligible_in_stock" });
 });
 
 test("zero stock without a persisted stockout episode fails closed", () => {
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
-    stockoutEpisodeActive: false,
-    postStockoutEntitlementsInCurrentEpisode: 0,
+    stockoutEpisodeBound: false,
+    postStockoutEntitlementsInRouteEpisode: 0,
   })).toEqual({ eligible: false, reason: "stockout_episode_missing" });
 });
 
-test("a closed episode must not carry a stale entitlement counter", () => {
+test("an unbound route cannot carry a stale per-episode entitlement counter", () => {
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 5,
-    stockoutEpisodeActive: false,
-    postStockoutEntitlementsInCurrentEpisode: 1,
+    stockoutEpisodeBound: false,
+    postStockoutEntitlementsInRouteEpisode: 1,
   })).toEqual({ eligible: false, reason: "stockout_episode_missing" });
 });
 
@@ -142,7 +144,7 @@ test("horizontal route beneficiaries are filtered independently and preserve rou
         merchantId: "merchant-b",
         eligibility: {
           ...eligibleHorizontalInput,
-          postStockoutEntitlementsInCurrentEpisode: 3,
+          postStockoutEntitlementsInRouteEpisode: 3,
         },
       },
     ],
@@ -311,3 +313,121 @@ test("legacy horizontal allocations preserve route-presence semantics only witho
     decisions: [{ eligible: true }],
   })).toBe(false);
 });
+
+
+// Closed route episodes remain the authoritative entitlement cursor for
+// historical journeys. A later open episode must never replace their identity.
+function createClosedRouteEpisodeEvidenceDb(stockAtDecision: number, priorEntitlements = 0) {
+  const queries: string[] = [];
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async first<T>() {
+              queries.push(sql);
+              if (sql.includes("SELECT verification_status FROM canonical_product_identities")) {
+                return { verification_status: "verified" } as T;
+              }
+              if (sql.includes("route_episode.id AS route_episode_id")) {
+                return {
+                  prior_fulfilled_sales: 3,
+                  stock_at_decision: stockAtDecision,
+                  route_episode_id: values[4],
+                  stockout_episode_id: values[4],
+                } as T;
+              }
+              if (sql.includes("SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions")) {
+                return { count: priorEntitlements } as T;
+              }
+              throw new Error("unexpected horizontal eligibility evidence query");
+            },
+          };
+        },
+      };
+    },
+  };
+  return { db, queries };
+}
+
+const closedRouteHop = {
+  hopIndex: 1,
+  originalProductId: "origin-product",
+  originalMerchantId: "merchant-a",
+  receivingProductId: "receiver-product",
+  receivingMerchantId: "merchant-b",
+  canonicalProductId: "canonical-a",
+  manufacturingYear: "2025",
+  routeStatus: "restock_notified" as const,
+};
+
+test("a closed route episode retains its own horizontal entitlement cursor", async () => {
+  const { db, queries } = createClosedRouteEpisodeEvidenceDb(0, 1);
+  const result = await resolveHorizontalReferralEligibilityEvidence({
+    db: db as never,
+    order: { id: "closed-route-order", canonical_product_id: "canonical-a" },
+    executingMerchantId: "merchant-b",
+    expectedJourneyStatus: "order_pending",
+    journeyHops: [{ ...closedRouteHop, id: "closed-route-hop", stockoutEpisodeId: "episode-1-closed" }],
+    referrers: deriveHorizontalRouteReferrers([closedRouteHop]),
+  });
+
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.transactionAvailable).toBe(true);
+  expect(result.horizontalReferralEligibilityDecisions).toMatchObject([{
+    merchantId: "merchant-a",
+    stockoutEpisodeId: "episode-1-closed",
+    entitlementCountBefore: 1,
+    entitlementSequence: 2,
+    eligible: true,
+    reason: "eligible_within_post_stockout_allowance",
+  }]);
+  expect(queries.some((sql) => sql.includes("WHERE route_episode.id=?"))).toBe(true);
+  expect(queries.some((sql) => sql.includes("SELECT (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions"))).toBe(true);
+});
+
+test("a restocked closed episode retains its third historical entitlement", async () => {
+  const { db } = createClosedRouteEpisodeEvidenceDb(5, 2);
+  const result = await resolveHorizontalReferralEligibilityEvidence({
+    db: db as never,
+    order: { id: "restocked-route-order", canonical_product_id: "canonical-a" },
+    executingMerchantId: "merchant-b",
+    expectedJourneyStatus: "order_pending",
+    journeyHops: [{ ...closedRouteHop, id: "restocked-route-hop", stockoutEpisodeId: "episode-1-closed" }],
+    referrers: deriveHorizontalRouteReferrers([closedRouteHop]),
+  });
+
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.transactionAvailable).toBe(true);
+  expect(result.horizontalReferralEligibilityDecisions).toMatchObject([{
+    stockAtDecision: 5,
+    stockoutEpisodeId: "episode-1-closed",
+    entitlementCountBefore: 2,
+    entitlementSequence: 3,
+    eligible: true,
+    reason: "eligible_in_stock",
+  }]);
+});
+
+test("a closed route episode cannot exceed its own three-entitlement allowance after restock", async () => {
+  const { db } = createClosedRouteEpisodeEvidenceDb(5, 3);
+  const result = await resolveHorizontalReferralEligibilityEvidence({
+    db: db as never,
+    order: { id: "exhausted-closed-route-order", canonical_product_id: "canonical-a" },
+    executingMerchantId: "merchant-b",
+    expectedJourneyStatus: "order_pending",
+    journeyHops: [{ ...closedRouteHop, id: "exhausted-route-hop", stockoutEpisodeId: "episode-1-closed" }],
+    referrers: deriveHorizontalRouteReferrers([closedRouteHop]),
+  });
+
+  expect(result.evidenceVerified).toBe(true);
+  expect(result.transactionAvailable).toBe(false);
+  expect(result.horizontalReferralEligibilityDecisions).toMatchObject([{
+    stockoutEpisodeId: "episode-1-closed",
+    entitlementCountBefore: 3,
+    entitlementSequence: null,
+    eligible: false,
+    reason: "post_stockout_allowance_exhausted",
+  }]);
+});
+

@@ -106,3 +106,82 @@ test("stockout route origin and receiving products must use the active currency 
   expect(handler).toContain("currency_current.registry_status='active'");
   expect(handler).toContain("currency_current.definition_version_id=p.currency_definition_version_id");
 });
+
+test("merchant product mutations require verified-IP throttles before database writes", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/product.functions.ts"), "utf8");
+  const cases = [
+    { name: "createProduct", scope: "merchant-product-create", limit: 20, firstRead: "const currencyDefinition = await db.prepare(" },
+    { name: "updateMerchantProductPrice", scope: "merchant-product-reprice", limit: 60, firstRead: "const definition = await db.prepare(" },
+    { name: "deleteMerchantProduct", scope: "merchant-product-delete", limit: 30, firstRead: 'const result = await db.prepare("UPDATE products' },
+  ];
+  for (const item of cases) {
+    const start = api.indexOf("export const " + item.name);
+    const next = api.indexOf("\nexport const ", start + 1);
+    const handler = api.slice(start, next < 0 ? api.length : next);
+    const auth = handler.indexOf('user.role !== "merchant"');
+    const limiter = handler.indexOf('digestKey("' + item.scope + ':" + user.id + ":" + ip)');
+    const writeBoundary = handler.indexOf(item.firstRead);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("requireSameOriginRequest()");
+    expect(handler).toContain("requestIp()");
+    expect(handler).toContain("incrementRateLimit(db, rateKey) > " + item.limit);
+    expect(auth).toBeGreaterThanOrEqual(0);
+    expect(limiter).toBeGreaterThan(auth);
+    expect(writeBoundary).toBeGreaterThan(limiter);
+  }
+});
+
+test("owner currency import and canonical identity review require verified-IP mutation ceilings", () => {
+  const api = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+  const helperStart = api.indexOf("async function allowProductAdminRequest");
+  const helperEnd = api.indexOf("\n}", helperStart);
+  const helper = api.slice(helperStart, helperEnd);
+  expect(helper).toContain("requestIp()");
+  expect(helper).toContain("if (!ip) return false");
+  expect(helper).toContain('digestKey(scope + ":" + actorId + ":" + ip)');
+  expect(helper).toContain("incrementRateLimit(db, rateKey)");
+
+  const reviewStart = api.indexOf("export const reviewCanonicalProductIdentity");
+  const currencyStart = api.indexOf("export const getOwnerCurrencyDefinitionStatus", reviewStart);
+  const review = api.slice(reviewStart, currencyStart);
+  const reviewAuth = review.indexOf("actor.id !== configuredAdminId");
+  const reviewGate = review.indexOf('"canonical-product-identity-review"');
+  const identityRead = review.indexOf("SELECT id,verification_status FROM canonical_product_identities");
+  expect(reviewGate).toBeGreaterThan(reviewAuth);
+  expect(review).toContain("allowProductAdminRequest(db, actor.id");
+  expect(review).toContain(", 30)");
+  expect(identityRead).toBeGreaterThan(reviewGate);
+
+  const importStart = api.indexOf("export const importAndApproveAllIso4217Currencies");
+  const importer = api.slice(importStart);
+  const importAuth = importer.indexOf("actor.id !== ownerId");
+  const importGate = importer.indexOf('"iso4217-currency-import-approval"');
+  const remoteFetch = importer.indexOf("fetch(sourceUri");
+  expect(importGate).toBeGreaterThan(importAuth);
+  expect(importer).toContain("allowProductAdminRequest(db, actor.id");
+  expect(importer).toContain(", 2)");
+  expect(remoteFetch).toBeGreaterThan(importGate);
+});
+
+test("currency registry refresh skips original listings locked by open stockout episodes", () => {
+  const api = readFileSync(new URL("../src/lib/api/product.functions.ts", import.meta.url), "utf8");
+  const importStart = api.indexOf("export const importAndApproveAllIso4217Currencies");
+  const importer = api.slice(importStart);
+  const productRefreshStart = importer.indexOf("UPDATE products");
+  const productRefreshEnd = importer.indexOf("`),", productRefreshStart);
+  const refresh = importer.slice(productRefreshStart, productRefreshEnd);
+  expect(productRefreshStart).toBeGreaterThan(-1);
+  expect(refresh).toContain("NOT EXISTS");
+  expect(refresh).toContain("FROM merchant_product_stockout_episodes e");
+  expect(refresh).toContain("e.merchant_id=products.owner_id");
+  expect(refresh).toContain("e.canonical_product_id=products.canonical_product_id");
+  expect(refresh).toContain("e.status='open'");
+  expect(refresh).not.toContain("stockout_referral_routes");
+});
+
+test("canonical identity creation reuses exact keys without replace or ignore conflict semantics", () => {
+  expect(source).not.toContain("INSERT OR IGNORE INTO canonical_product_identities");
+  expect(source).toContain("let identity = await db.prepare(\"SELECT id,verification_status FROM canonical_product_identities WHERE canonical_key=? LIMIT 1\")");
+  expect(source).toContain("const concurrentIdentity = await db.prepare(\"SELECT id FROM canonical_product_identities WHERE canonical_key=? LIMIT 1\")");
+  expect(source).toContain("if (!concurrentIdentity) throw insertError");
+});

@@ -219,11 +219,28 @@ export async function resolveAgentTaskReviewFromSnapshot(
         input.reconciliationEvidenceVersion,input.reconciliationEvidenceSha256,
         JSON.stringify({reviewId,taskEventId}),"review-case:"+input.idempotencyKey,now,
         input.reconciliationCaseId,input.reconciliationEvidenceVersion,input.reconciliationEvidenceSha256),
+      db.prepare(
+        `INSERT INTO agent_mission_aggregate_reconciliation_queue
+         (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+         SELECT mission_id,tenant_id,'task_review_resolution',? FROM agent_tasks
+         WHERE task_id=? AND status=? AND changes()=1
+         ON CONFLICT(mission_id) DO UPDATE SET
+           request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
+           tenant_id=excluded.tenant_id,
+           reason_code=excluded.reason_code,
+           last_attempt_at_epoch_seconds=NULL,
+           last_error_code=NULL,
+           requested_at_epoch_seconds=MIN(
+             agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+             excluded.requested_at_epoch_seconds
+           )`,
+      ).bind(now,input.taskId,input.resolution),
     ]);
   } catch {
     return { status: "conflict" };
   }
-  if (batch.some(result=>result.success!==true) ||
+  if (!Array.isArray(batch) || batch.length !== 6 ||
+      batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "conflict" };
 
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);

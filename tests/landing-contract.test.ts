@@ -69,7 +69,7 @@ describe("landing and workspace route contracts", () => {
 
     expect(landingRoute).toContain('productsAvailable: catalogResult.status === "fulfilled"');
     expect(landingRoute).toContain(
-      'publicStats: statsResult.status === "fulfilled" ? statsResult.value : null',
+      'publicStats: statsResult.status === "fulfilled" && statsResult.value.readError !== true ? statsResult.value : null',
     );
     expect(landingRoute).toContain("تعذر تحميل المنتجات من قاعدة البيانات");
     expect(landingRoute).toContain("البيانات غير متاحة");
@@ -94,7 +94,7 @@ describe("landing and workspace route contracts", () => {
     expect(loginRoute).toContain("validateSearch:");
     expect(loginRoute).toContain("const { role: requestedRole } = Route.useSearch();");
     expect(loginRoute).toContain('search.role === "merchant"');
-    expect(loginRoute).toContain('search.role === "supplier"');
+    expect(loginRoute).not.toContain('search.role === "supplier"');
     expect(loginRoute).toContain('search.role === "customer"');
     expect(accountEffect).not.toContain("setRole(");
   });

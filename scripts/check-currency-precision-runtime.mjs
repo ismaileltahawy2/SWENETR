@@ -13,8 +13,14 @@ const config = JSON.parse(await readFile(configPath, "utf8"));
 const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 const bunReport = collectCurrencyPrecision();
 
+// Wrangler validates the configured assets directory even though this probe
+// serves only its dedicated Worker entry. The full production build is an
+// earlier CI gate and may be skipped after an unrelated contract failure.
+await mkdir("dist/client", { recursive: true });
+
 let stdout = "";
 let stderr = "";
+let workerSpawnError = null;
 const worker = spawn(
   "node_modules/.bin/wrangler",
   [
@@ -40,15 +46,18 @@ const worker = spawn(
   },
 );
 
-worker.stdout.setEncoding("utf8");
-worker.stderr.setEncoding("utf8");
-worker.stdout.on("data", (chunk) => { stdout += chunk; });
-worker.stderr.on("data", (chunk) => { stderr += chunk; });
+const workerClosed = new Promise((resolve) => worker.once("close", resolve));
+worker.once("error", (error) => { workerSpawnError = error; });
+
+worker.stdout?.setEncoding("utf8");
+worker.stderr?.setEncoding("utf8");
+worker.stdout?.on("data", (chunk) => { stdout += chunk; });
+worker.stderr?.on("data", (chunk) => { stderr += chunk; });
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function stopWorker() {
-  if (worker.exitCode !== null || worker.signalCode !== null) return;
+  if (workerSpawnError || worker.pid === undefined || worker.exitCode !== null || worker.signalCode !== null) return;
   worker.kill("SIGTERM");
   await Promise.race([
     new Promise((resolve) => worker.once("exit", resolve)),
@@ -62,8 +71,27 @@ try {
   let lastError = null;
 
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    if (worker.exitCode !== null) {
-      throw new Error(`Wrangler exited before the probe was ready (code ${worker.exitCode}).`);
+    if (workerSpawnError) {
+      await Promise.race([workerClosed, wait(1000)]);
+      throw new Error(
+        `Wrangler failed to spawn the local precision probe (code ${workerSpawnError.code ?? "unknown"}).
+`
+        + `spawn error: ${workerSpawnError.message}
+`
+        + `stderr:
+${stderr || "(empty)"}
+stdout:
+${stdout || "(empty)"}`,
+      );
+    }
+    if (worker.exitCode !== null || worker.signalCode !== null) {
+      // The child "exit" event can precede the final stdout/stderr data events.
+      // Wait briefly for "close" so the original Wrangler diagnostic is retained.
+      await Promise.race([workerClosed, wait(1000)]);
+      throw new Error(
+        `Wrangler exited before the probe was ready (code ${worker.exitCode}, signal ${worker.signalCode}).\n`
+        + `stderr:\n${stderr || "(empty)"}\nstdout:\n${stdout || "(empty)"}`,
+      );
     }
 
     try {

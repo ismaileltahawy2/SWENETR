@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { buildOrderFulfillmentAtomicStatementPlan } from "../src/lib/commerce/order-fulfillment-atomic-statement-plan";
 
@@ -129,4 +130,54 @@ test("inserts V2 evidence immediately after the transition without shifting its 
   expect((plan.statements[plan.statements.length - 2] as Prepared).sql).toBe("V2 ANCESTRY GUARD");
   expect((plan.statements[plan.statements.length - 1] as Prepared).sql)
     .toContain("'fulfillment_guard'");
+});
+
+test("merchant fulfillment API throttles accepted attempts before quantity and financial evidence while preserving replay", () => {
+  const source = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const handler = source.slice(start);
+  const auth = handler.indexOf('user.role !== "merchant"');
+  const fulfillmentGate = handler.indexOf('if (data.status === "fulfilled")');
+  const limiter = handler.indexOf('digestKey("merchant-order-fulfillment:" + user.id + ":" + ip)');
+  const orderStateRead = handler.indexOf('let order = await (async()=>{try{return await db.prepare("SELECT id,product_id,merchant_id');
+  const replayLimiter = handler.indexOf('digestKey("merchant-order-fulfillment-replay:"');
+  const quantityEvidenceRead = handler.indexOf("SELECT id,sequence_number,accepted_quantity,remaining_quantity");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("requireSameOriginRequest()");
+  expect(handler).toContain("requestIp()");
+  expect(handler).toContain("incrementRateLimit(db, rateKey) > 20");
+  expect(auth).toBeGreaterThanOrEqual(0);
+  expect(fulfillmentGate).toBeGreaterThan(auth);
+  expect(limiter).toBeGreaterThan(fulfillmentGate);
+  expect(orderStateRead).toBeGreaterThan(fulfillmentGate);
+  expect(replayLimiter).toBeGreaterThan(orderStateRead);
+  expect(limiter).toBeGreaterThan(replayLimiter);
+  expect(quantityEvidenceRead).toBeGreaterThan(limiter);
+});
+
+test("merchant acceptance and cancellation throttle new mutations only after actor-bound replay reconciliation", () => {
+  const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
+  const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
+  const endpoint = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+  for (const [source, replay, scope, mutation] of [
+    [acceptance, "hasCommittedAcceptance(db, orderId, merchantId)", "merchant-order-acceptance:", "acceptanceEventId=crypto.randomUUID()"],
+    [cancellation, "hasCommittedCancellation(db, orderId, merchantId)", "merchant-order-cancellation:", "cancellationEventId=crypto.randomUUID()"],
+  ] as const) {
+    const replayIndex = source.indexOf(replay);
+    const ipGate = source.indexOf("if (!clientIp) return null;");
+    const limiter = source.indexOf('digestKey("' + scope + '" + merchantId + ":" + clientIp)');
+    const writePlan = source.indexOf(mutation);
+    expect(source).toContain("clientIp: string | null");
+    expect(source).toContain("incrementRateLimit(db, rateKey) > 30");
+    expect(replayIndex).toBeGreaterThanOrEqual(0);
+    expect(ipGate).toBeGreaterThan(replayIndex);
+    expect(limiter).toBeGreaterThan(ipGate);
+    expect(writePlan).toBeGreaterThan(limiter);
+  }
+  expect(endpoint).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
+  expect(endpoint).toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,clientIp)");
+  expect(endpoint).toContain("تعذر التحقق من عنوان الاتصال لتنفيذ إلغاء الطلب");
+  expect(endpoint).toContain("تعذر التحقق من عنوان الاتصال لتنفيذ قبول الطلب");
+  expect(endpoint).not.toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
+  expect(endpoint).not.toContain("acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote,requestIp())");
 });

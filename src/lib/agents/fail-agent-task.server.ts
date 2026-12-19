@@ -97,6 +97,7 @@ export async function failAgentTask(
   }
   if (!evidenceVerified) return { status: "rejected" };
 
+  try {
   const now = Math.floor(Date.now()/1000);
   const tokenHash = await sha256Hex(input.leaseToken);
   const row = await db.prepare(
@@ -178,10 +179,30 @@ export async function failAgentTask(
          AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?) AND changes()=1`,
     ).bind(eventId,input.taskId,row.task_status,input.agentId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now),
+    db.prepare(
+      `INSERT INTO agent_mission_aggregate_reconciliation_queue
+       (mission_id,tenant_id,reason_code,requested_at_epoch_seconds)
+       SELECT mission_id,tenant_id,'task_failure',? FROM agent_tasks
+       WHERE task_id=? AND status='failed' AND changes()=1
+       ON CONFLICT(mission_id) DO UPDATE SET
+         request_revision=agent_mission_aggregate_reconciliation_queue.request_revision+1,
+         tenant_id=excluded.tenant_id,
+         reason_code=excluded.reason_code,
+           last_attempt_at_epoch_seconds=NULL,
+           last_error_code=NULL,
+         requested_at_epoch_seconds=MIN(
+           agent_mission_aggregate_reconciliation_queue.requested_at_epoch_seconds,
+           excluded.requested_at_epoch_seconds
+         )`,
+    ).bind(now,input.taskId),
   ]);
-  if (batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
+  if (!Array.isArray(batch) || batch.length !== 4 ||
+      batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
   const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
   return { status: "failed", missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
+  } catch {
+    return { status: "rejected" };
+  }
 }

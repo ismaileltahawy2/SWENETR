@@ -87,7 +87,7 @@ test("rejects malformed identifiers and self-parent edges", () => {
   expect(resolveVerifiedReferralAncestry(" customer", [])).toMatchObject({
     ok: false, reason: "invalid_ancestry",
   });
-  expect(resolveVerifiedReferralAncestry("customer", [
+  expect(resolveVerifiedReferralAncestry("same", [
     edge("e1", "same", "same"),
   ])).toMatchObject({ ok: false, reason: "invalid_ancestry" });
 });

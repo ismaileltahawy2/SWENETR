@@ -99,7 +99,9 @@ function plannerEvidence(vertical: State, horizontal: State): ReferralV3OrderEvi
     ),
     horizontalMerchant: pathEvidence(
       horizontal, orderId, merchantId,
-      "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      horizontal === "verified_absent"
+        ? "stockout_route_order_intents.accepted_order_preflight"
+        : "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
       horizontal === "verified_present" ? ["prior-merchant-a", "prior-merchant-b"] : [],
       "horizontal-route-query",
     ),

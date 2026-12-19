@@ -20,6 +20,7 @@ type PreflightRow = {
   journeyEventCount: number;
   resolvedEventId: string | null;
   orderPendingEventId: string | null;
+  orderPendingEventJourneyId: string | null;
   journeyId: string | null;
   sessionOrderId: string | null;
   sessionStatus: string | null;
@@ -37,6 +38,8 @@ type PreflightRow = {
   hopId: string | null;
   hopIndex: number | null;
   routeId: string | null;
+  persistedRouteId: string | null;
+  stockoutEpisodeId: string | null;
   predecessorHopId: string | null;
   originalProductId: string | null;
   originalMerchantId: string | null;
@@ -52,7 +55,10 @@ type PreflightRow = {
 export type ReferralV3HorizontalMerchantPreflightResult = {
   evidence: ReferralV3Evidence;
   journeyId: string | null;
+  orderPendingEventJourneyId: string | null;
   intentId: string | null;
+  intentRouteId: string | null;
+  intentTerminalHopId: string | null;
   resolutionPolicyVersion: string | null;
   startingRouteId: string | null;
   terminalHopId: string | null;
@@ -64,6 +70,7 @@ export type ReferralV3HorizontalMerchantPreflightResult = {
     journeyId: string;
     predecessorHopId: string | null;
     routeId: string;
+    stockoutEpisodeId: string | null;
   })[];
 };
 
@@ -93,7 +100,9 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       evidenceIds: [queryEvidenceId], beneficiaryIds: [],
       snapshotDigest: null, authoritativeComplete: false,
     },
-    journeyId: null, intentId: null, resolutionPolicyVersion: null,
+    journeyId: null, orderPendingEventJourneyId: null,
+    intentId: null, intentRouteId: null, intentTerminalHopId: null,
+    resolutionPolicyVersion: null,
     startingRouteId: null, terminalHopId: null,
     pathSnapshotJson: null, pathSnapshotSha256: null,
     recipientIdsInJourneyOrder: [], hops: [],
@@ -111,13 +120,15 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
-          WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
+          WHERE ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id) AS journeyEventCount,
         (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventId,
         (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
-          WHERE ex.journey_id=s.id AND ex.from_status='resolved' AND ex.to_status='order_pending' AND ex.order_id=o.id) AS orderPendingEventId,
+          WHERE ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventId,
+        (SELECT MIN(ex.journey_id) FROM stockout_route_chain_events ex
+          WHERE ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventJourneyId,
         s.id AS journeyId, s.order_id AS sessionOrderId, s.status AS sessionStatus,
         s.resolution_policy_version AS resolutionPolicyVersion,
         s.starting_route_id AS startingRouteId, s.terminal_hop_id AS terminalHopId,
@@ -126,6 +137,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         i.journey_id AS intentJourneyId, i.terminal_hop_id AS intentTerminalHopId,
         i.path_snapshot_sha256 AS intentSnapshotSha256,
         h.id AS hopId, h.hop_index AS hopIndex, h.route_id AS routeId,
+        route.id AS persistedRouteId, route.stockout_episode_id AS stockoutEpisodeId,
         h.predecessor_hop_id AS predecessorHopId,
         h.original_product_id AS originalProductId, h.original_merchant_id AS originalMerchantId,
         origin_user.role AS originalMerchantRole,
@@ -137,16 +149,19 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       LEFT JOIN stockout_route_chain_sessions s ON s.order_id=o.id
       LEFT JOIN stockout_route_order_intents i ON i.order_id=o.id
       LEFT JOIN stockout_route_chain_hops h ON h.journey_id=s.id
+      LEFT JOIN stockout_referral_routes route ON route.id=h.route_id
       LEFT JOIN users origin_user ON origin_user.id=h.original_merchant_id
       LEFT JOIN users receiver_user ON receiver_user.id=h.receiving_merchant_id
       WHERE o.id=? AND o.status='accepted' AND o.merchant_id=?
       ORDER BY h.hop_index ASC, h.id ASC
     `).bind(orderId, executingMerchantId).all<PreflightRow>();
     const rows = response.results;
-    if (!Array.isArray(rows) || rows.length === 0) return unverified();
+    if (response.success !== true || !Array.isArray(rows) || rows.length === 0) return unverified();
     const first = rows[0];
     if (!first || first.orderId !== orderId || first.orderStatus !== "accepted"
       || first.orderMerchantId !== executingMerchantId
+      || !clean(first.orderProductId)
+      || (first.orderCanonicalProductId !== null && !clean(first.orderCanonicalProductId))
       || !Number.isSafeInteger(first.routeIntentCount)
       || !Number.isSafeInteger(first.journeyCount)
       || !Number.isSafeInteger(first.fulfilledEvidenceCount)
@@ -156,12 +171,38 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     if (first.routeIntentCount === 0 && first.journeyCount === 0
       && first.fulfilledEvidenceCount === 0) {
-      if (rows.length !== 1 || first.journeyId !== null || first.intentId !== null
-        || first.hopId !== null || first.resolvedEventCount !== 0
-        || first.orderPendingEventCount !== 0 || first.journeyEventCount !== 0) return unverified();
+      if (rows.length !== 1 || first.journeyId !== null || first.sessionOrderId !== null
+        || first.sessionStatus !== null || first.resolutionPolicyVersion !== null
+        || first.startingRouteId !== null || first.terminalHopId !== null
+        || first.pathSnapshotJson !== null || first.pathSnapshotSha256 !== null
+        || first.intentId !== null || first.intentOrderId !== null || first.intentRouteId !== null
+        || first.intentJourneyId !== null || first.intentTerminalHopId !== null
+        || first.intentSnapshotSha256 !== null
+        || first.hopId !== null || first.hopIndex !== null || first.routeId !== null
+        || first.persistedRouteId !== null || first.stockoutEpisodeId !== null
+        || first.predecessorHopId !== null || first.originalProductId !== null
+        || first.originalMerchantId !== null || first.originalMerchantRole !== null
+        || first.receivingProductId !== null || first.receivingMerchantId !== null
+        || first.receivingMerchantRole !== null || first.canonicalProductId !== null
+        || first.manufacturingYear !== null || first.routeStatus !== null
+        || first.resolvedEventId !== null || first.orderPendingEventId !== null
+        || first.orderPendingEventJourneyId !== null
+        || first.resolvedEventCount !== 0 || first.orderPendingEventCount !== 0
+        || first.journeyEventCount !== 0) return unverified();
       const canonical = JSON.stringify({
-        orderId, executingMerchantId, routeIntentCount: 0, journeyCount: 0,
-        fulfilledEvidenceCount: 0, queryEvidenceId,
+        orderId,
+        orderStatus: "accepted",
+        orderMerchantId: executingMerchantId,
+        orderProductId: first.orderProductId,
+        canonicalProductId: first.orderCanonicalProductId,
+        executingMerchantId,
+        routeIntentCount: 0,
+        journeyCount: 0,
+        fulfilledEvidenceCount: 0,
+        resolvedEventCount: 0,
+        orderPendingEventCount: 0,
+        journeyEventCount: 0,
+        queryEvidenceId,
       });
       return {
         evidence: {
@@ -170,8 +211,9 @@ export async function loadReferralV3HorizontalMerchantPreflight(
           evidenceIds: [queryEvidenceId], beneficiaryIds: [],
           snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
         },
-        journeyId: null, intentId: null, resolutionPolicyVersion: null,
-        startingRouteId: null, terminalHopId: null,
+        journeyId: null, orderPendingEventJourneyId: null,
+    intentId: null, intentRouteId: null, intentTerminalHopId: null,
+        resolutionPolicyVersion: null, startingRouteId: null, terminalHopId: null,
         pathSnapshotJson: null, pathSnapshotSha256: null,
         recipientIdsInJourneyOrder: [], hops: [],
       };
@@ -179,26 +221,34 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     if (first.routeIntentCount !== 1 || first.journeyCount !== 1
       || first.fulfilledEvidenceCount !== 0 || first.resolvedEventCount !== 1
-      || first.orderPendingEventCount !== 1 || first.journeyEventCount !== 2
-      || !first.resolvedEventId || !first.orderPendingEventId || !first.journeyId
+      || first.orderPendingEventCount !== 1 || first.orderPendingEventJourneyId !== first.journeyId
+      || first.journeyEventCount !== 2
+      || !clean(first.resolvedEventId) || !clean(first.orderPendingEventId) || !clean(first.journeyId)
       || first.sessionOrderId !== orderId || first.sessionStatus !== "order_pending"
-      || !clean(first.resolutionPolicyVersion) || !first.startingRouteId || !first.terminalHopId
-      || !first.pathSnapshotJson || !first.pathSnapshotSha256
-      || !first.intentId || first.intentOrderId !== orderId
-      || !first.intentRouteId || first.intentJourneyId !== first.journeyId
-      || first.intentTerminalHopId !== first.terminalHopId
+      || !clean(first.resolutionPolicyVersion) || !clean(first.startingRouteId) || !clean(first.terminalHopId)
+      || !clean(first.pathSnapshotJson) || !/^[0-9a-f]{64}$/.test(first.pathSnapshotSha256 ?? "")
+      || !clean(first.intentId) || first.intentOrderId !== orderId
+      || !clean(first.intentRouteId) || first.intentJourneyId !== first.journeyId
+      || !clean(first.intentTerminalHopId) || first.intentTerminalHopId !== first.terminalHopId
       || first.intentSnapshotSha256 !== first.pathSnapshotSha256) return unverified();
 
     const same = (selector: (row: PreflightRow) => string | null) =>
       new Set(rows.map(selector)).size === 1;
-    if (!same((row) => row.journeyId) || !same((row) => row.intentId)
+    if (!same((row) => row.journeyId) || !same((row) => row.sessionOrderId)
+      || !same((row) => row.sessionStatus) || !same((row) => row.resolutionPolicyVersion)
+      || !same((row) => row.startingRouteId) || !same((row) => row.terminalHopId)
+      || !same((row) => row.pathSnapshotJson) || !same((row) => row.pathSnapshotSha256)
+      || !same((row) => row.intentId) || !same((row) => row.intentOrderId)
+      || !same((row) => row.intentRouteId) || !same((row) => row.intentJourneyId)
+      || !same((row) => row.intentTerminalHopId) || !same((row) => row.intentSnapshotSha256)
       || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)
-      || !same((row) => row.pathSnapshotSha256)
-      || !same((row) => row.terminalHopId) || !same((row) => row.startingRouteId)) return unverified();
+      || !same((row) => row.orderPendingEventJourneyId)) return unverified();
 
     const hops = rows.map((row) => {
       if (!clean(row.hopId) || !Number.isSafeInteger(row.hopIndex)
-        || !clean(row.routeId) || !clean(row.originalProductId)
+        || !clean(row.routeId) || row.persistedRouteId !== row.routeId
+        || (row.stockoutEpisodeId !== null && !clean(row.stockoutEpisodeId))
+        || !clean(row.originalProductId)
         || !clean(row.originalMerchantId) || row.originalMerchantRole !== "merchant"
         || !clean(row.receivingProductId) || !clean(row.receivingMerchantId)
         || row.receivingMerchantRole !== "merchant" || !clean(row.canonicalProductId)
@@ -208,6 +258,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       return {
         hopId: row.hopId, journeyId: first.journeyId!,
         predecessorHopId: row.predecessorHopId, routeId: row.routeId,
+        stockoutEpisodeId: row.stockoutEpisodeId,
         hopIndex: row.hopIndex!, originalProductId: row.originalProductId,
         originalMerchantId: row.originalMerchantId, receivingProductId: row.receivingProductId,
         receivingMerchantId: row.receivingMerchantId, canonicalProductId: row.canonicalProductId,
@@ -248,7 +299,10 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         evidenceIds, beneficiaryIds: recipients.map((item) => item.merchantId),
         snapshotDigest: first.pathSnapshotSha256, authoritativeComplete: true,
       },
-      journeyId: first.journeyId, intentId: first.intentId,
+      journeyId: first.journeyId,
+      orderPendingEventJourneyId: first.orderPendingEventJourneyId,
+      intentId: first.intentId,
+      intentRouteId: first.intentRouteId, intentTerminalHopId: first.intentTerminalHopId,
       resolutionPolicyVersion: first.resolutionPolicyVersion,
       startingRouteId: first.startingRouteId, terminalHopId: first.terminalHopId,
       pathSnapshotJson: canonical, pathSnapshotSha256: first.pathSnapshotSha256,

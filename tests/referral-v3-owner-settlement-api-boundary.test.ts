@@ -98,6 +98,37 @@ test("legacy referral preview and audit share the V5 policy guard through the ev
   const sourceRead = loader.indexOf("SELECT o.id AS order_id");
   expect(policyGuard).toBeGreaterThanOrEqual(0);
   expect(policyGuard).toBeLessThan(sourceRead);
-  expect(source).toContain("loadReferralSettlementPreviewEvidence(requireDb(), data.orderId)");
+  expect(source).toContain("loadReferralSettlementPreviewEvidence(db, data.orderId)");
   expect(source).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
+});
+
+test("owner referral settlement APIs require verified-IP throttles before expensive evidence work", () => {
+  const prepare = ownerV3Handler();
+  const materializeStart = source.indexOf("export const materializeOwnerReferralEntitlements");
+  const auditStart = source.indexOf("export const getOwnerReferralSettlementAudit");
+  const previewStart = source.indexOf("export const getOwnerReferralSettlementEvidencePreview");
+  const materialize = source.slice(materializeStart, auditStart);
+  const audit = source.slice(auditStart, previewStart);
+  const preview = source.slice(previewStart);
+  const helperStart = source.indexOf("async function allowOwnerReferralRequest");
+  const helperEnd = source.indexOf("\n}", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  expect(helper).toContain("requestIp()");
+  expect(helper).toContain("if (!ip) return false");
+  expect(helper).toContain("digestKey(scope + \":\" + actorId + \":\" + ip)");
+  expect(helper).toContain("incrementRateLimit(db, rateKey)");
+  for (const [handler, scope, limit, boundary] of [
+    [prepare, "owner-referral-v3-prepare", 10, "guardLegacyReferralSettlementPolicy(db,data.orderId)"],
+    [materialize, "owner-referral-v2-materialize", 10, "guardLegacyReferralSettlementPolicy(db,data.orderId)"],
+    [audit, "owner-referral-settlement-audit", 30, "const header = await db.prepare("],
+    [preview, "owner-referral-evidence-preview", 30, "loadReferralSettlementPreviewEvidence(db, data.orderId)"],
+  ] as const) {
+    const gate = handler.indexOf('"' + scope + '"');
+    const expensive = handler.indexOf(boundary);
+    expect(handler).toContain("canReadBudgetSurplus(actor.id");
+    expect(gate).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("allowOwnerReferralRequest(db, actor.id");
+    expect(expensive).toBeGreaterThan(gate);
+    expect(handler).toContain(String(limit));
+  }
 });

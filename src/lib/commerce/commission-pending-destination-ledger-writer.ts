@@ -91,7 +91,8 @@ export function buildPendingDestinationLedgerStatements(input: {
     || !Array.isArray(plan.lines)) {
     throw new TypeError("pending destination ledger envelope is malformed or not conserved");
   }
-  const statements: unknown[] = [];
+  // Validate the entire plan before touching the database adapter.
+  const statementSpecs: Array<{ sql: string; values: unknown[] }> = [];
   let accountedTotalMinor = 0;
   let surplusLineCount = 0;
   let surplusTotalMinor = 0;
@@ -112,27 +113,33 @@ export function buildPendingDestinationLedgerStatements(input: {
     }
     const lineId = `${input.vaultId}:destination:${index}`;
     const idempotencyKey = `commission-destination-line:${input.vaultId}:${index}`;
-    statements.push(input.db.prepare(`INSERT INTO commission_pending_destination_lines (
-      id,vault_id,order_id,policy_version,line_index,currency,currency_minor_unit_precision,currency_definition_version_id,source_component,destination,recipient_id,
-      disposition,reason,amount_minor,depth_from_root,idempotency_key
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
-      lineId,input.vaultId,input.orderId,plan.policyVersion,index,input.currency,input.currencyMinorUnitPrecision,input.currencyDefinitionVersionId,
-      line.sourceComponent,line.destination,line.recipientId,line.disposition,line.reason,
-      line.amountMinor,line.depthFromRoot,idempotencyKey,
-    ));
+    statementSpecs.push({
+      sql: `INSERT INTO commission_pending_destination_lines (
+        id,vault_id,order_id,policy_version,line_index,currency,currency_minor_unit_precision,currency_definition_version_id,source_component,destination,recipient_id,
+        disposition,reason,amount_minor,depth_from_root,idempotency_key
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      values: [
+        lineId,input.vaultId,input.orderId,plan.policyVersion,index,input.currency,input.currencyMinorUnitPrecision,input.currencyDefinitionVersionId,
+        line.sourceComponent,line.destination,line.recipientId,line.disposition,line.reason,
+        line.amountMinor,line.depthFromRoot,idempotencyKey,
+      ],
+    });
     if (line.destination === "budget_surplus" && line.disposition === "budget_surplus") {
       surplusLineCount += 1;
       surplusTotalMinor += line.amountMinor;
       if (!Number.isSafeInteger(surplusTotalMinor)) {
         throw new RangeError("pending Budget Surplus total exceeds safe integer range");
       }
-      statements.push(input.db.prepare(`INSERT INTO commission_pending_budget_surplus_entries (
-        id,vault_id,order_id,destination_line_id,source_component,currency,currency_minor_unit_precision,currency_definition_version_id,amount_minor,reason,idempotency_key
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(
-        `${input.vaultId}:budget-surplus:${index}`,input.vaultId,input.orderId,lineId,
-        line.sourceComponent,input.currency,input.currencyMinorUnitPrecision,input.currencyDefinitionVersionId,line.amountMinor,line.reason,
-        `commission-pending-budget-surplus:${input.vaultId}:${index}`,
-      ));
+      statementSpecs.push({
+        sql: `INSERT INTO commission_pending_budget_surplus_entries (
+          id,vault_id,order_id,destination_line_id,source_component,currency,currency_minor_unit_precision,currency_definition_version_id,amount_minor,reason,idempotency_key
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        values: [
+          `${input.vaultId}:budget-surplus:${index}`,input.vaultId,input.orderId,lineId,
+          line.sourceComponent,input.currency,input.currencyMinorUnitPrecision,input.currencyDefinitionVersionId,line.amountMinor,line.reason,
+          `commission-pending-budget-surplus:${input.vaultId}:${index}`,
+        ],
+      });
     }
   }
   if (accountedTotalMinor !== plan.commissionMinor
@@ -142,13 +149,16 @@ export function buildPendingDestinationLedgerStatements(input: {
     || sourceTotals.horizontal !== plan.horizontalPoolMinor) {
     throw new TypeError("pending destination lines do not reconcile to the immutable commission component totals");
   }
-  statements.push(input.db.prepare(`INSERT INTO commission_pending_destination_plan_commits (
-    id,vault_id,order_id,policy_version,plan_sha256,evidence_sha256,line_count,total_minor,
-    surplus_line_count,surplus_total_minor,idempotency_key
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(
-    `${input.vaultId}:destination-plan-commit`,input.vaultId,input.orderId,plan.policyVersion,
-    input.planSha256,input.evidenceSha256,plan.lines.length,accountedTotalMinor,
-    surplusLineCount,surplusTotalMinor,`commission-destination-plan-commit:${input.vaultId}`,
-  ));
-  return statements;
+  statementSpecs.push({
+    sql: `INSERT INTO commission_pending_destination_plan_commits (
+      id,vault_id,order_id,policy_version,plan_sha256,evidence_sha256,line_count,total_minor,
+      surplus_line_count,surplus_total_minor,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    values: [
+      `${input.vaultId}:destination-plan-commit`,input.vaultId,input.orderId,plan.policyVersion,
+      input.planSha256,input.evidenceSha256,plan.lines.length,accountedTotalMinor,
+      surplusLineCount,surplusTotalMinor,`commission-destination-plan-commit:${input.vaultId}`,
+    ],
+  });
+  return statementSpecs.map((statement) => input.db.prepare(statement.sql).bind(...statement.values));
 }

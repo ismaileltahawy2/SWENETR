@@ -91,6 +91,18 @@ export async function commitVerifiedAgentEffect(
   principal: VerifiedAgentVerifier,
   input: CommitVerifiedAgentEffectInput,
 ): Promise<CommitVerifiedAgentEffectResult> {
+  try {
+    return await commitVerifiedAgentEffectInternal(db, principal, input);
+  } catch {
+    return { status: "conflict" };
+  }
+}
+
+async function commitVerifiedAgentEffectInternal(
+  db: D1Database,
+  principal: VerifiedAgentVerifier,
+  input: CommitVerifiedAgentEffectInput,
+): Promise<CommitVerifiedAgentEffectResult> {
   if (!validPrincipal(principal)) return { status: "unauthorized" };
   if (!input ||
       typeof input.verificationId !== "string" || !input.verificationId.trim() ||
@@ -114,7 +126,8 @@ export async function commitVerifiedAgentEffect(
        lease.released_at_epoch_seconds AS lease_released_at,
        workload.workload_id,workload.agent_id AS workload_agent_id,
        workload.status AS workload_status,
-       agent.lifecycle_state AS agent_status,\n       agent.domain_key AS executor_independence_domain,
+       agent.lifecycle_state AS agent_status,
+       agent.domain_key AS executor_independence_domain,
        evidence.verification_id,evidence.verdict,
        evidence.effect_sha256 AS evidence_effect_sha256,
        evidence.payload_sha256 AS evidence_payload_sha256,
@@ -434,7 +447,8 @@ export async function commitVerifiedAgentEffect(
         row.attempt_id, row.effect_id, row.evidence_sha256, row.evidence_sha256,
       ),
     ]);
-    if (results.some(result => result.success !== true) ||
+    if (!Array.isArray(results) || results.length !== 3 ||
+        results.some(result => result.success !== true) ||
         results.some(result => (result.meta?.changes ?? 0) !== 1)) {
       return { status: "conflict" };
     }
