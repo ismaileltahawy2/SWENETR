@@ -3202,6 +3202,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // Run the competing append while merchant B's intermediate listing is still
   // in its eligible stockout episode, before the later third-attempt retirement.
   const appendOnlyJourneyStartKey = "10000000-0000-4000-8000-000000000038";
+  const startJourneyId = findRpcId("startStockoutRouteJourney");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "UPDATE products SET stock=1 WHERE id='rpc-product-stockout-receiver';"]);
   const appendOnlyJourneyStart = await postServerFunction(startJourneyId, {
@@ -3317,7 +3318,6 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!notificationFailureState.includes("2|0|4")) throw new Error("Receiver-notification failure did not roll back the route and both notification writes: " + notificationFailureState);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_stockout_receiver_notification;"]);
 
-  const startJourneyId = findRpcId("startStockoutRouteJourney");
   const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
   const publicRouteOptions = await getServerFunction(publicRouteOptionsId);
   if (publicRouteOptions.response.status >= 500 || !serverFunctionPayloadText(publicRouteOptions).includes(persistedRouteId)
