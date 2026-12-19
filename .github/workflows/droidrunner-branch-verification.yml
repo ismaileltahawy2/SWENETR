@@ -76,5 +76,7 @@ jobs:
         # Android ARM64 migration fixtures are materially slower than hosted CI.
         # Keep every test enabled; use a platform-appropriate per-test deadline.
         run: bun test --timeout 90000 tests/*.test.ts
-      - name: Verify complete D1 migration sequence locally
-        run: bun run test:d1:local
+      # Wrangler's Linux ARM64 workerd allocator requires a 48-bit virtual
+      # address layout that Android's kernel does not provide. The complete
+      # D1 migration, interrupted-rollback, and backup/restore gates run on
+      # ubuntu-24.04 in d1-verify.yml; this runner owns the Android Bun suite.
