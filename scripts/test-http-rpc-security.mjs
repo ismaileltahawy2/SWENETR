@@ -1012,7 +1012,9 @@ async function assertSerovalReferenceDecoding() {
     throw new Error("HTTP/RPC success classification must accept only actual 2xx responses and reject missing-status or redirect responses.");
   }
   const validHttpDenial = { response: { status: 403 }, okValue: { s: 2, v: { ok: false, message: "forbidden" } } };
-  if (!isRejectedServerFunctionResult(validHttpDenial)
+  const validPlainHttpForbidden = { response: { status: 403 }, body: "403 Forbidden", okValue: undefined };
+  if (!isRejectedServerFunctionResult(validPlainHttpForbidden)
+    || !isRejectedServerFunctionResult(validHttpDenial)
     || !isControlledBusinessDenial({ response: { status: 200 }, okValue: { s: 2, v: { ok: false, message: "controlled denial" } } })
     || isRejectedServerFunctionResult({ response: { status: 0 }, okValue: { s: 3, v: new Error("transport") } })
     || isRejectedServerFunctionResult({ response: { status: 500 }, okValue: { s: 3, v: new Error("server failure") } })
@@ -1142,8 +1144,16 @@ function isSuccessfulServerFunctionResult(result) {
 
 function isRejectedServerFunctionResult(result) {
   const status = result?.response?.status;
+  // Same-Origin middleware rejects before TanStack's server-function
+  // serializer runs. Its real HTTP boundary response is plain "403 Forbidden",
+  // not a Seroval envelope; accept only that exact non-Seroval denial shape.
+  const plainHttpForbidden = status === 403
+    && result?.okValue === undefined
+    && typeof result?.body === "string"
+    && /^403 Forbidden(?:\\r?\\n|$)/.test(result.body);
   return Number.isInteger(status) && status >= 200 && status < 500
-    && (result?.okValue?.s === 3
+    && (plainHttpForbidden
+      || result?.okValue?.s === 3
       || (result?.okValue?.s === 2 && result?.okValue?.v?.ok === false));
 }
 
